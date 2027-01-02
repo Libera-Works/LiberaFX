@@ -50,8 +50,7 @@ The editor's **Preview** pane lists every limit under **Statistics and limits â†
 | `fluid-light-grid-cells` | real constraint | The [light on a Fluid 3D](fluid.md#light): 64 cells along an axis, 32768 in all, at most 512 KiB. A larger fluid gets softer shadows. Without light there is no grid and no cost |
 | `gpu-particle-capacity` | real constraint | Capacity of each Particle card on the GPU |
 | `gpu-registers` | real constraint | 512 register words per compiled GPU stage (a Float takes 1, a Float3 3; words are reused once a value is no longer read, constants take none) |
-| `gpu-texture-slots` | real constraint | 4 textures per Particle card on the GPU (Scene Depth takes one; Fields take none) |
-| `unreal-srv-64` | real constraint | 64 shader resource views per stage (a Particle card on the GPU uses 8) |
+| `unreal-srv-64` | real constraint | 64 shader resource views per stage (a Particle card on the GPU uses 5) |
 | `unity-d3d11-uav-8` | real constraint | 8 unordered access views per compute kernel on D3D11 (a Particle card on the GPU uses 4) |
 | `generated-draw-bindings` | real constraint | 64 generated draw textures per scope |
 | `gpu-particle-stride` | real constraint | 512 bytes per GPU particle, custom attributes included |

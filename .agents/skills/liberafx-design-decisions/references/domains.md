@@ -15,7 +15,7 @@ The general rules for domains (one job each, connected only through explicit dat
 - An effect may only use Fields added in its Field Graph. Fields are both published and collected. Start-of-frame snapshot.
 - **GPU → CPU read-back is opt-in only**: asynchronous, reduced on the GPU first, shown with a badge in the editor.
 - **Field kinds** (#104, 2026-12-09): Primitive (extends Publish Field), Composite (wires between Field nodes in the Field Graph, not names), Procedural, Derived, Simulation.
-- **Local Field scope**: a scope sees its own fields and its ancestors' fields (child reads parent: yes; parent reads child or siblings: no). Spawn events carry the parent instance id so a child resolves any ancestor (2026-12-07).
+- **Local Field scope**: a scope sees its own fields and its ancestors' fields (child reads parent: yes; parent reads child or siblings: no). Core packs what a child reads of its ancestors into its World Field data; an engine resolves no ancestor (#535, 2027-01-02).
 - Scene depth is a Field (GPU only); Collide reads it (2026-12-08).
 - Full design: `docs/design/world-layers.md`, `docs/design/field-kinds.md`.
 

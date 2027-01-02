@@ -80,7 +80,6 @@ internal static partial class WorldFieldTests
         var values = $"@Position = {Vector(First)} + {Vector(Step)} * particleId; @Velocity = {Vector(Speed)} * (particleId + 1); @Heat = {Vector(Speed)} * (particleId + 1);";
         state = state with
         {
-            ResourceAssetPaths = state.Program.Resources.ToDictionary(r => r.Id, _ => "builtin:white"),
             Program = state.Program with
             {
                 Capacity = 4, InitialBurst = 3, SpawnRate = 0, Attributes = [.. state.Program.Attributes, heat],

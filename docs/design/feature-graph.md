@@ -1219,7 +1219,7 @@ GPU particle compiler (LiberaFx.Converter.Gpu), GPU editor workspace, program de
 | `shader_reuse` | `compute_files_smoke`, `shared_programs_smoke`, `gpu_start_programs_smoke`, `shader_cache_smoke` | `LiberaPrewarmVerification.Run`, `LiberaPrewarmSilenceVerification.Run` | no such feature: the plugin makes no shader ahead (#512) | by hand: what each engine allocates and frees |
 | `leftovers` | `leftovers_smoke` | `LiberaGpuEndOfGameVerification.Run` | `Libera.Runtime.GpuChildren.ReleaseOnStop`, `Libera.Runtime.GpuPoolScope.ReleaseOnDestroy` | by hand: what each engine allocates and frees |
 | `gpu_scopes` | `gpu_scope_smoke` | `LiberaGpuScopedVerification.Run` | `Libera.GPU.Scope.Lifetime`, `Libera.Runtime.Gpu.EffectScopedSystemKeys`, `Libera.Runtime.Gpu.ScopedHostRetirementPlan` | by hand: what each engine allocates and frees |
-| `gpu_saved_package` | no such feature: the package is a file, no asset of it is saved | no such feature: the importer makes the asset of the package file each time | `Libera.GPU.Program.StepsAndTextures`, `Libera.Runtime.SavedPackage.Write`, `Libera.Runtime.SavedPackage.PlaysInTheNextEditor` | by hand: each engine's own importer and assets |
+| `gpu_saved_package` | no such feature: the package is a file, no asset of it is saved | no such feature: the importer makes the asset of the package file each time | `Libera.GPU.Program.Steps`, `Libera.Runtime.SavedPackage.Write`, `Libera.Runtime.SavedPackage.PlaysInTheNextEditor` | by hand: each engine's own importer and assets |
 
 Also asks: `gpu_arithmetic` (smoke), `node_pack_sample`, `birth_slots`
 
@@ -1247,7 +1247,7 @@ Also asks: `leftovers`
 
 #### GPU Emitter Delta Matrix (`gpu-emitter-delta`)
 
-#182: the GPU Emitter State Input's Delta Matrix / Delta Position, computed by each engine every step (FieldMappings rows 22-26) as the CPU Emitter Input does.
+#182: the GPU Emitter State Input's Delta Matrix / Delta Position, computed by each engine every step (FieldMappings rows 10-14) as the CPU Emitter Input does.
 
 - Depends on: `gpu-particles`, `cpu-particles`
 - Used by: `shared-engine-tests`
@@ -1317,7 +1317,7 @@ Play runs Core's start step: the t = 0 burst is born at Play on CPU and GPU in e
 
 #### Births spread over the step, along the way of a moving emitter (`spread-births`)
 
-#437 (docs/design/spread-births.md): the births of an Emitter Rate in one step are spread along the way of the Emitter Matrix, each with its own matrix in Spawn and its own age; those of an emitter that stands still differ in their age, if two or more fall in the step (#624); bursts, the first step and teleports are not. On by default, with a switch on the CPU and GPU Particle cards. Core works out the way once; the GPU reads it from FieldMappings rows 27-34.
+#437 (docs/design/spread-births.md): the births of an Emitter Rate in one step are spread along the way of the Emitter Matrix, each with its own matrix in Spawn and its own age; those of an emitter that stands still differ in their age, if two or more fall in the step (#624); bursts, the first step and teleports are not. On by default, with a switch on the CPU and GPU Particle cards. Core works out the way once; the GPU reads it from FieldMappings rows 15-22.
 
 - Depends on: `spawn-timing`, `fixed-step-engines`
 - Used by: `shared-engine-tests`
@@ -2486,7 +2486,7 @@ Also asks: `bounds`, `many_renderers`
 
 #### Camera Weather and Owner Discontinuity (`camera-weather`)
 
-#128 rain and snow as independent options: Camera Wrap (Render Graph draw-time wrap around the camera, Edge Fade), Camera Anchor (camera matrix to emitter matrix, Follow position / yaw / full), Camera bounds mode, and the general Owner Discontinuity signal (reserved __LFX_DISCONTINUITY properties, engine report APIs and auto-detection) with graph-side reactions (CPU and GPU: GPU Particle Discontinuity inputs, FieldMappings rows 16-21); samples CameraRainVolume, CameraSnowFollow, CameraDustAhead, GpuCameraSnowFollow.
+#128 rain and snow as independent options: Camera Wrap (Render Graph draw-time wrap around the camera, Edge Fade), Camera Anchor (camera matrix to emitter matrix, Follow position / yaw / full), Camera bounds mode, and the general Owner Discontinuity signal (reserved __LFX_DISCONTINUITY properties, engine report APIs and auto-detection) with graph-side reactions (CPU and GPU: GPU Particle Discontinuity inputs, FieldMappings rows 4-9); samples CameraRainVolume, CameraSnowFollow, CameraDustAhead, GpuCameraSnowFollow.
 
 - Depends on: `render-graph`, `game-io`, `bounds`, `cpu-particles`, `gpu-particles`, `matrix-transforms`
 - Used by: nothing

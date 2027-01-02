@@ -95,7 +95,7 @@ public:
     struct Step final {
         float delta = 0, time = 0;
         gpu_spawn::SpawnStep born{};
-        std::vector<float> emitter{kLbIdentity, kLbIdentity + 16}, rows = std::vector<float>(35 * 4);
+        std::vector<float> emitter{kLbIdentity, kLbIdentity + 16}, rows = std::vector<float>(gpu::kLbGpuFieldMappingRowCount * 4);
         std::vector<std::uint32_t> words;
         bool last = false;
     };
@@ -177,13 +177,13 @@ public:
             if (program->discontinuity)
             {
                 const auto rows = matrix(host, *program->discontinuity, index);
-                std::copy(rows.begin(), rows.end(), step.rows.begin() + 16 * 4);
+                std::copy(rows.begin(), rows.end(), step.rows.begin() + gpu::kLbGpuDiscontinuityRow * 4);
             }
             else
-                std::copy(kLbIdentity, kLbIdentity + 16, step.rows.begin() + 18 * 4);
+                std::copy(kLbIdentity, kLbIdentity + 16, step.rows.begin() + (gpu::kLbGpuDiscontinuityRow + 2) * 4);
             delta.advance(step.emitter.data());
-            std::copy(delta.rows.begin(), delta.rows.end(), step.rows.begin() + 22 * 4);
-            (void)host.gpuBirthSpread(scope, node->data(), static_cast<std::uint32_t>(std::max(index, 0)), step.rows.data() + 27 * 4);
+            std::copy(delta.rows.begin(), delta.rows.end(), step.rows.begin() + gpu::kLbGpuEmitterDeltaRow * 4);
+            (void)host.gpuBirthSpread(scope, node->data(), static_cast<std::uint32_t>(std::max(index, 0)), step.rows.data() + gpu::kLbGpuBirthRow * 4);
         }
         out.push_back(std::move(step));
     }
@@ -382,14 +382,14 @@ void compare(Play& play, const LiberaGpuFrame& frame, Counts& counts)
             LIBERAFX_CHECK(values.spawnStart == want.born.start && values.spawnCount == want.born.count && values.spawnTotal == want.born.bornBefore);
             LIBERAFX_CHECK(step.constraintTotal == want.born.constraintTotal);
             LIBERAFX_CHECK(std::memcmp(values.emitterRows, want.emitter.data(), sizeof values.emitterRows) == 0);
-            LIBERAFX_CHECK(values.fieldMappings == frame.mappings + step.mappings && std::uint64_t{step.mappings} + 140 <= frame.mappingCount);
+            LIBERAFX_CHECK(values.fieldMappings == frame.mappings + step.mappings && std::uint64_t{step.mappings} + gpu::kLbGpuFieldMappingRowCount * 4 <= frame.mappingCount);
             LIBERAFX_CHECK(std::memcmp(values.fieldMappings, want.rows.data(), want.rows.size() * 4) == 0);
             LIBERAFX_CHECK(values.eventSpawn == (engine.program->eventSpawn ? 1u : 0u));
             counts.births += static_cast<int>(want.born.count);
             counts.events += values.takeEvents != 0;
             counts.hidden += std::exchange(engine.hidden, false);
-            counts.jumps += want.rows[16 * 4] != 0;
-            counts.spreads += std::any_of(want.rows.begin() + 27 * 4, want.rows.end(), [](float value) { return value != 0; });
+            counts.jumps += want.rows[gpu::kLbGpuDiscontinuityRow * 4] != 0;
+            counts.spreads += std::any_of(want.rows.begin() + gpu::kLbGpuBirthRow * 4, want.rows.end(), [](float value) { return value != 0; });
         }
         LIBERAFX_CHECK(next == expected.size() && system.stepCount == next);
         if (next) LIBERAFX_CHECK(near(system.time, expected.back().time, 1e-5f));
@@ -1000,7 +1000,7 @@ void threads()
             }
             LIBERAFX_CHECK(frame->number == static_cast<std::uint64_t>(number) && frame->stepCount == 2);
             const auto& values = frame->steps[1].values;
-            LIBERAFX_CHECK(values.spawnTotal == expected && values.fieldMappings[18 * 4] == 1);
+            LIBERAFX_CHECK(values.spawnTotal == expected && values.fieldMappings[(gpu::kLbGpuDiscontinuityRow + 2) * 4] == 1);
             expected += values.spawnCount;
             frame->mappings[0] = 5; // the scene depth, which only the engine has
             LIBERAFX_CHECK(values.spawnTotal + values.spawnCount == expected);
@@ -1158,7 +1158,7 @@ void together()
     LIBERAFX_CHECK(second.host->fillGpuFrame(frames, input(), &why) == Result::Ok && why.empty() && frames.end() == Result::Ok);
     const auto* frame = frames.take();
     LIBERAFX_CHECK(frame->systemCount == 2 && frame->stepCount == 2 && frame->steps[1].system == 1 && frame->systems[1].scope == 1);
-    LIBERAFX_CHECK(frame->scopes[1].views == 1 && frame->steps[1].values.fieldMappings == frame->mappings + 140 && frames.give(frame, frame->number));
+    LIBERAFX_CHECK(frame->scopes[1].views == 1 && frame->steps[1].values.fieldMappings == frame->mappings + gpu::kLbGpuFieldMappingRowCount * 4 && frames.give(frame, frame->number));
 }
 
 // One system that cannot be read: the others have not moved, so the next frame has their first step, bursts and events.

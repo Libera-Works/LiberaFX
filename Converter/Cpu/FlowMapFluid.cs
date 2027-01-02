@@ -12,8 +12,6 @@ namespace LiberaFx.Converter.Cpu;
 /// </summary>
 public static class FlowMapFluid
 {
-    /// <summary>The key of the texture in the fluid's asset paths.</summary>
-    public const string Texture = "flowMap";
     public const int DefaultCells = 128;
 
     public static bool Is(GpuEditorState state) => state.Fluid2D is { Model: Fluid2DModel.FlowMap };
@@ -65,7 +63,7 @@ public static class FlowMapFluid
                     SourceDensity = 1, SourceVelocityX = (float)scale, SourceVelocityY = (float)scale, Buoyancy = 0
                 },
                 FluidAutomaticPlane = false,
-                ResourceAssetPaths = { [Texture] = FlowMapFieldSchema.AssetPath(node) }
+                FlowMapTexture = FlowMapFieldSchema.AssetPath(node)
             }, GpuParticleEditorService.Json))]);
     }
 

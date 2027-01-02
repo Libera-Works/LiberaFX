@@ -62,8 +62,6 @@
 #include <atomic>
 #include <mutex>
 
-static constexpr int32 kLbLiberaGpuFlowMapTextureCount = static_cast<int32>(liberafx::gpu::kLbGpuMaxFlowResources);
-
 // One parameter struct for both stages, named as in the shader SDK module fluid-2d-surface.
 BEGIN_SHADER_PARAMETER_STRUCT(FLiberaFluidSurfaceShaderParameters, )
     SHADER_PARAMETER_RDG_TEXTURE(Texture2D, LiberaFluid2DSurfaceDye)

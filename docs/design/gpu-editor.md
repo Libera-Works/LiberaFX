@@ -10,10 +10,9 @@ What the compiler makes, and what the services and MCP read:
 CPU node kind GpuParticle has stable built-in type GUID
 57980d8e-701f-443c-91f6-8db56a09d2fc, no numeric ports, KindDomain=GpuParticle.
 Its node parameter gpuState (type gpuState) holds:
-  { program, resourceAssetPaths:{"resourceId":"engine asset object path"} }
+  { program }
 and, for a fluid, its settings, its resource plan and who uses its picture.
-The program is portable LiberaFx.Converter.Gpu.GpuProgram. Asset paths are UI metadata,
-never portable IR. Node GUID and IR participate in
+The program is portable LiberaFx.Converter.Gpu.GpuProgram and names no asset. Node GUID and IR participate in
 save/load/copy/paste and CPU Undo/Redo. Multiple containers are independently
 edited by GUID, not a global editor registry. New nodes persist actual starter IR.
 Authoring state is bounded to 8 MiB; Core program/DSL limits also apply.
@@ -24,8 +23,6 @@ without BOM. json is validated canonical IR; packets are the LGPK register
 packets the shared engine interpreter runs; resources is the resource plan. This is SourceExport, RuntimeExecuted=false.
 These APIs alone do NOT execute GPU particles or prove engine/cooked gameplay.
 Quaternion, RenderStartTexture/ComputePass and texture simulation are unsupported.
-Existing declared texture resources have minimal engine-path binding fields;
-there is no general asset browser or unsupported simulation pretending to work.
 
 Parent/backend integration APIs (LiberaFx.Services):
   GpuParticleEditorService.ReadProgram(GraphNodeSnapshot or GraphNodeViewModel)
@@ -34,7 +31,7 @@ Parent/backend integration APIs (LiberaFx.Services):
   GpuProgramDeliveryService.Validate(GraphSnapshot) -> container+Core diagnostics
   GpuProgramDeliveryService.Create(graph,programSequence)
     -> deliveries {programSequence,nodeId,metadata,
-                   registerKernels:[{id,stage,base64}],resourceAssetPaths}
+                   registerKernels:[{id,stage,base64}]}
 Metadata is Core GpuExportMetadata, including the contentHash of what runs, flow/kernel
 dispatch sizes and the bytes of a particle. LGPK packets
 come unmodified from Core SerializeLittleEndian. This delivery is still a

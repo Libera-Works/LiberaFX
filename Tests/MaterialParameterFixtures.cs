@@ -346,7 +346,6 @@ internal static partial class MaterialParameterFixtures
             Program = program with
             {
                 Capacity = 8, InitialBurst = null, SpawnRate = 1, Attributes = attributes,
-                Flow = [.. program.Flow.Select(item => item.Id == flow.Id ? item with { Resource = null } : item)],
                 Kernels =
                 [
                     GpuDsl.Compile($"""

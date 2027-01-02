@@ -31,7 +31,7 @@ public:
     explicit FLiberaSpawnableRenderState(FLiberaEffectPlay& owner);
     ~FLiberaSpawnableRenderState();
     bool Prepare(const liberafx::host::EffectPlan& plan);
-    bool Spawn(FGuid container, int64 instance, double time, uint64 seed, int64 parentInstance = 0);
+    bool Spawn(FGuid container, int64 instance, double time, uint64 seed);
     void Stop(FGuid container, int64 instance);
     // onlySteps: a picture of the same frame follows, which makes the surfaces and asks for the decal rows, both once a frame.
     bool Update(double time, bool rootFinished, bool onlySteps = false);

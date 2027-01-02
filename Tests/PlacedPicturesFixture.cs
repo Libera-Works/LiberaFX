@@ -71,7 +71,6 @@ internal static class PlacedPicturesFixture
         var state = new GpuEditorState();
         state = state with
         {
-            ResourceAssetPaths = state.Program.Resources.ToDictionary(resource => resource.Id, _ => "builtin:white"),
             Program = state.Program with
             {
                 Capacity = 1, InitialBurst = 1, SpawnRate = 0,

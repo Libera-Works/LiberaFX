@@ -11,7 +11,6 @@
 #include "liberafx/engine/Gpu/LbGpuBatch.h"
 #include "liberafx/engine/Gpu/LbGpuPool.h"
 
-#include <array>
 #include <cstdint>
 #include <vector>
 
@@ -23,7 +22,7 @@ struct StepEntry {
     // Of a step. A system with a fallback, or without a slot in a pool, steps alone.
     Fallback fallback = Fallback::None;
     gpu_pool::Place place;
-    std::array<std::uint64_t, 4> textures{}; // numbers of what its four texture slots show now; a batch binds one set of them
+    std::uint64_t sceneDepth = 0; // a number of the Scene Depth texture that it reads now; a batch binds one
 };
 
 struct StepRun {
@@ -34,7 +33,7 @@ struct StepRun {
 // The rules:
 // - What one system does stays in its order. Systems do not wait for each other: the k-th steps of all systems are one round, each with what
 //   its system reported before that step. So a system with a copy and a mix still shares its steps with one that only steps.
-// - In a round, steps in one chunk of a pool with the same textures are one batch, by slot. A batch has two systems or more.
+// - In a round, steps in one chunk of a pool with the same Scene Depth are one batch, by slot. A batch has two systems or more.
 // - The entries that are alone come first, then the batches, both in the order in which they were reported.
 class StepOrder final {
 public:

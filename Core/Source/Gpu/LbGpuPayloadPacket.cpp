@@ -259,8 +259,8 @@ auto validateKernelPacket(const std::uint8_t* bytes, std::size_t size, const std
         }
         else if (op == Op::ReadUniform)
         {
-            // 12 particle index, 22 quality tier: Float. Owner Discontinuity (FieldMappings rows 16-21): 24-26 Float,
-            // 27 Offset Float3, 28-31 Delta Matrix rows Float4. #182 Emitter Delta (FieldMappings rows 22-26):
+            // 12 particle index, 22 quality tier: Float. Owner Discontinuity (FieldMappings rows 4-9): 24-26 Float,
+            // 27 Offset Float3, 28-31 Delta Matrix rows Float4. #182 Emitter Delta (FieldMappings rows 10-14):
             // 7-10 Delta Matrix rows Float4, 11 Delta Position Float3.
             // #212: 13 Spawn Index Float (Spawn and Update packets).
             // #290: 64 Is Finishing, 65 Time Since Finish, 66 Finish Progress, Float.
@@ -405,15 +405,15 @@ auto validateKernelPacket(const std::uint8_t* bytes, std::size_t size, const std
             valid = aux == 0 && type == 0 && argType(0) == 0 && instruction.integer < gpu_point_set::kLbMaxEventNames;
         else if (op == Op::SceneDepth || op == Op::SceneCollide)
         {
-            // Scene Depth: aux = the SceneDepth slot, Integer0 = output, Float0 = thickness.
+            // Scene Depth: Integer0 = output, Float0 = thickness.
             const auto selector = instruction.integer;
             const auto vector = op == Op::SceneDepth ? selector == 4 || selector == 7 : selector <= 1;
             const auto thickness = constantFloat(3, 0);
-            valid = aux < kLbMaxResources && argType(0) == 5 && (op == Op::SceneDepth || (argType(1) == 5 && argType(2) == 5)) &&
+            valid = aux == 0 && argType(0) == 5 && (op == Op::SceneDepth || (argType(1) == 5 && argType(2) == 5)) &&
                 (op == Op::SceneDepth ? selector == 1 || selector == 2 || selector == 4 || selector == 7 : selector <= 2) &&
                 type == (vector ? 5u : 0u) && std::isfinite(thickness) && thickness > 0.0f &&
                 constantWord(3, 1) == 0 && constantWord(3, 2) == 0 && constantWord(3, 3) == 0;
-            if (valid) use.sceneDepth[aux] = true;
+            if (valid) use.sceneDepth = true;
         }
         else if (op >= Op::Fbm && op <= Op::CurlNoise)
         {

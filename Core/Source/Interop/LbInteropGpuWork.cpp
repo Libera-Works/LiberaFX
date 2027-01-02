@@ -54,7 +54,7 @@ static_assert(sizeof(LiberaGpuWorkStepBuffers) == sizeof(work::ParticleStepBuffe
     LIBERA_SAME_FIELD(LiberaGpuWorkStepBuffers, work::ParticleStepBuffers, worldFields) &&
     LIBERA_SAME_FIELD(LiberaGpuWorkStepBuffers, work::ParticleStepBuffers, spawnProgram) &&
     LIBERA_SAME_FIELD(LiberaGpuWorkStepBuffers, work::ParticleStepBuffers, updateProgram) &&
-    LIBERA_SAME_FIELD(LiberaGpuWorkStepBuffers, work::ParticleStepBuffers, textures) &&
+    LIBERA_SAME_FIELD(LiberaGpuWorkStepBuffers, work::ParticleStepBuffers, sceneDepth) &&
     LIBERA_SAME_FIELD(LiberaGpuWorkStepBuffers, work::ParticleStepBuffers, events) &&
     LIBERA_SAME_FIELD(LiberaGpuWorkStepBuffers, work::ParticleStepBuffers, spawnState) &&
     LIBERA_SAME_FIELD(LiberaGpuWorkStepBuffers, work::ParticleStepBuffers, fieldMappings));
@@ -569,8 +569,7 @@ bool sized(const Item* items, std::uint32_t count)
 // The buffers that a step cannot do without are there.
 bool stepBuffersReadable(const LiberaGpuWorkStepBuffers& buffers)
 {
-    for (const auto buffer : {buffers.particles, buffers.worldFields, buffers.spawnProgram, buffers.updateProgram, buffers.textures[0],
-             buffers.textures[1], buffers.textures[2], buffers.textures[3]})
+    for (const auto buffer : {buffers.particles, buffers.worldFields, buffers.spawnProgram, buffers.updateProgram, buffers.sceneDepth})
         if (buffer == LIBERA_GPU_WORK_UNBOUND) return false;
     return true;
 }

@@ -5,9 +5,8 @@ using LiberaFx.Converter.Ir;
 namespace LiberaFx.Converter.Gpu;
 
 public enum CompilationPurpose { SourceExport }
-public sealed record ResourceMetadata(string Id, ResourceKind Kind, int Register, uint Width, uint Height);
 public sealed record KernelMetadata(string Id, KernelStage Stage, uint ThreadsX, uint DispatchGroupsX);
-public sealed record FlowMetadata(string Id, FlowKind Kind, string? KernelId, string? ResourceId);
+public sealed record FlowMetadata(string Id, FlowKind Kind, string? KernelId);
 public sealed record GpuCustomAttributeMetadata(string Id, Guid Key, GpuType Type, int Word);
 public sealed record GpuExportMetadata
 {
@@ -41,7 +40,6 @@ public sealed record GpuExportMetadata
     public int ParticleStride { get; init; }
     public IReadOnlyList<KernelMetadata> Kernels { get; init; } = [];
     public IReadOnlyList<FlowMetadata> Flow { get; init; } = [];
-    public IReadOnlyList<ResourceMetadata> Resources { get; init; } = [];
 }
 public sealed class CompiledGpuProgram
 {
@@ -60,7 +58,8 @@ public sealed class CompiledGpuProgram
     public uint ParticleLayout => Record.Layout;
     public int ParticleStride => GpuParticleLayout.Bytes(ParticleLayout);
     public IReadOnlyList<KernelMetadata> Kernels { get; }
-    public IReadOnlyList<ResourceMetadata> Resources { get; }
+    /// <summary>Whether a kernel reads Scene Depth, the only texture of a program.</summary>
+    public bool ReadsSceneDepth => head.Has(IrUseKind.Texture, GpuSceneDepth.SlotId);
     public IReadOnlyList<FlowMetadata> Flow { get; }
     public IReadOnlyList<CompiledRegisterKernel> RegisterKernels { get; }
     /// <summary>The Field table World Field reads index (#82 W6-1).</summary>
@@ -85,10 +84,7 @@ public sealed class CompiledGpuProgram
         Kernels = Array.AsReadOnly(p.Kernels.Select((k, i) => new KernelMetadata(
             k.Id, k.Stage, 64, (p.Capacity + 63) / 64)).ToArray());
         head = IrHead.Of(kernels.Select(kernel => kernel.Program.Head));
-        var slots = head.Has(IrUseKind.Texture, GpuSceneDepth.SlotId) ? [.. p.Resources, GpuSceneDepth.Slot] : p.Resources;
-        Resources = Array.AsReadOnly(slots.Select((r, i) =>
-            new ResourceMetadata(r.Id, r.Kind, i, r.Width, r.Height)).ToArray());
-        Flow = Array.AsReadOnly(p.Flow.Select(f => new FlowMetadata(f.Id, f.Kind, f.Kernel, f.Resource)).ToArray());
+        Flow = Array.AsReadOnly(p.Flow.Select(f => new FlowMetadata(f.Id, f.Kind, f.Kernel)).ToArray());
         var worldFields = p.WorldFields ?? [.. head.Names(IrUseKind.WorldField)];
         WorldFields = Array.AsReadOnly(worldFields.ToArray());
         var pointSets = p.PointSets ?? GpuPointSets.Used(p);
@@ -96,12 +92,12 @@ public sealed class CompiledGpuProgram
         EventNames = GpuEventNames.Checked(GpuEventNames.Of(p), "this particle system");
         Record = GpuStoredAttributes.Record(p, head);
         var remembered = GpuRememberedAttributes.Of(head);
-        RegisterKernels = Array.AsReadOnly(kernels.Select(k => new CompiledRegisterKernel(k, slots, Record, worldFields, pointSets, p.Seed ?? 1, EventNames, remembered, p.WorldFields is null ? null : p.WorldFieldKinds)).ToArray());
-        ContentHash = GpuProgramHash.Of(Capacity, ParticleStride, RegisterKernels, Resources, Constraints);
+        RegisterKernels = Array.AsReadOnly(kernels.Select(k => new CompiledRegisterKernel(k, Record, worldFields, pointSets, p.Seed ?? 1, EventNames, remembered, p.WorldFields is null ? null : p.WorldFieldKinds)).ToArray());
+        ContentHash = GpuProgramHash.Of(Capacity, ParticleStride, RegisterKernels, Constraints);
     }
     /// <summary>The hash of the program whose packets record events (<see cref="CompiledRegisterKernel.SerializeLittleEndian"/>).</summary>
-    public string ContentHashWithEvents() => GpuProgramHash.Of(Capacity, ParticleStride, RegisterKernels, Resources, Constraints, recordsEvents: true);
-    /// <summary>What every engine needs besides the register packets: capacity, flow, resources and
+    public string ContentHashWithEvents() => GpuProgramHash.Of(Capacity, ParticleStride, RegisterKernels, Constraints, recordsEvents: true);
+    /// <summary>What every engine needs besides the register packets: capacity, flow and
     /// emitter settings. The shaders are the shared interpreter (shader SDK module GpuParticle).</summary>
     public GpuExportMetadata GetExportMetadata()
     {
@@ -123,8 +119,7 @@ public sealed class CompiledGpuProgram
             Capacity = Capacity,
             ParticleStride = ParticleStride,
             Kernels = Kernels,
-            Flow = Flow,
-            Resources = Resources
+            Flow = Flow
         };
     }
     public string ExportMetadataJson() => GpuCompiler.SerializeMetadata(GetExportMetadata());

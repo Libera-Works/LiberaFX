@@ -15,17 +15,12 @@ internal interface IGpuInstructionHandler
 }
 
 /// <summary>The tables of the kernel that is being encoded, by name.</summary>
-internal sealed class GpuEncoding(IReadOnlyList<ResourceDeclaration> resources, IReadOnlyList<string> worldFields, IReadOnlyList<string> pointSets,
+internal sealed class GpuEncoding(IReadOnlyList<string> worldFields, IReadOnlyList<string> pointSets,
     IReadOnlyList<string> eventNames)
 {
-    private readonly Dictionary<string, uint> _resources = resources.Select((resource, index) => (resource.Id, Index: (uint)index))
-        .ToDictionary(x => x.Id, x => x.Index, StringComparer.Ordinal);
-
     /// <summary>#270: the F-Curve tables of the kernel; the packet encoder places their words in the constant pool.</summary>
     public List<GpuCurveTable> CurveTables { get; } = [];
 
-    public uint ResourceSlot(string id) => _resources[id];
-    public ResourceDeclaration Resource(uint slot) => resources[(int)slot];
     public uint WorldField(string name) => (uint)GpuWorldFields.Index(worldFields, name);
     public uint PointSet(string name) => (uint)GpuPointSets.Index(pointSets, name);
 
@@ -128,7 +123,7 @@ internal static class GpuInstructionHandlers
     private sealed class SceneDepth : IGpuInstructionHandler, IGpuOperatorChecks
     {
         public GpuInstructionWords Encode(GpuNode node, GpuEncoding encoding) =>
-            new(encoding.ResourceSlot(GpuSceneDepth.SlotId), (uint)node.ComponentIndex!.Value,
+            new(0, (uint)node.ComponentIndex!.Value,
                 new((float)(node.Value.Count == 1 ? node.Value[0] : GpuSceneDepth.DefaultThickness), 0, 0, 0));
 
         public GpuNodePayload Payload(GpuOp op) => new(Values: 1, Resource: true, Component: true, SizeRadius: op == GpuOp.SceneCollide);

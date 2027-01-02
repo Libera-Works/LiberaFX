@@ -33,10 +33,14 @@ public sealed record GpuRendererSettings(double SizeScale = 1,
     public LiberaFx.Services.Sprite.SpriteLibraryLink? SpriteLibrary { get; init; }
 }
 public sealed record GpuGeneratedTextureConsumer(Guid TargetNodeId, string ParameterId, string OutputId = "ColorOutput");
+/// <summary>What an older project has more is not read.</summary>
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Skip)]
 public sealed record GpuEditorState
 {
     public GpuProgram Program { get; init; } = GpuSamples.CreateEmitter();
-    public Dictionary<string, string> ResourceAssetPaths { get; init; } = [];
+    /// <summary>Of a Flow Map, which is a fluid while it compiles (FlowMapFluid): the engine asset that fills it. Not saved.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? FlowMapTexture { get; init; }
     public Dictionary<string, GpuRendererSettings> RendererSettings { get; init; } = [];
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public Fluid2DSettings? Fluid2D { get; init; }
@@ -48,8 +52,6 @@ public sealed record GpuEditorState
     /// <summary>A fluid simulation (2D or 3D), not a particle system.</summary>
     [JsonIgnore]
     public bool IsFluid => Fluid2D is not null || Fluid3D is not null;
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public Dictionary<string, GeneratedGpuResourceReference>? GeneratedResources { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public bool? FluidAutomaticPlane { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
@@ -92,9 +94,6 @@ public static class GpuParticleEditorService
         var mapped = state with
         {
             Program = GpuKernelGroups.MapGroups(state.Program, ids),
-            GeneratedResources = state.GeneratedResources?.ToDictionary(pair => pair.Key,
-                pair => ids.TryGetValue(pair.Value.ProducerNodeId, out var replacement)
-                    ? pair.Value with { ProducerNodeId = replacement } : pair.Value),
             GeneratedConsumers = state.GeneratedConsumers?.Where(consumer => ids.ContainsKey(consumer.TargetNodeId))
                 .Select(consumer => consumer with { TargetNodeId = ids[consumer.TargetNodeId] }).ToArray()
         };
@@ -181,8 +180,7 @@ public static class GpuParticleEditorService
         {
             var state = value.Deserialize<GpuEditorState>(Json);
             if (state is null || state.Program is null || state.Program.Kernels is null ||
-                state.Program.Attributes is null || state.Program.Flow is null || state.Program.Resources is null ||
-                state.ResourceAssetPaths is null ||
+                state.Program.Attributes is null || state.Program.Flow is null ||
                 state.RendererSettings is null)
                 return false;
             if (state.RendererSettings.Values.Any(renderer => renderer is null || renderer.Name is { } name &&
@@ -200,11 +198,7 @@ public static class GpuParticleEditorService
             {
                 _ = GpuResourcePlanCompiler.Serialize(plan);
             }
-            if (state.GeneratedResources is { } generated &&
-                (generated.Count > 64 || generated.Any(pair => pair.Key is not { Length: > 0 and <= 128 } ||
-                    pair.Value is null || pair.Value.ProducerNodeId == Guid.Empty ||
-                    pair.Value.OutputId is not { Length: > 0 and <= 64 } || state.ResourceAssetPaths.ContainsKey(pair.Key))))
-                return false;
+            if (state.FlowMapTexture is { Length: > 4096 }) return false;
             if (state.GeneratedConsumers is { } consumers && (consumers.Count > 64 || consumers.Any(consumer =>
                 consumer is null || consumer.TargetNodeId == Guid.Empty || consumer.ParameterId is not { Length: > 0 and <= 256 } ||
                 consumer.OutputId is not ("DyeOutput" or "ColorOutput" or "FieldOutput"))))
@@ -219,15 +213,14 @@ public static class GpuParticleEditorService
             if (p.Id is not { Length: > 0 and <= 128 } || p.Capacity == 0 ||
                 p.Version != 1 ||
                 (ulong)p.Capacity * GpuParticleLayout.FullBytes > new GpuLimits().MaxParticleBytes ||
-                p.Kernels.Count > 64 || p.Flow.Count > 128 || p.Resources.Count > 64 || p.Attributes.Count > 64 ||
+                p.Kernels.Count > 64 || p.Flow.Count > 128 || p.Attributes.Count > 64 ||
                 p.Attributes.Any(a => a is null || a.Id is not { Length: > 0 and <= 128 } || !Enum.IsDefined(a.Type)) ||
                 p.Flow.Any(f => f is null || f.Id is not { Length: > 0 and <= 128 } || !Enum.IsDefined(f.Kind) ||
-                    f.Kernel is { Length: > 128 } || f.Resource is { Length: > 128 } ||
+                    f.Kernel is { Length: > 128 } ||
                     f.SpawnShape is { } shape && (!Enum.IsDefined(shape.Kind) || shape.PointSet is { Length: > 128 } ||
                         shape.Picked is not null && !LiberaFx.Converter.Cpu.EmitShapes.Picks.Contains(shape.Picked) || shape.HalfExtents is null ||
                         shape.HalfExtents.Count != 3 || shape.HalfExtents.Any(value => !double.IsFinite(value)) ||
                         !double.IsFinite(shape.Radius))) ||
-                p.Resources.Any(r => r is null || r.Id is not { Length: > 0 and <= 128 } || !Enum.IsDefined(r.Kind)) ||
                 p.Kernels.Any(k => k is null || k.Id is not { Length: > 0 and <= 128 } ||
                     !Enum.IsDefined(k.Stage) ||
                     k.Nodes is null || k.Writes is null || k.Nodes.Count > 4096 || k.Writes.Count > 4096 ||
@@ -242,7 +235,6 @@ public static class GpuParticleEditorService
                         w.Attribute is not { Length: > 0 and <= 128 } || w.Value is not { Length: > 0 and <= 128 }) ||
                     k.Nodes.Select(n => n.Id).Distinct().Count() != k.Nodes.Count) ||
                 p.Kernels.Select(k => k.Id).Distinct().Count() != p.Kernels.Count ||
-                state.ResourceAssetPaths.Count > 64 || state.ResourceAssetPaths.Any(r => r.Value is null || r.Value.Length > 4096) ||
                 state.RendererSettings.Count > 128 || state.RendererSettings.Any(r =>
                     r.Value is null || r.Key.Length > 128 ||
                     !double.IsFinite(r.Value.SizeScale) || r.Value.SizeScale is <= 0 or > 10000 ||
@@ -252,10 +244,6 @@ public static class GpuParticleEditorService
         }
         catch (Exception e) when (e is JsonException or NotSupportedException or ArgumentException or InvalidDataException or GpuValidationException) { return false; }
     }
-
-    public static IEnumerable<ResourceDeclaration> TextureResources(GpuEditorState state) =>
-        !state.IsFluid ? state.Program.Resources.Where(resource =>
-            resource.Kind == ResourceKind.Texture2D) : [];
 
     /// <param name="child">The graph of the GPU Particle, for the Graph Groups in its kernels.</param>
     public static IReadOnlyList<GpuDiagnostic> Diagnostics(GpuEditorState state, GraphSnapshot? child)

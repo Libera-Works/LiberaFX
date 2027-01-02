@@ -80,7 +80,7 @@ namespace LiberaFx.Unity
             internal int ParticleBase => index * chunk.pool.capacity;
         }
 
-        // What is put off, in the order of the report. The place of an entry in rows and shown: its index times their number for a system.
+        // What is put off, in the order of the report. The place of an entry in rows: its index times their number for a system.
         struct Entry
         {
             internal Slot slot;
@@ -88,11 +88,11 @@ namespace LiberaFx.Unity
             internal ComputeBuffer previous, drawn;
         }
 
-        const int Rows = LiberaGpuParticleRuntime.FieldMappingRowCount, Textures = LiberaGpuParticleRuntime.MaxTextureSlots;
+        const int Rows = LiberaGpuParticleRuntime.FieldMappingRowCount;
         static Entry[] entries = new Entry[16];
         static NativeGpuWorkPooled[] work = new NativeGpuWorkPooled[16];
         static Vector4[] rows = new Vector4[16 * Rows];
-        static Texture[] shown = new Texture[16 * Textures];
+        static Texture[] shown = new Texture[16]; // the scene depth of each
         static int count;
         static ComputeShader simulation; // of the steps that wait
 
@@ -259,8 +259,8 @@ namespace LiberaFx.Unity
             Trim();
         }
 
-        /// <summary>A step, for later. rows: the Field Mapping rows, and textures: what the slots show now; both are copied.</summary>
-        internal static void AddStep(LiberaGpuParticleRuntime runtime, Slot slot, in NativeGpuWorkStepValues values, Vector4[] mappings, Texture[] textures)
+        /// <summary>A step, for later. rows: the Field Mapping rows, copied. sceneDepth: what it reads now, or null.</summary>
+        internal static void AddStep(LiberaGpuParticleRuntime runtime, Slot slot, in NativeGpuWorkStepValues values, Vector4[] mappings, Texture sceneDepth)
         {
             var shader = slot.chunk.pool.simulate;
             if (simulation is not null && !ReferenceEquals(simulation, shader)) FlushAll(); // a list has one
@@ -270,12 +270,9 @@ namespace LiberaFx.Unity
             item.step.structSize = (uint)sizeof(NativeGpuWorkStepValues);
             item.step.spawnPerSlot = LiveOnly ? 0u : 1u;
             Array.Copy(mappings, 0, rows, (count - 1) * Rows, Rows);
-            for (var index = 0; index < Textures; ++index)
-            {
-                var texture = textures[index] ? textures[index] : Texture2D.blackTexture;
-                shown[(count - 1) * Textures + index] = texture;
-                item.shows[index] = (uint)texture.GetHashCode(); // the object identity; GetInstanceID is an error on Unity 7.0
-            }
+            var texture = sceneDepth ? sceneDepth : Texture2D.blackTexture;
+            shown[count - 1] = texture;
+            item.shows = (uint)texture.GetHashCode(); // the object identity; GetInstanceID is an error on Unity 7.0
         }
 
         /// <summary>#250: the particles as they are now, for previous.</summary>
@@ -293,7 +290,7 @@ namespace LiberaFx.Unity
                 Array.Resize(ref entries, count * 2);
                 Array.Resize(ref work, count * 2);
                 Array.Resize(ref rows, count * 2 * Rows);
-                Array.Resize(ref shown, count * 2 * Textures);
+                Array.Resize(ref shown, count * 2);
             }
             entries[count] = new Entry { slot = slot, runtime = runtime, previous = previous, drawn = drawn };
             var pool = slot.chunk.pool;
@@ -325,7 +322,7 @@ namespace LiberaFx.Unity
             item.buffers.spawnState = LiberaGpuWork.Give(LiberaGpuWork.NoSpawnState);
             item.buffers.spawnProgram = LiberaGpuWork.Give(chunk.pool.instructions[0]);
             item.buffers.updateProgram = LiberaGpuWork.Give(chunk.pool.instructions[1]);
-            for (var texture = 0; texture < Textures; ++texture) item.buffers.textures[texture] = LiberaGpuWork.Give(shown[at * Textures + texture]);
+            item.buffers.sceneDepth = LiberaGpuWork.Give(shown[at]);
         }
 
         /// <summary>Runs everything that was put off, before something touches the particles of a system that has slot.waiting. When it fails, each of
@@ -349,7 +346,7 @@ namespace LiberaFx.Unity
             {
                 for (var index = 0; index < count; ++index) entries[index].slot.waiting = false;
                 Array.Clear(entries, 0, count); // no references to what is gone
-                Array.Clear(shown, 0, count * Textures);
+                Array.Clear(shown, 0, count);
                 count = 0;
                 simulation = null;
                 PoolDispatches += SimulationDispatches - before;

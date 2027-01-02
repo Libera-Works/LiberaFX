@@ -22,7 +22,7 @@ struct CounterEntry final {
     bool engine;        // reported by the engine glue (SpawnableHost::addEngineCount)
 };
 
-inline constexpr std::uint32_t kLbLimitCount = 46;
+inline constexpr std::uint32_t kLbLimitCount = 45;
 inline constexpr LimitEntry kLbLimits[kLbLimitCount] = {
     {"cpu-particle-capacity", LimitClass::Constraint, "CPU particle capacity", "Capacity of each CPU Particle system (set on the node)"},
     {"cpu-particle-signal-queue", LimitClass::Constraint, "CPU particle signal queue", "The system's signal queue capacity"},
@@ -45,7 +45,6 @@ inline constexpr LimitEntry kLbLimits[kLbLimitCount] = {
     {"gpu-particle-capacity", LimitClass::Constraint, "GPU particle capacity", "Capacity of each GPU Particle system (bytes and 32-bit addressing)"},
     {"gpu-particle-stride", LimitClass::Constraint, "Bytes of one GPU particle", "512 bytes per particle"},
     {"gpu-registers", LimitClass::Constraint, "GPU interpreter registers", "512 register words per kernel"},
-    {"gpu-texture-slots", LimitClass::Constraint, "Textures per GPU Particle", "4 texture reads per GPU Particle (Spawn and Update together)"},
     {"unreal-srv-64", LimitClass::Constraint, "Unreal shader resource views", "64 SRVs per shader stage (SM5)"},
     {"unity-d3d11-uav-8", LimitClass::Constraint, "Unity D3D11 unordered access views", "8 UAVs per compute kernel on D3D11"},
     {"generated-draw-bindings", LimitClass::Constraint, "Generated draw textures per scope", "64 generated draw texture bindings per scope"},

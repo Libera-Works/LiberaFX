@@ -50,8 +50,7 @@ LIBERA FX は、エフェクトにどれだけコストがかかっているか�
 | `fluid-light-grid-cells` | 本当の制約 | [Fluid 3D に当たる光](fluid.md#light)：1 軸 64 セル、全体で 32768 セル、最大 512 KiB。大きな Fluid では影がやわらかくなります。光を当てなければ格子も負荷もありません |
 | `gpu-particle-capacity` | 本当の制約 | GPU で動かす各 Particle カードの容量 |
 | `gpu-registers` | 本当の制約 | コンパイルされた GPU ステージあたり 512 ワードのレジスタ（Float は 1 ワード、Float3 は 3 ワード。読まれなくなった値のワードは再利用され、定数はレジスタを使わない） |
-| `gpu-texture-slots` | 本当の制約 | GPU で動かす Particle 1 つにつきテクスチャ 4 枚（Scene Depth が 1 枚使います。Field は使いません） |
-| `unreal-srv-64` | 本当の制約 | シェーダーステージあたり 64 SRV（GPU で動かす Particle は 8） |
+| `unreal-srv-64` | 本当の制約 | シェーダーステージあたり 64 SRV（GPU で動かす Particle は 5） |
 | `unity-d3d11-uav-8` | 本当の制約 | D3D11 のコンピュートカーネルあたり 8 UAV（GPU で動かす Particle は 4） |
 | `generated-draw-bindings` | 本当の制約 | スコープあたり 64 の生成描画テクスチャ |
 | `gpu-particle-stride` | 本当の制約 | GPU パーティクル 1 粒につき 512 バイト（カスタム属性を含む） |

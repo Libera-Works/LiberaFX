@@ -155,19 +155,19 @@ func dispatch(packet_name: String, cases: Array) -> PackedByteArray:
 		data.encode_float(at + GpuParticles.OFFSETS.Size + 4, 1.0)
 		data.encode_u32(at + GpuParticles.OFFSETS.Seed, int(item.get("seed", 0)))
 	var zero := PackedByteArray()
-	zero.resize(560)
+	zero.resize(368)
 	zero.fill(0)
-	# FieldMappings: 4 x 4 texture-slot rows, then the #128 Owner Discontinuity rows 16-21 (none: identity Delta Matrix)
-	# and the #182 Emitter Delta rows 22-26 (none: identity Delta Matrix, zero Delta Position), then the #437 birth rows
-	# 27-34 (zero: births are not spread).
+	# FieldMappings: 4 rows of Scene Depth, then the #128 Owner Discontinuity rows 4-9 (none: identity Delta Matrix)
+	# and the #182 Emitter Delta rows 10-14 (none: identity Delta Matrix, zero Delta Position), then the #437 birth rows
+	# 15-22 (zero: births are not spread).
 	var mappings := zero.duplicate()
 	for row in 4:
-		mappings.encode_float((18 + row) * 16 + row * 4, 1.0)
-		mappings.encode_float((22 + row) * 16 + row * 4, 1.0)
+		mappings.encode_float((6 + row) * 16 + row * 4, 1.0)
+		mappings.encode_float((10 + row) * 16 + row * 4, 1.0)
 	var registers := maxi(1, packet.decode_u32(16)) * cases.size() * 4  # #225: register words
 	# gpu-particle bindings: 0 Particles, 1 Registers, 2 Instructions, 3 WorldFieldData,
-	# 4 Events (#175), 5 FieldMappings, 6 Instances (#274), 7..10 FlowMap0..3 (sampler + texture),
-	# 11 SpawnState (#212).
+	# 4 Events (#175), 5 FieldMappings, 6 Instances (#274), 7 SceneDepth (sampler + texture),
+	# 8 SpawnState (#212).
 	var buffers: Array[RID] = [
 		device.storage_buffer_create(data.size(), data),
 		device.storage_buffer_create(registers),
@@ -190,17 +190,16 @@ func dispatch(packet_name: String, cases: Array) -> PackedByteArray:
 		uniform.binding = binding
 		uniform.add_id(buffers[binding])
 		uniforms.append(uniform)
-	for slot in 4:
-		var uniform := RDUniform.new()
-		uniform.uniform_type = RenderingDevice.UNIFORM_TYPE_SAMPLER_WITH_TEXTURE
-		uniform.binding = buffers.size() + slot
-		uniform.add_id(sampler)
-		uniform.add_id(texture)
-		uniforms.append(uniform)
+	var depth := RDUniform.new()
+	depth.uniform_type = RenderingDevice.UNIFORM_TYPE_SAMPLER_WITH_TEXTURE
+	depth.binding = buffers.size()
+	depth.add_id(sampler)
+	depth.add_id(texture)
+	uniforms.append(depth)
 	var spawn_state := device.storage_buffer_create(64, zero.slice(0, 64))
 	var spawn_uniform := RDUniform.new()
 	spawn_uniform.uniform_type = RenderingDevice.UNIFORM_TYPE_STORAGE_BUFFER
-	spawn_uniform.binding = buffers.size() + 4
+	spawn_uniform.binding = buffers.size() + 1
 	spawn_uniform.add_id(spawn_state)
 	uniforms.append(spawn_uniform)
 	buffers.append(spawn_state)

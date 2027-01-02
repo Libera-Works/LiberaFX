@@ -181,7 +181,6 @@ internal static class ParticleSamplesTests
                 var state = GpuParticleEditorService.ReadState(consumer);
                 var update = state.Program.Kernels.Single(kernel => kernel.Stage == KernelStage.Update);
                 if (GpuParticleEditorService.ReadState(producer).Fluid2D is null ||
-                    state.GeneratedResources is { Count: > 0 } ||
                     !update.Nodes.Any(node => node.Op == GpuOp.WorldField && node.Resource == producer.Name && node.ComponentIndex == GpuWorldFields.Outputs["velocity"]) ||
                     !update.Nodes.Any(node => node.Op == GpuOp.WorldField && node.Resource == producer.Name && node.ComponentIndex == GpuWorldFields.Outputs["density"]) ||
                     !update.Writes.Any(write => write.Attribute == "Position"))

@@ -1566,7 +1566,7 @@
       "moduleVersion": 10,
       "profile": "compute",
       "path": "Runtime/Resources/LiberaGpuParticle.compute",
-      "textHash": "681436afba07bad735197deaf23a4fa471e6e3c97f61419fa2a45c9ca7921b77",
+      "textHash": "34a0c10d22f17ee3ef0ef294252a1bf170bcb6d67d20469a7c4b8f0e34230379",
       "sources": [
         "Runtime/Resources/LiberaGpuParticleD3D12.compute",
         "Runtime/Gpu/Modules/LiberaGpuParticleModule.generated.cs"
@@ -1608,28 +1608,13 @@
           "slot": -1
         },
         {
-          "name": "FlowMapSampler",
-          "engineName": "_FlowMapSampler_linear_clamp",
+          "name": "SceneDepthSampler",
+          "engineName": "_SceneDepthSampler_linear_clamp",
           "slot": -1
         },
         {
-          "name": "FlowMap0",
-          "engineName": "_FlowMap0",
-          "slot": -1
-        },
-        {
-          "name": "FlowMap1",
-          "engineName": "_FlowMap1",
-          "slot": -1
-        },
-        {
-          "name": "FlowMap2",
-          "engineName": "_FlowMap2",
-          "slot": -1
-        },
-        {
-          "name": "FlowMap3",
-          "engineName": "_FlowMap3",
+          "name": "SceneDepth",
+          "engineName": "_SceneDepth",
           "slot": -1
         },
         {

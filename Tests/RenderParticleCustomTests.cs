@@ -70,7 +70,6 @@ internal static class RenderParticleCustomTests
         var options = new DslLoweringOptions { AttributeDeclarations = attributes };
         return state with
         {
-            ResourceAssetPaths = state.Program.Resources.ToDictionary(resource => resource.Id, _ => "builtin:white"),
             Program = state.Program with
             {
                 Attributes = attributes,

@@ -50,8 +50,7 @@ namespace LiberaFx.Unity.Editor
                 compute.SetBuffer(kernel, "_Instances", mappings); // #274: not read by one system
                 compute.SetBuffer(kernel, "_Events", events);
                 compute.SetBuffer(kernel, "_SpawnState", spawnState);
-                for (var slot = 0; slot < LiberaGpuParticleRuntime.MaxTextureSlots; ++slot)
-                    compute.SetTexture(kernel, "_FlowMap" + slot, Texture2D.blackTexture);
+                compute.SetTexture(kernel, "_SceneDepth", Texture2D.blackTexture);
                 compute.SetInt("_Capacity", count);
                 compute.SetInt("_SpawnStart", 0);
                 compute.SetInt("_SpawnCount", 0);

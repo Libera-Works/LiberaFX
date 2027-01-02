@@ -53,7 +53,7 @@ internal static class LightsFixture
         {
             Program = state.Program with
             {
-                Capacity = 8, InitialBurst = Count, SpawnRate = 0, Flow = [.. state.Program.Flow.Select(step => step.Id == flow.Id ? step with { Resource = null } : step)],
+                Capacity = 8, InitialBurst = Count, SpawnRate = 0,
                 Kernels =
                 [
                     GpuDsl.Compile("""

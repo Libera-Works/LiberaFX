@@ -20,9 +20,8 @@ enum class Fallback : std::uint8_t {
     Events = 5,          // GPU event spawn (#212) or Event Points (#175)
     PointSetPublish = 6, // the system publishes a GPU Point Set (#140)
     ParticleFields = 7,  // Particle Fields or World Field readback of its particles
-    InstanceFluid = 8,   // a texture slot reads a fluid generated in the instance
-    WorldFields = 9,     // the packets read World Fields or Point Sets (per-instance data not in the table yet)
-    Count = 10
+    WorldFields = 8,     // the packets read World Fields or Point Sets (per-instance data not in the table yet)
+    Count = 9
 };
 
 LIBERA_RUNTIME_CORE_API auto fallbackName(Fallback value) noexcept -> const char*;
@@ -32,7 +31,7 @@ LIBERA_RUNTIME_CORE_API auto programFallback(const gpu_payload::Program& program
 
 // The Instances rows of one slot (GpuParticle.shader.json): 8 float4 rows per slot; FieldMappings rows per slot.
 inline constexpr std::uint32_t kLbInstanceRows = 8;
-inline constexpr std::uint32_t kLbFieldMappingRows = 35;
+inline constexpr std::uint32_t kLbFieldMappingRows = 23;
 // SpawnCount of a batched dispatch (SpawnStart then holds the number of slots).
 inline constexpr std::uint32_t kLbBatchedSpawnCount = 0xfffffffeu;
 

@@ -1734,7 +1734,7 @@
           "byHand": "what each engine allocates and frees"
         },
         "gpu_saved_package": {
-          "unreal": ["Libera.GPU.Program.StepsAndTextures", "Libera.Runtime.SavedPackage.Write", "Libera.Runtime.SavedPackage.PlaysInTheNextEditor"],
+          "unreal": ["Libera.GPU.Program.Steps", "Libera.Runtime.SavedPackage.Write", "Libera.Runtime.SavedPackage.PlaysInTheNextEditor"],
           "byHand": "each engine's own importer and assets",
           "without": {"godot": "the package is a file, no asset of it is saved", "unity": "the importer makes the asset of the package file each time"}
         }
@@ -1848,7 +1848,7 @@
       "id": "gpu-emitter-delta",
       "title": "GPU Emitter Delta Matrix",
       "group": "particles",
-      "summary": "#182: the GPU Emitter State Input's Delta Matrix / Delta Position, computed by each engine every step (FieldMappings rows 22-26) as the CPU Emitter Input does.",
+      "summary": "#182: the GPU Emitter State Input's Delta Matrix / Delta Position, computed by each engine every step (FieldMappings rows 10-14) as the CPU Emitter Input does.",
       "paths": [
         "Core/include/liberafx/engine/Gpu/LbGpuEmitterDelta.h",
         "Tests/EmitterDeltaFixtures.cs"
@@ -2180,7 +2180,7 @@
       "id": "spread-births",
       "title": "Births spread over the step, along the way of a moving emitter",
       "group": "particles",
-      "summary": "#437 (docs/design/spread-births.md): the births of an Emitter Rate in one step are spread along the way of the Emitter Matrix, each with its own matrix in Spawn and its own age; those of an emitter that stands still differ in their age, if two or more fall in the step (#624); bursts, the first step and teleports are not. On by default, with a switch on the CPU and GPU Particle cards. Core works out the way once; the GPU reads it from FieldMappings rows 27-34.",
+      "summary": "#437 (docs/design/spread-births.md): the births of an Emitter Rate in one step are spread along the way of the Emitter Matrix, each with its own matrix in Spawn and its own age; those of an emitter that stands still differ in their age, if two or more fall in the step (#624); bursts, the first step and teleports are not. On by default, with a switch on the CPU and GPU Particle cards. Core works out the way once; the GPU reads it from FieldMappings rows 15-22.",
       "paths": [
         "Core/Source/Particles/LbBirthSpread.h",
         "Core/Source/Particles/LbBirthSpread.cpp",
@@ -5804,7 +5804,7 @@
       "id": "camera-weather",
       "title": "Camera Weather and Owner Discontinuity",
       "group": "render",
-      "summary": "#128 rain and snow as independent options: Camera Wrap (Render Graph draw-time wrap around the camera, Edge Fade), Camera Anchor (camera matrix to emitter matrix, Follow position / yaw / full), Camera bounds mode, and the general Owner Discontinuity signal (reserved __LFX_DISCONTINUITY properties, engine report APIs and auto-detection) with graph-side reactions (CPU and GPU: GPU Particle Discontinuity inputs, FieldMappings rows 16-21); samples CameraRainVolume, CameraSnowFollow, CameraDustAhead, GpuCameraSnowFollow.",
+      "summary": "#128 rain and snow as independent options: Camera Wrap (Render Graph draw-time wrap around the camera, Edge Fade), Camera Anchor (camera matrix to emitter matrix, Follow position / yaw / full), Camera bounds mode, and the general Owner Discontinuity signal (reserved __LFX_DISCONTINUITY properties, engine report APIs and auto-detection) with graph-side reactions (CPU and GPU: GPU Particle Discontinuity inputs, FieldMappings rows 4-9); samples CameraRainVolume, CameraSnowFollow, CameraDustAhead, GpuCameraSnowFollow.",
       "paths": [
         "Converter/Cpu/RenderGraphCameraWrapLowering.cs",
         "Converter/Cpu/CameraFollowLowering.cs",

@@ -6,5 +6,5 @@ extern const char* const kLbGpuParticleSimulate;
 extern const char* const kLbGpuParticleClearEvents;
 extern const char* const kLbGpuParticlePrepareSpawn;
 // The place of each resource in the module.
-enum class GpuParticleSlot : unsigned { Particles, Registers, Instructions, WorldFieldData, Events, FieldMappings, Instances, FlowMapSampler, FlowMap0, FlowMap1, FlowMap2, FlowMap3, SpawnState };
+enum class GpuParticleSlot : unsigned { Particles, Registers, Instructions, WorldFieldData, Events, FieldMappings, Instances, SceneDepthSampler, SceneDepth, SpawnState };
 }

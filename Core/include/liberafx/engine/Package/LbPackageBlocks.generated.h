@@ -13,7 +13,6 @@ namespace liberafx::blocks {
 
 enum class GpuStage : std::uint32_t { Spawn, Update };
 enum class GpuFlowKind : std::uint32_t { Spawn, Update, RenderSprite };
-enum class GpuResourceKind : std::uint32_t { Texture2D, SceneDepth };
 enum class GpuFluidOutput : std::uint32_t { DyeOutput, ColorOutput, FieldOutput };
 enum class GpuRendererKind : std::uint32_t { Sprite, Model, Metaball, Decal, Light };
 enum class GpuSortMode : std::uint32_t { None, ViewDepth, Distance, OldestFirst, YoungestFirst };
@@ -29,7 +28,6 @@ enum class GpuFluid3DModel : std::uint32_t { Smoke, Combustion, Water };
 enum class GpuLightSource : std::uint32_t { None, Scene, Own };
 enum class GpuLightDetail : std::uint32_t { Fine, Coarse };
 enum class GpuForceKind : std::uint32_t { Acceleration, Noise, CurlNoise, CellPosition, Time, Density, Temperature, Add, Multiply, Sine, Smoothstep, SourcePush };
-enum class GpuProducerKind : std::uint32_t { Fluid2D, Fluid3D };
 enum class DrawKind : std::uint32_t { None, Model, Metaball, Ribbon, Decal, Light, Project, RadialBlur };
 enum class DrawNodeKind : std::uint32_t { DebugText, DebugModel };
 enum class DrawValueType : std::uint32_t { Float, Int, Bool, String };
@@ -59,9 +57,6 @@ struct GpuMetadataRecord;
 struct GpuKernelRecord;
 struct GpuKernelInfoRecord;
 struct GpuFlowStepRecord;
-struct GpuResourceRecord;
-struct GpuResourcePathRecord;
-struct GpuGeneratedResourceRecord;
 struct GpuConstraintRecord;
 struct GpuConstraintShapeRecord;
 struct GpuRendererRecord;
@@ -100,8 +95,6 @@ struct GpuFluidGridRecord;
 struct GpuSurfaceEventsRecord;
 struct GpuTagRecord;
 struct GpuGeneratedDrawBindingRecord;
-struct GpuAncestorProducerRecord;
-struct GpuParentScopeRecord;
 
 // The GPU work of one scope; the only record of its table.
 struct GpuScopeRecord final
@@ -112,25 +105,19 @@ struct GpuScopeRecord final
     Rows<GpuFluid2DRecord> fluids2D;
     Rows<GpuFluid3DRecord> fluids3D;
     Rows<GpuGeneratedDrawBindingRecord> generatedDrawBindings;
-    Rows<GpuAncestorProducerRecord> ancestorProducers;
-    Rows<GpuParentScopeRecord> parentScopes;
 };
-static_assert(sizeof(GpuScopeRecord) == 56 && alignof(GpuScopeRecord) == 4 && std::is_trivially_copyable_v<GpuScopeRecord>);
+static_assert(sizeof(GpuScopeRecord) == 40 && alignof(GpuScopeRecord) == 4 && std::is_trivially_copyable_v<GpuScopeRecord>);
 static_assert(offsetof(GpuScopeRecord, containers) == 0);
 static_assert(offsetof(GpuScopeRecord, programs) == 8);
 static_assert(offsetof(GpuScopeRecord, fluids2D) == 16);
 static_assert(offsetof(GpuScopeRecord, fluids3D) == 24);
 static_assert(offsetof(GpuScopeRecord, generatedDrawBindings) == 32);
-static_assert(offsetof(GpuScopeRecord, ancestorProducers) == 40);
-static_assert(offsetof(GpuScopeRecord, parentScopes) == 48);
 inline constexpr FieldInfo kLbGpuScopeFields[] = {
     {"containers", FieldType::Rows, false, 1u, 0u, 1u, 16u},
     {"programs", FieldType::Rows, false, 1u, 8u, 2u, 16u},
-    {"fluidPrograms", FieldType::Rows, true, 1u, 16u, 36u, 16u},
-    {"fluid3DPrograms", FieldType::Rows, true, 1u, 24u, 39u, 16u},
-    {"generatedDrawBindings", FieldType::Rows, true, 1u, 32u, 47u, 64u},
-    {"ancestorProducers", FieldType::Rows, true, 1u, 40u, 48u, 4294967295u},
-    {"parentScopes", FieldType::Rows, true, 1u, 48u, 49u, 128u},
+    {"fluidPrograms", FieldType::Rows, true, 1u, 16u, 33u, 16u},
+    {"fluid3DPrograms", FieldType::Rows, true, 1u, 24u, 36u, 16u},
+    {"generatedDrawBindings", FieldType::Rows, true, 1u, 32u, 44u, 64u},
 };
 
 // A GPU card of the scope, in the order of the graph.
@@ -152,8 +139,6 @@ struct GpuProgramRecord final
     Id nodeId;
     Rows<GpuMetadataRecord> metadata;
     Rows<GpuKernelRecord> registerKernels;
-    Rows<GpuResourcePathRecord> resourceAssetPaths;
-    Rows<GpuGeneratedResourceRecord> generatedResources;
     Rows<GpuRendererRecord> rendererBindings;
     Rows<GpuTopologyDrawRecord> topologyDraws;
     Rows<GpuFieldSourceRecord> fieldSource;
@@ -161,30 +146,26 @@ struct GpuProgramRecord final
     Rows<GpuPointSetPublishRecord> pointSetPublishes;
     Rows<GpuEventSpawnRecord> eventSpawn;
 };
-static_assert(sizeof(GpuProgramRecord) == 96 && alignof(GpuProgramRecord) == 4 && std::is_trivially_copyable_v<GpuProgramRecord>);
+static_assert(sizeof(GpuProgramRecord) == 80 && alignof(GpuProgramRecord) == 4 && std::is_trivially_copyable_v<GpuProgramRecord>);
 static_assert(offsetof(GpuProgramRecord, nodeId) == 0);
 static_assert(offsetof(GpuProgramRecord, metadata) == 16);
 static_assert(offsetof(GpuProgramRecord, registerKernels) == 24);
-static_assert(offsetof(GpuProgramRecord, resourceAssetPaths) == 32);
-static_assert(offsetof(GpuProgramRecord, generatedResources) == 40);
-static_assert(offsetof(GpuProgramRecord, rendererBindings) == 48);
-static_assert(offsetof(GpuProgramRecord, topologyDraws) == 56);
-static_assert(offsetof(GpuProgramRecord, fieldSource) == 64);
-static_assert(offsetof(GpuProgramRecord, particleFields) == 72);
-static_assert(offsetof(GpuProgramRecord, pointSetPublishes) == 80);
-static_assert(offsetof(GpuProgramRecord, eventSpawn) == 88);
+static_assert(offsetof(GpuProgramRecord, rendererBindings) == 32);
+static_assert(offsetof(GpuProgramRecord, topologyDraws) == 40);
+static_assert(offsetof(GpuProgramRecord, fieldSource) == 48);
+static_assert(offsetof(GpuProgramRecord, particleFields) == 56);
+static_assert(offsetof(GpuProgramRecord, pointSetPublishes) == 64);
+static_assert(offsetof(GpuProgramRecord, eventSpawn) == 72);
 inline constexpr FieldInfo kLbGpuProgramFields[] = {
     {"nodeId", FieldType::Id, false, 1u, 0u, 0u, 0u},
     {"metadata", FieldType::Row, false, 1u, 16u, 3u, 1u},
     {"registerKernels", FieldType::Rows, false, 1u, 24u, 4u, 2u},
-    {"resourceAssetPaths", FieldType::Rows, false, 1u, 32u, 8u, 4u},
-    {"generatedResources", FieldType::Rows, true, 1u, 40u, 9u, 4u},
-    {"rendererBindings", FieldType::Rows, false, 1u, 48u, 12u, 64u},
-    {"topologyDraws", FieldType::Rows, true, 1u, 56u, 13u, 8u},
-    {"fieldSource", FieldType::Row, true, 1u, 64u, 40u, 1u},
-    {"particleFields", FieldType::Rows, true, 1u, 72u, 32u, 256u},
-    {"pointSetPublishes", FieldType::Rows, true, 1u, 80u, 33u, 8u},
-    {"eventSpawn", FieldType::Row, true, 1u, 88u, 35u, 1u},
+    {"rendererBindings", FieldType::Rows, false, 1u, 32u, 9u, 64u},
+    {"topologyDraws", FieldType::Rows, true, 1u, 40u, 10u, 8u},
+    {"fieldSource", FieldType::Row, true, 1u, 48u, 37u, 1u},
+    {"particleFields", FieldType::Rows, true, 1u, 56u, 29u, 256u},
+    {"pointSetPublishes", FieldType::Rows, true, 1u, 64u, 30u, 8u},
+    {"eventSpawn", FieldType::Row, true, 1u, 72u, 32u, 1u},
 };
 
 // What an engine needs beside the packets of a program.
@@ -200,10 +181,9 @@ struct GpuMetadataRecord final
     std::uint32_t dynamicSpawnRate;
     Rows<GpuKernelInfoRecord> kernels;
     Rows<GpuFlowStepRecord> flow;
-    Rows<GpuResourceRecord> resources;
     Rows<GpuConstraintRecord> constraints;
 };
-static_assert(sizeof(GpuMetadataRecord) == 64 && alignof(GpuMetadataRecord) == 8 && std::is_trivially_copyable_v<GpuMetadataRecord>);
+static_assert(sizeof(GpuMetadataRecord) == 56 && alignof(GpuMetadataRecord) == 8 && std::is_trivially_copyable_v<GpuMetadataRecord>);
 static_assert(offsetof(GpuMetadataRecord, spawnRate) == 0);
 static_assert(offsetof(GpuMetadataRecord, programId) == 8);
 static_assert(offsetof(GpuMetadataRecord, contentHash) == 12);
@@ -213,8 +193,7 @@ static_assert(offsetof(GpuMetadataRecord, hasSpawnRate) == 24);
 static_assert(offsetof(GpuMetadataRecord, dynamicSpawnRate) == 28);
 static_assert(offsetof(GpuMetadataRecord, kernels) == 32);
 static_assert(offsetof(GpuMetadataRecord, flow) == 40);
-static_assert(offsetof(GpuMetadataRecord, resources) == 48);
-static_assert(offsetof(GpuMetadataRecord, constraints) == 56);
+static_assert(offsetof(GpuMetadataRecord, constraints) == 48);
 inline constexpr FieldInfo kLbGpuMetadataFields[] = {
     {"spawnRate", FieldType::F64, false, 1u, 0u, 0u, 0u},
     {"programId", FieldType::Name, false, 1u, 8u, 1024u, 0u},
@@ -225,8 +204,7 @@ inline constexpr FieldInfo kLbGpuMetadataFields[] = {
     {"dynamicSpawnRate", FieldType::Bool, false, 1u, 28u, 0u, 0u},
     {"kernels", FieldType::Rows, false, 1u, 32u, 5u, 2u},
     {"flow", FieldType::Rows, false, 1u, 40u, 6u, 256u},
-    {"resources", FieldType::Rows, false, 1u, 48u, 7u, 4u},
-    {"constraints", FieldType::Rows, true, 1u, 56u, 10u, 8u},
+    {"constraints", FieldType::Rows, true, 1u, 48u, 7u, 8u},
 };
 
 // A simulation kernel: its LGPK packet and the names of its operators.
@@ -249,8 +227,8 @@ inline constexpr FieldInfo kLbGpuKernelFields[] = {
     {"id", FieldType::Name, false, 1u, 0u, 128u, 128u},
     {"stage", FieldType::Enum, false, 1u, 4u, 2u, 0u},
     {"base64", FieldType::Bytes, false, 1u, 8u, 0u, 0u},
-    {"operators", FieldType::Rows, false, 1u, 16u, 18u, 65536u},
-    {"operatorPacks", FieldType::Rows, false, 1u, 24u, 19u, 256u},
+    {"operators", FieldType::Rows, false, 1u, 16u, 15u, 65536u},
+    {"operatorPacks", FieldType::Rows, false, 1u, 24u, 16u, 256u},
 };
 
 // A kernel as the metadata tells of it.
@@ -289,61 +267,10 @@ inline constexpr FieldInfo kLbGpuFlowStepFields[] = {
     {"kernelId", FieldType::Name, false, 1u, 8u, 128u, 128u},
 };
 
-// A texture slot of the kernels.
-struct GpuResourceRecord final
-{
-    static constexpr std::uint32_t kLbTable = 7;
-    Name id;
-    GpuResourceKind kind;
-    std::uint32_t slot;
-};
-static_assert(sizeof(GpuResourceRecord) == 12 && alignof(GpuResourceRecord) == 4 && std::is_trivially_copyable_v<GpuResourceRecord>);
-static_assert(offsetof(GpuResourceRecord, id) == 0);
-static_assert(offsetof(GpuResourceRecord, kind) == 4);
-static_assert(offsetof(GpuResourceRecord, slot) == 8);
-inline constexpr FieldInfo kLbGpuResourceFields[] = {
-    {"id", FieldType::Name, false, 1u, 0u, 128u, 128u},
-    {"kind", FieldType::Enum, false, 1u, 4u, 2u, 0u},
-    {"register", FieldType::U32, false, 1u, 8u, 0u, 0u},
-};
-
-// The engine texture of a slot.
-struct GpuResourcePathRecord final
-{
-    static constexpr std::uint32_t kLbTable = 8;
-    Name id;
-    Name path;
-};
-static_assert(sizeof(GpuResourcePathRecord) == 8 && alignof(GpuResourcePathRecord) == 4 && std::is_trivially_copyable_v<GpuResourcePathRecord>);
-static_assert(offsetof(GpuResourcePathRecord, id) == 0);
-static_assert(offsetof(GpuResourcePathRecord, path) == 4);
-inline constexpr FieldInfo kLbGpuResourcePathFields[] = {
-    {"id", FieldType::Name, false, 1u, 0u, 128u, 128u},
-    {"path", FieldType::Name, false, 1u, 4u, 1024u, 0u},
-};
-
-// The fluid that a slot shows.
-struct GpuGeneratedResourceRecord final
-{
-    static constexpr std::uint32_t kLbTable = 9;
-    Name id;
-    Id producerNodeId;
-    GpuFluidOutput outputId;
-};
-static_assert(sizeof(GpuGeneratedResourceRecord) == 24 && alignof(GpuGeneratedResourceRecord) == 4 && std::is_trivially_copyable_v<GpuGeneratedResourceRecord>);
-static_assert(offsetof(GpuGeneratedResourceRecord, id) == 0);
-static_assert(offsetof(GpuGeneratedResourceRecord, producerNodeId) == 4);
-static_assert(offsetof(GpuGeneratedResourceRecord, outputId) == 20);
-inline constexpr FieldInfo kLbGpuGeneratedResourceFields[] = {
-    {"id", FieldType::Name, false, 1u, 0u, 128u, 128u},
-    {"producerNodeId", FieldType::Id, false, 1u, 4u, 0u, 0u},
-    {"outputId", FieldType::Enum, false, 1u, 20u, 3u, 0u},
-};
-
 // A Constraint of the system, in the order they run.
 struct GpuConstraintRecord final
 {
-    static constexpr std::uint32_t kLbTable = 10;
+    static constexpr std::uint32_t kLbTable = 7;
     std::uint32_t iterations;
     std::uint32_t substeps;
     float compliance;
@@ -387,7 +314,7 @@ inline constexpr FieldInfo kLbGpuConstraintFields[] = {
     {"breakStretch", FieldType::F32, false, 1u, 20u, 0u, 0u},
     {"collideRadius", FieldType::F32, false, 1u, 24u, 0u, 0u},
     {"collideFriction", FieldType::F32, false, 1u, 28u, 0u, 0u},
-    {"shapes", FieldType::Rows, false, 1u, 32u, 11u, 8u},
+    {"shapes", FieldType::Rows, false, 1u, 32u, 8u, 8u},
     {"idOffset", FieldType::U32, false, 1u, 40u, 0u, 0u},
     {"prevOffset", FieldType::U32, false, 1u, 44u, 0u, 0u},
     {"linkOffset", FieldType::U32, false, 1u, 48u, 0u, 0u},
@@ -400,7 +327,7 @@ inline constexpr FieldInfo kLbGpuConstraintFields[] = {
 // Center and kind, then the size and 0.
 struct GpuConstraintShapeRecord final
 {
-    static constexpr std::uint32_t kLbTable = 11;
+    static constexpr std::uint32_t kLbTable = 8;
     std::array<float, 8> values;
 };
 static_assert(sizeof(GpuConstraintShapeRecord) == 32 && alignof(GpuConstraintShapeRecord) == 4 && std::is_trivially_copyable_v<GpuConstraintShapeRecord>);
@@ -412,7 +339,7 @@ inline constexpr FieldInfo kLbGpuConstraintShapeFields[] = {
 // A renderer of the particles: one for each render step.
 struct GpuRendererRecord final
 {
-    static constexpr std::uint32_t kLbTable = 12;
+    static constexpr std::uint32_t kLbTable = 9;
     double sizeScale;
     Name flowId;
     GpuRendererKind kind;
@@ -472,9 +399,9 @@ inline constexpr FieldInfo kLbGpuRendererFields[] = {
     {"material", FieldType::Name, false, 1u, 16u, 1024u, 0u},
     {"proceduralMaterial", FieldType::Id, true, 1u, 20u, 0u, 0u},
     {"proceduralModel", FieldType::Id, true, 1u, 36u, 0u, 0u},
-    {"materials", FieldType::Rows, true, 1u, 52u, 26u, 4294967295u},
-    {"textures", FieldType::Rows, true, 1u, 60u, 27u, 4294967295u},
-    {"inputs", FieldType::Rows, true, 1u, 68u, 28u, 256u},
+    {"materials", FieldType::Rows, true, 1u, 52u, 23u, 4294967295u},
+    {"textures", FieldType::Rows, true, 1u, 60u, 24u, 4294967295u},
+    {"inputs", FieldType::Rows, true, 1u, 68u, 25u, 256u},
     {"frameBlend", FieldType::Bool, false, 1u, 76u, 0u, 0u},
     {"castShadows", FieldType::Bool, false, 1u, 80u, 0u, 0u},
     {"sortMode", FieldType::Enum, false, 1u, 84u, 5u, 0u},
@@ -482,21 +409,21 @@ inline constexpr FieldInfo kLbGpuRendererFields[] = {
     {"sortResolution", FieldType::U32, false, 1u, 92u, 0u, 0u},
     {"viewDependent", FieldType::U32, false, 1u, 96u, 0u, 0u},
     {"animationOffset", FieldType::I32, false, 1u, 100u, 0u, 0u},
-    {"spriteAnimation", FieldType::Row, true, 1u, 104u, 20u, 1u},
-    {"renderGraph", FieldType::Row, false, 1u, 112u, 16u, 1u},
-    {"materialParameters", FieldType::Rows, true, 1u, 120u, 21u, 36u},
-    {"target", FieldType::Row, true, 1u, 128u, 30u, 1u},
-    {"bounds", FieldType::Row, true, 1u, 136u, 31u, 1u},
-    {"metaball", FieldType::Row, true, 1u, 144u, 22u, 1u},
-    {"decal", FieldType::Row, true, 1u, 152u, 23u, 1u},
-    {"light", FieldType::Row, true, 1u, 160u, 24u, 1u},
-    {"model", FieldType::Row, true, 1u, 168u, 25u, 1u},
+    {"spriteAnimation", FieldType::Row, true, 1u, 104u, 17u, 1u},
+    {"renderGraph", FieldType::Row, false, 1u, 112u, 13u, 1u},
+    {"materialParameters", FieldType::Rows, true, 1u, 120u, 18u, 36u},
+    {"target", FieldType::Row, true, 1u, 128u, 27u, 1u},
+    {"bounds", FieldType::Row, true, 1u, 136u, 28u, 1u},
+    {"metaball", FieldType::Row, true, 1u, 144u, 19u, 1u},
+    {"decal", FieldType::Row, true, 1u, 152u, 20u, 1u},
+    {"light", FieldType::Row, true, 1u, 160u, 21u, 1u},
+    {"model", FieldType::Row, true, 1u, 168u, 22u, 1u},
 };
 
 // A Ribbon renderer of the particles, a Point Set made of their links, or the links of a Constraint.
 struct GpuTopologyDrawRecord final
 {
-    static constexpr std::uint32_t kLbTable = 13;
+    static constexpr std::uint32_t kLbTable = 10;
     Id nodeId;
     GpuTopologyRule rule;
     std::uint32_t trailPoints;
@@ -623,9 +550,9 @@ inline constexpr FieldInfo kLbGpuTopologyDrawFields[] = {
     {"sizeScale", FieldType::F32, false, 1u, 124u, 0u, 0u},
     {"material", FieldType::Name, false, 1u, 128u, 1024u, 0u},
     {"proceduralMaterial", FieldType::Id, true, 1u, 132u, 0u, 0u},
-    {"materials", FieldType::Rows, true, 1u, 148u, 26u, 4294967295u},
-    {"textures", FieldType::Rows, true, 1u, 156u, 27u, 4294967295u},
-    {"inputs", FieldType::Rows, true, 1u, 164u, 28u, 256u},
+    {"materials", FieldType::Rows, true, 1u, 148u, 23u, 4294967295u},
+    {"textures", FieldType::Rows, true, 1u, 156u, 24u, 4294967295u},
+    {"inputs", FieldType::Rows, true, 1u, 164u, 25u, 256u},
     {"radius", FieldType::F32, false, 1u, 172u, 0u, 0u},
     {"surface", FieldType::I32, false, 1u, 176u, 0u, 0u},
     {"maxNeighbors", FieldType::U32, false, 1u, 180u, 0u, 0u},
@@ -639,14 +566,14 @@ inline constexpr FieldInfo kLbGpuTopologyDrawFields[] = {
     {"filterLength", FieldType::F32, false, 1u, 212u, 0u, 0u},
     {"maxLength", FieldType::F32, false, 1u, 216u, 0u, 0u},
     {"exposureCompensation", FieldType::F32, false, 1u, 220u, 0u, 0u},
-    {"custom", FieldType::Row, true, 1u, 224u, 15u, 1u},
-    {"pointValues", FieldType::Rows, true, 1u, 232u, 14u, 16u},
+    {"custom", FieldType::Row, true, 1u, 224u, 12u, 1u},
+    {"pointValues", FieldType::Rows, true, 1u, 232u, 11u, 16u},
     {"drawMatrixRowNodeIds", FieldType::Id, true, 4u, 240u, 0u, 0u},
     {"lookNodeIds", FieldType::Id, true, 2u, 304u, 0u, 0u},
     {"direct", FieldType::Bool, false, 1u, 336u, 0u, 0u},
-    {"target", FieldType::Row, true, 1u, 340u, 30u, 1u},
-    {"renderGraph", FieldType::Row, true, 1u, 348u, 16u, 1u},
-    {"bounds", FieldType::Row, true, 1u, 356u, 31u, 1u},
+    {"target", FieldType::Row, true, 1u, 340u, 27u, 1u},
+    {"renderGraph", FieldType::Row, true, 1u, 348u, 13u, 1u},
+    {"bounds", FieldType::Row, true, 1u, 356u, 28u, 1u},
     {"publishOnly", FieldType::Bool, false, 1u, 364u, 0u, 0u},
     {"links", FieldType::U32, false, 1u, 368u, 0u, 0u},
     {"constraint", FieldType::U32, false, 1u, 372u, 0u, 0u},
@@ -658,7 +585,7 @@ inline constexpr FieldInfo kLbGpuTopologyDrawFields[] = {
 // A particle value that the points of a ribbon hold: a scalar attribute, or a word of a named one.
 struct GpuPointValueRecord final
 {
-    static constexpr std::uint32_t kLbTable = 14;
+    static constexpr std::uint32_t kLbTable = 11;
     std::uint32_t slot;
     std::uint32_t type;
 };
@@ -673,7 +600,7 @@ inline constexpr FieldInfo kLbGpuPointValueFields[] = {
 // The rule graph of a Custom Topology: a packet that runs once for each particle.
 struct GpuCustomTopologyRecord final
 {
-    static constexpr std::uint32_t kLbTable = 15;
+    static constexpr std::uint32_t kLbTable = 12;
     Data packet;
     std::uint32_t stride;
     std::uint32_t linkTo;
@@ -702,14 +629,14 @@ inline constexpr FieldInfo kLbGpuCustomTopologyFields[] = {
     {"color", FieldType::U32, false, 1u, 20u, 0u, 0u},
     {"wrap", FieldType::Bool, false, 1u, 24u, 0u, 0u},
     {"inputs", FieldType::DataF32, false, 1u, 28u, 0u, 0u},
-    {"operators", FieldType::Rows, false, 1u, 36u, 18u, 65536u},
-    {"operatorPacks", FieldType::Rows, false, 1u, 44u, 19u, 256u},
+    {"operators", FieldType::Rows, false, 1u, 36u, 15u, 65536u},
+    {"operatorPacks", FieldType::Rows, false, 1u, 44u, 16u, 256u},
 };
 
 // A Render Graph: its packet and the places of its outputs.
 struct GpuRenderGraphRecord final
 {
-    static constexpr std::uint32_t kLbTable = 16;
+    static constexpr std::uint32_t kLbTable = 13;
     Data packet;
     std::uint32_t stride;
     Rows<GpuRenderOutputRecord> outputs;
@@ -725,15 +652,15 @@ static_assert(offsetof(GpuRenderGraphRecord, operatorPacks) == 28);
 inline constexpr FieldInfo kLbGpuRenderGraphFields[] = {
     {"base64", FieldType::Bytes, false, 1u, 0u, 0u, 0u},
     {"stride", FieldType::U32, false, 1u, 8u, 0u, 0u},
-    {"outputs", FieldType::Rows, false, 1u, 12u, 17u, 64u},
-    {"operators", FieldType::Rows, false, 1u, 20u, 18u, 65536u},
-    {"operatorPacks", FieldType::Rows, false, 1u, 28u, 19u, 256u},
+    {"outputs", FieldType::Rows, false, 1u, 12u, 14u, 64u},
+    {"operators", FieldType::Rows, false, 1u, 20u, 15u, 65536u},
+    {"operatorPacks", FieldType::Rows, false, 1u, 28u, 16u, 256u},
 };
 
 // An output in the row of a Render Graph.
 struct GpuRenderOutputRecord final
 {
-    static constexpr std::uint32_t kLbTable = 17;
+    static constexpr std::uint32_t kLbTable = 14;
     Name id;
     std::uint32_t offset;
     std::uint32_t width;
@@ -751,7 +678,7 @@ inline constexpr FieldInfo kLbGpuRenderOutputFields[] = {
 // The full name of a number in a packet.
 struct GpuOperatorRecord final
 {
-    static constexpr std::uint32_t kLbTable = 18;
+    static constexpr std::uint32_t kLbTable = 15;
     std::uint32_t op;
     Name name;
 };
@@ -766,7 +693,7 @@ inline constexpr FieldInfo kLbGpuOperatorFields[] = {
 // A node pack whose operators a packet uses.
 struct GpuOperatorPackRecord final
 {
-    static constexpr std::uint32_t kLbTable = 19;
+    static constexpr std::uint32_t kLbTable = 16;
     Name id;
     Name table;
     Name version;
@@ -787,7 +714,7 @@ inline constexpr FieldInfo kLbGpuOperatorPackFields[] = {
 // The timeline of a sprite: its numbers, or the entry of the package's library that has them.
 struct GpuSpriteAnimationRecord final
 {
-    static constexpr std::uint32_t kLbTable = 20;
+    static constexpr std::uint32_t kLbTable = 17;
     std::uint32_t partCount;
     Id library; // or none
     Data values;
@@ -805,7 +732,7 @@ inline constexpr FieldInfo kLbGpuSpriteAnimationFields[] = {
 // A material parameter that every instance holds.
 struct GpuMaterialParameterRecord final
 {
-    static constexpr std::uint32_t kLbTable = 21;
+    static constexpr std::uint32_t kLbTable = 18;
     Name name;
     std::uint32_t channel;
     std::array<float, 4> values;
@@ -826,7 +753,7 @@ inline constexpr FieldInfo kLbGpuMaterialParameterFields[] = {
 // The surface of a metaball renderer.
 struct GpuMetaballRecord final
 {
-    static constexpr std::uint32_t kLbTable = 22;
+    static constexpr std::uint32_t kLbTable = 19;
     double isoLevel;
     double voxelSize;
     std::uint32_t maxGridResolution;
@@ -845,7 +772,7 @@ inline constexpr FieldInfo kLbGpuMetaballFields[] = {
 // A decal renderer.
 struct GpuDecalRecord final
 {
-    static constexpr std::uint32_t kLbTable = 23;
+    static constexpr std::uint32_t kLbTable = 20;
     double maxAngle;
 };
 static_assert(sizeof(GpuDecalRecord) == 8 && alignof(GpuDecalRecord) == 8 && std::is_trivially_copyable_v<GpuDecalRecord>);
@@ -857,7 +784,7 @@ inline constexpr FieldInfo kLbGpuDecalFields[] = {
 // A light renderer.
 struct GpuLightRecord final
 {
-    static constexpr std::uint32_t kLbTable = 24;
+    static constexpr std::uint32_t kLbTable = 21;
     GpuLightType lightType;
     std::uint32_t maxLights;
 };
@@ -872,7 +799,7 @@ inline constexpr FieldInfo kLbGpuLightFields[] = {
 // The model of a model renderer.
 struct GpuModelRecord final
 {
-    static constexpr std::uint32_t kLbTable = 25;
+    static constexpr std::uint32_t kLbTable = 22;
     Name assetPath;
     Rows<GpuMaterialRecord> materials;
     Rows<GpuTextureRecord> textures;
@@ -885,15 +812,15 @@ static_assert(offsetof(GpuModelRecord, textures) == 12);
 static_assert(offsetof(GpuModelRecord, inputs) == 20);
 inline constexpr FieldInfo kLbGpuModelFields[] = {
     {"assetPath", FieldType::Name, false, 1u, 0u, 1024u, 0u},
-    {"materials", FieldType::Rows, false, 1u, 4u, 26u, 4294967295u},
-    {"textures", FieldType::Rows, false, 1u, 12u, 27u, 4294967295u},
-    {"inputs", FieldType::Rows, false, 1u, 20u, 28u, 256u},
+    {"materials", FieldType::Rows, false, 1u, 4u, 23u, 4294967295u},
+    {"textures", FieldType::Rows, false, 1u, 12u, 24u, 4294967295u},
+    {"inputs", FieldType::Rows, false, 1u, 20u, 25u, 256u},
 };
 
 // An engine material on a slot.
 struct GpuMaterialRecord final
 {
-    static constexpr std::uint32_t kLbTable = 26;
+    static constexpr std::uint32_t kLbTable = 23;
     std::int32_t slot;
     Name path;
 };
@@ -908,7 +835,7 @@ inline constexpr FieldInfo kLbGpuMaterialFields[] = {
 // A texture parameter of an engine material.
 struct GpuTextureRecord final
 {
-    static constexpr std::uint32_t kLbTable = 27;
+    static constexpr std::uint32_t kLbTable = 24;
     Name name;
     std::int32_t slot;
     Name path;
@@ -932,7 +859,7 @@ inline constexpr FieldInfo kLbGpuTextureFields[] = {
 // An input of a draw: a placement, or a parameter of an engine material.
 struct GpuInputRecord final
 {
-    static constexpr std::uint32_t kLbTable = 28;
+    static constexpr std::uint32_t kLbTable = 25;
     std::array<double, 4> defaults;
     Name id;
     std::uint32_t width;
@@ -954,13 +881,13 @@ inline constexpr FieldInfo kLbGpuInputFields[] = {
     {"width", FieldType::U32, false, 1u, 36u, 0u, 0u},
     {"sourceNodeId", FieldType::Id, true, 1u, 40u, 0u, 0u},
     {"sourceComponent", FieldType::U32, false, 1u, 56u, 0u, 0u},
-    {"materialParameter", FieldType::Row, true, 1u, 60u, 29u, 1u},
+    {"materialParameter", FieldType::Row, true, 1u, 60u, 26u, 1u},
 };
 
 // The engine material's parameter that an input sets.
 struct GpuInputParameterRecord final
 {
-    static constexpr std::uint32_t kLbTable = 29;
+    static constexpr std::uint32_t kLbTable = 26;
     Name name;
     GpuParameterKind kind;
     std::int32_t slot;
@@ -984,7 +911,7 @@ inline constexpr FieldInfo kLbGpuInputParameterFields[] = {
 // The Target that a renderer sits under.
 struct GpuTargetRecord final
 {
-    static constexpr std::uint32_t kLbTable = 30;
+    static constexpr std::uint32_t kLbTable = 27;
     GpuTargetKind kind;
     Name slot;
     GpuBlend blend;
@@ -1011,7 +938,7 @@ inline constexpr FieldInfo kLbGpuTargetFields[] = {
 // Bounds, in metres.
 struct GpuBoundsRecord final
 {
-    static constexpr std::uint32_t kLbTable = 31;
+    static constexpr std::uint32_t kLbTable = 28;
     double padding;
     std::array<double, 3> center;
     std::array<double, 3> extent;
@@ -1033,7 +960,7 @@ inline constexpr FieldInfo kLbGpuBoundsFields[] = {
 // A Particle Field that the program feeds.
 struct GpuParticleFieldRecord final
 {
-    static constexpr std::uint32_t kLbTable = 32;
+    static constexpr std::uint32_t kLbTable = 29;
     std::array<double, 3> boxMin;
     double cell;
     std::uint32_t field;
@@ -1064,7 +991,7 @@ inline constexpr FieldInfo kLbGpuParticleFieldFields[] = {
 // A Point Set that the program publishes.
 struct GpuPointSetPublishRecord final
 {
-    static constexpr std::uint32_t kLbTable = 33;
+    static constexpr std::uint32_t kLbTable = 30;
     std::uint32_t set;
     std::int32_t topology;
     std::uint32_t points;
@@ -1087,14 +1014,14 @@ inline constexpr FieldInfo kLbGpuPointSetPublishFields[] = {
     {"points", FieldType::U32, false, 1u, 8u, 0u, 0u},
     {"primitives", FieldType::U32, false, 1u, 12u, 0u, 0u},
     {"events", FieldType::U32, false, 1u, 16u, 0u, 0u},
-    {"values", FieldType::Rows, true, 1u, 20u, 34u, 1u},
+    {"values", FieldType::Rows, true, 1u, 20u, 31u, 1u},
     {"names", FieldType::U32, false, 1u, 28u, 0u, 0u},
 };
 
 // A value of the particles that a Point Set stores, by its slot.
 struct GpuPublishedValueRecord final
 {
-    static constexpr std::uint32_t kLbTable = 34;
+    static constexpr std::uint32_t kLbTable = 31;
     std::uint32_t slot;
 };
 static_assert(sizeof(GpuPublishedValueRecord) == 4 && alignof(GpuPublishedValueRecord) == 4 && std::is_trivially_copyable_v<GpuPublishedValueRecord>);
@@ -1106,7 +1033,7 @@ inline constexpr FieldInfo kLbGpuPublishedValueFields[] = {
 // Children for each event of a Point Set.
 struct GpuEventSpawnRecord final
 {
-    static constexpr std::uint32_t kLbTable = 35;
+    static constexpr std::uint32_t kLbTable = 32;
     std::uint32_t set;
     std::uint32_t perEvent;
 };
@@ -1121,7 +1048,7 @@ inline constexpr FieldInfo kLbGpuEventSpawnFields[] = {
 // A Fluid 2D.
 struct GpuFluid2DRecord final
 {
-    static constexpr std::uint32_t kLbTable = 36;
+    static constexpr std::uint32_t kLbTable = 33;
     Id nodeId;
     Rows<GpuFluid2DSettingsRecord> settings;
     Rows<GpuFluidLookRecord> look;
@@ -1144,20 +1071,20 @@ static_assert(offsetof(GpuFluid2DRecord, fieldGrid) == 48);
 static_assert(offsetof(GpuFluid2DRecord, texture) == 56);
 inline constexpr FieldInfo kLbGpuFluid2DFields[] = {
     {"nodeId", FieldType::Id, false, 1u, 0u, 0u, 0u},
-    {"settings", FieldType::Row, false, 1u, 16u, 37u, 1u},
-    {"renderer", FieldType::Row, false, 1u, 24u, 38u, 1u},
+    {"settings", FieldType::Row, false, 1u, 16u, 34u, 1u},
+    {"renderer", FieldType::Row, false, 1u, 24u, 35u, 1u},
     {"pushedBy", FieldType::I32, false, 1u, 32u, 0u, 0u},
     {"stepOrder", FieldType::U32, false, 1u, 36u, 0u, 0u},
     {"inLoop", FieldType::Bool, false, 1u, 40u, 0u, 0u},
     {"automaticPlane", FieldType::Bool, false, 1u, 44u, 0u, 0u},
-    {"fieldGrid", FieldType::Row, true, 1u, 48u, 44u, 1u},
+    {"fieldGrid", FieldType::Row, true, 1u, 48u, 41u, 1u},
     {"texture", FieldType::Name, false, 1u, 56u, 1024u, 0u},
 };
 
 // The settings of a Fluid 2D (gpu::Fluid2DSettings).
 struct GpuFluid2DSettingsRecord final
 {
-    static constexpr std::uint32_t kLbTable = 37;
+    static constexpr std::uint32_t kLbTable = 34;
     std::uint32_t width;
     std::uint32_t height;
     float domainWidth;
@@ -1259,7 +1186,7 @@ inline constexpr FieldInfo kLbGpuFluid2DSettingsFields[] = {
     {"heatYield", FieldType::F32, false, 1u, 100u, 0u, 0u},
     {"coolingRate", FieldType::F32, false, 1u, 104u, 0u, 0u},
     {"sourceTemperature", FieldType::F32, false, 1u, 108u, 0u, 0u},
-    {"forces", FieldType::Rows, true, 1u, 112u, 43u, 8u},
+    {"forces", FieldType::Rows, true, 1u, 112u, 40u, 8u},
     {"colorR", FieldType::F32, false, 1u, 120u, 0u, 0u},
     {"colorG", FieldType::F32, false, 1u, 124u, 0u, 0u},
     {"colorB", FieldType::F32, false, 1u, 128u, 0u, 0u},
@@ -1271,7 +1198,7 @@ inline constexpr FieldInfo kLbGpuFluid2DSettingsFields[] = {
 // How the plane of a Fluid 2D is drawn.
 struct GpuFluidLookRecord final
 {
-    static constexpr std::uint32_t kLbTable = 38;
+    static constexpr std::uint32_t kLbTable = 35;
     double sizeScale;
     Name material;
     std::uint32_t zero;
@@ -1287,7 +1214,7 @@ inline constexpr FieldInfo kLbGpuFluidLookFields[] = {
 // A Fluid 3D.
 struct GpuFluid3DRecord final
 {
-    static constexpr std::uint32_t kLbTable = 39;
+    static constexpr std::uint32_t kLbTable = 36;
     Id nodeId;
     Rows<GpuFluid3DSettingsRecord> settings;
     std::int32_t pushedBy;
@@ -1308,19 +1235,19 @@ static_assert(offsetof(GpuFluid3DRecord, fieldGrid) == 44);
 static_assert(offsetof(GpuFluid3DRecord, surfaceEvents) == 52);
 inline constexpr FieldInfo kLbGpuFluid3DFields[] = {
     {"nodeId", FieldType::Id, false, 1u, 0u, 0u, 0u},
-    {"settings", FieldType::Row, false, 1u, 16u, 41u, 1u},
+    {"settings", FieldType::Row, false, 1u, 16u, 38u, 1u},
     {"pushedBy", FieldType::I32, false, 1u, 24u, 0u, 0u},
     {"stepOrder", FieldType::U32, false, 1u, 28u, 0u, 0u},
     {"inLoop", FieldType::Bool, false, 1u, 32u, 0u, 0u},
-    {"fieldSource", FieldType::Row, true, 1u, 36u, 40u, 1u},
-    {"fieldGrid", FieldType::Row, true, 1u, 44u, 44u, 1u},
-    {"surfaceEvents", FieldType::Rows, true, 1u, 52u, 45u, 8u},
+    {"fieldSource", FieldType::Row, true, 1u, 36u, 37u, 1u},
+    {"fieldGrid", FieldType::Row, true, 1u, 44u, 41u, 1u},
+    {"surfaceEvents", FieldType::Rows, true, 1u, 52u, 42u, 8u},
 };
 
 // Tags under which particles or dense cells are a World Field.
 struct GpuFieldSourceRecord final
 {
-    static constexpr std::uint32_t kLbTable = 40;
+    static constexpr std::uint32_t kLbTable = 37;
     double cell;
     Rows<GpuTagRecord> tags;
     std::uint32_t slots;
@@ -1332,14 +1259,14 @@ static_assert(offsetof(GpuFieldSourceRecord, tags) == 8);
 static_assert(offsetof(GpuFieldSourceRecord, slots) == 16);
 inline constexpr FieldInfo kLbGpuFieldSourceFields[] = {
     {"cell", FieldType::F64, false, 1u, 0u, 0u, 0u},
-    {"tags", FieldType::Rows, false, 1u, 8u, 46u, 64u},
+    {"tags", FieldType::Rows, false, 1u, 8u, 43u, 64u},
     {"slots", FieldType::U32, false, 1u, 16u, 0u, 0u},
 };
 
 // The settings of a Fluid 3D (gpu::Fluid3DSettings).
 struct GpuFluid3DSettingsRecord final
 {
-    static constexpr std::uint32_t kLbTable = 41;
+    static constexpr std::uint32_t kLbTable = 38;
     GpuFluid3DModel model;
     std::uint32_t width;
     std::uint32_t height;
@@ -1476,14 +1403,14 @@ inline constexpr FieldInfo kLbGpuFluid3DSettingsFields[] = {
     {"foam", FieldType::F32, false, 1u, 160u, 0u, 0u},
     {"exposureCompensation", FieldType::F32, false, 1u, 164u, 0u, 0u},
     {"publishThreshold", FieldType::F32, false, 1u, 168u, 0u, 0u},
-    {"forces", FieldType::Rows, true, 1u, 172u, 43u, 8u},
-    {"light", FieldType::Row, true, 1u, 180u, 42u, 1u},
+    {"forces", FieldType::Rows, true, 1u, 172u, 40u, 8u},
+    {"light", FieldType::Row, true, 1u, 180u, 39u, 1u},
 };
 
 // The light on smoke and fire.
 struct GpuFluidLightRecord final
 {
-    static constexpr std::uint32_t kLbTable = 42;
+    static constexpr std::uint32_t kLbTable = 39;
     GpuLightSource source;
     GpuLightDetail detail;
     float directionX;
@@ -1558,7 +1485,7 @@ inline constexpr FieldInfo kLbGpuFluidLightFields[] = {
 // A node of a fluid's forces; its inputs are earlier nodes.
 struct GpuForceRecord final
 {
-    static constexpr std::uint32_t kLbTable = 43;
+    static constexpr std::uint32_t kLbTable = 40;
     Id id;
     Id inputA; // or none
     Id inputB; // or none
@@ -1606,7 +1533,7 @@ inline constexpr FieldInfo kLbGpuForceFields[] = {
 // The coarse grid of a fluid that is a Field.
 struct GpuFluidGridRecord final
 {
-    static constexpr std::uint32_t kLbTable = 44;
+    static constexpr std::uint32_t kLbTable = 41;
     Rows<GpuTagRecord> tags;
     std::uint32_t factor;
     std::array<std::uint32_t, 3> dims;
@@ -1616,7 +1543,7 @@ static_assert(offsetof(GpuFluidGridRecord, tags) == 0);
 static_assert(offsetof(GpuFluidGridRecord, factor) == 8);
 static_assert(offsetof(GpuFluidGridRecord, dims) == 12);
 inline constexpr FieldInfo kLbGpuFluidGridFields[] = {
-    {"tags", FieldType::Rows, false, 1u, 0u, 46u, 64u},
+    {"tags", FieldType::Rows, false, 1u, 0u, 43u, 64u},
     {"factor", FieldType::U32, false, 1u, 8u, 0u, 0u},
     {"dims", FieldType::U32, false, 3u, 12u, 0u, 0u},
 };
@@ -1624,7 +1551,7 @@ inline constexpr FieldInfo kLbGpuFluidGridFields[] = {
 // A Point Set that the surface of water fills.
 struct GpuSurfaceEventsRecord final
 {
-    static constexpr std::uint32_t kLbTable = 45;
+    static constexpr std::uint32_t kLbTable = 42;
     std::uint32_t set;
     std::uint32_t points;
     float amount;
@@ -1645,7 +1572,7 @@ inline constexpr FieldInfo kLbGpuSurfaceEventsFields[] = {
 // A tag.
 struct GpuTagRecord final
 {
-    static constexpr std::uint32_t kLbTable = 46;
+    static constexpr std::uint32_t kLbTable = 43;
     Name tag;
 };
 static_assert(sizeof(GpuTagRecord) == 4 && alignof(GpuTagRecord) == 4 && std::is_trivially_copyable_v<GpuTagRecord>);
@@ -1657,7 +1584,7 @@ inline constexpr FieldInfo kLbGpuTagFields[] = {
 // A fluid as the texture of a draw.
 struct GpuGeneratedDrawBindingRecord final
 {
-    static constexpr std::uint32_t kLbTable = 47;
+    static constexpr std::uint32_t kLbTable = 44;
     Id nodeId;
     Id producerNodeId;
     std::int32_t slot;
@@ -1678,47 +1605,14 @@ inline constexpr FieldInfo kLbGpuGeneratedDrawBindingFields[] = {
     {"outputId", FieldType::Enum, false, 1u, 40u, 3u, 0u},
 };
 
-// A fluid of a scope above this one.
-struct GpuAncestorProducerRecord final
-{
-    static constexpr std::uint32_t kLbTable = 48;
-    Id nodeId;
-    Id containerId; // or none
-    GpuProducerKind kind;
-};
-static_assert(sizeof(GpuAncestorProducerRecord) == 36 && alignof(GpuAncestorProducerRecord) == 4 && std::is_trivially_copyable_v<GpuAncestorProducerRecord>);
-static_assert(offsetof(GpuAncestorProducerRecord, nodeId) == 0);
-static_assert(offsetof(GpuAncestorProducerRecord, containerId) == 16);
-static_assert(offsetof(GpuAncestorProducerRecord, kind) == 32);
-inline constexpr FieldInfo kLbGpuAncestorProducerFields[] = {
-    {"nodeId", FieldType::Id, false, 1u, 0u, 0u, 0u},
-    {"containerId", FieldType::Id, true, 1u, 16u, 0u, 0u},
-    {"kind", FieldType::Enum, false, 1u, 32u, 2u, 0u},
-};
-
-// A scope above this one; no id: the root.
-struct GpuParentScopeRecord final
-{
-    static constexpr std::uint32_t kLbTable = 49;
-    Id id; // or none
-};
-static_assert(sizeof(GpuParentScopeRecord) == 16 && alignof(GpuParentScopeRecord) == 1 && std::is_trivially_copyable_v<GpuParentScopeRecord>);
-static_assert(offsetof(GpuParentScopeRecord, id) == 0);
-inline constexpr FieldInfo kLbGpuParentScopeFields[] = {
-    {"id", FieldType::Id, true, 1u, 0u, 0u, 0u},
-};
-
 inline constexpr RecordInfo kLbGpuBlockRecords[] = {
-    {"GpuScope", 56u, 0u, 7u, kLbGpuScopeFields},
+    {"GpuScope", 40u, 0u, 5u, kLbGpuScopeFields},
     {"GpuContainer", 16u, 0u, 1u, kLbGpuContainerFields},
-    {"GpuProgram", 96u, 0u, 11u, kLbGpuProgramFields},
-    {"GpuMetadata", 64u, 0u, 11u, kLbGpuMetadataFields},
+    {"GpuProgram", 80u, 0u, 9u, kLbGpuProgramFields},
+    {"GpuMetadata", 56u, 0u, 10u, kLbGpuMetadataFields},
     {"GpuKernel", 32u, 0u, 5u, kLbGpuKernelFields},
     {"GpuKernelInfo", 12u, 0u, 3u, kLbGpuKernelInfoFields},
     {"GpuFlowStep", 12u, 0u, 3u, kLbGpuFlowStepFields},
-    {"GpuResource", 12u, 0u, 3u, kLbGpuResourceFields},
-    {"GpuResourcePath", 8u, 0u, 2u, kLbGpuResourcePathFields},
-    {"GpuGeneratedResource", 24u, 0u, 3u, kLbGpuGeneratedResourceFields},
     {"GpuConstraint", 68u, 0u, 16u, kLbGpuConstraintFields},
     {"GpuConstraintShape", 32u, 0u, 1u, kLbGpuConstraintShapeFields},
     {"GpuRenderer", 176u, 0u, 25u, kLbGpuRendererFields},
@@ -1757,10 +1651,8 @@ inline constexpr RecordInfo kLbGpuBlockRecords[] = {
     {"GpuSurfaceEvents", 16u, 0u, 4u, kLbGpuSurfaceEventsFields},
     {"GpuTag", 4u, 0u, 1u, kLbGpuTagFields},
     {"GpuGeneratedDrawBinding", 44u, 0u, 5u, kLbGpuGeneratedDrawBindingFields},
-    {"GpuAncestorProducer", 36u, 0u, 3u, kLbGpuAncestorProducerFields},
-    {"GpuParentScope", 16u, 0u, 1u, kLbGpuParentScopeFields},
 };
-inline constexpr BlockInfo kLbGpuBlock{{'L', 'F', 'G', 'E'}, 1u, 50u, kLbGpuBlockRecords,
+inline constexpr BlockInfo kLbGpuBlock{{'L', 'F', 'G', 'E'}, 1u, 45u, kLbGpuBlockRecords,
     "The package", "export the effect again"};
 
 // LFDR: What one scope draws, with the bindings of its GPU systems; the root also has the levels, stops, budget and tags of the effect.

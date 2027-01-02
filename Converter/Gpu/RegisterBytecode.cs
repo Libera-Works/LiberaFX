@@ -27,7 +27,7 @@ public enum GpuUniformSlot : uint
     QualityTier = 22,
     // #124, render stage only: the view's projection (Float4, effect space; docs/design/camera-views.md).
     ViewProjection = 23,
-    // #128, Spawn and Update: the GPU Particle's Owner Discontinuity inputs, read from FieldMappings rows 16-21
+    // #128, Spawn and Update: the GPU Particle's Owner Discontinuity inputs, read from FieldMappings rows 4-9
     // (row 0 = Happened, Kind, Distance; row 1 = Offset; rows 2-5 = Delta Matrix rows).
     DiscontinuityHappened = 24, DiscontinuityKind = 25, DiscontinuityDistance = 26, DiscontinuityOffset = 27,
     DiscontinuityDeltaRow0 = 28, DiscontinuityDeltaRow1 = 29, DiscontinuityDeltaRow2 = 30, DiscontinuityDeltaRow3 = 31,
@@ -82,7 +82,7 @@ public sealed class CompiledRegisterKernel
     public IReadOnlyList<GpuPacketPack> Packs { get; } = GpuOperatorNames.Packs;
     /// <summary>#270: the F-Curve tables CurveLut instructions name by Aux (their words go to the constant pool).</summary>
     public IReadOnlyList<GpuCurveTable> CurveTables { get; }
-    internal CompiledRegisterKernel(GpuIrKernel kernel, IReadOnlyList<ResourceDeclaration> resources, GpuParticleRecord record,
+    internal CompiledRegisterKernel(GpuIrKernel kernel, GpuParticleRecord record,
         IReadOnlyList<string>? worldFields = null, IReadOnlyList<string>? pointSets = null, uint systemSeed = 1, IReadOnlyList<string>? eventNames = null, GpuRememberedAttributes? remembered = null, IReadOnlyList<uint>? fieldKinds = null)
     {
         var (k, program, _) = kernel;
@@ -97,7 +97,7 @@ public sealed class CompiledRegisterKernel
             ProjectOperators = [.. own.Select(item => GpuOperatorNames.FullName((GpuOp)item.Operation.Number)).Distinct().Order(StringComparer.Ordinal)];
             Packs = [.. Packs, .. ProjectOperators.GroupBy(name => name[..name.IndexOf('/')], name => name[(name.IndexOf('/') + 1)..]).Select(pack => ProjectNodePacks.PacketPack(pack.Key, pack))];
         }
-        var encoding = new GpuEncoding(resources, worldFields ?? [], pointSets ?? [], eventNames ?? []);
+        var encoding = new GpuEncoding(worldFields ?? [], pointSets ?? [], eventNames ?? []);
         GpuIr.Bind(kernel, encoding, record.Named, remembered);
         // Lowered nodes (Collide Shape, F-Curve, Goal) repeat constants and parts of a calculation.
         IrPasses.ShareEqual(program);

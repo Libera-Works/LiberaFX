@@ -4,7 +4,7 @@
 
 namespace liberafx::scene_depth
 {
-// The same steps, in the same order, as GpuParticle.lsl (LiberaGpuScenePoint, LiberaGpuSceneDepth,
+// The same steps, in the same order, as GpuParticle.lsl (LiberaGpuScenePoint, LiberaGpuSceneDepthHit,
 // LiberaGpuSceneCollide), so CPU and GPU particles meet the scene alike.
 struct SceneVector final
 {

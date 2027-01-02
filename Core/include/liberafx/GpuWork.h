@@ -263,13 +263,13 @@ typedef struct LIBERA_INTEROP_ALIGN(4) LiberaGpuWorkEventsClear {
     uint32_t copies;                   /* particles in it, an even number */
 } LiberaGpuWorkEventsClear;
 
-/* The external buffers and textures of a step. particles and events have elements of 16 bytes, however many rows a particle keeps. */
+/* The external buffers and the texture of a step. particles and events have elements of 16 bytes, however many rows a particle keeps. */
 typedef struct LIBERA_INTEROP_ALIGN(4) LiberaGpuWorkStepBuffers {
     uint32_t particles;
     uint32_t registers;                /* as many words as the program has registers, for each particle; UNBOUND in a batch: made */
     uint32_t worldFields;              /* zeros without any */
     uint32_t spawnProgram, updateProgram; /* the words of the two packets */
-    uint32_t textures[4];              /* all four, a black one where the program has none. Linear and clamped */
+    uint32_t sceneDepth;               /* a texture, a black one when the program does not read Scene Depth. Linear and clamped */
     uint32_t events, spawnState;       /* UNBOUND: made, with zeros that nobody reads */
     uint32_t fieldMappings;            /* UNBOUND: made from the values */
 } LiberaGpuWorkStepBuffers;
@@ -289,7 +289,7 @@ typedef struct LiberaGpuWorkStepValues {
     uint32_t remembers;                /* bit 0 the Spawn, bit 1 the Update packet reads other particles by their ID: bit 1 of its header word 14 */
     float deltaTime, time;             /* time: after the step */
     float emitterPosition[3], emitterRows[16]; /* 4 x 4 row-major */
-    const float* fieldMappings;        /* 35 rows of four floats; NULL: zeros */
+    const float* fieldMappings;        /* 23 rows of four floats; NULL: zeros */
 } LiberaGpuWorkStepValues;
 
 enum { LIBERA_GPU_WORK_STEP_ALL = 0, LIBERA_GPU_WORK_STEP_SPAWN = 1, LIBERA_GPU_WORK_STEP_UPDATE = 2 };
@@ -322,7 +322,7 @@ typedef struct LIBERA_INTEROP_ALIGN(8) LiberaGpuWorkPooled {
     float alpha;                       /* BLEND: 1 or more: a copy of the particles, and previous is not read */
     uint32_t previous, drawn;          /* external, COPY and BLEND: buffers of the system alone */
     LiberaGpuWorkStepBuffers buffers;  /* STEP: registers and fieldMappings are not read, the list makes them. Else particles alone */
-    uint64_t shows[4];                 /* STEP: numbers of what the texture slots show now: systems step together when theirs are the same */
+    uint64_t shows;                    /* STEP: a number of the Scene Depth texture: systems step together when theirs is the same */
     LiberaGpuWorkStepValues step;      /* COPY and BLEND: capacity alone. particleBase is not read */
 } LiberaGpuWorkPooled;
 

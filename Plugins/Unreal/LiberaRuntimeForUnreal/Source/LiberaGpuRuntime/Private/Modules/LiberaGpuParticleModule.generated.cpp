@@ -11,11 +11,8 @@ BEGIN_SHADER_PARAMETER_STRUCT(FLiberaGpuParameters, )
     SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<uint4>, LiberaGpuEvents)
     SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<float4>, LiberaGpuFieldMappings)
     SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<float4>, LiberaGpuInstances)
-    SHADER_PARAMETER_SAMPLER(SamplerState, LiberaGpuFlowMapSampler)
-    SHADER_PARAMETER_TEXTURE(Texture2D, LiberaGpuFlowMap0)
-    SHADER_PARAMETER_TEXTURE(Texture2D, LiberaGpuFlowMap1)
-    SHADER_PARAMETER_TEXTURE(Texture2D, LiberaGpuFlowMap2)
-    SHADER_PARAMETER_TEXTURE(Texture2D, LiberaGpuFlowMap3)
+    SHADER_PARAMETER_SAMPLER(SamplerState, LiberaGpuSceneDepthSampler)
+    SHADER_PARAMETER_TEXTURE(Texture2D, LiberaGpuSceneDepth)
     SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<uint>, LiberaGpuSpawnState)
     SHADER_PARAMETER(uint32, LiberaGpuCapacity)
     SHADER_PARAMETER(uint32, LiberaGpuSpawnStart)
@@ -31,7 +28,7 @@ BEGIN_SHADER_PARAMETER_STRUCT(FLiberaGpuParameters, )
     SHADER_PARAMETER(uint32, LiberaGpuParticleBase)
     SHADER_PARAMETER(FVector4f, LiberaGpuEmitterPosition)
     SHADER_PARAMETER_ARRAY(FVector4f, LiberaGpuEmitterRows, [4])
-    SHADER_PARAMETER(uint32, L3e4e4d7dLayoutKey) // no shader reads it: UnrealShaderModule.LayoutKey
+    SHADER_PARAMETER(uint32, Ld166eb6dLayoutKey) // no shader reads it: UnrealShaderModule.LayoutKey
 END_SHADER_PARAMETER_STRUCT()
 
 LIBERA_GPU_STAGE_PASS(FLiberaGpuStage, FLiberaGpuParameters)
@@ -57,11 +54,8 @@ const FLiberaGpuModule& LiberaGpuModule()
             {STRUCT_OFFSET(FParameters, LiberaGpuEvents), true, TEXT("LiberaGpu.Events")},
             {STRUCT_OFFSET(FParameters, LiberaGpuFieldMappings), false, TEXT("LiberaGpu.FieldMappings")},
             {STRUCT_OFFSET(FParameters, LiberaGpuInstances), false, TEXT("LiberaGpu.Instances")},
-            {STRUCT_OFFSET(FParameters, LiberaGpuFlowMapSampler), false, TEXT("LiberaGpu.FlowMapSampler"), FLiberaGpuModule::EKind::Sampler},
-            {STRUCT_OFFSET(FParameters, LiberaGpuFlowMap0), false, TEXT("LiberaGpu.FlowMap0"), FLiberaGpuModule::EKind::Texture},
-            {STRUCT_OFFSET(FParameters, LiberaGpuFlowMap1), false, TEXT("LiberaGpu.FlowMap1"), FLiberaGpuModule::EKind::Texture},
-            {STRUCT_OFFSET(FParameters, LiberaGpuFlowMap2), false, TEXT("LiberaGpu.FlowMap2"), FLiberaGpuModule::EKind::Texture},
-            {STRUCT_OFFSET(FParameters, LiberaGpuFlowMap3), false, TEXT("LiberaGpu.FlowMap3"), FLiberaGpuModule::EKind::Texture},
+            {STRUCT_OFFSET(FParameters, LiberaGpuSceneDepthSampler), false, TEXT("LiberaGpu.SceneDepthSampler"), FLiberaGpuModule::EKind::Sampler},
+            {STRUCT_OFFSET(FParameters, LiberaGpuSceneDepth), false, TEXT("LiberaGpu.SceneDepth"), FLiberaGpuModule::EKind::Texture},
             {STRUCT_OFFSET(FParameters, LiberaGpuSpawnState), true, TEXT("LiberaGpu.SpawnState")},
         };
         made.Copies = {

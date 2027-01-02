@@ -72,7 +72,6 @@ auto walk(LiberaGpuPayloadHandle handle) -> std::uint32_t
     info.structSize = sizeof(info);
     require(libera_gpu_payload_info(handle, &info) == LIBERA_OK && info.structSize == sizeof(info));
     require(values<std::uint8_t>(handle, LIBERA_GPU_VALUES_CONTAINERS, 0, 0, 16).size() == info.containerCount * 16u);
-    require(values<std::uint8_t>(handle, LIBERA_GPU_VALUES_PARENT_SCOPES, 0, 0, 16).size() == info.parentScopeCount * 16u);
     require(!text(handle, LIBERA_GPU_STRING_RENDER_VIEW, 0, 0, 0).empty());
     for (auto p = 0u; p < info.programCount; ++p)
     {
@@ -100,14 +99,7 @@ auto walk(LiberaGpuPayloadHandle handle) -> std::uint32_t
             require(packet.size() == liberafx::gpu::gpuPacketBytes(kernel.instructions, constantWords));
             require(std::memcmp(packet.data(), "LGPK", 4) == 0 && !text(handle, LIBERA_GPU_STRING_KERNEL_ID, p, stage, 0).empty());
         }
-        for (auto r = 0u; r < program.resourceCount; ++r)
-        {
-            auto resource = LiberaGpuResourceInfo{};
-            resource.structSize = sizeof(resource);
-            require(libera_gpu_payload_resource(handle, p, r, &resource) == LIBERA_OK && resource.slot == r);
-            require(!text(handle, LIBERA_GPU_STRING_RESOURCE_ID, p, r, 0).empty());
-            require(text(handle, LIBERA_GPU_STRING_RESOURCE_PATH, p, r, 0).empty() == ((resource.flags & LIBERA_GPU_RESOURCE_GENERATED) != 0));
-        }
+        require(program.sceneDepthStages <= 3);
         for (auto r = 0u; r < program.rendererCount; ++r)
         {
             auto renderer = LiberaGpuRendererInfo{};
@@ -206,12 +198,6 @@ auto walk(LiberaGpuPayloadHandle handle) -> std::uint32_t
         binding.structSize = sizeof(binding);
         require(libera_gpu_payload_generated_draw_binding(handle, index, &binding) == LIBERA_OK && binding.association == 2);
         (void)text(handle, LIBERA_GPU_STRING_GENERATED_DRAW_NAME, 0, index, 0);
-    }
-    for (auto index = 0u; index < info.ancestorProducerCount; ++index)
-    {
-        auto producer = LiberaGpuAncestorProducer{};
-        producer.structSize = sizeof(producer);
-        require(libera_gpu_payload_ancestor_producer(handle, index, &producer) == LIBERA_OK);
     }
     return info.programCount;
 }
@@ -351,12 +337,12 @@ auto delivery(const std::string& nodeId) -> std::string
     return R"({"nodeId":")" + nodeId + R"(","metadata":{"version":1,"purpose":"SourceExport",)"
         R"("runtimeExecuted":false,"particleStride":32,"programId":"p","contentHash":)"
         R"("0000000000000000000000000000000000000000000000000000000000000000","capacity":10,)"
-        R"("hasSpawnRate":true,"spawnRate":5,"dynamicSpawnRate":false,"resources":[],"kernels":[{"id":")" + std::string(spawn) +
+        R"("hasSpawnRate":true,"spawnRate":5,"dynamicSpawnRate":false,"kernels":[{"id":")" + std::string(spawn) +
         R"(","stage":"Spawn","threadsX":64,"dispatchGroupsX":1},{"id":")" + update + R"(","stage":"Update","threadsX":64,)"
         R"("dispatchGroupsX":1}],"flow":[{"id":"s","kind":"Spawn","kernelId":")" + spawn + R"("},{"id":"u","kind":"Update",)"
         R"("kernelId":")" + update + R"("}]},"registerKernels":[{"id":")" + spawn + R"(","stage":"Spawn",)" + packs + R"("base64":")" +
         kernel(spawn, 0) + R"("},{"id":")" + update + R"(","stage":"Update",)" + packs + R"("base64":")" + kernel(update, 1) +
-        R"("}],"resourceAssetPaths":{},"rendererBindingsVersion":1,"rendererBindings":[]})";
+        R"("}],"rendererBindingsVersion":1,"rendererBindings":[]})";
 }
 
 void program()

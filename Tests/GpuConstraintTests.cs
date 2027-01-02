@@ -206,8 +206,7 @@ public static class GpuConstraintTests
         var state = new GpuEditorState();
         state = state with
         {
-            ResourceAssetPaths = state.Program.Resources.ToDictionary(r => r.Id, _ => "builtin:white"),
-            Program = program with { Resources = state.Program.Resources, Flow = state.Program.Flow }
+            Program = program with { Flow = state.Program.Flow }
         };
         var definition = GraphNodeDefinition.Find(GpuParticleEditorService.Kind)!;
         var burst = program.InitialBurst ?? 0;

@@ -30,16 +30,12 @@ inline constexpr auto gpuPacketBytes(std::uint64_t instructions, std::uint64_t c
 inline constexpr std::uint64_t kLbGpuMaxWorkBytes = 256ull * 1024ull * 1024ull;
 inline constexpr std::uint32_t kLbGpuMaxParticlesPerPlayer = 1'000'000u;
 inline constexpr std::uint32_t kLbGpuMaxFlowSteps = 64u;
-// Texture slots of one GPU Particle program (Spawn + Update): its own textures and Scene Depth each take one (limit gpu-texture-slots, Editor/Assets/Limits/Limits.json; GpuLimits.MaxTextureSlots).
-// The kernel binds FlowMap0-3 (GpuParticle.shader.json); more is a compile error.
-inline constexpr std::uint32_t kLbGpuMaxFlowResources = 4u;
-inline constexpr std::uint32_t kLbGpuFlowHeaderBytes = kLbGpuMaxFlowResources * 16u;
-// FieldMappings: four float4 rows per texture slot, then the six #128 Owner Discontinuity rows
+// FieldMappings: the four float4 rows of Scene Depth, then the six #128 Owner Discontinuity rows
 // (LiberaGpuDiscontinuityRow() in GpuParticle.lsl), then the five #182 Emitter Delta rows: the Delta Matrix rows
 // and (Delta Position, 0) (LiberaGpuEmitterDeltaRow(); the host computes them each step, LbGpuEmitterDelta.h), then the eight
 // #437 rows of births along the emitter's way (LiberaGpuBirthRow(); SpawnableHost::gpuBirthSpread gives them).
-inline constexpr std::uint32_t kLbGpuFieldMappingRowsPerSlot = 4u;
-inline constexpr std::uint32_t kLbGpuDiscontinuityRow = kLbGpuMaxFlowResources * kLbGpuFieldMappingRowsPerSlot;
+inline constexpr std::uint32_t kLbGpuSceneDepthRowCount = 4u;
+inline constexpr std::uint32_t kLbGpuDiscontinuityRow = kLbGpuSceneDepthRowCount;
 inline constexpr std::uint32_t kLbGpuDiscontinuityRowCount = 6u;
 inline constexpr std::uint32_t kLbGpuEmitterDeltaRow = kLbGpuDiscontinuityRow + kLbGpuDiscontinuityRowCount;
 inline constexpr std::uint32_t kLbGpuEmitterDeltaRowCount = 5u;

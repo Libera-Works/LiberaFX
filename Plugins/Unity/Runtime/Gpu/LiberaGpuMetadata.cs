@@ -5,15 +5,6 @@ using UnityEngine;
 
 namespace LiberaFx.Unity
 {
-    // A GPU program's resource slot as Core read it (libera_gpu_payload_resource): kind, register, the engine texture
-    // identity (empty when a fluid output feeds it) and, for a Field2D slot, whether it reads a Fluid 3D volume.
-    public sealed class LiberaGpuResourceMetadata
-    {
-        public string id, kind;
-        public int register;
-        public string path;
-    }
-
     // What the GPU runtime needs of a program besides its packets, read and checked by Core (liberafx/engine/Gpu/LbGpuPayload.h).
     // The shaders are the shared interpreter (Resources/LiberaGpuParticle.compute, shader SDK module GpuParticle).
     public sealed class LiberaGpuMetadata
@@ -22,7 +13,7 @@ namespace LiberaFx.Unity
         public uint particleLayout; // which rows a particle has (LiberaGpuLayout)
         internal uint remembers; // NativeGpuWorkStepValues.remembers
         public string programId, contentHash;
-        public LiberaGpuResourceMetadata[] resources = Array.Empty<LiberaGpuResourceMetadata>();
+        internal bool readsSceneDepth; // Spawn or Update does
         // #108, #193, #469: the Constraints after Update, in the order they run (LiberaGpuConstraints.cs): of each its Constraint Shapes, two
         // rows a shape (center and kind, then the size).
         internal Vector4[][] constraintShapes = Array.Empty<Vector4[]>();
@@ -87,18 +78,6 @@ namespace LiberaFx.Unity
         public bool SortBox { get; }
         internal readonly double[] sortBoxCenter = new double[3], sortBoxExtent = new double[3];
         public bool HasRenderGraph => renderWords != null;
-        // Texture2D resources: never sampled by the simulation and never bound (a sprite's or model's textures come
-        // through its material).
-        internal string[] UnboundTextures()
-        {
-            var ids = new List<string>();
-            foreach (var resource in Metadata.resources)
-                if (resource.kind == "Texture2D") ids.Add(resource.id);
-            return ids.ToArray();
-        }
-
-        static readonly string[] ResourceKinds = { "Texture2D", "SceneDepth" };
-
         unsafe LiberaGpuProgram(NativeGpuPayload payload, uint index, uint rendererIndex, string effect)
         {
             Payload = payload;
@@ -113,21 +92,8 @@ namespace LiberaFx.Unity
                 programId = payload.String(LiberaNative.LIBERA_GPU_STRING_PROGRAM_ID, index),
                 contentHash = payload.String(LiberaNative.LIBERA_GPU_STRING_CONTENT_HASH, index),
                 batchFallback = info.batchFallback,
-                resources = new LiberaGpuResourceMetadata[info.resourceCount]
+                readsSceneDepth = info.sceneDepthStages != 0
             };
-            for (var slot = 0u; slot < info.resourceCount; ++slot)
-            {
-                var resource = new NativeGpuResourceInfo { structSize = (uint)sizeof(NativeGpuResourceInfo) };
-                NativeDescriptions.Require(LiberaNative.libera_gpu_payload_resource(payload.Handle, index, slot, ref resource),
-                    "libera_gpu_payload_resource");
-                metadata.resources[slot] = new LiberaGpuResourceMetadata
-                {
-                    id = payload.String(LiberaNative.LIBERA_GPU_STRING_RESOURCE_ID, index, slot),
-                    kind = ResourceKinds[resource.kind],
-                    register = (int)resource.slot,
-                    path = payload.String(LiberaNative.LIBERA_GPU_STRING_RESOURCE_PATH, index, slot)
-                };
-            }
             metadata.constraintShapes = new Vector4[info.constraintCount][];
             for (uint constraint = 0; constraint < info.constraintCount; ++constraint)
             {

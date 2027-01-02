@@ -115,8 +115,7 @@ internal static class MovingHomeFixtures
         var state = new GpuEditorState();
         state = state with
         {
-            Program = GpuProgram(pushed),
-            ResourceAssetPaths = state.Program.Resources.ToDictionary(r => r.Id, _ => "builtin:white")
+            Program = GpuProgram(pushed)
         };
         var definition = Definition("GpuParticle");
         var id = Guid.NewGuid();

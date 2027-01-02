@@ -114,12 +114,6 @@ bool ReadFlow(const lbgpu::Program& program, TArray<FLiberaGpuFlowStep>& flow, F
     for (auto& step : flow) step.ParticleLayout = program.particleLayout;
     return true;
 }
-
-// Whether the engine has to find a texture for this slot.
-bool NeedsTexture(const lbgpu::Resource& resource)
-{
-    return !resource.producer && resource.kind != lbgpu::ResourceKind::SceneDepth && resource.path != "builtin:white";
-}
 }
 
 FGuid LiberaGpuGuid(const liberafx::gpu_payload::Id& id)
@@ -132,7 +126,7 @@ FGuid LiberaGpuGuid(const liberafx::gpu_payload::Id& id)
 FLiberaGpuEffect::FLiberaGpuEffect() = default;
 FLiberaGpuEffect::~FLiberaGpuEffect() = default;
 
-TSharedPtr<const FLiberaGpuEffect> FLiberaGpuEffect::Create(FProgram program, FTextureResolver resolve, FString& error)
+TSharedPtr<const FLiberaGpuEffect> FLiberaGpuEffect::Create(FProgram program, FString& error)
 {
     check(IsInGameThread());
     if (!program || program->capacity < 1 || program->capacity > uint32(MAX_int32))
@@ -142,18 +136,6 @@ TSharedPtr<const FLiberaGpuEffect> FLiberaGpuEffect::Create(FProgram program, FT
     }
     const TSharedPtr<FLiberaGpuEffect> effect = MakeShareable(new FLiberaGpuEffect);
     if (!ReadFlow(*program, effect->Flow, error)) return nullptr;
-    for (const auto& resource : program->resources)
-    {
-        auto& texture = effect->Textures.AddDefaulted_GetRef();
-        if (!NeedsTexture(resource)) continue;
-        const auto identity = Utf8Text(resource.path);
-        texture.Reset(resolve(identity));
-        if (!texture)
-        {
-            error = FString::Printf(TEXT("GPU texture not found or wrong type: %s"), *identity);
-            return nullptr;
-        }
-    }
     effect->Program = MoveTemp(program);
     return effect;
 }

@@ -233,13 +233,12 @@ away, play again (nothing is built), another package, an unloaded asset (nothing
 
 ## GPU
 
-The GpuParticle kernel binds 4 UAVs (Particles, Registers, Events, SpawnState) and 8 SRVs (Instructions, WorldFieldData,
-FieldMappings, Instances as read-only `buffer`s, plus FlowMap0-3). That is 8 of Unreal's 64 SRVs and 4 of
+The GpuParticle kernel binds 4 UAVs (Particles, Registers, Events, SpawnState) and 5 SRVs (Instructions, WorldFieldData,
+FieldMappings, Instances as read-only `buffer`s, plus SceneDepth). That is 5 of Unreal's 64 SRVs and 4 of
 Unity D3D11's 8 UAVs, so there is room for a counter buffer later; the live GPU count is not read back yet (guard
-`gpu-particle-counts`) and GPU capacity is the authored capacity. A GPU Particle reads at most 4 textures
-(`gpu-texture-slots`, compile error `TextureSlots`): today only Scene Depth
-takes one. Fields, fluids and Flow Maps are read from WorldFieldData. FieldMappings holds 4 rows per slot, then the Owner
-Discontinuity rows 16-21 (22 rows, 352 bytes). Fluid 3D draws from half4 3D textures copied from the simulation
+`gpu-particle-counts`) and GPU capacity is the authored capacity. Scene Depth is the only texture of a GPU Particle (#535: three
+slots for other textures went, because nothing could fill them). Fields, fluids and Flow Maps are read from WorldFieldData.
+FieldMappings holds the 4 rows of Scene Depth, then those of the Owner Discontinuity, the Emitter Delta and the births (23 rows, 368 bytes). Fluid 3D draws from half4 3D textures copied from the simulation
 (docs/design/fluid-3d.md section 5.1). GPU time per effect is not measured (guard
 `gpu-time-per-effect`); Unreal adds engine-wide `stat gpu` scopes (LiberaFX GPU Simulate, Render Graph, Fluid 3D).
 

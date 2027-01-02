@@ -90,7 +90,7 @@ internal static class EmitterDeltaFixtures
     private static GraphNodeSnapshot Gpu(string name, GpuProgram program)
     {
         var state = new GpuEditorState();
-        state = state with { Program = program, ResourceAssetPaths = state.Program.Resources.ToDictionary(r => r.Id, _ => "builtin:white") };
+        state = state with { Program = program };
         var definition = Definition("GpuParticle");
         var id = Guid.NewGuid();
         return RenderGraphSchema.WithDefault(new GraphNodeSnapshot(id, definition.Kind, name, 0, 0, definition.PortType, definition.PortCategory,

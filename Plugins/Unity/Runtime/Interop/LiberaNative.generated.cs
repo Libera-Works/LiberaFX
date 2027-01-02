@@ -346,8 +346,8 @@ namespace LiberaFx
     internal unsafe partial struct NativeGpuParticleLayout
     {
         internal uint structSize, particleStrideBytes, uniformBufferBytes, instructionBytes, kernelThreadsX, maxRegisterWords;
-        internal uint maxParticlesPerPlayer, maxFlowSteps, maxTextureSlots, flowHeaderBytes, fieldMappingRowsPerSlot, discontinuityRow;
-        internal uint discontinuityRowCount, fieldMappingRowCount, packetVersion, metadataVersion, attributeCount;
+        internal uint maxParticlesPerPlayer, maxFlowSteps, discontinuityRow, discontinuityRowCount, fieldMappingRowCount, packetVersion;
+        internal uint metadataVersion, attributeCount;
         internal fixed uint attributeTypes[9];
         internal uint uniformCount;
         internal fixed uint uniformByteOffsets[10];
@@ -360,8 +360,7 @@ namespace LiberaFx
     [StructLayout(LayoutKind.Sequential, Pack = 8)]
     internal unsafe partial struct NativeGpuPayloadInfo
     {
-        internal uint structSize, containerCount, programCount, fluid2DCount, fluid3DCount, generatedDrawBindingCount;
-        internal uint ancestorProducerCount, parentScopeCount, sortGroupCount;
+        internal uint structSize, containerCount, programCount, fluid2DCount, fluid3DCount, generatedDrawBindingCount, sortGroupCount;
         internal fixed int sortGroupGlobalOrder[16];
     }
 
@@ -373,7 +372,7 @@ namespace LiberaFx
         internal uint capacity, particleLayout;
         internal double spawnRate;
         internal fixed byte spawnRateSource[16];
-        internal uint spawnRateComponent, resourceCount, rendererCount, topologyDrawCount, particleFieldCount, fieldSourceTagCount;
+        internal uint spawnRateComponent, sceneDepthStages, rendererCount, topologyDrawCount, particleFieldCount, fieldSourceTagCount;
         internal uint fieldSourceSlots, batchFallback;
         internal double fieldSourceCell;
         internal fixed byte drawMatrixRows[64];
@@ -388,13 +387,6 @@ namespace LiberaFx
     internal unsafe partial struct NativeGpuKernelInfo
     {
         internal uint structSize, instructions, registers, threadsX, dispatchGroupsX, packetBytes;
-    }
-
-    [StructLayout(LayoutKind.Sequential, Pack = 8)]
-    internal unsafe partial struct NativeGpuResourceInfo
-    {
-        internal uint structSize, kind, slot, flags, stages, output;
-        internal fixed byte producer[16];
     }
 
     [StructLayout(LayoutKind.Sequential, Pack = 8)]
@@ -535,15 +527,6 @@ namespace LiberaFx
         internal fixed byte producer[16];
         internal int slot, association, index;
         internal uint output;
-    }
-
-    [StructLayout(LayoutKind.Sequential, Pack = 8)]
-    internal unsafe partial struct NativeGpuAncestorProducer
-    {
-        internal uint structSize;
-        internal fixed byte nodeId[16];
-        internal uint kind, hasContainer;
-        internal fixed byte container[16];
     }
 
     // liberafx/Constraints.h
@@ -1693,9 +1676,7 @@ namespace LiberaFx
     [StructLayout(LayoutKind.Sequential, Pack = 8)]
     internal unsafe partial struct NativeGpuWorkStepBuffers
     {
-        internal uint particles, registers, worldFields, spawnProgram, updateProgram;
-        internal fixed uint textures[4];
-        internal uint events, spawnState, fieldMappings;
+        internal uint particles, registers, worldFields, spawnProgram, updateProgram, sceneDepth, events, spawnState, fieldMappings;
     }
 
     [StructLayout(LayoutKind.Sequential, Pack = 8)]
@@ -1725,7 +1706,7 @@ namespace LiberaFx
         internal float alpha;
         internal uint previous, drawn;
         internal NativeGpuWorkStepBuffers buffers;
-        internal fixed ulong shows[4];
+        internal ulong shows;
         internal NativeGpuWorkStepValues step;
     }
 
@@ -2762,16 +2743,13 @@ namespace LiberaFx
         internal const int LIBERA_GPU_BATCH_FALLBACK_EVENTS = 5;
         internal const int LIBERA_GPU_BATCH_FALLBACK_POINT_SET_PUBLISH = 6;
         internal const int LIBERA_GPU_BATCH_FALLBACK_PARTICLE_FIELDS = 7;
-        internal const int LIBERA_GPU_BATCH_FALLBACK_INSTANCE_FLUID = 8;
-        internal const int LIBERA_GPU_BATCH_FALLBACK_WORLD_FIELDS = 9;
+        internal const int LIBERA_GPU_BATCH_FALLBACK_WORLD_FIELDS = 8;
         internal const int LIBERA_PARTICLE_FIELD_WORDS_PER_CELL = 4;
         internal const int LIBERA_PARTICLE_FIELD_MAX_PARTICLES = 65536;
         internal const int LIBERA_PARTICLE_FIELD_MAX_AXIS_CELLS = 64;
         internal const int LIBERA_PARTICLE_FIELD_MAX_CELLS = 32768;
         internal const int LIBERA_GPU_STAGE_SPAWN = 0;
         internal const int LIBERA_GPU_STAGE_UPDATE = 1;
-        internal const int LIBERA_GPU_RESOURCE_TEXTURE2D = 0;
-        internal const int LIBERA_GPU_RESOURCE_SCENE_DEPTH = 1;
         internal const int LIBERA_GPU_OUTPUT_NONE = 0;
         internal const int LIBERA_GPU_OUTPUT_DYE = 1;
         internal const int LIBERA_GPU_OUTPUT_COLOR = 2;
@@ -2790,8 +2768,6 @@ namespace LiberaFx
         internal const int LIBERA_GPU_TOPOLOGY_SEQUENTIAL = 6;
         internal const int LIBERA_GPU_TOPOLOGY_CUSTOM = 7;
         internal const int LIBERA_GPU_TOPOLOGY_SURFACE_EDGES = 9;
-        internal const int LIBERA_GPU_PRODUCER_FLUID2D = 0;
-        internal const int LIBERA_GPU_PRODUCER_FLUID3D = 1;
         internal const int LIBERA_GPU_PROGRAM_HAS_SPAWN_RATE = 1;
         internal const int LIBERA_GPU_PROGRAM_DYNAMIC_SPAWN_RATE = 2;
         internal const int LIBERA_GPU_PROGRAM_HAS_FIELD_SOURCE = 8;
@@ -2800,7 +2776,6 @@ namespace LiberaFx
         internal const int LIBERA_GPU_PROGRAM_HAS_DISCONTINUITY = 64;
         internal const int LIBERA_GPU_PROGRAM_HAS_BURST_TRIGGER = 128;
         internal const int LIBERA_GPU_PROGRAM_HAS_EVENT_SPAWN = 256;
-        internal const int LIBERA_GPU_RESOURCE_GENERATED = 1;
         internal const int LIBERA_GPU_RENDERER_FRAME_BLEND = 1;
         internal const int LIBERA_GPU_RENDERER_HAS_SPRITE_ANIMATION = 2;
         internal const int LIBERA_GPU_RENDERER_HAS_PROCEDURAL_MATERIAL = 4;
@@ -2830,8 +2805,6 @@ namespace LiberaFx
         internal const int LIBERA_GPU_STRING_PROGRAM_ID = 1;
         internal const int LIBERA_GPU_STRING_CONTENT_HASH = 2;
         internal const int LIBERA_GPU_STRING_KERNEL_ID = 4;
-        internal const int LIBERA_GPU_STRING_RESOURCE_ID = 6;
-        internal const int LIBERA_GPU_STRING_RESOURCE_PATH = 7;
         internal const int LIBERA_GPU_STRING_RENDERER_FLOW_ID = 9;
         internal const int LIBERA_GPU_STRING_RENDERER_MATERIAL = 10;
         internal const int LIBERA_GPU_STRING_RENDERER_TARGET_SLOT = 11;
@@ -2850,7 +2823,6 @@ namespace LiberaFx
         internal const int LIBERA_GPU_STRING_NODE_PACK_RUNNING = 25;
         internal const int LIBERA_GPU_STRING_FLUID2D_TEXTURE = 26;
         internal const int LIBERA_GPU_VALUES_CONTAINERS = 0;
-        internal const int LIBERA_GPU_VALUES_PARENT_SCOPES = 1;
         internal const int LIBERA_GPU_VALUES_KERNEL_PACKET = 2;
         internal const int LIBERA_GPU_VALUES_RENDERER_RENDER_GRAPH = 3;
         internal const int LIBERA_GPU_VALUES_RENDERER_SPRITE_ANIMATION = 4;
@@ -3528,8 +3500,6 @@ namespace LiberaFx
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern NativeResult libera_gpu_payload_kernel(IntPtr payload, uint program, uint stage, ref NativeGpuKernelInfo outInfo);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
-        internal static extern NativeResult libera_gpu_payload_resource(IntPtr payload, uint program, uint resource, ref NativeGpuResourceInfo outInfo);
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern NativeResult libera_gpu_payload_renderer(IntPtr payload, uint program, uint renderer, ref NativeGpuRendererInfo outInfo);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern NativeResult libera_gpu_payload_renderer_input(IntPtr payload, uint program, uint renderer, uint list, uint index, ref NativeDrawInput outInput);
@@ -3555,8 +3525,6 @@ namespace LiberaFx
         internal static extern NativeResult libera_gpu_payload_fluid3d_settings(IntPtr payload, uint fluid, ref NativeGpuFluid3DSettings outSettings);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern NativeResult libera_gpu_payload_generated_draw_binding(IntPtr payload, uint index, ref NativeGpuGeneratedDrawBinding outBinding);
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
-        internal static extern NativeResult libera_gpu_payload_ancestor_producer(IntPtr payload, uint index, ref NativeGpuAncestorProducer outProducer);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern NativeResult libera_gpu_payload_string(IntPtr payload, uint which, uint owner, uint index, uint part, byte* destination, ulong capacity, out ulong outByteCount);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]

@@ -63,6 +63,23 @@ inline auto kernel(const std::string& id, std::uint32_t stage) -> std::vector<st
     return bytes;
 }
 
+// A simulation kernel with one instruction: Scene Depth at a constant place, from a texture slot (0 is the only one).
+inline auto sceneDepthKernel(const std::string& id, std::uint32_t stage, std::uint32_t slot = 0) -> std::vector<std::uint8_t>
+{
+    auto bytes = kernel(id, stage);
+    bytes.resize(64 + 32 + 16);
+    put(bytes, 12, 1);
+    put(bytes, 28, 4);
+    put(bytes, 64, static_cast<std::uint32_t>(gpu::LbGpuInstruction::SceneDepth)); // a Float: how far the surface is
+    put(bytes, 64 + 8, 0x80000000u | 5u << 24);
+    for (const auto at : {12u, 16u}) put(bytes, 64 + at, 0xffffffffu);
+    put(bytes, 64 + 20, 0x80000000u | 6u << 24);
+    put(bytes, 64 + 24, slot);
+    put(bytes, 64 + 28, 2);
+    put(bytes, 96, 0x3f800000u); // the thickness, and x of the place
+    return bytes;
+}
+
 // A Render-stage packet (#225 format) that stores one value into the first floats of the output row: a uniform read, or the
 // sum of two pool constants (one Float word, 0). layout: of the particles; 0 for a ribbon.
 inline auto renderPacket(std::uint32_t uniform = 0, std::uint32_t floats = 16, std::uint32_t layout = gpu::gpuParticleLayout(0)) -> std::vector<std::uint8_t>
@@ -115,6 +132,8 @@ inline const std::string spriteOutputs = R"([{"id":"position","offset":0,"width"
 inline const std::string packs = R"("operatorPacks":[{"id":"libera.nodes.gpu","table":")" +
     operatorTableText(builtInOperatorTable()[0].table) + R"("}])";
 inline const std::string noOperators = packs + R"(,"operators":[])";
+inline const std::string sceneDepthOperators = packs + R"(,"operators":[{"op":)" +
+    std::to_string(static_cast<std::uint32_t>(gpu::LbGpuInstruction::SceneDepth)) + R"(,"name":"libera.nodes.gpu/SceneDepth"}])";
 inline const std::string renderOperators = packs +
     R"(,"operators":[{"op":2,"name":"libera.nodes.gpu/ReadUniform"},{"op":3,"name":"libera.nodes.gpu/Add"},{"op":18,"name":"libera.nodes.gpu/WriteAttribute"}])";
 
@@ -124,10 +143,10 @@ inline auto delivery() -> std::string
     auto kernels = R"([{"id":")" + spawnKernel + R"(","stage":"Spawn","threadsX":64,"dispatchGroupsX":2},)"
         R"({"id":")" + updateKernel + R"(","stage":"Update","threadsX":64,"dispatchGroupsX":2}])";
     auto flow = R"([{"id":"spawn","kind":"Spawn","kernelId":")" + spawnKernel + R"("},{"id":"update","kind":"Update","kernelId":")" +
-        updateKernel + R"("},{"id":"render","kind":"RenderSprite","kernelId":null,"resourceId":null}])";
+        updateKernel + R"("},{"id":"render","kind":"RenderSprite","kernelId":null}])";
     auto metadata = R"({"version":1,"purpose":"SourceExport","runtimeExecuted":false,"particleStride":32,"programId":"p",)"
         R"("contentHash":")" + hash + R"(","capacity":100,"hasSpawnRate":true,"spawnRate":10,)"
-        R"("dynamicSpawnRate":false,"unknownKey":[1,2],"kernels":)" + kernels + R"(,"flow":)" + flow + R"(,"resources":[]})";
+        R"("dynamicSpawnRate":false,"unknownKey":[1,2],"kernels":)" + kernels + R"(,"flow":)" + flow + "}";
     auto renderer = R"({"flowId":"render","renderer":"builtin:sprite","material":"builtin:engine-material","materials":[{"slot":0,"path":"res://sprite.tres"}],"sizeScale":2,)"
         R"("frameBlend":true,"renderGraph":{"base64":")" + base64(renderPacket()) + R"(",)" + renderOperators + R"(,"stride":16,"outputs":)" + spriteOutputs +
         R"(},"target":{"kind":"framebuffer","group":1,"order":3},"bounds":{"mode":"fixed","center":[0,0,0],"extent":[1,2,3]}})";
@@ -139,7 +158,7 @@ inline auto delivery() -> std::string
     return R"({"programSequence":1,"nodeId":")" + program1 + R"(","metadata":)" + metadata +
         R"(,"registerKernels":[{"id":")" + spawnKernel + R"(","stage":"Spawn",)" + noOperators + R"(,"base64":")" + base64(kernel(spawnKernel, 0)) +
         R"("},{"id":")" + updateKernel + R"(","stage":"Update",)" + noOperators + R"(,"base64":")" + base64(kernel(updateKernel, 1)) +
-        R"("}],"resourceAssetPaths":{},"rendererBindingsVersion":1,"rendererBindings":[)" + renderer +
+        R"("}],"rendererBindingsVersion":1,"rendererBindings":[)" + renderer +
         R"(],"topologyDraws":)" + topology + R"(,"fieldSource":{"tags":["Wind"],"cell":0.5,"slots":1024}})";
 }
 

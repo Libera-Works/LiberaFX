@@ -407,20 +407,9 @@ struct FGeneratedDrawTexture
     liberafx::gpu_payload::GeneratedOutput Output = liberafx::gpu_payload::GeneratedOutput::Color;
 };
 
-// A fluid of an ancestor scope that this scope's GPU programs read (Local Field).
-// Container is the Spawnable Group that owns it; invalid = the effect root.
-struct FAncestorProducer
-{
-    FGuid NodeId;
-    FGuid Container;
-    bool bVolume = false;
-};
-
 struct FDefinition
 {
     TSharedPtr<FLiberaProceduralDefinition> Procedural;
-    FGuid ParentContainer; // invalid = the effect root (or this is the root)
-    TArray<FAncestorProducer> AncestorProducers;
     // Preview-only debug draws of the render configuration (Core's descriptions, configured per instance).
     std::vector<liberafx::draw::Draw> DebugDraws;
     int32 MissingRenderers = 0; // #302: its draws whose renderer is not registered
@@ -524,7 +513,6 @@ struct FInstance
     TUniquePtr<ILiberaDebugDraw> Debug;
     FGuid Container;
     int64 Id = 0;
-    int64 ParentInstance = 0; // the spawning instance of the parent template (0 = the effect root)
     double Started = 0;
     FDefinition* Definition = nullptr;
     // #262 (instance-matrix.md): this instance's LOD scope (its own tokens; null when the levels limit nothing) and,
@@ -706,9 +694,7 @@ struct FLiberaSpawnableRenderState::FImpl
         int32 customStride) const;
     // #231 (quality-lod.md §8.1): a GPU Particle that is set to Stop and off at the host's quality tier is skipped and cleared.
     bool IsGpuSystemStopped(const FInstance& instance, const FGuid& node) const;
-    bool Spawn(FGuid container, int64 id, double time, uint64 seed, int64 parentInstance = 0);
-    // The live Fluid 2D runtime an ancestor scope of this instance owns, or null.
-    FLiberaGpuEffectRuntime* FindAncestorProducer(const FInstance& instance, const FGuid& producer) const;
+    bool Spawn(FGuid container, int64 id, double time, uint64 seed);
 
     bool ReadCpuModel(const liberafx::draw::Draw& description, const FDefinition& definition, FCpuParticleDraw& draw);
     bool ReadProceduralModelMaster(const FDefinition& definition, FCpuParticleDraw& draw);

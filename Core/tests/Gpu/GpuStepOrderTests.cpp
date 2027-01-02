@@ -11,7 +11,7 @@ namespace {
 
 auto step(std::uint64_t system, std::uint32_t chunk, std::uint32_t slot, std::uint64_t texture = 0) -> batch::StepEntry
 {
-    return {system, true, batch::Fallback::None, {0, chunk, slot}, {texture, 0, 0, 0}};
+    return {system, true, batch::Fallback::None, {0, chunk, slot}, texture};
 }
 
 auto touch(std::uint64_t system) -> batch::StepEntry
@@ -61,7 +61,7 @@ int main()
         LIBERAFX_CHECK(order.empty() && !order.waits(6) && plan(order).empty());
     }
     {
-        // Other textures are another batch.
+        // Another Scene Depth is another batch.
         for (auto index = 0; index < 5; ++index) order.add(step(10 + index, 1, 9 - index, index % 2));
         LIBERAFX_CHECK((plan(order) == Runs{{-1, 4, 2, 0}, {-1, 3, 1}}));
         order.clear();

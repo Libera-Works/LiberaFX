@@ -434,7 +434,7 @@ void FLiberaEffectPlay::ScopeChanged(const liberafx::StageScopeChange& change)
         RenderState->Stop(container, instance);
         return;
     }
-    const auto spawned = RenderState->Spawn(container, instance, change.event.time, change.event.seed, static_cast<int64>(change.event.parentInstanceId));
+    const auto spawned = RenderState->Spawn(container, instance, change.event.time, change.event.seed);
     if (!spawned) Fail(ELiberaRuntimeResult::UnsupportedBinary);
     else if (RenderState && NativeHost()) RenderState->CountMissingRenderers(container, *NativeHost()); // #302
 }

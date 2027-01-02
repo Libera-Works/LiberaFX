@@ -46,16 +46,6 @@ namespace LiberaFx.Unity
         internal void TellError(in NativePlayerEvent told, string message) =>
             InvokeError(told.result, told.play == PlayState.play && !string.IsNullOrEmpty(LastError) ? LastError : message);
 
-        // Local Field: a live scope by template (null = the root) and instance id.
-        private LiberaFxRenderScope FindLiveScope(string container, ulong instance)
-        {
-            if (container == null) return rootRenderScope;
-            var template = new LiberaFxTemplateKey(Guid.Parse(container));
-            foreach (var scope in instanceScopes)
-                if (scope != null && scope.InstanceId == instance && new LiberaFxTemplateKey(scope.ContainerIdBytes).Equals(template)) return scope;
-            return null;
-        }
-
         private int InstanceScopeCount
         {
             get
@@ -100,7 +90,7 @@ namespace LiberaFx.Unity
             if (late && current.ReadScopeEmissionEnd(item.ContainerId, item.InstanceId, out _) == NativeResult.InvalidHandle) return null; // gone since
             var scope = LiberaFxRenderScope.CreatePending(transform, definition, false,
                 item.ContainerId, item.InstanceId, item.Time, item.Seed, suppressPreviewDebugDraw,
-                renderStatistics, current.CoordinateBasis, item.ParentInstanceId, FindLiveScope, current, gpuFrames, playedPackage);
+                renderStatistics, current.CoordinateBasis, current, gpuFrames, playedPackage);
             if (scope == null) return null;
             try
             {

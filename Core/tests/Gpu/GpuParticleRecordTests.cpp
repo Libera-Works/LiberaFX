@@ -139,7 +139,7 @@ static auto play(const Kernel& spawn, const Kernel& update, std::uint32_t layout
     lsl::gParticles.values.assign(kCapacity * record::gpuParticleRows(layout), {});
     lsl::gRegisters.values.assign(kCapacity * 16, 0);
     lsl::gSpawnState.values.assign(16, 0);
-    lsl::gFieldMappings.values.assign(35, {});
+    lsl::gFieldMappings.values.assign(record::kLbGpuFieldMappingRowCount, {});
     std::copy(way.begin(), way.end(), lsl::gFieldMappings.values.begin() + 22); // of the emitter in each step
     lsl::gInstances.values.assign(8, {});
     lsl::cCapacity = kCapacity;
@@ -273,7 +273,7 @@ static void sceneDepth()
             const auto column = static_cast<int>(part(17) * 70) - 3, row = static_cast<int>(part(101) * 36) - 2;
             const double place[3] = {((column + 0.5) / 32 - 1) * wide / std::fabs(image.p00), (1 - (row + 0.5) / 16) * wide / std::fabs(image.p11), z};
             const auto cpu = liberafx::scene_depth::sample(image, identity, identity, place);
-            const auto gpu = lsl::LiberaGpuSceneDepth(0, 0, {static_cast<float>(place[0]), static_cast<float>(place[1]), static_cast<float>(z)});
+            const auto gpu = lsl::LiberaGpuSceneDepthHit(0, {static_cast<float>(place[0]), static_cast<float>(place[1]), static_cast<float>(z)});
             LIBERAFX_CHECK(cpu.valid == gpu.valid);
             ++(cpu.valid ? hits : misses);
             if (!cpu.valid) continue;

@@ -564,22 +564,11 @@ void rules()
         differs(R"("particleStride":32)", R"("particleStride":48)");
         differs(base64(kernel(updateKernel, 1)), base64(other));
         differs(noOperators + R"(,"base64":")", packs + R"(,"operators":[{"op":3,"name":"libera.nodes.gpu/Add"}],"base64":")");
-        differs(R"("resources":[]})", R"("resources":[{"id":"t","kind":"Texture2D","register":0}]})");
         // The kernel's id, which its packet holds as well.
         const auto name = std::string("another-update-kernel");
         auto renamed = replace(text, base64(kernel(updateKernel, 1)), base64(kernel(name, 1)));
         apart(text, everywhere(renamed, updateKernel, name));
         require(made(everywhere(text, updateKernel, name)) != made(text)); // the id alone
-        // A resource: that it is there, its name and its kind. Its texture is no part of what runs.
-        const auto resource = [&](const std::string& id, const std::string& kind, const std::string& path) {
-            return replace(replace(text, R"("resources":[]})", R"("resources":[{"id":")" + id + R"(","kind":")" + kind + R"(","register":0}]})"),
-                R"("resourceAssetPaths":{})", R"("resourceAssetPaths":{")" + id + R"(":")" + path + R"("})");
-        };
-        const auto texture = resource("t", "Texture2D", "builtin:white");
-        apart(text, texture);
-        apart(texture, resource("u", "Texture2D", "builtin:white"));
-        apart(texture, resource("t", "SceneDepth", "builtin:sceneDepth"));
-        require(made(resource("t", "Texture2D", "res://other.png")) == made(texture));
         // What is not in it: drawing, names for a person, the rate.
         for (const auto& [from, to] : {std::pair{R"("spawnRate":10)", R"("spawnRate":11)"}, std::pair{R"("sizeScale":2)", R"("sizeScale":3)"}, std::pair{R"("programId":"p")", R"("programId":"q")"}})
             require(made(replace(text, from, to)) == made(text));
@@ -612,14 +601,32 @@ void rules()
     rejects(withPrograms(renderOperators, replace(renderOperators, "\"id\":\"libera.nodes.gpu\"", "\"id\":\"studio.nodes.fx\"")),
         "node pack 'studio.nodes.fx' needs its version, table and source");
     // Constraints: each value of the solver has words of its own.
-    rejects(withPrograms(R"("resources":[]})", R"("resources":[],"constraints":[{"stretchTopology":"Links","bendTopology":"",)"
+    rejects(withPrograms(R"("flow":)", R"("constraints":[{"stretchTopology":"Links","bendTopology":"",)"
         R"("iterations":8,"substeps":1,"compliance":0,"bendCompliance":0,"damping":0,"breakStretch":0,"plane":[0,0,0,0],"idOffset":0,)"
         R"("prevOffset":0,"linkOffset":0,"restOffset":0,"invMassOffset":0,"restScaleOffset":-1,"tensionOffset":-1,)"
-        R"("scratchFloat4PerParticle":5,"linkWordsPerParticle":9,"collideRadius":0,"collideFriction":0,"shapes":[]}]})"), "solver words");
+        R"("scratchFloat4PerParticle":5,"linkWordsPerParticle":9,"collideRadius":0,"collideFriction":0,"shapes":[]}],"flow":)"), "solver words");
     for (const auto* wrong : {"{}", "[1]"})
-        rejects(withPrograms(R"("resources":[]})", std::string(R"("resources":[],"constraints":)") + wrong + "}"), "constraints is no");
-    // Resources: a declared slot needs its binding.
-    rejects(withPrograms(R"("resources":[]})", R"("resources":[{"id":"t","kind":"Texture2D","register":0}]})"), "resource bindings");
+        rejects(withPrograms(R"("flow":)", std::string(R"("constraints":)") + wrong + R"(,"flow":)"), "constraints is no");
+    // #535: Scene Depth is the only texture of a program, and the packets say who reads it.
+    {
+        const auto reads = [](std::uint32_t stages, std::uint32_t slot = 0) {
+            auto text = scope();
+            for (const auto stage : {0u, 1u})
+            {
+                const auto id = std::string(stage == 0 ? spawnKernel : updateKernel);
+                if ((stages >> stage & 1u) != 0)
+                    text.programs = replace(text.programs, noOperators + R"(,"base64":")" + base64(kernel(id, stage)),
+                        sceneDepthOperators + R"(,"base64":")" + base64(sceneDepthKernel(id, stage, slot)));
+            }
+            return text;
+        };
+        for (const auto stages : {0u, 1u, 2u, 3u})
+        {
+            auto payload = ScopePayload{};
+            require(read(reads(stages), payload) == Result::Ok && payload.programs[0].sceneDepthStages == stages);
+        }
+        rejects(reads(2, 1), "LGPK instruction 0");
+    }
 }
 
 // A scope with one program and nothing that drives it.
@@ -707,7 +714,7 @@ void rendererRules()
     }
     {
         // Two render steps need two bindings; a program may carry several renderers.
-        const auto step = R"({"id":"render","kind":"RenderSprite","kernelId":null,"resourceId":null})";
+        const auto step = R"({"id":"render","kind":"RenderSprite","kernelId":null})";
         auto twice = withPrograms(step, std::string(step) + R"(,{"id":"render2","kind":"RenderSprite"})");
         rejects(twice, "renderer binding");
         const auto first = twice.programs.find(R"({"flowId":"render")");
@@ -991,27 +998,6 @@ void fluidRules()
         require(read(shows(fluid1), payload) == Result::Ok);
         rejects(shows(row1), "'Flame' shows a fluid that is not a Fluid 2D of this scope");
     }
-    // A generated texture slot reads a fluid of this scope (or of an ancestor scope), like a Field slot.
-    {
-        auto texture = withPrograms(R"("resources":[]})", R"("resources":[{"id":"t","kind":"Texture2D","register":0}]})");
-        texture.programs = replace(texture.programs, R"("resourceAssetPaths":{})",
-            R"("resourceAssetPaths":{},"generatedResources":{"t":{"producerNodeId":")" + fluid1 + R"(","outputId":"DyeOutput"}})");
-        auto generatedTexture = ScopePayload{};
-        require(read(texture, generatedTexture) == Result::Ok && generatedTexture.programs[0].resources.size() == 1 &&
-            generatedTexture.programs[0].resources[0].output == GeneratedOutput::Dye);
-        texture.programs = replace(texture.programs, R"("t":{"producerNodeId":")" + fluid1, R"("t":{"producerNodeId":")" + row1);
-        rejects(texture, "neither in this scope nor an ancestor scope");
-    }
-    // Local Field: ancestors need their parent scopes; the root is null and last.
-    const auto ancestors = std::string(R"(,"ancestorProducers":[{"nodeId":")") + row1 + R"(","kind":"Fluid3D"}])";
-    auto local = withPrograms(R"("automaticPlane":false}])", std::string(R"("automaticPlane":false}])") + ancestors);
-    rejects(local, "parent scopes");
-    local.programs += "";
-    local.programs = replace(local.programs, ancestors, ancestors + R"(,"parentScopes":[")" + program1 + R"(",null])");
-    require(read(local, payload) == Result::Ok && payload.ancestorProducers.size() == 1 && payload.parentScopes.size() == 2 &&
-        payload.parentScopes[1] == Id{});
-    local.programs = replace(local.programs, R"(",null])", R"(",null,null])");
-    rejects(local, "root");
 }
 
 auto readFile(const std::filesystem::path& path) -> std::vector<std::uint8_t>

@@ -15,7 +15,7 @@ namespace LiberaFx.Unity
         {
             if (!PutsOff(state)) return false;
             UploadFieldMappings(); // refreshes the rows
-            LiberaGpuPool.AddStep(this, state.poolSlot, values, fieldMappings, stepTextures);
+            LiberaGpuPool.AddStep(this, state.poolSlot, values, fieldMappings, sceneDepth);
             DispatchCount += 2;
             return true;
         }

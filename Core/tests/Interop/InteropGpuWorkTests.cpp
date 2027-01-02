@@ -684,12 +684,12 @@ int main()
     {
         const auto none = LIBERA_GPU_WORK_UNBOUND;
         const auto cleared = LiberaGpuWorkEventsClear{sizeof(LiberaGpuWorkEventsClear), 1, 30, 128};
-        float mappings[35 * 4] = {};
-        mappings[139] = 4;
+        float mappings[23 * 4] = {};
+        mappings[91] = 4;
         auto step = LiberaGpuWorkStep{};
         step.structSize = sizeof step;
         step.owner = 1;
-        step.buffers = {0, 2, 3, 4, 5, {6, 7, 8, 9}, none, none, none};
+        step.buffers = {0, 2, 3, 4, 5, 6, none, none, none};
         step.values.structSize = sizeof step.values;
         step.values.capacity = 200;
         step.values.spawnCount = 5;
@@ -704,7 +704,7 @@ int main()
         LIBERAFX_CHECK(list.dispatches[0].kernel == 1 && word(list.dispatches[1], 2) == 5 && real(list.dispatches[2], 4) == 6);
         const auto& rows = list.resources[list.bindings[list.dispatches[2].bindings + 5]];
         auto last = 0.0f;
-        std::memcpy(&last, list.data + rows.dataOffset + 139 * 4, 4);
+        std::memcpy(&last, list.data + rows.dataOffset + 91 * 4, 4);
         LIBERAFX_CHECK(last == 4 && rows.owner == 1);
         step.buffers.registers = none; // only what is pooled may do without
         LIBERAFX_CHECK(libera_gpu_work_make(work, &inputs, &list) == LIBERA_INVALID_ARGUMENT);
@@ -717,7 +717,7 @@ int main()
     // What waits for the systems of a pool, in one list. System 1 copies, steps, steps again and mixes, system 0 only steps.
     {
         const auto none = LIBERA_GPU_WORK_UNBOUND;
-        float mappings[35 * 4] = {};
+        float mappings[23 * 4] = {};
         mappings[0] = 5;
         LiberaGpuWorkPooled items[5]{};
         for (auto index = 0u; index < 5; ++index)
@@ -733,7 +733,7 @@ int main()
             item.particleLayout = 67;
             item.alpha = 0.25f;
             item.previous = item.drawn = none;
-            item.buffers = {10, none, 12, 13, 14, {15, 16, 17, 18}, none, none, none};
+            item.buffers = {10, none, 12, 13, 14, 15, none, none, none};
             item.step.structSize = sizeof item.step;
             item.step.capacity = 64;
             item.step.spawnCount = index;
@@ -765,10 +765,10 @@ int main()
                 LIBERAFX_CHECK(one.external != none || other.external != none || one.owner != other.owner || one.module != other.module ||
                     one.slot != other.slot || one.number != other.number);
             }
-        items[3].shows[1] = 9; // another texture: no batch any more once it is in the first round
+        items[3].shows = 9; // another texture: no batch any more once it is in the first round
         items[3].slot = 2;
         LIBERAFX_CHECK(libera_gpu_work_make(work, &inputs, &list) == LIBERA_OK && list.dispatchCount == 1 + 2 + 2 + 1);
-        items[2].shows[0] = 9;
+        items[2].shows = 9;
         LIBERAFX_CHECK(libera_gpu_work_make(work, &inputs, &list) == LIBERA_OK && list.dispatchCount == 1 + 2 * 3 + 1);
         const auto refused = [&](auto change) {
             const auto kept = items[2];

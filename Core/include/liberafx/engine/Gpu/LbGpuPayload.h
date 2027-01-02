@@ -1,10 +1,10 @@
 #pragma once
 
 // #139 GPU payloads: Core reads one scope's packaged GPU block (LFGE, docs/design/effect-ir.md 4.3) and the scope's render
-// configuration once and returns what the engine runs, with every engine-neutral rule applied: LGPK packet validation, resource and Field contracts, renderer bindings
+// configuration once and returns what the engine runs, with every engine-neutral rule applied: LGPK packet validation, Field contracts, renderer bindings
 // (Render Graph contracts, Target and Sort Group, bounds), topology draws (Custom Topology and Ribbon Render Graph
-// packets), Field sources, Particle Fields, constraints, Fluid 2D / 3D programs, generated draw bindings, Local Field
-// ancestors and the per-program bindings of the render configuration (Draw / Emitter Matrix rows, dynamic spawn
+// packets), Field sources, Particle Fields, constraints, Fluid 2D / 3D programs, generated draw bindings
+// and the per-program bindings of the render configuration (Draw / Emitter Matrix rows, dynamic spawn
 // rates, burst triggers, Owner Discontinuity rows). Adapters create buffers, dispatches and draws from a
 // ScopePayload; they do not read the block.
 //
@@ -44,13 +44,11 @@ using Id = draw::Id; // compiler big-endian GUID bytes
 using MatrixRows = std::array<Id, 4>;
 
 inline constexpr std::uint32_t kLbMaxScopeContainers = 16;     // GPU containers (programs and fluids) per scope
-inline constexpr std::uint32_t kLbMaxResources = 4;            // resource slots per program (kLbGpuMaxFlowResources)
 inline constexpr std::uint32_t kLbMaxTopologyDraws = 8;        // Ribbon renderers of one program's particles
 inline constexpr std::uint32_t kLbMaxParticleFields = 256;
 inline constexpr std::uint32_t kLbMaxPointSetPublishes = 8; // #140 Point Sets a program publishes
 inline constexpr std::uint32_t kLbNoTopologyDraw = 0xffffffffu;
 inline constexpr std::uint32_t kLbMaxGeneratedDrawBindings = 64;
-inline constexpr std::uint32_t kLbMaxParentScopes = 128;
 inline constexpr std::uint32_t kLbMaxIdentityBytes = 1024;     // texture, material and asset identities
 inline constexpr std::uint32_t kLbMaxTagBytes = 256;
 inline constexpr std::uint32_t kLbFieldSourceSlots = 1024;     // World Field readback hash slots
@@ -66,20 +64,8 @@ struct Kernel final {
     std::uint32_t threadsX = 64, dispatchGroupsX = 0; // dispatchGroupsX = ceil(capacity / 64)
 };
 
-enum class ResourceKind : std::uint32_t { Texture2D = 0, SceneDepth = 1 };
-// The fluid output a generated resource or draw binding reads.
+// The fluid output a generated draw binding reads.
 enum class GeneratedOutput : std::uint32_t { None = 0, Dye = 1, Color = 2, Field = 3 };
-struct Resource final {
-    std::string id;
-    ResourceKind kind = ResourceKind::Texture2D;
-    std::uint32_t slot = 0; // its register: the index in Program::resources
-    // The engine texture identity from resourceAssetPaths ("builtin:sceneDepth" for SceneDepth); empty when generated.
-    std::string path;
-    // A generated resource: the fluid producer whose output the engine binds.
-    std::optional<Id> producer;
-    GeneratedOutput output = GeneratedOutput::None;
-    std::uint32_t stages = 0; // bit 0 Spawn, bit 1 Update: the kernels whose instructions read this slot
-};
 
 // One entry of metadata.constraints (#108, #193, #469): a Constraint of the system, in the order they run. Offsets are words of the particle
 // (restScaleOffset and tensionOffset are kLbNoConstraintOffset when the program has no RestScale or Tension). Its links
@@ -328,7 +314,7 @@ struct Program final {
     Id spawnRateSource{};
     std::uint32_t spawnRateComponent = 0;
     std::array<Kernel, 2> kernels; // indexed by Stage
-    std::vector<Resource> resources;
+    std::uint32_t sceneDepthStages = 0; // bit 0 Spawn, bit 1 Update: the kernels that read Scene Depth, the only texture of a program
     std::vector<Constraints> constraints; // in the order they run (#469)
     std::vector<Renderer> renderers;
     std::vector<TopologyDraw> topologyDraws;
@@ -390,15 +376,6 @@ struct GeneratedDrawBinding final {
     GeneratedOutput output = GeneratedOutput::Color;
 };
 
-enum class ProducerKind : std::uint32_t { Fluid2D = 0, Fluid3D = 1 };
-
-// A fluid of an ancestor scope that this scope's programs read (Local Field).
-struct AncestorProducer final {
-    Id nodeId{};
-    ProducerKind kind = ProducerKind::Fluid2D;
-    std::optional<Id> container; // the Spawnable Group that owns it; absent for the root
-};
-
 struct ScopePayload final {
     // Of an EffectPlan: the package that it was read from, and which scope of it (0: the effect, 1 + i: templates[i]). Null: read on its own.
     std::shared_ptr<const SpawnablePackage> package;
@@ -412,9 +389,6 @@ struct ScopePayload final {
     std::vector<Fluid2D> fluids2D;
     std::vector<Fluid3D> fluids3D;
     std::vector<GeneratedDrawBinding> generatedDrawBindings;
-    std::vector<AncestorProducer> ancestorProducers;
-    // With ancestor producers: the scopes above this one, nearest first; the root is a zero Id and only last.
-    std::vector<Id> parentScopes;
 
     auto empty() const noexcept -> bool { return programs.empty() && fluids2D.empty() && fluids3D.empty(); }
 };
@@ -495,9 +469,9 @@ struct PacketNames final {
 LIBERA_RUNTIME_CORE_API auto resolvePacketOperators(const PacketNames& names, std::vector<std::uint8_t>& packet,
     const OperatorTable& table, draw::DescribeError* error = nullptr) -> Result;
 
-// What a simulation packet reads, per resource slot.
+// What a simulation packet reads and writes.
 struct PacketUse final {
-    std::array<bool, kLbMaxResources> sceneDepth{};
+    bool sceneDepth = false;
     std::uint32_t writes = 0;         // the fixed attributes it writes, a bit for each slot
     std::map<std::uint32_t, std::uint32_t> named; // the named ones: the first word in the particle, and how many numbers
     std::uint32_t particleLayout = 0; // which rows its header says a particle has (LbGpuLayout.generated.h)
@@ -505,7 +479,7 @@ struct PacketUse final {
 
 // Validates one simulation LGPK packet against its kernel id, stage (0 Spawn, 1 Update):
 // header, SSA layout, opcodes, operand types, attribute and uniform slots, immediates, the default age flag. use
-// receives the resource slots it reads, and what the caller needs to work out the layout of the particle. On failure message (when given) says which instruction is wrong.
+// receives whether it reads Scene Depth, and what the caller needs to work out the layout of the particle. On failure message (when given) says which instruction is wrong.
 LIBERA_RUNTIME_CORE_API auto validateKernelPacket(const std::uint8_t* packet, std::size_t byteCount,
     const std::string& kernelId, std::uint32_t stage, PacketUse& use,
     std::string* message = nullptr) -> Result;

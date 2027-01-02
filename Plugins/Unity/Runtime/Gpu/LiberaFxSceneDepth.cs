@@ -56,14 +56,14 @@ namespace LiberaFx.Unity
 
         // The four mapping rows of a SceneDepth slot: simulation space to view rows, then
         // (P00, P11, depth scale, 1 / width). All zero (nothing collides) without depth.
-        internal static unsafe bool Mapping(Matrix4x4 simulationToWorld, Vector4[] rows, int first)
+        internal static unsafe bool Mapping(Matrix4x4 simulationToWorld, Vector4[] rows)
         {
             var picture = new NativeGpuFrameDepth { orthographic = p00 < 0 ? 1u : 0u, width = IsValid ? (uint)texture.width : 0u };
             (picture.projection[0], picture.projection[1]) = (p00, p11);
             var draw = stackalloc float[16];
             NativeGpuWork.Matrix(draw, simulationToWorld);
             for (var lane = 0; lane < 16; ++lane) picture.worldToView[lane] = worldToView[lane / 4, lane % 4];
-            fixed (Vector4* to = &rows[first])
+            fixed (Vector4* to = rows)
                 return LiberaNative.libera_gpu_frame_depth(null, null, draw, &picture, out *(float*)to) == NativeResult.Ok;
         }
 

@@ -1,5 +1,5 @@
 // #139 GPU payloads (liberafx/engine/Gpu/LbGpuPayload.h): one scope's LFGE block and the bindings
-// of its LFDR block; generated draw bindings and Local Field ancestors.
+// of its LFDR block; generated draw bindings.
 #include "LbGpuPayloadDetail.h"
 #include "liberafx/engine/Package/LbFormatVersions.h"
 #include "liberafx/engine/Gpu/LbGpuParticleLayout.h"
@@ -192,39 +192,6 @@ auto materialFluids(const BlockReader& render, const Render& root, const ScopePa
     return true;
 }
 
-// Local Field: fluids of ancestor scopes, and the scopes above this one (nearest first; null = the root, last only).
-auto ancestors(const BlockReader& in, const blocks::GpuScopeRecord& manifest, ScopePayload& scope) -> bool
-{
-    auto& reader = in.reader;
-    const auto entries = in.rows(manifest.ancestorProducers);
-    for (auto index = std::size_t{}; index < entries.size(); ++index)
-    {
-        const auto& entry = entries[index];
-        const auto at = path("ancestorProducers", index);
-        auto producer = AncestorProducer{};
-        producer.nodeId = entry.nodeId;
-        producer.kind = entry.kind == blocks::GpuProducerKind::Fluid2D ? ProducerKind::Fluid2D : ProducerKind::Fluid3D;
-        producer.container = detail::optionalId(entry.containerId);
-        const auto local = std::any_of(scope.fluids2D.begin(), scope.fluids2D.end(), [&](const auto& f) { return f.nodeId == producer.nodeId; }) ||
-            std::any_of(scope.fluids3D.begin(), scope.fluids3D.end(), [&](const auto& f) { return f.nodeId == producer.nodeId; });
-        const auto twice = std::any_of(scope.ancestorProducers.begin(), scope.ancestorProducers.end(),
-            [&](const auto& other) { return other.nodeId == producer.nodeId; });
-        if (local || twice) return reader.fail(at, "an ancestor producer is not a fluid of this scope, nor listed twice", Result::UnsupportedBinary);
-        scope.ancestorProducers.push_back(producer);
-    }
-    if (scope.ancestorProducers.empty()) return true;
-    const auto scopes = in.rows(manifest.parentScopes);
-    if (scopes.empty() || scopes.size() > kLbMaxParentScopes)
-        return reader.fail("parentScopes", "ancestor producers need 1 to 128 parent scopes", Result::UnsupportedBinary);
-    for (auto index = std::size_t{}; index < scopes.size(); ++index)
-    {
-        if (!detail::isId(scopes[index].id) && index + 1 != scopes.size())
-            return reader.fail(path("parentScopes", index), "only the last parent scope is the root", Result::UnsupportedBinary);
-        scope.parentScopes.push_back(scopes[index].id);
-    }
-    return true;
-}
-
 // The scope of the block, or null: the error is set.
 auto open(Reader& reader, blocks::Block& block, const std::uint8_t* bytes, std::size_t count) -> const blocks::GpuScopeRecord*
 {
@@ -362,23 +329,7 @@ auto read(Reader& reader, const ScopeSource& source, ScopePayload& scope) -> boo
                 });
             }))
             return reader.fail("programs", "an event spawn reads a set that no GPU program of the scope publishes as Event Points, and no water");
-    if (!ancestors(in, *manifest, scope) || !generatedDrawBindings(in, *manifest, render, *root, scope) || !materialFluids(render, *root, scope)) return false;
-    // Every generated texture slot reads a Fluid 2D of this scope or of an ancestor scope.
-    for (const auto& program : scope.programs)
-    {
-        for (const auto& resource : program.resources)
-        {
-            if (!resource.producer) continue;
-            const auto& producer = *resource.producer;
-            const auto local = std::any_of(scope.fluids2D.begin(), scope.fluids2D.end(), [&](const auto& f) { return f.nodeId == producer; });
-            const auto inherited = std::any_of(scope.ancestorProducers.begin(), scope.ancestorProducers.end(), [&](const auto& a) {
-                return a.nodeId == producer && a.kind == ProducerKind::Fluid2D;
-            });
-            if (!local && !inherited)
-                return reader.fail("programs", "a generated slot reads a fluid that is neither in this scope nor an ancestor scope",
-                    Result::UnsupportedBinary);
-        }
-    }
+    if (!generatedDrawBindings(in, *manifest, render, *root, scope) || !materialFluids(render, *root, scope)) return false;
     return true;
 }
 

@@ -76,8 +76,8 @@ static_assert(sizeof(float) == sizeof(std::uint32_t) && std::numeric_limits<floa
 // Generated from the shader SDK modules GpuParticle (Simulate) and GpuRenderGraph (Render): the
 // same interpreter as every other engine. Bindings follow declaration order (gpu-particle:
 // 0 Particles, 1 Registers, 2 Instructions, 3 WorldFieldData, 4 Events (#175),
-// 5 FieldMappings (rows 16-21 = the #128 Owner Discontinuity), 6 Instances (#274), 7..10
-// FlowMap0..3, 11 SpawnState; 2, 3, 5 and 6 are readonly; 128-byte
+// 5 FieldMappings (rows 4-9 = the #128 Owner Discontinuity), 6 Instances (#274),
+// 7 SceneDepth, 8 SpawnState; 2, 3, 5 and 6 are readonly; 128-byte
 // push constants).
 constexpr auto kLbPushConstantBytes = 128u;
 // gpu-render-graph parameters (std140 UBO): Capacity, OutputStride, Time, SizeScale, Rows[8] at 16,
@@ -166,11 +166,10 @@ auto gpuLiveOnly() noexcept -> bool;
 // The step for Core's list (gpu_work::addParticleStep). Its field mappings stay in the emitter's resources.
 auto stepInput(const Emitter& emitter) -> gpu_work::ParticleStepInput;
 // The external buffers of a step in the order of kLbStepBuffers.
-enum GpuStepGiven : std::uint32_t { GivenParticles, GivenRegisters, GivenWorldFields, GivenSpawnProgram, GivenUpdateProgram, GivenTextures,
-    GivenEvents = GivenTextures + kLbMaxFlowResources, GivenSpawnState, GivenFieldMappings, GivenStepBuffers };
-static_assert(kLbMaxFlowResources == gpu_work::kLbStepTextures);
+enum GpuStepGiven : std::uint32_t { GivenParticles, GivenRegisters, GivenWorldFields, GivenSpawnProgram, GivenUpdateProgram, GivenSceneDepth,
+    GivenEvents, GivenSpawnState, GivenFieldMappings, GivenStepBuffers };
 inline constexpr auto kLbStepBuffers = gpu_work::ParticleStepBuffers{GivenParticles, GivenRegisters, GivenWorldFields, GivenSpawnProgram,
-    GivenUpdateProgram, {GivenTextures, GivenTextures + 1, GivenTextures + 2, GivenTextures + 3}, GivenEvents, GivenSpawnState, GivenFieldMappings};
+    GivenUpdateProgram, GivenSceneDepth, GivenEvents, GivenSpawnState, GivenFieldMappings};
 auto stepBuffers(const EmitterResources& resources, const GpuStepContext& context) -> std::array<RID, GivenStepBuffers>;
 // Counts the Spawn and Update dispatches of a list (countGpuDispatch).
 void countStepDispatches(const gpu_work::List& work) noexcept;

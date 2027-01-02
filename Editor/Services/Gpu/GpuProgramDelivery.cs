@@ -211,11 +211,8 @@ public sealed record GpuPointSetPublish(int Set, int Topology, int Points, int P
 public sealed record GpuProgramDelivery(
     long ProgramSequence, Guid NodeId, GpuExportMetadata Metadata,
     IReadOnlyList<GpuKernelPacket> RegisterKernels,
-    IReadOnlyDictionary<string, string> ResourceAssetPaths,
     int RendererBindingsVersion, IReadOnlyList<GpuRendererBinding> RendererBindings)
 {
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public IReadOnlyDictionary<string, GeneratedGpuResourceReference>? GeneratedResources { get; init; }
     /// <summary>W6-2: Ribbon renderers of this program's particles.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public IReadOnlyList<GpuTopologyDraw>? TopologyDraws { get; init; }
@@ -287,41 +284,17 @@ public sealed record GpuExecutablePayload(int Version, IReadOnlyList<GpuExecutab
     public IReadOnlyList<GpuFluid3DProgram>? Fluid3DPrograms { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public IReadOnlyList<GpuGeneratedRenderTexture>? GeneratedDrawBindings { get; init; }
-    /// <summary>Fluids of ancestor scopes that this scope's programs read (Local Field: a child sees its ancestors).
-    /// The runtime resolves each through the spawning instance's parent chain.</summary>
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public IReadOnlyList<GpuAncestorProducer>? AncestorProducers { get; init; }
-    /// <summary>With <see cref="AncestorProducers"/>: the scopes above this one, nearest first (null = the root).
-    /// A runtime walks them with each instance's parent instance id.</summary>
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public IReadOnlyList<Guid?>? ParentScopes { get; init; }
 }
 public sealed record GpuGeneratedRenderTexture(Guid NodeId, int Slot, string Name, int Association, int Index,
     Guid ProducerNodeId, string OutputId);
 public sealed record GpuDrawTextureTarget(Guid NodeId, string NodeName, string ParameterId, string ParameterName);
 public sealed record GpuContainerDiagnostic(Guid NodeId, GpuDiagnostic Diagnostic);
 
-/// <summary>A fluid in an ancestor scope; <paramref name="ContainerId"/> is the Spawnable Group that owns it, null for the root.</summary>
-public sealed record GpuAncestorProducer(Guid NodeId, Guid? ContainerId, string Kind);
-
-/// <summary>A fluid visible to a nested scope, with its state for validation.</summary>
-public sealed record GpuAncestorFluid(GraphNodeSnapshot Node, Guid? ContainerId);
-
-/// <summary>What a nested scope sees above it: the fluids of its ancestors and the ancestor scopes, nearest first.</summary>
-public sealed record GpuAncestorContext(IReadOnlyList<GpuAncestorFluid> Fluids, IReadOnlyList<Guid?> ParentScopes)
-{
-    public static readonly GpuAncestorContext Root = new([], []);
-}
-
 public static class GpuProgramDeliveryService
 {
     // Only a whole effect has the Field table that the pin Pushed by is resolved with.
     private static FluidPush Push(GraphNodeSnapshot fluid) => FluidPushes.Read(fluid) ?? (!FluidPushes.IsPushed(fluid) ? FluidPush.None
         : throw new InvalidDataException($"Fluid '{fluid.Name}' is pushed by a Field: export the whole effect, not the fluid alone."));
-
-    /// <summary>The Fluid 2D / Fluid 3D nodes of one execution scope, as seen by its nested scopes.</summary>
-    public static IReadOnlyList<GpuAncestorFluid> ScopeFluids(GraphSnapshot graph, Guid? containerId) =>
-        Containers(graph).Where(node => GpuParticleEditorService.IsFluid(node.Kind)).Select(node => new GpuAncestorFluid(node, containerId)).ToArray();
 
     private static GpuEditorState StateForDelivery(GraphSnapshot graph, GraphNodeSnapshot node, bool hostEmission = true)
     {
@@ -336,7 +309,7 @@ public static class GpuProgramDeliveryService
         return state.Program.PlacesOfEffect ? state : state with { Program = state.Program with { TransformEmitterShape = true } };
     }
     private static string FlowMapTexture(GraphNodeSnapshot node, GpuEditorState state) =>
-        state.ResourceAssetPaths.GetValueOrDefault(FlowMapFluid.Texture) is { } path && !string.IsNullOrWhiteSpace(path) ? path
+        !string.IsNullOrWhiteSpace(state.FlowMapTexture) ? state.FlowMapTexture
             : throw new InvalidDataException($"Flow Map Field '{node.Name}' needs a texture.");
 
     private const int MaximumProgramsPerScope = 16;
@@ -359,7 +332,6 @@ public static class GpuProgramDeliveryService
     }
     public static IReadOnlyList<GpuContainerDiagnostic> Validate(GraphSnapshot graph) =>
         Containers(graph).SelectMany(ValidateContainer)
-            .Concat(ValidateGeneratedResources(graph))
             .Concat(GeneratedDrawBindings(graph, out _, out _)).ToArray();
 
     private static IEnumerable<GpuContainerDiagnostic> ValidateContainer(GraphNodeSnapshot node)
@@ -470,33 +442,6 @@ public static class GpuProgramDeliveryService
         return targets;
     }
 
-    private static IReadOnlyList<GpuContainerDiagnostic> ValidateGeneratedResources(GraphSnapshot graph,
-        IReadOnlyList<GpuAncestorFluid>? ancestors = null)
-    {
-        var nodes = Containers(graph).ToArray();
-        var own = nodes.ToDictionary(node => node.Id, GpuParticleEditorService.ReadState);
-        // Providers: this scope's fluids, then its ancestors' (a child sees its ancestors, never siblings or children).
-        var states = new Dictionary<Guid, GpuEditorState>(own);
-        foreach (var ancestor in ancestors ?? [])
-            states.TryAdd(ancestor.Node.Id, GpuParticleEditorService.ReadState(ancestor.Node));
-        var errors = new List<GpuContainerDiagnostic>();
-        foreach (var (id, state) in own.Where(pair => !pair.Value.IsFluid))
-        {
-        foreach (var (resourceId, reference) in state.GeneratedResources ?? [])
-        {
-            var resource = state.Program.Resources.SingleOrDefault(item => item.Id == resourceId);
-            if (resource is null || resource.Kind != ResourceKind.Texture2D || state.ResourceAssetPaths.ContainsKey(resourceId))
-                errors.Add(new(id, new("GeneratedResourceBinding", $"'{resourceId}' requires one generated Texture2D binding, separate from engine assets.")));
-            else if (!states.TryGetValue(reference.ProducerNodeId, out var producer) || producer.Fluid2D is not { } settings)
-                errors.Add(new(id, new("GeneratedResourceProducer", $"Producer '{reference.ProducerNodeId}' is not an active fluid in this scope or an ancestor scope.")));
-            else if (!((reference.OutputId is "DyeOutput" or "FieldOutput" or "ColorOutput") && resource.Kind == ResourceKind.Texture2D))
-                errors.Add(new(id, new("GeneratedResourceOutput", $"Unsupported generated output '{reference.OutputId}'.")));
-            else if (resource.Width != 0 && (resource.Width != settings.Width || resource.Height != settings.Height))
-                errors.Add(new(id, new("GeneratedResourceDimensions", $"'{resourceId}' dimensions do not match the generated output.")));
-        }
-        }
-        return errors;
-    }
     public static IReadOnlyList<GpuProgramDelivery> Create(GraphSnapshot graph, long programSequence)
     {
         graph = PlainMaterials.Lower(GpuKernelGroups.Expand(graph));
@@ -515,8 +460,6 @@ public static class GpuProgramDeliveryService
             {
                 throw new InvalidDataException("Fluids require the executable effect-package transport, not particle source delivery.");
             }
-            if (state.GeneratedResources is { Count: > 0 })
-                throw new InvalidDataException("Generated resources require whole-effect package delivery.");
             if (state.Program.Constraints is { Count: > 0 })
                 throw new InvalidDataException($"The Constraints of '{node.Name}' need whole-effect package delivery: their links are topologies of the effect.");
             var compiled = GpuParticleEditorService.Compile(state);
@@ -532,8 +475,8 @@ public static class GpuProgramDeliveryService
 
     /// <param name="hidden">What the preview does not show (<see cref="Converter.Cpu.VfxCompileOptions.HiddenPreviewNodeIds"/>): systems, renderers and fluids. They run as before.</param>
     public static byte[] CreateExecutablePayload(GraphSnapshot graph, long programSequence = 0,
-        IRenderResourceBindingContext? resources = null, GpuAncestorContext? ancestors = null, IReadOnlySet<Guid>? hidden = null) =>
-        CreateExecutablePayloadCore(graph, programSequence, resources, ancestors, hidden ?? new HashSet<Guid>());
+        IRenderResourceBindingContext? resources = null, IReadOnlySet<Guid>? hidden = null) =>
+        CreateExecutablePayloadCore(graph, programSequence, resources, hidden ?? new HashSet<Guid>());
 
     /// <summary>The state of a system or fluid that the preview does not show. Core wants a renderer for each render step, so the step goes, not its renderer.</summary>
     private static GpuEditorState WithoutHidden(GraphNodeSnapshot node, GpuEditorState state, IReadOnlySet<Guid> hidden)
@@ -546,9 +489,8 @@ public static class GpuProgramDeliveryService
     }
 
     private static byte[] CreateExecutablePayloadCore(GraphSnapshot graph, long programSequence,
-        IRenderResourceBindingContext? resources, GpuAncestorContext? context, IReadOnlySet<Guid> hidden)
+        IRenderResourceBindingContext? resources, IReadOnlySet<Guid> hidden)
     {
-        var ancestors = context?.Fluids;
         var containers = Containers(graph).ToArray();
         if (containers.Length > MaximumProgramsPerScope)
             throw new InvalidDataException($"A GPU program scope supports at most {MaximumProgramsPerScope} programs." + LimitRegistry.Cite("gpu-programs-per-scope"));
@@ -580,16 +522,7 @@ public static class GpuProgramDeliveryService
         // Checked with the hidden ones, so that an eye never changes what is refused. From here on they are gone.
         foreach (var system in topologyDraws.Keys.ToArray())
             topologyDraws[system] = hidden.Contains(system) ? [] : topologyDraws[system].Where(draw => !hidden.Contains(draw.Id)).ToArray();
-        var generatedErrors = ValidateGeneratedResources(graph, ancestors);
-        if (generatedErrors.Count != 0)
-            throw new GpuValidationException(generatedErrors.Select(error => error.Diagnostic));
         var drawBindings = GeneratedDrawBindings(graph, out IReadOnlySet<Guid> shown).Where(binding => !hidden.Contains(binding.NodeId)).ToArray();
-        var generatedBindings = states.Any(item => !item.State.IsFluid && item.State.GeneratedResources is { Count: > 0 });
-        var consumers = states.Where(item => !item.State.IsFluid)
-            .SelectMany(item => (item.State.GeneratedResources ?? []).Where(pair => (pair.Value.OutputId is "DyeOutput" or "ColorOutput") &&
-                item.State.Program.Flow.Any(flow => flow.Kind == FlowKind.RenderSprite && flow.Resource == pair.Key)).Select(pair => pair.Value))
-            .Select(reference => reference.ProducerNodeId).ToHashSet();
-        consumers.UnionWith(shown);
         var fluids = states.Where(item => item.State.Fluid2D is not null).Select(item =>
         {
             if (GpuParticleEditorService.Diagnostics(item.State) is { Count: > 0 } errors)
@@ -600,7 +533,7 @@ public static class GpuProgramDeliveryService
             var push = Push(item.Node);
             return new GpuFluidProgram(item.Node.Id, item.State.Fluid2D!, new GpuFluidRenderer(renderer.Material, renderer.SizeScale))
             {
-                AutomaticPlane = item.State.FluidAutomaticPlane ?? (consumers.Contains(item.Node.Id) ? false : null),
+                AutomaticPlane = item.State.FluidAutomaticPlane ?? (shown.Contains(item.Node.Id) ? false : null),
                 PushedBy = push.PushedBy < 0 ? null : push.PushedBy, StepOrder = push.StepOrder, InLoop = push.InLoop,
                 FieldGrid = GpuFluidField.For(GpuFieldReadback.Tags(item.Node), item.State.Fluid2D!),
                 Texture = FlowMapFluid.Is(item.State) ? FlowMapTexture(item.Node, item.State) : null
@@ -626,12 +559,6 @@ public static class GpuProgramDeliveryService
             var state = item.State;
             var compiled = GpuParticleEditorService.Compile(state);
             RequireBudget(node.Id, compiled);
-            foreach (var resource in compiled.Resources)
-                if (resource.Kind != ResourceKind.SceneDepth && state.GeneratedResources?.ContainsKey(resource.Id) != true &&
-                    (!state.ResourceAssetPaths.TryGetValue(resource.Id, out var assetPath) || string.IsNullOrWhiteSpace(assetPath)))
-                    throw new InvalidDataException(
-                        $"GPU resource '{resource.Id}' on node '{node.Id:D}' has no engine asset reference.");
-
             var delivery = CreateDelivery(node.Id, node.ChildGraph, state, compiled, programSequence,
                 (child, renderer) => RendererPins(node, child, renderer, flatNodes, flatIncoming, emptyScopes, resources),
                 resources);
@@ -689,22 +616,8 @@ public static class GpuProgramDeliveryService
         {
             FluidPrograms = fluids.Length == 0 ? null : fluids,
             Fluid3DPrograms = volumes.Length == 0 ? null : volumes,
-            GeneratedDrawBindings = drawBindings.Length == 0 ? null : drawBindings,
-            AncestorProducers = AncestorProducers(states.Select(item => item.State), ancestors),
-            ParentScopes = AncestorProducers(states.Select(item => item.State), ancestors) is null ? null : context!.ParentScopes
+            GeneratedDrawBindings = drawBindings.Length == 0 ? null : drawBindings
         }, PayloadJson);
-    }
-
-    // Only the ancestor fluids some program of this scope actually reads.
-    private static IReadOnlyList<GpuAncestorProducer>? AncestorProducers(IEnumerable<GpuEditorState> states, IReadOnlyList<GpuAncestorFluid>? ancestors)
-    {
-        if (ancestors is not { Count: > 0 }) return null;
-        var read = states.Where(state => !state.IsFluid).SelectMany(state =>
-            (state.GeneratedResources ?? []).Values.Select(reference => reference.ProducerNodeId)).ToHashSet();
-        var result = ancestors.Where(item => read.Contains(item.Node.Id))
-            .Select(item => new GpuAncestorProducer(item.Node.Id, item.ContainerId,
-                GpuParticleEditorService.IsFluid3D(item.Node.Kind) ? "Fluid3D" : "Fluid2D")).ToArray();
-        return result.Length == 0 ? null : result;
     }
 
     /// <summary>
@@ -848,14 +761,6 @@ public static class GpuProgramDeliveryService
             : new GpuDrawMaterialData(materials, textures, inputs);
     }
 
-    // W7c: the Scene Depth slot is bound to the engine's captured depth ("builtin:sceneDepth").
-    private static Dictionary<string, string> SceneDepthAssetPaths(GpuEditorState state, CompiledGpuProgram compiled)
-    {
-        var paths = new Dictionary<string, string>(state.ResourceAssetPaths);
-        if (compiled.Resources.Any(resource => resource.Kind == ResourceKind.SceneDepth)) paths[GpuSceneDepth.SlotId] = "builtin:sceneDepth";
-        return paths;
-    }
-
     /// <summary>
     /// #181: what a GPU renderer's own pins carry: its Material pin (a Procedural Material, or an Engine Material's
     /// slots, textures and inputs) and, for a Model renderer, its Model pin (an Engine Model beside the GPU Particle).
@@ -942,8 +847,6 @@ public static class GpuProgramDeliveryService
             var viewBits = (uint)ViewDependenceRules.Of(renderGraph.Results, ParticleSort.Resolve(renderer));
             var target = RenderTargets.Resolve(renderer);
             var bounds = RendererBounds.Resolve(renderer, gpu: true);
-            if (f.Resource is not null)
-                throw new InvalidDataException($"GPU render step '{f.Id}' of node '{nodeId:D}' must not reference a texture; connect a material instead (sprite-materials.md).");
             if (settings.Renderer == GpuSpriteRenderer.Model)
             {
                 // A model at each live particle, placed by the Render Graph. #181: a Procedural Model on its Model pin draws
@@ -1068,14 +971,11 @@ public static class GpuProgramDeliveryService
                 binding.Renderer == "builtin:sprite" && !SpriteMaterial.IsValid(binding.Material)))
             throw new InvalidDataException($"GPU renderer bindings for node '{nodeId:D}' are invalid.");
         // A sprite binding is a quad drawn with its material (procedural-material or
-        // engine-material) and no texture resource; "builtin:model" carries its model.
+        // engine-material); "builtin:model" carries its model.
         const int bindingsVersion = FormatVersions.GpuRendererBindings;
         return new GpuProgramDelivery(programSequence, nodeId,
             compiled.GetExportMetadata(),
             compiled.RegisterKernels.Select(k => GpuKernelPacket.Of(k)).ToArray(),
-            SceneDepthAssetPaths(state, compiled), bindingsVersion, rendererBindings)
-        {
-            GeneratedResources = state.GeneratedResources is { Count: > 0 } ? state.GeneratedResources : null
-        };
+            bindingsVersion, rendererBindings);
     }
 }

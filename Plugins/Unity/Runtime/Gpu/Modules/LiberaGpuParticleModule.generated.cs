@@ -5,8 +5,8 @@ namespace LiberaFx.Unity
     {
         internal static readonly LiberaGpuModule Particle = new LiberaGpuModule("LiberaGpuParticle", 128,
             new[] { "Simulate", "ClearEvents", "PrepareSpawn" },
-            new[] { "_Particles", "_Registers", "_Instructions", "_WorldFieldData", "_Events", "_FieldMappings", "_Instances", "_FlowMapSampler", "_FlowMap0", "_FlowMap1", "_FlowMap2", "_FlowMap3", "_SpawnState" },
-            "B16 B4 b16 b4 B16 b16 b16 s 2 2 2 2 B4",
+            new[] { "_Particles", "_Registers", "_Instructions", "_WorldFieldData", "_Events", "_FieldMappings", "_Instances", "_SceneDepthSampler", "_SceneDepth", "_SpawnState" },
+            "B16 B4 b16 b4 B16 b16 b16 s 2 B4",
             new[]
             {
                 new LiberaGpuModule.Constant("_Capacity", false, 0, 4, false),

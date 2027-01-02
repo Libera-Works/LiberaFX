@@ -63,13 +63,7 @@ public static class AssetReferenceTests
         var unknown = AssetReferenceIndex.FromBinding("scope", "addressable:future/asset", "texture");
         Require(unknown.Kind == ReferenceResourceKind.Unknown, "Unknown bindings cannot be declared missing or resolved.");
         var gpuGraph = new GraphWorkspaceViewModel(new UndoRedoManager());
-        var gpu = GpuParticleEditorService.Create(gpuGraph);
-        // A GPU sprite has no texture resource of its own; declare a plain Texture2D for the index check.
-        var resource = new ResourceDeclaration { Id = "plainTexture", Kind = ResourceKind.Texture2D };
-        GpuParticleEditorService.Change(gpuGraph, gpu.Id, state => state with
-        {
-            Program = state.Program with { Resources = [resource] }, ResourceAssetPaths = new() { [resource.Id] = "/Game/Textures/Flow.Flow" }
-        });
+        GpuParticleEditorService.Create(gpuGraph); // it names no asset
         // A Flow Map is the texture of its Field.
         var flowAsset = new EngineAsset("/Game/Textures/Flow.Flow", "Flow", "texture", "Unreal");
         gpuGraph.EnterLocalFieldGraph([]);
@@ -77,9 +71,8 @@ public static class AssetReferenceTests
         gpuGraph.SetParameter(flowMap, "assetPath", JsonSerializer.SerializeToElement(flowAsset.Path));
         gpuGraph.EnterScopeGraph([]);
         var gpuIndex = new AssetReferenceIndex([new(first.Resource, gpuGraph.CreateSnapshot())]);
-        Require(gpuIndex.Uses.Count(use => use.Target.Binding == "/Game/Textures/Flow.Flow") == 2 &&
-                gpuIndex.Uses.Any(use => use.Parameter == "assetPath"),
-            "GPU Texture2D declarations and the texture of a Flow Map Field must be indexed separately.");
+        Require(gpuIndex.Uses.Single(use => use.Target.Binding == "/Game/Textures/Flow.Flow").Parameter == "assetPath",
+            "The texture of a Flow Map Field is indexed once, at its own parameter.");
     }
 
     private static void VerifyUiAndIndex()

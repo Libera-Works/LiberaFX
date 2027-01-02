@@ -408,19 +408,15 @@ static auto setupPresentation(RenderingDevice& device, const RID& publishShader,
 
 auto updateFieldMappings(Emitter& emitter, const SpawnableHost& host, Node3D* root, String& error) -> Result
 {
-    if (std::none_of(emitter.sceneDepthSlots.begin(), emitter.sceneDepthSlots.end(), [](bool slot) { return slot; })) return Result::Ok;
+    if (!emitter.readsSceneDepth) return Result::Ok;
     auto& resourceOwner = emitter.particleResources();
     if (resourceOwner.fieldMappingData.size() < static_cast<std::int64_t>(kLbFieldMappingBytes)) return fail(error, "GPU field mappings are not allocated", Result::NotReady);
-    // Scene Depth slots (W7c): the captured depth texture and Core's rows for it.
+    // W7c: the captured depth texture and Core's rows for it.
     ensureSceneDepthCapture(root ? root->get_viewport() : nullptr);
     float rows[16];
-    const auto texture = sceneDepthRows(host, emitter.renderRows.data() + 16, rows) ? kLbSceneDepth().texture : RID{};
-    for (auto slot = 0u; slot < kLbMaxFlowResources; ++slot)
-    {
-        if (!emitter.sceneDepthSlots[slot]) continue;
-        std::memcpy(resourceOwner.fieldMappingData.ptrw() + slot * sizeof rows, rows, sizeof rows);
-        if (resourceOwner.flowMaps[slot] != texture) resourceOwner.flowMaps[slot] = texture;
-    }
+    resourceOwner.sceneDepth = sceneDepthRows(host, emitter.renderRows.data() + 16, rows) ? kLbSceneDepth().texture : RID{};
+    static_assert(sizeof rows == liberafx::gpu::kLbGpuSceneDepthRowCount * 16u);
+    std::memcpy(resourceOwner.fieldMappingData.ptrw(), rows, sizeof rows);
     return Result::Ok;
 }
 
@@ -487,8 +483,7 @@ auto stepBuffers(const EmitterResources& resources, const GpuStepContext& contex
     auto given = std::array<RID, GivenStepBuffers>{resources.particles, resources.registers,
         resources.worldFields.is_valid() ? resources.worldFields : context.emptyWorldFields, resources.kernelResources[0].storage,
         resources.kernelResources[1].storage};
-    for (auto slot = 0u; slot < kLbMaxFlowResources; ++slot)
-        given[GivenTextures + slot] = resources.flowMaps[slot].is_valid() ? resources.flowMaps[slot] : context.emptyField;
+    given[GivenSceneDepth] = resources.sceneDepth.is_valid() ? resources.sceneDepth : context.emptyField;
     given[GivenEvents] = resources.events;
     given[GivenSpawnState] = resources.spawnState;
     given[GivenFieldMappings] = resources.fieldMappingStorage;

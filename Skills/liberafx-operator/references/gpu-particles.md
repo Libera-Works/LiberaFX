@@ -19,9 +19,8 @@ Spawn/Update graphs.
   Every instance mixes its instance seed into the system Seed on CPU and GPU (instances vary; same seed = same result;
   Effect Graph and Emission Random nodes mix it too). Spawn per Unit Distance and Camera Offset: use the CPU modules
   in Emission and in the Render Graph (sample GpuStandardModules).
-- A GPU Particle reads at most 4 textures (compile error `TextureSlots`, limit `gpu-texture-slots`): authored
-  textures, Flow Map and Fluid 2D fields, Fluid 3D volume fields and Scene Depth each take one. Read fewer fields or
-  split the GPU Particle.
+- Scene Depth is the only texture that the kernels of a GPU Particle read. A picture goes on a material; a Flow Map or a
+  fluid moves particles as a Field.
 - `gpu_create_particle` creates a valid starter; `gpu_open_workspace` opens the workspace for the user.
 - `gpu_compile`, `gpu_export_source` and `gpu_export_bundle` validate or return source for the caller; they do not
   execute anything on the GPU. To play the particles in an engine, export the effect as a package.

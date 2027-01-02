@@ -42,12 +42,8 @@ namespace LiberaFx.Unity
         private readonly bool rootScope;
         private readonly byte[] containerId;
         private readonly ulong instanceId;
-        // Local Field: the spawning parent instance (0 = the root) and how to find a live scope by template and instance.
-        private ulong parentInstanceId;
-        private string[] parentScopes;
         /// <summary>#128: the Render View this scope draws into.</summary>
         internal string RenderView { get; private set; } = LiberaFxRenderViewFilter.Game;
-        private Func<string, ulong, LiberaFxRenderScope> findScope;
         internal byte[] ContainerIdBytes => containerId;
         internal ulong InstanceId => instanceId;
         // #135: the owner's visibility tracker and switch (LiberaFxDrawVisibility), set before each Update.
@@ -114,13 +110,12 @@ namespace LiberaFx.Unity
             LiberaFxPreparedScope prepared, bool isRoot, byte[] containerId,
             ulong instanceId, double startTime, ulong seed, bool suppressDebugDraw = false,
             LiberaFxRenderStatisticsCounter statistics = null, CoordinateBasis? coordinateBasis = null,
-            ulong parentInstanceId = 0, Func<string, ulong, LiberaFxRenderScope> findScope = null, NativeSpawnableHost host = null,
+            NativeSpawnableHost host = null,
             LiberaGpuFrames frames = null, LiberaFxEffectAsset asset = null)
         {
             var scope = new LiberaFxRenderScope(owner, isRoot, containerId,
                 instanceId, startTime, statistics)
             {
-                parentInstanceId = parentInstanceId, parentScopes = prepared.parentScopes, findScope = findScope,
                 RenderView = LiberaFxRenderViewFilter.Effective(prepared.renderView)
             };
             var sources = new LiberaGpuSourceScope(host, isRoot ? null : containerId, instanceId);
@@ -174,7 +169,7 @@ namespace LiberaFx.Unity
                     catch (LiberaFluidGridDroppedException refused) { scope.memory.LeftOut(refused, true); }
                 }
                 foreach (var material in scope.proceduralOrder)
-                    material.ConnectFluids((producer, output) => scope.TryGetOwnGeneratedOutput(producer, output, out var picture) ? picture : null);
+                    material.ConnectFluids((producer, output) => scope.TryGetGeneratedOutput(producer, output, out var picture) ? picture : null);
                 foreach (var volume in prepared.fluid3DPrograms ?? Array.Empty<LiberaFxPreparedFluid3DProgram>())
                 {
                     // A water that throws points is a GPU system, which counts by itself.
@@ -223,17 +218,9 @@ namespace LiberaFx.Unity
                         : frames.Add(sources, gpu.program.Payload, LiberaNative.LIBERA_GPU_SYSTEM_PARTICLES, gpu.program.Index, statistics?.owner);
                     if (system == null) return Over();
                     if (!gpu.borrows) scope.gpuSystems.Add(system);
-                    var textures = new List<LiberaGpuTextureBinding>();
-                    foreach (var reference in gpu.generatedResources)
-                    {
-                        if (!scope.TryGetGeneratedOutput(reference.producerNodeId, reference.output, out var texture) || !texture)
-                            throw new InvalidOperationException("Generated GPU texture producer is unavailable in this scope.");
-                        textures.Add(new LiberaGpuTextureBinding { resourceId = reference.resourceId, texture = texture,
-                            premultipliedAlpha = reference.output == LiberaNative.LIBERA_GPU_OUTPUT_DYE });
-                    }
                     var runtime = new LiberaGpuParticleRuntime(scope.scopeObject.transform, gpu.nodeId);
                     scope.gpuPrograms.Add(runtime); // now: what follows may throw, and the scope gives back what it holds
-                    runtime.ConfigureForSpawnable(gpu.program, null, textures.ToArray(), 0, 0, gpu.sizeScale, gpu.borrows ? simulated : null,
+                    runtime.ConfigureForSpawnable(gpu.program, null, 0, 0, gpu.sizeScale, gpu.borrows ? simulated : null,
                         gpu.spriteAnimation);
                     runtime.FrameSystem = system;
                     runtime.ShadowMode = gpu.castShadows ? UnityEngine.Rendering.ShadowCastingMode.On : UnityEngine.Rendering.ShadowCastingMode.Off;
@@ -481,22 +468,6 @@ namespace LiberaFx.Unity
         }
 
         private bool TryGetGeneratedOutput(string nodeId, uint output, out RenderTexture texture)
-        {
-            if (TryGetOwnGeneratedOutput(nodeId, output, out texture)) return true;
-            if (parentScopes == null || findScope == null) return false;
-            // Local Field: walk the parent instances (nearest first) to the ancestor scope that owns the fluid.
-            var parentInstance = parentInstanceId;
-            foreach (var container in parentScopes)
-            {
-                var parent = findScope(container, parentInstance);
-                if (parent == null) return false;
-                if (parent.TryGetOwnGeneratedOutput(nodeId, output, out texture)) return true;
-                parentInstance = parent.parentInstanceId;
-            }
-            return false;
-        }
-
-        private bool TryGetOwnGeneratedOutput(string nodeId, uint output, out RenderTexture texture)
         {
             texture = null;
             foreach (var fluid in fluidPrograms)

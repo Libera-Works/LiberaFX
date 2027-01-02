@@ -177,22 +177,7 @@ auto emitter(const payload::Program& program, std::size_t place, const Textures&
     out.light = renderer.kind == payload::RendererKind::Light;
     out.lightType = renderer.light.type;
     out.lightMaximum = renderer.light.maximum;
-    for (const auto& resource : program.resources)
-    {
-        const auto slot = resource.slot;
-        switch (resource.kind)
-        {
-        case payload::ResourceKind::SceneDepth:
-            out.sceneDepthSlots[slot] = out.borrows == 0;
-            break;
-        case payload::ResourceKind::Texture2D:
-            // A sprite's generated texture slot (a fluid output declared on the program): bound but never drawn,
-            // because a sprite samples textures through its material only. Godot binds no other texture slots.
-            if (!resource.producer || out.model)
-                return fail(error, "Godot GPU binds generated sprite texture slots only", Result::UnsupportedBinary);
-            break;
-        }
-    }
+    out.readsSceneDepth = program.sceneDepthStages != 0 && out.borrows == 0;
     if (const auto read = target(renderer.target, out.model || out.metaball || out.withoutNode() || renderer.material == "builtin:engine-material",
             out.target, error); read != Result::Ok)
         return read;

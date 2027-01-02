@@ -117,18 +117,14 @@ of arbitrary resource plans.
 
 ## Generated texture bindings
 
-`GpuEditorState.GeneratedResources` maps a particle Texture2D resource ID to
-`GeneratedGpuResourceReference(ProducerNodeId, OutputId)`. The producer must be
-an active fluid container in the same executable scope, and the supported output
-is currently `DyeOutput` (premultiplied RGBA16Float). Engine asset paths and
-generated references are mutually exclusive. Assigning either source replaces
-the other in one undoable edit. References survive project/history persistence.
+`GpuEditorState.GeneratedConsumers` and the texture pins of materials say which
+draws show a fluid. The kernels of a particle take no picture from a fluid: they
+read it as a Field (#535 removed the old texture resource of a particle program).
 
-Whole-effect export carries the references in the executable payload (version 1), alongside
+Whole-effect export carries the bindings in the executable payload (version 1, `generatedDrawBindings`), alongside
 optional `automaticPlane` on fluid programs. Without an explicit choice, a
 consumed output suppresses its source plane; an unconsumed fluid preserves its
-existing automatic plane. Explicit true/false overrides that policy. Particle-only
-and ordinary fluid exports use the same payload version 1. The CPU package
+existing automatic plane. Explicit true/false overrides that policy. The CPU package
 envelope and particle register ABI are unchanged.
 
 Adapters instantiate fluid producers before particle consumers and advance

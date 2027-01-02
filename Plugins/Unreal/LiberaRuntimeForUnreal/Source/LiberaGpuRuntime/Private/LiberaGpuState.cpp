@@ -3,19 +3,6 @@
 #include "LiberaGpuWork.h"
 #include "Render/LiberaRenderViewTokens.h"
 
-FRHITexture* FLiberaGpuRenderTexture::GetTexture() const
-{
-    if (bBuiltinWhite) return GWhiteTexture ? GWhiteTexture->TextureRHI.GetReference() : nullptr;
-    if (bGenerated)
-    {
-        const auto& producer = GeneratedOwner;
-        if (!producer) return nullptr;
-        const auto& output = bGeneratedFields ? producer->FluidFieldOutput : bGeneratedStraight ? producer->FluidColorOutput : producer->FluidOutput;
-        return output ? output->GetRHI() : nullptr;
-    }
-    return Reference.GetReference();
-}
-
 FLiberaGpuParticleResources::~FLiberaGpuParticleResources()
 {
     LiberaGpuCountParticleResources(-1);

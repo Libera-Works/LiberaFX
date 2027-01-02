@@ -6,13 +6,11 @@ The component manages the internal `FLiberaEffectPlay`; authors do not
 add that helper separately. There is no asset and no file for one GPU program
 alone: export the effect as a package.
 
-Core reads and checks the GPU program of each scope (packets, hashes, resources,
-renderers). FLiberaGpuEffect holds such a program with its textures, which it
-keeps loaded; it is no UObject and cannot be saved. Each texture of a program is
-builtin:white or a UTexture2D that the package's import found; a missing one is
-an error and never becomes white. There is no per-effect shader: the packets run
-on the shared LiberaGpuInterpreter.usf.
-The texture of a Flow Map Field uses the same UTexture2D binding: RG is decoded from
+Core reads and checks the GPU program of each scope (packets, hashes,
+renderers). FLiberaGpuEffect holds such a program; it is no UObject and cannot
+be saved. The kernels read no texture but the captured Scene Depth. There is no
+per-effect shader: the packets run on the shared LiberaGpuInterpreter.usf.
+The texture of a Flow Map Field is a UTexture2D that the package's import found: RG is decoded from
 [0,1] to [-1,1] into the grid of the Field, once. Linear vector data is recommended.
 
 FLiberaGpuEffectRuntime is an internal UObject, not an actor component.
@@ -96,7 +94,7 @@ explicitly choose sizeScale100 (10cm half-extents); its velocity3 remains
 3cm/second along UE Y, not a silently converted meters/Y-up simulation.
 
 Tests requiring a real rendering RHI:
-  Libera.GPU.Program.StepsAndTextures
+  Libera.GPU.Program.Steps
   Libera.GPU.Compute.*
   Libera.Runtime.SavedPackage.Write, then in a NEW process
   Libera.Runtime.SavedPackage.PlaysInTheNextEditor

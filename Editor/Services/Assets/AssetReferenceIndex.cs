@@ -104,18 +104,7 @@ public sealed class AssetReferenceIndex
                         handled.UnionWith(["assetPath", "materialSchema"]);
                     }
                     if (GpuParticleEditorService.IsGpu(node.Kind))
-                    {
-                        var state = GpuParticleEditorService.ReadState(node);
-                        foreach (var resource in GpuParticleEditorService.TextureResources(state))
-                        {
-                            if (state.ResourceAssetPaths.TryGetValue(resource.Id, out var path) && path.Length > 0)
-                                Binding(path, "texture", "GPU/" + resource.Id);
-                            else
-                                Add(new($"unassigned:{source.Resource.Key}:{node.Id}:{resource.Id}",
-                                    ReferenceResourceKind.Unassigned, resource.Id, "texture"), "GPU/" + resource.Id);
-                        }
                         handled.Add(GpuParticleEditorService.ParameterId);
-                    }
                     if (node.Kind != GraphNodeKind.Comment)
                     {
                         foreach (var parameter in definition!.Parameters.Where(parameter =>

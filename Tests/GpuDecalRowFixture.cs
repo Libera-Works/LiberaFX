@@ -28,8 +28,7 @@ internal static class GpuDecalRowFixture
         var program = GpuSamples.CreateEmitter(Count) with
         {
             Id = "decalSplats", InitialBurst = Count, SpawnRate = 0, Kernels = [spawn, update],
-            Flow = GpuSamples.CreateEmitter(Count).Flow.Select(step => step.Kind == FlowKind.RenderSprite
-                ? step with { Resource = null } : step).ToList()
+            Flow = GpuSamples.CreateEmitter(Count).Flow
         };
         var render = program.Flow.Single(step => step.Kind == FlowKind.RenderSprite);
         var state = new GpuEditorState

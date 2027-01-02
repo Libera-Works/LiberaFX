@@ -41,11 +41,11 @@ public static class GpuDsl
 {
     public static GpuDslAst Parse(string text, GpuLimits? limits = null) => new Parser(text, limits ?? new()).Parse();
     public static KernelGraph Compile(string text, string kernelId, KernelStage stage, GpuLimits? limits = null,
-        DslLoweringOptions? options = null, IReadOnlyList<ResourceDeclaration>? resources = null)
-        => Lower(Parse(text, limits), kernelId, stage, limits, options, resources);
+        DslLoweringOptions? options = null)
+        => Lower(Parse(text, limits), kernelId, stage, limits, options);
     public static KernelGraph Lower(GpuDslAst ast, string kernelId, KernelStage stage, GpuLimits? limits = null,
-        DslLoweringOptions? options = null, IReadOnlyList<ResourceDeclaration>? resources = null)
-        => new Lowerer(kernelId, stage, limits ?? new(), options ?? new(), resources ?? []).Run(ast);
+        DslLoweringOptions? options = null)
+        => new Lowerer(kernelId, stage, limits ?? new(), options ?? new()).Run(ast);
 
     /// <summary>#323: a formula: one expression, nothing after it.</summary>
     internal static DslExpression ParseFormula(string text) => new Parser(text, new()).ParseFormula();
@@ -53,7 +53,7 @@ public static class GpuDsl
     /// Inputs that are left out get their defaults.</summary>
     internal static (IReadOnlyList<GpuNode> Nodes, GpuNode Result) LowerFormula(NodePackOperator item, IReadOnlyDictionary<string, NodePackOperator> pack,
         IReadOnlyList<GpuNode> inputs, GpuType result, Func<string> nextId) =>
-        new Lowerer("", KernelStage.Update, new() { MaxNodesPerKernel = NodePackFormula.MaximumNodes }, new(), []) { formula = new(pack, nextId) }.RunFormula(item, inputs, result);
+        new Lowerer("", KernelStage.Update, new() { MaxNodesPerKernel = NodePackFormula.MaximumNodes }, new()) { formula = new(pack, nextId) }.RunFormula(item, inputs, result);
 
     private static GpuValidationException Error(string message, TextSpan span, string? kernel = null, string? node = null)
         => new([new("Dsl", message, kernel, node, null, span)]);
@@ -273,8 +273,6 @@ public static class GpuDsl
         private readonly KernelStage stage;
         private readonly GpuLimits limits;
         private readonly DslLoweringOptions options;
-        private readonly IReadOnlyDictionary<string, ResourceDeclaration> resources;
-        private readonly IReadOnlyList<ResourceDeclaration> resourceDeclarations;
         private readonly IReadOnlyList<AttributeDeclaration> attributeDeclarations;
         private readonly List<GpuNode> nodes = [];
         private readonly Dictionary<string, GpuNode> locals = new(StringComparer.Ordinal);
@@ -345,16 +343,11 @@ public static class GpuDsl
                 .FirstOrDefault(name => name.Equals(c.Name, StringComparison.OrdinalIgnoreCase));
             throw Error($"Unknown function '{c.Name}'.{(near is null ? "" : $" Did you mean '{near}'?")}", c.Span with { Length = c.Name.Length }, id);
         }
-        public Lowerer(string id, KernelStage stage, GpuLimits limits, DslLoweringOptions options,
-            IReadOnlyList<ResourceDeclaration> resources)
+        public Lowerer(string id, KernelStage stage, GpuLimits limits, DslLoweringOptions options)
         {
             this.id = id; this.stage = stage; this.limits = limits; this.options = options;
-            resourceDeclarations = resources.ToArray();
             attributeDeclarations = options.AttributeDeclarations ?? ParticleAbi.Attributes;
             if (attributeDeclarations.Count > limits.MaxAttributes) throw Error("Attribute limit exceeded.", new(0, 0), id);
-            this.resources = resources.Where(resource => resource is not null && resource.Id is not null)
-                .GroupBy(resource => resource.Id, StringComparer.Ordinal)
-                .ToDictionary(group => group.Key, group => group.First(), StringComparer.Ordinal);
             if (options.NodeIdsBySpan?.Count > limits.MaxNodesPerKernel || options.WriteIdsBySpan?.Count > limits.MaxAttributes)
                 throw Error("ID mapping limits exceeded.", new(0, 0), id);
             reservedIds = options.NodeIdsBySpan?.Values.ToHashSet(StringComparer.Ordinal) ?? [];
@@ -695,7 +688,7 @@ public static class GpuDsl
                 else throw Error("Unsupported AST statement.", statement?.Span ?? new(0, 0), id);
             }
             var k = new KernelGraph { Id = id, Stage = stage, Nodes = nodes, Writes = writes.Values.OrderBy(w => w.Attribute, StringComparer.Ordinal).ToList() };
-            var p = new GpuProgram { Id = "__dsl_program", Resources = resourceDeclarations.ToList(), Attributes = attributeDeclarations.ToList(),
+            var p = new GpuProgram { Id = "__dsl_program", Attributes = attributeDeclarations.ToList(),
                 Kernels = [k], Flow = [new() { Id = "__dsl_flow", Kind = stage == KernelStage.Spawn ? FlowKind.Spawn : FlowKind.Update, Kernel = id }] };
             var diagnostics = GpuCompiler.Validate(p, limits);
             if (diagnostics.Count != 0) throw new GpuValidationException(diagnostics);
@@ -705,13 +698,12 @@ public static class GpuDsl
             (char.IsAsciiLetter(name[0]) || name[0] == '_') && name.All(c => char.IsAsciiLetterOrDigit(c) || c == '_');
     }
 
-    public static DslSource Emit(KernelGraph kernel, GpuLimits? limits = null, IReadOnlyList<ResourceDeclaration>? resources = null)
+    public static DslSource Emit(KernelGraph kernel, GpuLimits? limits = null)
     {
-        resources ??= [];
         if (kernel.Nodes.FirstOrDefault(node => GpuOperatorNames.IsFromPack(node.Op)) is { } own)
             throw new GpuValidationException([new("NoText", $"'{GpuOperatorNames.FullName(own.Op)}' is an operator of a node pack; the kernel text has no word for it.", kernel.Id, own.Id)]);
         kernel = GpuCompiler.MaterializeUnconnectedDefaults(kernel);
-        var p = new GpuProgram { Id = "__dsl_program", Resources = resources.ToList(),
+        var p = new GpuProgram { Id = "__dsl_program",
             Kernels = [kernel], Flow = [new() { Id = "__dsl_flow", Kind = kernel.Stage == KernelStage.Spawn ? FlowKind.Spawn : FlowKind.Update, Kernel = kernel.Id }] };
         var errors = GpuCompiler.Validate(p, limits);
         if (errors.Count > 0) throw new GpuValidationException(errors);

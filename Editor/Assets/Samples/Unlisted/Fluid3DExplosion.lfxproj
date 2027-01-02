@@ -62,7 +62,6 @@
             "gpuState": {
               "type": "gpuState",
               "value": {
-                "resourceAssetPaths": {},
                 "rendererSettings": {},
                 "fluid3D": {
                   "version": 1,

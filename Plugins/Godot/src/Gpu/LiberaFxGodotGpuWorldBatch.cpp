@@ -66,7 +66,7 @@ void add(Emitter& emitter, bool step, std::size_t index)
     entry.system = std::uint64_t{place.chunk} << 32 | place.slot; // a slot has one system
     entry.step = step;
     entry.place = place;
-    for (auto slot = std::size_t{}; slot < entry.textures.size(); ++slot) entry.textures[slot] = static_cast<std::uint64_t>(resources.flowMaps[slot].get_id());
+    entry.sceneDepth = static_cast<std::uint64_t>(resources.sceneDepth.get_id());
     world().order.add(entry);
     world().entries.push_back({&emitter, !step, index});
 }

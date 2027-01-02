@@ -70,7 +70,7 @@ the capacity or profile limit). GPU, fluid and drawing costs are measured in the
 GPU children (#274, #278): `gpuBatch` lists each GPU Particle inside a Spawnable Group with `batch` (its particles
 live in the shared GPU pool of its program, shared by every effect and package that runs it, and the engines step each
 pool once per kernel a frame, whatever the instances' time speed) or `perInstance` with a `reason` (topology,
-constraints, events, pointSetPublish, particleFields, instanceFluid, worldFields). `storage` (`sharedGpuPool` or
+constraints, events, pointSetPublish, particleFields, worldFields). `storage` (`sharedGpuPool` or
 `own`) and `slotBytes` (the bytes one running system takes) give its memory; `engines` gives the same per engine (all
 three batch). An emptied pool is kept 2 s, so effects spawned and destroyed every few frames reuse it. These are
 current limits of the batch that are being extended: mention them when the user asks why many hits cost GPU time, but

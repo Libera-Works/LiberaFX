@@ -6,7 +6,7 @@ from liberatools.engine_tests import Picture, Record, Scene, View, must
 UP = (0, 1, 0)
 # after 30 and after 90 frames: pixels, and their middle from the left and from the top of 200
 SMALL = {'fluid-only': ((2010, 99, 151), (5874, 99, 127)), 'mixed': ((2010, 99, 151), (5874, 99, 127)), 'owner-matrix': ((2010, 99, 151), (5874, 99, 127)),
-         'draw-matrix': ((2012, 141, 151), (5866, 141, 127)), 'generated-output': ((2014, 99, 151), (5874, 99, 127)), 'combustion': ((1314, 99, 152), (4262, 99, 130)),
+         'draw-matrix': ((2012, 141, 151), (5866, 141, 127)), 'combustion': ((1314, 99, 152), (4262, 99, 130)),
          'free-surface': ((9794, 99, 153), (9794, 99, 153)), 'vorticity': ((1952, 99, 153), (5548, 99, 133)), 'odd-grid': ((2176, 99, 150), (6714, 99, 121)), 'force-noise': ((2452, 104, 144), (12972, 105, 100)),
          'force-acceleration': ((2222, 107, 150), (6318, 123, 126)), 'force-curl': ((3121, 66, 163), (4202, 125, 159)), 'force-masked': ((1089, 98, 162), (3714, 116, 147)),
          'force-masked-empty': ((0, 0, 0), (0, 0, 0)), 'cold-fuel': ((0, 0, 0), (0, 0, 0)), 'combustion-oracle': ((894, 99, 163), (1116, 99, 162)), 'nested': ((2010, 99, 151), (5874, 99, 127)),

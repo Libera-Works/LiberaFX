@@ -37,13 +37,6 @@ namespace LiberaFx.Unity
         public int slot, association, index;
     }
 
-    // A GPU program resource slot fed by a fluid output (this scope's or an ancestor scope's).
-    internal sealed class LiberaFxGeneratedGpuResource
-    {
-        internal string resourceId, producerNodeId;
-        internal uint output; // NativeDescriptions.Output*
-    }
-
     [Serializable] internal sealed class LiberaFxRenderMaterialPayload
     {
         public int slot;
@@ -112,7 +105,6 @@ namespace LiberaFx.Unity
         // A sprite's material (sprite-materials.md) and whether its flipbook crossfades frames.
         public LiberaFxPreparedSpriteMaterial spriteMaterial;
         public bool frameBlend, castShadows;
-        internal LiberaFxGeneratedGpuResource[] generatedResources = Array.Empty<LiberaFxGeneratedGpuResource>();
         public LiberaFxPreparedRenderNode model; // A GPU Model Renderer's model and materials, else null.
         // #181: a GPU Model Renderer's Procedural Model (then model is null) and its Procedural Material, if any.
         public string proceduralModel, proceduralModelMaterial;
@@ -157,8 +149,6 @@ namespace LiberaFx.Unity
         public int gpuContainerCount;
         // #128: the Render View this scope draws into (Game by default).
         public string renderView = LiberaFxRenderViewFilter.Game;
-        // Local Field: the scopes above this one, nearest first (null = the root); set when it reads ancestor fluids.
-        public string[] parentScopes;
         public LiberaFxPreparedRenderNode[] renderNodes;
         public LiberaFxPreparedCpuParticleRenderer[] cpuParticles;
         // #300: Core's reasons why a renderer of this scope keeps a material per effect (statistics).

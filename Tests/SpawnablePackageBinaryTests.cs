@@ -212,8 +212,8 @@ internal static class SpawnablePackageBinaryTests
     private static byte[] VerifyRootPayloads()
     {
         Require(SpawnableGroupPackageBinary.GpuBlock([], []).Length == 0 &&
-            SpawnableGroupPackageBinary.GpuBlock([], "{\"version\":1,\"programs\":[],\"ancestorProducers\":[]}"u8.ToArray()).Length == 0 &&
-            SpawnableGroupPackageBinary.GpuBlock([], "{\"version\":1,\"programs\":[],\"parentScopes\":[null]}"u8.ToArray()).Length != 0,
+            SpawnableGroupPackageBinary.GpuBlock([], "{\"version\":1,\"programs\":[],\"generatedDrawBindings\":[]}"u8.ToArray()).Length == 0 &&
+            SpawnableGroupPackageBinary.GpuBlock([], """{"version":1,"programs":[],"generatedDrawBindings":[{"nodeId":"00000000-0000-0000-0000-000000000001","slot":0,"name":"","association":2,"index":-1,"producerNodeId":"00000000-0000-0000-0000-000000000002","outputId":"ColorOutput"}]}"""u8.ToArray()).Length != 0,
             "A scope without GPU work has no block, and nothing that it names is left out in silence.");
         var graph = new GraphWorkspaceViewModel(new UndoRedoManager());
         void Draw(string asset)

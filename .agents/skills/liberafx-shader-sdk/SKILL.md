@@ -43,7 +43,7 @@ The contract is `docs/design/shader-sdk.md`; read it before changing a module. T
   - Unreal SM5: at most 64 SRVs per kernel; going over is a fatal error at editor start ("Shader is using too many SRVs").
   - Unity D3D11: at most 8 UAVs.
   - Declare read-only data as `buffer` (an SRV), and use `rwBuffer` only when the kernel writes it.
-  - Per-program texture slots are capped at 4 (limit `gpu-texture-slots`), and the compiler rejects more.
+  - The particle kernel has one texture, Scene Depth (#535). Fields, fluids and Flow Maps come through WorldFieldData.
   - A material reads 12 different textures (limit `material-textures`, #356). The number stands only in `Limits.json` (`count`); `Tools/Write-LimitsHeader.py` writes it for C, C# and the shaders, where `"repeat"` and `LIBERA_EACH` use it. After a change of it, generate the shaders and the Unreal masters `M_Procedural_*` again.
   - Add small per-frame rows to an existing read-only table (such as FieldMappings) instead of adding a new binding.
   - Record the binding count in the `.shader.json` comments, and check it in all three engines.

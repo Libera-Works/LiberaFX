@@ -143,7 +143,7 @@ private:
 // One camera in effect space. False: its matrix or projection is no camera, and out is the view of a scope without one. Any thread.
 LIBERA_RUNTIME_CORE_API auto frameView(const CoordinateBasis& basis, const double* effectOrigin, const LiberaGpuFrameCamera* camera,
     LiberaGpuFrameView& out) noexcept -> bool;
-// The four rows of a texture slot with the scene depth (LiberaGpuFrameStep::mappings). False: there is no such picture, and the rows are zeros, with
+// The four rows of the scene depth, the first ones of LiberaGpuFrameStep::mappings. False: there is no such picture, and the rows are zeros, with
 // which nothing collides. Any thread.
 LIBERA_RUNTIME_CORE_API auto frameDepth(const CoordinateBasis& basis, const double* effectOrigin, const float draw[16], const LiberaGpuFrameDepth& picture,
     float rows[16]) noexcept -> bool;

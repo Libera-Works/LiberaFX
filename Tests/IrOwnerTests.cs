@@ -213,7 +213,7 @@ internal static class IrOwnerTests
 
         var quiet = new Watch();
         GpuIr.Watch = quiet;
-        try { _ = new CompiledRegisterKernel(GpuIr.Lower(kernel with { Nodes = [.. kernel.Nodes.Where(node => node.Id is not ("product" or "sum")), Node("sum", GpuOp.Add, "x", "z") with { Owner = kernel.Nodes[4].Owner }] }), [], GpuParticleRecord.Fixed); }
+        try { _ = new CompiledRegisterKernel(GpuIr.Lower(kernel with { Nodes = [.. kernel.Nodes.Where(node => node.Id is not ("product" or "sum")), Node("sum", GpuOp.Add, "x", "z") with { Owner = kernel.Nodes[4].Owner }] }), GpuParticleRecord.Fixed); }
         finally { GpuIr.Watch = null; }
         Require(quiet.Faults.Any(fault => fault.StartsWith("k/product: is lost", StringComparison.Ordinal)), "A node that a step forgets must be found: " + string.Join("; ", quiet.Faults));
         static GpuNode Node(string id, GpuOp op, params string[] inputs) => new() { Id = id, Op = op, Type = GpuType.Float, Inputs = [.. inputs] };

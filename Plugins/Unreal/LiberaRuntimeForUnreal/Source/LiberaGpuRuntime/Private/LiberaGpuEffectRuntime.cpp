@@ -313,7 +313,6 @@ bool FLiberaGpuEffectRuntime::SetEffect(TSharedPtr<const FLiberaGpuEffect> newEf
     FluidConfiguration.Reset();
     Fluid3DConfiguration.Reset();
     Effect = MoveTemp(newEffect);
-    GeneratedTextureSources.Reset();
     LastError.Reset();
     return true;
 }
@@ -461,22 +460,6 @@ bool FLiberaGpuEffectRuntime::TakeFluidLeftOut(liberafx::gpu::FluidGridKey& flui
 bool FLiberaGpuEffectRuntime::IsFluid3D() const
 {
     return Fluid3DConfiguration.IsValid();
-}
-
-bool FLiberaGpuEffectRuntime::BindGeneratedTexture(int32 slot,
-    FLiberaGpuEffectRuntime* producer, liberafx::gpu_payload::GeneratedOutput output)
-{
-    check(IsInGameThread());
-    const auto program = Effect ? Effect->GetProgram() : FLiberaGpuEffect::FProgram{};
-    if (!program || slot < 0 || slot >= int32(program->resources.size()) || !program->resources[slot].producer || !producer || !producer->State || !producer->State->bFluid2D ||
-        output != program->resources[slot].output)
-    {
-        LastError = TEXT("Generated GPU texture binding is invalid or its producer is inactive.");
-        return false;
-    }
-    GeneratedTextureSources.Add(slot, producer->State);
-    LastError.Reset();
-    return true;
 }
 
 void FLiberaGpuEffectRuntime::SetLodTokens(TArray<uint32> tokens)
@@ -692,29 +675,7 @@ bool FLiberaGpuEffectRuntime::ResetEffect()
             state->EffectToHost = RenderEffectToHost;
             state->UnitsPerMetre = float(RenderBasis.unitsPerMetre);
         }
-        for (auto slot = 0; slot < int32(program.resources.size()); ++slot)
-        {
-            const auto& resource = program.resources[slot];
-            FLiberaGpuRenderTexture binding;
-            binding.bBuiltinWhite = resource.path == "builtin:white";
-            binding.bGenerated = resource.producer.has_value();
-            binding.bGeneratedFields = resource.output == liberafx::gpu_payload::GeneratedOutput::Field;
-            binding.bGeneratedStraight = resource.output == liberafx::gpu_payload::GeneratedOutput::Color;
-            binding.bSceneDepth = resource.kind == liberafx::gpu_payload::ResourceKind::SceneDepth;
-            state->bUsesSceneDepth |= binding.bSceneDepth;
-            if (binding.bGenerated)
-            {
-                const auto* producer = GeneratedTextureSources.Find(slot);
-                if (!producer || !producer->IsValid())
-                {
-                    LastError = TEXT("Generated texture producer is not active in this scope.");
-                    return false;
-                }
-                binding.GeneratedOwner = producer->Pin();
-            }
-            if (const auto& texture = Effect->GetTextures()[slot]) binding.Reference = texture->TextureReference.TextureReferenceRHI;
-            state->Textures.Add(MoveTemp(binding));
-        }
+        state->bUsesSceneDepth = program.sceneDepthStages != 0;
         state->MaximumRegisters = FMath::Max(program.kernels[0].registers, program.kernels[1].registers);
         TopologyValues.Reset();
         for (const auto& draw : program.topologyDraws)

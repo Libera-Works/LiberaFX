@@ -348,8 +348,7 @@ The `delivery` value is the engine-neutral `GpuProgramDelivery`: canonical IR,
 metadata and the LGPK register packets that every engine runs on the shared
 interpreter (shader SDK module GpuParticle); there is no per-engine shader.
 Empty scopes use `{"version":1,"programs":[]}`. A scope supports at most 16 programs.
-Opaque `resourceAssetPaths` are not interpreted by Core; each engine adapter
-must validate its own bindings before dispatch. Optional lists and GUIDs have
+Optional lists and GUIDs have
 explicit presence flags.
 Readers reject unknown versions, invalid counts/flags, truncated payloads and
 trailing bytes. The .NET writer and portable C++ reader reject unknown

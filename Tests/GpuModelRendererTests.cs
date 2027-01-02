@@ -25,7 +25,6 @@ public static class GpuModelRendererTests
         var state = GpuParticleEditorService.ReadState(gpu);
         var program = state.Program;
         var flow = program.Flow.Single(item => item.Kind == FlowKind.RenderSprite);
-        program.Flow[program.Flow.IndexOf(flow)] = flow with { Resource = null };
         state.RendererSettings[flow.Id] = new GpuRendererSettings(Renderer: GpuSpriteRenderer.Model);
         gpu = gpu with
         {
@@ -77,24 +76,6 @@ public static class GpuModelRendererTests
                 .SequenceEqual(["color", "position", "scale", "xAxis", "yAxis", "zAxis"]),
             "The Model step packages its model and its Render Graph outputs: " + binding.ToJsonString());
 
-        // Textures come only through materials: a Model step never references a texture.
-        var state = GpuParticleEditorService.ReadState(gpu);
-        var flow = state.Program.Flow.Single(item => item.Kind == FlowKind.RenderSprite);
-        var textured = state.Program with { Flow = [.. state.Program.Flow.Select(item => item.Id == flow.Id ? item with { Resource = "billboardTexture" } : item)] };
-        var bad = graph with
-        {
-            Nodes = [gpu with
-            {
-                Parameters = [.. gpu.Parameters!.Where(p => p.Id != GpuParticleEditorService.ParameterId),
-                    new(GpuParticleEditorService.ParameterId, "gpuState", JsonSerializer.SerializeToElement(state with { Program = textured }, GpuParticleEditorService.Json))]
-            }]
-        };
-        try
-        {
-            SpawnableGroupPackage.Compile(bad);
-            throw new InvalidOperationException("A Model step with its own texture was packaged.");
-        }
-        catch (Exception error) when (error is InvalidDataException or GpuValidationException) { }
         // #181: without a model on its Model pin, or with a Material pin that does not match the model, it is refused.
         static void Refused(GraphSnapshot graph, string message)
         {

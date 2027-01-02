@@ -134,11 +134,8 @@ layout(set=0,binding=3,std430) readonly buffer WorldFieldDataBlock { uint _World
 layout(set=0,binding=4,std430) buffer EventsBlock { uvec4 _Events[]; };
 layout(set=0,binding=5,std430) readonly buffer FieldMappingsBlock { vec4 _FieldMappings[]; };
 layout(set=0,binding=6,std430) readonly buffer InstancesBlock { vec4 _Instances[]; };
-layout(set=0,binding=7) uniform sampler2D _FlowMap0;
-layout(set=0,binding=8) uniform sampler2D _FlowMap1;
-layout(set=0,binding=9) uniform sampler2D _FlowMap2;
-layout(set=0,binding=10) uniform sampler2D _FlowMap3;
-layout(set=0,binding=11,std430) buffer SpawnStateBlock { uint _SpawnState[]; };
+layout(set=0,binding=7) uniform sampler2D _SceneDepth;
+layout(set=0,binding=8,std430) buffer SpawnStateBlock { uint _SpawnState[]; };
 layout(push_constant,std430) uniform Parameters
 {
     uint Capacity;
@@ -184,15 +181,15 @@ float LiberaMathInfinity() { return asfloat(0x7f800000u); }
 int LiberaMathFloorInt(float x)
 {
     int whole = int(x);
-)LFX"
-R"LFX(    return whole - (float(whole) > x ? 1 : 0);
+    return whole - (float(whole) > x ? 1 : 0);
 }
 
 // 2^n for n in [-252, 254] as two exact power-of-two factors.
 float LiberaMathScale(float value, int n)
 {
     int first = n / 2;
-    int rest = n - first;
+)LFX"
+R"LFX(    int rest = n - first;
     return (value * asfloat(uint(first + 127) << 23u)) * asfloat(uint(rest + 127) << 23u);
 }
 
@@ -494,11 +491,11 @@ uint LiberaGpuHash(uint x)
     x *= 0x846ca68bu;
     return x ^ (x >> 16u);
 }
-)LFX"
-R"LFX(// word(seed, sample, stream); unit = (word >> 8) * 2^-24, exact in binary32.
+// word(seed, sample, stream); unit = (word >> 8) * 2^-24, exact in binary32.
 uint LiberaRandomWord(uint seed, uint sampleIndex, uint stream)
 {
-    return LiberaGpuHash(seed ^ LiberaGpuHash(sampleIndex + 0x9e3779b9u) ^ LiberaGpuHash(stream + 0x85ebca6bu));
+)LFX"
+R"LFX(    return LiberaGpuHash(seed ^ LiberaGpuHash(sampleIndex + 0x9e3779b9u) ^ LiberaGpuHash(stream + 0x85ebca6bu));
 }
 float LiberaRandomUnit(uint seed, uint sampleIndex, uint stream)
 {
@@ -802,10 +799,10 @@ float LiberaFormulaEase(float t, float type)
     if (k < 25)
     {
         float over = 1.70158;
-)LFX"
-R"LFX(        float more = over * 1.525;
+        float more = over * 1.525;
         float base = k == 23 ? x - 1.0 : (first ? 2.0 * x : 2.0 * x - 2.0);
-        if (k == 22) return (over + 1.0) * x * x * x - over * x * x;
+)LFX"
+R"LFX(        if (k == 22) return (over + 1.0) * x * x * x - over * x * x;
         if (k == 23) return 1.0 + (over + 1.0) * (base * base * base) + over * (base * base);
         return first ? ((base * base) * ((more + 1.0) * 2.0 * x - more)) * 0.5
             : ((base * base) * ((more + 1.0) * (x * 2.0 - 2.0) + more) + 2.0) * 0.5;
@@ -1025,9 +1022,9 @@ bool LiberaGpuIsFinite(float a) { return (asuint(a) & 0x7f800000u) != 0x7f800000
 bool LiberaGpuIsFinite(vec2 a) { return LiberaGpuIsFinite(a.x) && LiberaGpuIsFinite(a.y); }
 bool LiberaGpuIsFinite(vec3 a) { return LiberaGpuIsFinite(a.x) && LiberaGpuIsFinite(a.y) && LiberaGpuIsFinite(a.z); }
 bool LiberaGpuIsFinite(vec4 a) { return LiberaGpuIsFinite(a.x) && LiberaGpuIsFinite(a.y) && LiberaGpuIsFinite(a.z) && LiberaGpuIsFinite(a.w); }
+float LiberaGpuFiniteOrZero(float a) { return LiberaGpuIsFinite(a) ? a : 0.0; }
 )LFX"
-R"LFX(float LiberaGpuFiniteOrZero(float a) { return LiberaGpuIsFinite(a) ? a : 0.0; }
-// A sum or product that is too large stays infinite: these run too often for a test of their result.
+R"LFX(// A sum or product that is too large stays infinite: these run too often for a test of their result.
 vec4 LiberaGpuAdd(vec4 a, vec4 b) { return vec4(LiberaFormulaAdd(a.x, b.x), LiberaFormulaAdd(a.y, b.y), LiberaFormulaAdd(a.z, b.z), LiberaFormulaAdd(a.w, b.w)); }
 vec4 LiberaGpuSub(vec4 a, vec4 b) { return vec4(LiberaFormulaSub(a.x, b.x), LiberaFormulaSub(a.y, b.y), LiberaFormulaSub(a.z, b.z), LiberaFormulaSub(a.w, b.w)); }
 vec4 LiberaGpuMul(vec4 a, vec4 b) { return vec4(LiberaFormulaMul(a.x, b.x), LiberaFormulaMul(a.y, b.y), LiberaFormulaMul(a.z, b.z), LiberaFormulaMul(a.w, b.w)); }
@@ -1220,11 +1217,11 @@ LiberaParticle LiberaParticleEmpty()
     p.velocityLifetime = vec4(0.0, 0.0, 0.0, 0.0);
     p.color = vec4(0.0, 0.0, 0.0, 0.0);
     p.sizeRotation = vec4(0.0, 0.0, 0.0, 0.0);
-)LFX"
-R"LFX(    p.seedAlive = uvec4(0u, 0u, 0u, 0u);
+    p.seedAlive = uvec4(0u, 0u, 0u, 0u);
     return p;
 }
-// A fixed attribute by its slot in an LGPK packet, as the bits of its lanes (unused lanes zero).
+)LFX"
+R"LFX(// A fixed attribute by its slot in an LGPK packet, as the bits of its lanes (unused lanes zero).
 uvec4 LiberaParticleAttribute(LiberaParticle p, uint slot)
 {
     if (slot == 0u) return asuint(vec4(p.positionAge.xyz, 0.0));
@@ -1495,9 +1492,9 @@ float LiberaGpuExtendedScalar(uint op, float a, float b, float c, vec2 sourceRan
     if (op == LIBERA_OP_EXP) return LiberaGpuExp(a);
     if (op == LIBERA_OP_LOG) return LiberaGpuLog(a);
     if (op == LIBERA_OP_LERP) return LiberaGpuLerp(a, b, c);
+    if (op == LIBERA_OP_SMOOTHSTEP) return LiberaGpuSmoothstep(a, b, c);
 )LFX"
-R"LFX(    if (op == LIBERA_OP_SMOOTHSTEP) return LiberaGpuSmoothstep(a, b, c);
-    if (op == LIBERA_OP_REMAP) return LiberaGpuRemap(a, sourceRange, targetRange);
+R"LFX(    if (op == LIBERA_OP_REMAP) return LiberaGpuRemap(a, sourceRange, targetRange);
     if (op == LIBERA_OP_EASE) return LiberaGpuEase(a, b);
     if (op == LIBERA_OP_EASE_SPEEDS) return LiberaGpuEaseSpeeds(a, b, c);
     // #144 Fast math (FSin family): the guarded policy of the float operations above, nonfinite in or out is zero.
@@ -3110,26 +3107,26 @@ vec4 LiberaPointSetRead(vec4 location, uint column)
 #endif
 
 
-// #128: the first of the six Owner Discontinuity rows in FieldMappings, after the 4 x 4 texture-slot rows:
+// #128: the first of the six Owner Discontinuity rows in FieldMappings, after the four rows of Scene Depth:
 // +0 (Happened, Kind, Distance, 0), +1 (Offset, 0), +2..+5 the Delta Matrix rows.
 uint LiberaGpuDiscontinuityRow()
 {
-    return 16u;
+    return 4u;
 }
 
 // #182: the five Emitter Delta rows after the discontinuity rows: +0..+3 the Emitter Delta Matrix rows,
 // +4 (Delta Position, 0). The host computes them from the Emitter Matrix each sim.
 uint LiberaGpuEmitterDeltaRow()
 {
-    return 22u;
+    return 10u;
 }
 
 // #437 (docs/design/spread-births.md): the eight rows of births spread along the way of the Emitter Matrix, all zero when
 // they are not: +0 (births to spread, fraction at the start, 1 / amount, angle), +1..+3 the matrix at the start, +4..+6 at
-// the end turned back by the angle, +7 (axis, 1 for an emitter that stands still, #624). Core birth_spread::pack makes them. FieldMappings holds 35 rows.
+// the end turned back by the angle, +7 (axis, 1 for an emitter that stands still, #624). Core birth_spread::pack makes them. FieldMappings holds 23 rows.
 uint LiberaGpuBirthRow()
 {
-    return 27u;
+    return 15u;
 }
 
 uvec4 LiberaGpuAttribute(LiberaParticle p, uint slot, uint particle, uint type)
@@ -3152,21 +3149,8 @@ void LiberaGpuStoreAttribute(inout LiberaParticle p, uint slot, uvec4 bits, uint
     LiberaParticleSetAttribute(p, slot, bits);
 }
 
-// The 4 texture slots of a GPU Particle program (limit gpu-texture-slots, kGpuMaxFlowResources); Scene Depth is the one that is read.
-vec4 LiberaGpuSampleFlowMap(uint textureIndex, vec2 uv)
-{
-    switch (textureIndex)
-    {
-        case 0u: return textureLod(_FlowMap0,uv,float(0.0));
-        case 1u: return textureLod(_FlowMap1,uv,float(0.0));
-        case 2u: return textureLod(_FlowMap2,uv,float(0.0));
-        case 3u: return textureLod(_FlowMap3,uv,float(0.0));
-        default: return vec4(0.0, 0.0, 0.0, 0.0);
-    }
-}
-
-// Scene Depth (W7c, op 55/56). The slot's texture is the engine's linear view depth; its mapping
-// rows 0-2 take effect space to view space (x right, y up, z forward, effect units) and row 3 is
+// Scene Depth (W7c, op 55/56). The texture is the engine's linear view depth, the only texture that a particle reads; its
+// mapping rows 0-2 take effect space to view space (x right, y up, z forward, effect units) and row 3 is
 // (P00, P11, depth scale, 1 / width): depth * scale is in effect units, scale 0 = no depth. Negative P00 and P11 mark a view
 // without perspective (#627).
 struct LiberaSceneHit
@@ -3195,24 +3179,23 @@ float LiberaGpuSceneSpread(vec4 projection, float depth)
 }
 
 // The view-space point the depth texture shows at uv (texel-snapped, no filtering across silhouettes).
-vec3 LiberaGpuScenePoint(uint aux, vec4 projection, vec2 texel, vec2 uv)
+vec3 LiberaGpuScenePoint(vec4 projection, vec2 texel, vec2 uv)
 {
     vec2 size = 1.0 / texel;
     vec2 snapped = (min(floor(saturate(uv) * size), size - 1.0) + 0.5) * texel;
-    float depth = LiberaGpuSampleFlowMap(aux, snapped).r * projection.z;
+    float depth = textureLod(_SceneDepth,snapped,float(0.0)).r * projection.z;
     vec2 ndc = vec2(snapped.x * 2.0 - 1.0, 1.0 - snapped.y * 2.0);
     float spread = LiberaGpuSceneSpread(projection, depth);
     return vec3(ndc.x * spread / abs(projection.x), ndc.y * spread / abs(projection.y), depth);
 }
 
-LiberaSceneHit LiberaGpuSceneDepth(uint mapBase, uint aux, vec3 effectPosition)
+LiberaSceneHit LiberaGpuSceneDepthHit(uint row, vec3 effectPosition)
 {
     LiberaSceneHit hit;
     hit.surface = effectPosition;
     hit.normal = vec3(0.0, 0.0, 0.0);
     hit.distance = 1e6;
     hit.valid = false;
-    uint row = mapBase + aux * 4u;
     vec4 position = vec4(effectPosition, 1.0);
     vec3 view = vec3(dot(_FieldMappings[row], position), dot(_FieldMappings[row + 1u], position),
         dot(_FieldMappings[row + 2u], position));
@@ -3223,13 +3206,13 @@ LiberaSceneHit LiberaGpuSceneDepth(uint mapBase, uint aux, vec3 effectPosition)
     if (abs(ndc.x) > 1.0 || abs(ndc.y) > 1.0) return hit;
     vec2 uv = vec2(ndc.x * 0.5 + 0.5, 0.5 - ndc.y * 0.5);
     vec2 texel = vec2(projection.w, projection.w * projection.y / projection.x);
-    vec3 center = LiberaGpuScenePoint(aux, projection, texel, uv);
+    vec3 center = LiberaGpuScenePoint(projection, texel, uv);
     if (!(center.z > 1e-4)) return hit;
     // Normal from the neighbours on the side with the smaller depth step (keeps silhouettes sharp).
-    vec3 left = LiberaGpuScenePoint(aux, projection, texel, uv - vec2(texel.x, 0.0));
-    vec3 right = LiberaGpuScenePoint(aux, projection, texel, uv + vec2(texel.x, 0.0));
-    vec3 up = LiberaGpuScenePoint(aux, projection, texel, uv - vec2(0.0, texel.y));
-    vec3 down = LiberaGpuScenePoint(aux, projection, texel, uv + vec2(0.0, texel.y));
+    vec3 left = LiberaGpuScenePoint(projection, texel, uv - vec2(texel.x, 0.0));
+    vec3 right = LiberaGpuScenePoint(projection, texel, uv + vec2(texel.x, 0.0));
+    vec3 up = LiberaGpuScenePoint(projection, texel, uv - vec2(0.0, texel.y));
+    vec3 down = LiberaGpuScenePoint(projection, texel, uv + vec2(0.0, texel.y));
     vec3 du = abs(right.z - center.z) < abs(center.z - left.z) ? right - center : center - left;
     vec3 dv = abs(down.z - center.z) < abs(center.z - up.z) ? down - center : center - up;
     vec3 normal = cross(du, dv);
@@ -3237,8 +3220,7 @@ LiberaSceneHit LiberaGpuSceneDepth(uint mapBase, uint aux, vec3 effectPosition)
     normal = lengthSquared > 1e-20 ? normal * inversesqrt(lengthSquared) : vec3(0.0, 0.0, -1.0);
     // Toward the viewer: against the ray from the eye, or against the view where there is no perspective.
     if (dot(normal, projection.x < 0.0 ? vec3(0.0, 0.0, 1.0) : center) > 0.0) normal = -normal;
-)LFX"
-R"LFX(    // The surface point on the particle's view ray; the distance is along the view direction.
+    // The surface point on the particle's view ray; the distance is along the view direction.
     float side = LiberaGpuSceneSpread(projection, center.z) / spread;
     vec3 surface = view * vec3(side, side, center.z / view.z);
     hit.surface = LiberaGpuSceneToEffect(row, surface, false);
@@ -3249,10 +3231,11 @@ R"LFX(    // The surface point on the particle's view ray; the distance is along
     return hit;
 }
 
-// Op 55: integer.x = 1 inside, 2 distance, 4 normal, 7 surface point; immediate.x = thickness.
-uvec4 LiberaGpuSceneDepthRead(uint mapBase, uint aux, uint selector, float thickness, vec3 effectPosition)
+)LFX"
+R"LFX(// Op 55: integer.x = 1 inside, 2 distance, 4 normal, 7 surface point; immediate.x = thickness.
+uvec4 LiberaGpuSceneDepthRead(uint mapBase, uint selector, float thickness, vec3 effectPosition)
 {
-    LiberaSceneHit hit = LiberaGpuSceneDepth(mapBase, aux, effectPosition);
+    LiberaSceneHit hit = LiberaGpuSceneDepthHit(mapBase, effectPosition);
     if (selector == 1u) return asuint(vec4(hit.valid && hit.distance < 0.0 && hit.distance > -thickness ? 1.0 : 0.0, 0.0, 0.0, 0.0));
     if (selector == 2u) return asuint(vec4(hit.distance, 0.0, 0.0, 0.0));
     if (selector == 4u) return asuint(vec4(hit.normal, 0.0));
@@ -3261,9 +3244,9 @@ uvec4 LiberaGpuSceneDepthRead(uint mapBase, uint aux, uint selector, float thick
 
 // Op 56: a = position, b = velocity, c = (radius, bounce, friction); integer.x = 0 position, 1 velocity, 2 hit.
 // stepTime: the seconds that the particle has moved before this look (0 in Spawn).
-uvec4 LiberaGpuSceneCollide(uint mapBase, uint aux, uint selector, float thickness, vec3 position, vec3 velocity, vec3 settings, float stepTime)
+uvec4 LiberaGpuSceneCollide(uint mapBase, uint selector, float thickness, vec3 position, vec3 velocity, vec3 settings, float stepTime)
 {
-    LiberaSceneHit hit = LiberaGpuSceneDepth(mapBase, aux, position);
+    LiberaSceneHit hit = LiberaGpuSceneDepthHit(mapBase, position);
     float radius = max(settings.x, 0.0);
     // #175: contact and push-out along the surface normal (the plane through the surface point), as the CPU
     // Collide Scene Depth: a resting particle keeps its place along the surface.
@@ -3484,8 +3467,7 @@ uint LiberaGpuWholeId(uint operand, uint bits)
 }
 
 // The thread that kept the particle with this ID, or 0xffffffff. The births take the places of the ring in turn, so the ID gives the place;
-)LFX"
-R"LFX(// a later birth may have it by now, or the particle is dead: then the kept ID is another one.
+// a later birth may have it by now, or the particle is dead: then the kept ID is another one.
 uint LiberaGpuRememberedBy(uint i, uint id, LiberaGpuStep sim)
 {
     uint capacity = pc.Capacity;
@@ -3497,7 +3479,8 @@ uint LiberaGpuRememberedBy(uint i, uint id, LiberaGpuStep sim)
 }
 
 // A uniform of the packet, by its slot (GpuUniformSlot), for particle p at `at` in Particles. deltaTime, birth, bornNow and part are of the particle's own
-// step (LiberaGpuRunParticle). A shader written from a program (Converter/Gpu/GpuVela.cs) calls it too.
+)LFX"
+R"LFX(// step (LiberaGpuRunParticle). A shader written from a program (Converter/Gpu/GpuVela.cs) calls it too.
 uvec4 LiberaGpuParticleUniform(uint aux, uint integer, LiberaParticle p, uint at, LiberaGpuStep sim, float deltaTime, uint birth, bool bornNow, float part)
 {
     uint capacity = pc.Capacity;
@@ -3519,7 +3502,7 @@ uvec4 LiberaGpuParticleUniform(uint aux, uint integer, LiberaParticle p, uint at
     else if (aux == 22u) result = asuint(vec4(sim.qualityTier == 0u ? 2.0 : float(min(sim.qualityTier - 1u, 4u)), 0.0, 0.0, 0.0));
     else if (aux >= 3u && aux <= 6u) result = asuint(aux == 3u ? sim.emitterRow0 :
         aux == 4u ? sim.emitterRow1 : aux == 5u ? sim.emitterRow2 : sim.emitterRow3);
-    // #182 Emitter Delta Matrix rows (7-10, Float4) and Delta Position (11, Float3), FieldMappings rows 22-26.
+    // #182 Emitter Delta Matrix rows (7-10, Float4) and Delta Position (11, Float3), FieldMappings rows 10-14.
     else if (aux >= 7u && aux <= 11u && part >= 0.0 && _Instructions[1u].y != 0u && LiberaGpuBirthMoves(sim))
         result = asuint(LiberaGpuBirthDelta(sim, part, aux - 7u)); // #437
     // #502: any other birth is where the emitter is now, which has not moved since. After a rest of the effect (the last lane of the
@@ -3663,14 +3646,14 @@ void LiberaGpuRunParticle(uint i, LiberaGpuStep sim)
         else if (op == LIBERA_OP_WRITE_ATTRIBUTE) LiberaGpuStoreAttribute(p, aux, a, at, type);
         // World Field (#82 W6-1): aux = Field index, integer.x = output selector; positions in effect space.
         else if (op == LIBERA_OP_WORLD_FIELD) result = asuint(LiberaWorldFieldRead(aux, integer, asfloat(a).xyz));
-        else if (op == LIBERA_OP_SCENE_DEPTH) result = LiberaGpuSceneDepthRead(sim.mapBase, aux, integer, asfloat(d).x, asfloat(a).xyz);
-)LFX"
-R"LFX(        else if (op == LIBERA_OP_SCENE_COLLIDE) result = LiberaGpuSceneCollide(sim.mapBase, aux, integer, asfloat(d).x, asfloat(a).xyz, asfloat(b).xyz, asfloat(c).xyz, LiberaGpuMovedTime(deltaTime));
+        else if (op == LIBERA_OP_SCENE_DEPTH) result = LiberaGpuSceneDepthRead(sim.mapBase, integer, asfloat(d).x, asfloat(a).xyz);
+        else if (op == LIBERA_OP_SCENE_COLLIDE) result = LiberaGpuSceneCollide(sim.mapBase, integer, asfloat(d).x, asfloat(a).xyz, asfloat(b).xyz, asfloat(c).xyz, LiberaGpuMovedTime(deltaTime));
         // Point Sets: aux = set, integer.x = domain or attribute, immediate.x = random stream.
         else if (op == LIBERA_OP_POINT_SET_SAMPLE) result = asuint(LiberaGpuPointSetPlace(aux, integer, asfloat(a).x, asfloat(b).x, asfloat(d).x, p, sim));
         else if (op == LIBERA_OP_POINT_SET_READ) result = asuint(LiberaPointSetRead(asfloat(a), integer));
         else if (op == LIBERA_OP_POINT_SET_COUNT) result = asuint(vec4(LiberaPointSetCount(aux, integer), 0.0, 0.0, 0.0));
-        else if (op == LIBERA_OP_READ_ATTRIBUTE_BY_ID) result = LiberaGpuAttributeOf(LiberaGpuWholeId(first.z, a.x), integer, type, i, sim);
+)LFX"
+R"LFX(        else if (op == LIBERA_OP_READ_ATTRIBUTE_BY_ID) result = LiberaGpuAttributeOf(LiberaGpuWholeId(first.z, a.x), integer, type, i, sim);
         else if (op == LIBERA_OP_READ_PARTICLE_FOUND) result.x = LiberaGpuLived(LiberaGpuWholeId(first.z, a.x), i, sim) ? 1u : 0u;
         else if (op == LIBERA_OP_EMIT_EVENT) result.x = asuint(LiberaGpuEmitEvent(i, p, asfloat(a).x, integer));
         if (op != LIBERA_OP_WRITE_ATTRIBUTE) LiberaGpuStoreResult(first.y, type, sim.stride, i, result);
@@ -3894,11 +3877,8 @@ layout(set=0,binding=3,std430) readonly buffer WorldFieldDataBlock { uint _World
 layout(set=0,binding=4,std430) buffer EventsBlock { uvec4 _Events[]; };
 layout(set=0,binding=5,std430) readonly buffer FieldMappingsBlock { vec4 _FieldMappings[]; };
 layout(set=0,binding=6,std430) readonly buffer InstancesBlock { vec4 _Instances[]; };
-layout(set=0,binding=7) uniform sampler2D _FlowMap0;
-layout(set=0,binding=8) uniform sampler2D _FlowMap1;
-layout(set=0,binding=9) uniform sampler2D _FlowMap2;
-layout(set=0,binding=10) uniform sampler2D _FlowMap3;
-layout(set=0,binding=11,std430) buffer SpawnStateBlock { uint _SpawnState[]; };
+layout(set=0,binding=7) uniform sampler2D _SceneDepth;
+layout(set=0,binding=8,std430) buffer SpawnStateBlock { uint _SpawnState[]; };
 layout(push_constant,std430) uniform Parameters
 {
     uint Capacity;
@@ -3944,15 +3924,15 @@ float LiberaMathInfinity() { return asfloat(0x7f800000u); }
 int LiberaMathFloorInt(float x)
 {
     int whole = int(x);
-)LFX"
-R"LFX(    return whole - (float(whole) > x ? 1 : 0);
+    return whole - (float(whole) > x ? 1 : 0);
 }
 
 // 2^n for n in [-252, 254] as two exact power-of-two factors.
 float LiberaMathScale(float value, int n)
 {
     int first = n / 2;
-    int rest = n - first;
+)LFX"
+R"LFX(    int rest = n - first;
     return (value * asfloat(uint(first + 127) << 23u)) * asfloat(uint(rest + 127) << 23u);
 }
 
@@ -4254,11 +4234,11 @@ uint LiberaGpuHash(uint x)
     x *= 0x846ca68bu;
     return x ^ (x >> 16u);
 }
-)LFX"
-R"LFX(// word(seed, sample, stream); unit = (word >> 8) * 2^-24, exact in binary32.
+// word(seed, sample, stream); unit = (word >> 8) * 2^-24, exact in binary32.
 uint LiberaRandomWord(uint seed, uint sampleIndex, uint stream)
 {
-    return LiberaGpuHash(seed ^ LiberaGpuHash(sampleIndex + 0x9e3779b9u) ^ LiberaGpuHash(stream + 0x85ebca6bu));
+)LFX"
+R"LFX(    return LiberaGpuHash(seed ^ LiberaGpuHash(sampleIndex + 0x9e3779b9u) ^ LiberaGpuHash(stream + 0x85ebca6bu));
 }
 float LiberaRandomUnit(uint seed, uint sampleIndex, uint stream)
 {
@@ -4562,10 +4542,10 @@ float LiberaFormulaEase(float t, float type)
     if (k < 25)
     {
         float over = 1.70158;
-)LFX"
-R"LFX(        float more = over * 1.525;
+        float more = over * 1.525;
         float base = k == 23 ? x - 1.0 : (first ? 2.0 * x : 2.0 * x - 2.0);
-        if (k == 22) return (over + 1.0) * x * x * x - over * x * x;
+)LFX"
+R"LFX(        if (k == 22) return (over + 1.0) * x * x * x - over * x * x;
         if (k == 23) return 1.0 + (over + 1.0) * (base * base * base) + over * (base * base);
         return first ? ((base * base) * ((more + 1.0) * 2.0 * x - more)) * 0.5
             : ((base * base) * ((more + 1.0) * (x * 2.0 - 2.0) + more) + 2.0) * 0.5;
@@ -4785,9 +4765,9 @@ bool LiberaGpuIsFinite(float a) { return (asuint(a) & 0x7f800000u) != 0x7f800000
 bool LiberaGpuIsFinite(vec2 a) { return LiberaGpuIsFinite(a.x) && LiberaGpuIsFinite(a.y); }
 bool LiberaGpuIsFinite(vec3 a) { return LiberaGpuIsFinite(a.x) && LiberaGpuIsFinite(a.y) && LiberaGpuIsFinite(a.z); }
 bool LiberaGpuIsFinite(vec4 a) { return LiberaGpuIsFinite(a.x) && LiberaGpuIsFinite(a.y) && LiberaGpuIsFinite(a.z) && LiberaGpuIsFinite(a.w); }
+float LiberaGpuFiniteOrZero(float a) { return LiberaGpuIsFinite(a) ? a : 0.0; }
 )LFX"
-R"LFX(float LiberaGpuFiniteOrZero(float a) { return LiberaGpuIsFinite(a) ? a : 0.0; }
-// A sum or product that is too large stays infinite: these run too often for a test of their result.
+R"LFX(// A sum or product that is too large stays infinite: these run too often for a test of their result.
 vec4 LiberaGpuAdd(vec4 a, vec4 b) { return vec4(LiberaFormulaAdd(a.x, b.x), LiberaFormulaAdd(a.y, b.y), LiberaFormulaAdd(a.z, b.z), LiberaFormulaAdd(a.w, b.w)); }
 vec4 LiberaGpuSub(vec4 a, vec4 b) { return vec4(LiberaFormulaSub(a.x, b.x), LiberaFormulaSub(a.y, b.y), LiberaFormulaSub(a.z, b.z), LiberaFormulaSub(a.w, b.w)); }
 vec4 LiberaGpuMul(vec4 a, vec4 b) { return vec4(LiberaFormulaMul(a.x, b.x), LiberaFormulaMul(a.y, b.y), LiberaFormulaMul(a.z, b.z), LiberaFormulaMul(a.w, b.w)); }
@@ -4980,11 +4960,11 @@ LiberaParticle LiberaParticleEmpty()
     p.velocityLifetime = vec4(0.0, 0.0, 0.0, 0.0);
     p.color = vec4(0.0, 0.0, 0.0, 0.0);
     p.sizeRotation = vec4(0.0, 0.0, 0.0, 0.0);
-)LFX"
-R"LFX(    p.seedAlive = uvec4(0u, 0u, 0u, 0u);
+    p.seedAlive = uvec4(0u, 0u, 0u, 0u);
     return p;
 }
-// A fixed attribute by its slot in an LGPK packet, as the bits of its lanes (unused lanes zero).
+)LFX"
+R"LFX(// A fixed attribute by its slot in an LGPK packet, as the bits of its lanes (unused lanes zero).
 uvec4 LiberaParticleAttribute(LiberaParticle p, uint slot)
 {
     if (slot == 0u) return asuint(vec4(p.positionAge.xyz, 0.0));
@@ -5255,9 +5235,9 @@ float LiberaGpuExtendedScalar(uint op, float a, float b, float c, vec2 sourceRan
     if (op == LIBERA_OP_EXP) return LiberaGpuExp(a);
     if (op == LIBERA_OP_LOG) return LiberaGpuLog(a);
     if (op == LIBERA_OP_LERP) return LiberaGpuLerp(a, b, c);
+    if (op == LIBERA_OP_SMOOTHSTEP) return LiberaGpuSmoothstep(a, b, c);
 )LFX"
-R"LFX(    if (op == LIBERA_OP_SMOOTHSTEP) return LiberaGpuSmoothstep(a, b, c);
-    if (op == LIBERA_OP_REMAP) return LiberaGpuRemap(a, sourceRange, targetRange);
+R"LFX(    if (op == LIBERA_OP_REMAP) return LiberaGpuRemap(a, sourceRange, targetRange);
     if (op == LIBERA_OP_EASE) return LiberaGpuEase(a, b);
     if (op == LIBERA_OP_EASE_SPEEDS) return LiberaGpuEaseSpeeds(a, b, c);
     // #144 Fast math (FSin family): the guarded policy of the float operations above, nonfinite in or out is zero.
@@ -6870,26 +6850,26 @@ vec4 LiberaPointSetRead(vec4 location, uint column)
 #endif
 
 
-// #128: the first of the six Owner Discontinuity rows in FieldMappings, after the 4 x 4 texture-slot rows:
+// #128: the first of the six Owner Discontinuity rows in FieldMappings, after the four rows of Scene Depth:
 // +0 (Happened, Kind, Distance, 0), +1 (Offset, 0), +2..+5 the Delta Matrix rows.
 uint LiberaGpuDiscontinuityRow()
 {
-    return 16u;
+    return 4u;
 }
 
 // #182: the five Emitter Delta rows after the discontinuity rows: +0..+3 the Emitter Delta Matrix rows,
 // +4 (Delta Position, 0). The host computes them from the Emitter Matrix each sim.
 uint LiberaGpuEmitterDeltaRow()
 {
-    return 22u;
+    return 10u;
 }
 
 // #437 (docs/design/spread-births.md): the eight rows of births spread along the way of the Emitter Matrix, all zero when
 // they are not: +0 (births to spread, fraction at the start, 1 / amount, angle), +1..+3 the matrix at the start, +4..+6 at
-// the end turned back by the angle, +7 (axis, 1 for an emitter that stands still, #624). Core birth_spread::pack makes them. FieldMappings holds 35 rows.
+// the end turned back by the angle, +7 (axis, 1 for an emitter that stands still, #624). Core birth_spread::pack makes them. FieldMappings holds 23 rows.
 uint LiberaGpuBirthRow()
 {
-    return 27u;
+    return 15u;
 }
 
 uvec4 LiberaGpuAttribute(LiberaParticle p, uint slot, uint particle, uint type)
@@ -6912,21 +6892,8 @@ void LiberaGpuStoreAttribute(inout LiberaParticle p, uint slot, uvec4 bits, uint
     LiberaParticleSetAttribute(p, slot, bits);
 }
 
-// The 4 texture slots of a GPU Particle program (limit gpu-texture-slots, kGpuMaxFlowResources); Scene Depth is the one that is read.
-vec4 LiberaGpuSampleFlowMap(uint textureIndex, vec2 uv)
-{
-    switch (textureIndex)
-    {
-        case 0u: return textureLod(_FlowMap0,uv,float(0.0));
-        case 1u: return textureLod(_FlowMap1,uv,float(0.0));
-        case 2u: return textureLod(_FlowMap2,uv,float(0.0));
-        case 3u: return textureLod(_FlowMap3,uv,float(0.0));
-        default: return vec4(0.0, 0.0, 0.0, 0.0);
-    }
-}
-
-// Scene Depth (W7c, op 55/56). The slot's texture is the engine's linear view depth; its mapping
-// rows 0-2 take effect space to view space (x right, y up, z forward, effect units) and row 3 is
+// Scene Depth (W7c, op 55/56). The texture is the engine's linear view depth, the only texture that a particle reads; its
+// mapping rows 0-2 take effect space to view space (x right, y up, z forward, effect units) and row 3 is
 // (P00, P11, depth scale, 1 / width): depth * scale is in effect units, scale 0 = no depth. Negative P00 and P11 mark a view
 // without perspective (#627).
 struct LiberaSceneHit
@@ -6955,24 +6922,23 @@ float LiberaGpuSceneSpread(vec4 projection, float depth)
 }
 
 // The view-space point the depth texture shows at uv (texel-snapped, no filtering across silhouettes).
-vec3 LiberaGpuScenePoint(uint aux, vec4 projection, vec2 texel, vec2 uv)
+vec3 LiberaGpuScenePoint(vec4 projection, vec2 texel, vec2 uv)
 {
     vec2 size = 1.0 / texel;
     vec2 snapped = (min(floor(saturate(uv) * size), size - 1.0) + 0.5) * texel;
-    float depth = LiberaGpuSampleFlowMap(aux, snapped).r * projection.z;
+    float depth = textureLod(_SceneDepth,snapped,float(0.0)).r * projection.z;
     vec2 ndc = vec2(snapped.x * 2.0 - 1.0, 1.0 - snapped.y * 2.0);
     float spread = LiberaGpuSceneSpread(projection, depth);
     return vec3(ndc.x * spread / abs(projection.x), ndc.y * spread / abs(projection.y), depth);
 }
 
-LiberaSceneHit LiberaGpuSceneDepth(uint mapBase, uint aux, vec3 effectPosition)
+LiberaSceneHit LiberaGpuSceneDepthHit(uint row, vec3 effectPosition)
 {
     LiberaSceneHit hit;
     hit.surface = effectPosition;
     hit.normal = vec3(0.0, 0.0, 0.0);
     hit.distance = 1e6;
     hit.valid = false;
-    uint row = mapBase + aux * 4u;
     vec4 position = vec4(effectPosition, 1.0);
     vec3 view = vec3(dot(_FieldMappings[row], position), dot(_FieldMappings[row + 1u], position),
         dot(_FieldMappings[row + 2u], position));
@@ -6983,13 +6949,13 @@ LiberaSceneHit LiberaGpuSceneDepth(uint mapBase, uint aux, vec3 effectPosition)
     if (abs(ndc.x) > 1.0 || abs(ndc.y) > 1.0) return hit;
     vec2 uv = vec2(ndc.x * 0.5 + 0.5, 0.5 - ndc.y * 0.5);
     vec2 texel = vec2(projection.w, projection.w * projection.y / projection.x);
-    vec3 center = LiberaGpuScenePoint(aux, projection, texel, uv);
+    vec3 center = LiberaGpuScenePoint(projection, texel, uv);
     if (!(center.z > 1e-4)) return hit;
     // Normal from the neighbours on the side with the smaller depth step (keeps silhouettes sharp).
-    vec3 left = LiberaGpuScenePoint(aux, projection, texel, uv - vec2(texel.x, 0.0));
-    vec3 right = LiberaGpuScenePoint(aux, projection, texel, uv + vec2(texel.x, 0.0));
-    vec3 up = LiberaGpuScenePoint(aux, projection, texel, uv - vec2(0.0, texel.y));
-    vec3 down = LiberaGpuScenePoint(aux, projection, texel, uv + vec2(0.0, texel.y));
+    vec3 left = LiberaGpuScenePoint(projection, texel, uv - vec2(texel.x, 0.0));
+    vec3 right = LiberaGpuScenePoint(projection, texel, uv + vec2(texel.x, 0.0));
+    vec3 up = LiberaGpuScenePoint(projection, texel, uv - vec2(0.0, texel.y));
+    vec3 down = LiberaGpuScenePoint(projection, texel, uv + vec2(0.0, texel.y));
     vec3 du = abs(right.z - center.z) < abs(center.z - left.z) ? right - center : center - left;
     vec3 dv = abs(down.z - center.z) < abs(center.z - up.z) ? down - center : center - up;
     vec3 normal = cross(du, dv);
@@ -6997,8 +6963,7 @@ LiberaSceneHit LiberaGpuSceneDepth(uint mapBase, uint aux, vec3 effectPosition)
     normal = lengthSquared > 1e-20 ? normal * inversesqrt(lengthSquared) : vec3(0.0, 0.0, -1.0);
     // Toward the viewer: against the ray from the eye, or against the view where there is no perspective.
     if (dot(normal, projection.x < 0.0 ? vec3(0.0, 0.0, 1.0) : center) > 0.0) normal = -normal;
-)LFX"
-R"LFX(    // The surface point on the particle's view ray; the distance is along the view direction.
+    // The surface point on the particle's view ray; the distance is along the view direction.
     float side = LiberaGpuSceneSpread(projection, center.z) / spread;
     vec3 surface = view * vec3(side, side, center.z / view.z);
     hit.surface = LiberaGpuSceneToEffect(row, surface, false);
@@ -7009,10 +6974,11 @@ R"LFX(    // The surface point on the particle's view ray; the distance is along
     return hit;
 }
 
-// Op 55: integer.x = 1 inside, 2 distance, 4 normal, 7 surface point; immediate.x = thickness.
-uvec4 LiberaGpuSceneDepthRead(uint mapBase, uint aux, uint selector, float thickness, vec3 effectPosition)
+)LFX"
+R"LFX(// Op 55: integer.x = 1 inside, 2 distance, 4 normal, 7 surface point; immediate.x = thickness.
+uvec4 LiberaGpuSceneDepthRead(uint mapBase, uint selector, float thickness, vec3 effectPosition)
 {
-    LiberaSceneHit hit = LiberaGpuSceneDepth(mapBase, aux, effectPosition);
+    LiberaSceneHit hit = LiberaGpuSceneDepthHit(mapBase, effectPosition);
     if (selector == 1u) return asuint(vec4(hit.valid && hit.distance < 0.0 && hit.distance > -thickness ? 1.0 : 0.0, 0.0, 0.0, 0.0));
     if (selector == 2u) return asuint(vec4(hit.distance, 0.0, 0.0, 0.0));
     if (selector == 4u) return asuint(vec4(hit.normal, 0.0));
@@ -7021,9 +6987,9 @@ uvec4 LiberaGpuSceneDepthRead(uint mapBase, uint aux, uint selector, float thick
 
 // Op 56: a = position, b = velocity, c = (radius, bounce, friction); integer.x = 0 position, 1 velocity, 2 hit.
 // stepTime: the seconds that the particle has moved before this look (0 in Spawn).
-uvec4 LiberaGpuSceneCollide(uint mapBase, uint aux, uint selector, float thickness, vec3 position, vec3 velocity, vec3 settings, float stepTime)
+uvec4 LiberaGpuSceneCollide(uint mapBase, uint selector, float thickness, vec3 position, vec3 velocity, vec3 settings, float stepTime)
 {
-    LiberaSceneHit hit = LiberaGpuSceneDepth(mapBase, aux, position);
+    LiberaSceneHit hit = LiberaGpuSceneDepthHit(mapBase, position);
     float radius = max(settings.x, 0.0);
     // #175: contact and push-out along the surface normal (the plane through the surface point), as the CPU
     // Collide Scene Depth: a resting particle keeps its place along the surface.
@@ -7244,8 +7210,7 @@ uint LiberaGpuWholeId(uint operand, uint bits)
 }
 
 // The thread that kept the particle with this ID, or 0xffffffff. The births take the places of the ring in turn, so the ID gives the place;
-)LFX"
-R"LFX(// a later birth may have it by now, or the particle is dead: then the kept ID is another one.
+// a later birth may have it by now, or the particle is dead: then the kept ID is another one.
 uint LiberaGpuRememberedBy(uint i, uint id, LiberaGpuStep sim)
 {
     uint capacity = pc.Capacity;
@@ -7257,7 +7222,8 @@ uint LiberaGpuRememberedBy(uint i, uint id, LiberaGpuStep sim)
 }
 
 // A uniform of the packet, by its slot (GpuUniformSlot), for particle p at `at` in Particles. deltaTime, birth, bornNow and part are of the particle's own
-// step (LiberaGpuRunParticle). A shader written from a program (Converter/Gpu/GpuVela.cs) calls it too.
+)LFX"
+R"LFX(// step (LiberaGpuRunParticle). A shader written from a program (Converter/Gpu/GpuVela.cs) calls it too.
 uvec4 LiberaGpuParticleUniform(uint aux, uint integer, LiberaParticle p, uint at, LiberaGpuStep sim, float deltaTime, uint birth, bool bornNow, float part)
 {
     uint capacity = pc.Capacity;
@@ -7279,7 +7245,7 @@ uvec4 LiberaGpuParticleUniform(uint aux, uint integer, LiberaParticle p, uint at
     else if (aux == 22u) result = asuint(vec4(sim.qualityTier == 0u ? 2.0 : float(min(sim.qualityTier - 1u, 4u)), 0.0, 0.0, 0.0));
     else if (aux >= 3u && aux <= 6u) result = asuint(aux == 3u ? sim.emitterRow0 :
         aux == 4u ? sim.emitterRow1 : aux == 5u ? sim.emitterRow2 : sim.emitterRow3);
-    // #182 Emitter Delta Matrix rows (7-10, Float4) and Delta Position (11, Float3), FieldMappings rows 22-26.
+    // #182 Emitter Delta Matrix rows (7-10, Float4) and Delta Position (11, Float3), FieldMappings rows 10-14.
     else if (aux >= 7u && aux <= 11u && part >= 0.0 && _Instructions[1u].y != 0u && LiberaGpuBirthMoves(sim))
         result = asuint(LiberaGpuBirthDelta(sim, part, aux - 7u)); // #437
     // #502: any other birth is where the emitter is now, which has not moved since. After a rest of the effect (the last lane of the
@@ -7423,14 +7389,14 @@ void LiberaGpuRunParticle(uint i, LiberaGpuStep sim)
         else if (op == LIBERA_OP_WRITE_ATTRIBUTE) LiberaGpuStoreAttribute(p, aux, a, at, type);
         // World Field (#82 W6-1): aux = Field index, integer.x = output selector; positions in effect space.
         else if (op == LIBERA_OP_WORLD_FIELD) result = asuint(LiberaWorldFieldRead(aux, integer, asfloat(a).xyz));
-        else if (op == LIBERA_OP_SCENE_DEPTH) result = LiberaGpuSceneDepthRead(sim.mapBase, aux, integer, asfloat(d).x, asfloat(a).xyz);
-)LFX"
-R"LFX(        else if (op == LIBERA_OP_SCENE_COLLIDE) result = LiberaGpuSceneCollide(sim.mapBase, aux, integer, asfloat(d).x, asfloat(a).xyz, asfloat(b).xyz, asfloat(c).xyz, LiberaGpuMovedTime(deltaTime));
+        else if (op == LIBERA_OP_SCENE_DEPTH) result = LiberaGpuSceneDepthRead(sim.mapBase, integer, asfloat(d).x, asfloat(a).xyz);
+        else if (op == LIBERA_OP_SCENE_COLLIDE) result = LiberaGpuSceneCollide(sim.mapBase, integer, asfloat(d).x, asfloat(a).xyz, asfloat(b).xyz, asfloat(c).xyz, LiberaGpuMovedTime(deltaTime));
         // Point Sets: aux = set, integer.x = domain or attribute, immediate.x = random stream.
         else if (op == LIBERA_OP_POINT_SET_SAMPLE) result = asuint(LiberaGpuPointSetPlace(aux, integer, asfloat(a).x, asfloat(b).x, asfloat(d).x, p, sim));
         else if (op == LIBERA_OP_POINT_SET_READ) result = asuint(LiberaPointSetRead(asfloat(a), integer));
         else if (op == LIBERA_OP_POINT_SET_COUNT) result = asuint(vec4(LiberaPointSetCount(aux, integer), 0.0, 0.0, 0.0));
-        else if (op == LIBERA_OP_READ_ATTRIBUTE_BY_ID) result = LiberaGpuAttributeOf(LiberaGpuWholeId(first.z, a.x), integer, type, i, sim);
+)LFX"
+R"LFX(        else if (op == LIBERA_OP_READ_ATTRIBUTE_BY_ID) result = LiberaGpuAttributeOf(LiberaGpuWholeId(first.z, a.x), integer, type, i, sim);
         else if (op == LIBERA_OP_READ_PARTICLE_FOUND) result.x = LiberaGpuLived(LiberaGpuWholeId(first.z, a.x), i, sim) ? 1u : 0u;
         else if (op == LIBERA_OP_EMIT_EVENT) result.x = asuint(LiberaGpuEmitEvent(i, p, asfloat(a).x, integer));
         if (op != LIBERA_OP_WRITE_ATTRIBUTE) LiberaGpuStoreResult(first.y, type, sim.stride, i, result);
@@ -7654,11 +7620,8 @@ layout(set=0,binding=3,std430) readonly buffer WorldFieldDataBlock { uint _World
 layout(set=0,binding=4,std430) buffer EventsBlock { uvec4 _Events[]; };
 layout(set=0,binding=5,std430) readonly buffer FieldMappingsBlock { vec4 _FieldMappings[]; };
 layout(set=0,binding=6,std430) readonly buffer InstancesBlock { vec4 _Instances[]; };
-layout(set=0,binding=7) uniform sampler2D _FlowMap0;
-layout(set=0,binding=8) uniform sampler2D _FlowMap1;
-layout(set=0,binding=9) uniform sampler2D _FlowMap2;
-layout(set=0,binding=10) uniform sampler2D _FlowMap3;
-layout(set=0,binding=11,std430) buffer SpawnStateBlock { uint _SpawnState[]; };
+layout(set=0,binding=7) uniform sampler2D _SceneDepth;
+layout(set=0,binding=8,std430) buffer SpawnStateBlock { uint _SpawnState[]; };
 layout(push_constant,std430) uniform Parameters
 {
     uint Capacity;
@@ -7704,15 +7667,15 @@ float LiberaMathInfinity() { return asfloat(0x7f800000u); }
 int LiberaMathFloorInt(float x)
 {
     int whole = int(x);
-)LFX"
-R"LFX(    return whole - (float(whole) > x ? 1 : 0);
+    return whole - (float(whole) > x ? 1 : 0);
 }
 
 // 2^n for n in [-252, 254] as two exact power-of-two factors.
 float LiberaMathScale(float value, int n)
 {
     int first = n / 2;
-    int rest = n - first;
+)LFX"
+R"LFX(    int rest = n - first;
     return (value * asfloat(uint(first + 127) << 23u)) * asfloat(uint(rest + 127) << 23u);
 }
 
@@ -8014,11 +7977,11 @@ uint LiberaGpuHash(uint x)
     x *= 0x846ca68bu;
     return x ^ (x >> 16u);
 }
-)LFX"
-R"LFX(// word(seed, sample, stream); unit = (word >> 8) * 2^-24, exact in binary32.
+// word(seed, sample, stream); unit = (word >> 8) * 2^-24, exact in binary32.
 uint LiberaRandomWord(uint seed, uint sampleIndex, uint stream)
 {
-    return LiberaGpuHash(seed ^ LiberaGpuHash(sampleIndex + 0x9e3779b9u) ^ LiberaGpuHash(stream + 0x85ebca6bu));
+)LFX"
+R"LFX(    return LiberaGpuHash(seed ^ LiberaGpuHash(sampleIndex + 0x9e3779b9u) ^ LiberaGpuHash(stream + 0x85ebca6bu));
 }
 float LiberaRandomUnit(uint seed, uint sampleIndex, uint stream)
 {
@@ -8322,10 +8285,10 @@ float LiberaFormulaEase(float t, float type)
     if (k < 25)
     {
         float over = 1.70158;
-)LFX"
-R"LFX(        float more = over * 1.525;
+        float more = over * 1.525;
         float base = k == 23 ? x - 1.0 : (first ? 2.0 * x : 2.0 * x - 2.0);
-        if (k == 22) return (over + 1.0) * x * x * x - over * x * x;
+)LFX"
+R"LFX(        if (k == 22) return (over + 1.0) * x * x * x - over * x * x;
         if (k == 23) return 1.0 + (over + 1.0) * (base * base * base) + over * (base * base);
         return first ? ((base * base) * ((more + 1.0) * 2.0 * x - more)) * 0.5
             : ((base * base) * ((more + 1.0) * (x * 2.0 - 2.0) + more) + 2.0) * 0.5;
@@ -8545,9 +8508,9 @@ bool LiberaGpuIsFinite(float a) { return (asuint(a) & 0x7f800000u) != 0x7f800000
 bool LiberaGpuIsFinite(vec2 a) { return LiberaGpuIsFinite(a.x) && LiberaGpuIsFinite(a.y); }
 bool LiberaGpuIsFinite(vec3 a) { return LiberaGpuIsFinite(a.x) && LiberaGpuIsFinite(a.y) && LiberaGpuIsFinite(a.z); }
 bool LiberaGpuIsFinite(vec4 a) { return LiberaGpuIsFinite(a.x) && LiberaGpuIsFinite(a.y) && LiberaGpuIsFinite(a.z) && LiberaGpuIsFinite(a.w); }
+float LiberaGpuFiniteOrZero(float a) { return LiberaGpuIsFinite(a) ? a : 0.0; }
 )LFX"
-R"LFX(float LiberaGpuFiniteOrZero(float a) { return LiberaGpuIsFinite(a) ? a : 0.0; }
-// A sum or product that is too large stays infinite: these run too often for a test of their result.
+R"LFX(// A sum or product that is too large stays infinite: these run too often for a test of their result.
 vec4 LiberaGpuAdd(vec4 a, vec4 b) { return vec4(LiberaFormulaAdd(a.x, b.x), LiberaFormulaAdd(a.y, b.y), LiberaFormulaAdd(a.z, b.z), LiberaFormulaAdd(a.w, b.w)); }
 vec4 LiberaGpuSub(vec4 a, vec4 b) { return vec4(LiberaFormulaSub(a.x, b.x), LiberaFormulaSub(a.y, b.y), LiberaFormulaSub(a.z, b.z), LiberaFormulaSub(a.w, b.w)); }
 vec4 LiberaGpuMul(vec4 a, vec4 b) { return vec4(LiberaFormulaMul(a.x, b.x), LiberaFormulaMul(a.y, b.y), LiberaFormulaMul(a.z, b.z), LiberaFormulaMul(a.w, b.w)); }
@@ -8740,11 +8703,11 @@ LiberaParticle LiberaParticleEmpty()
     p.velocityLifetime = vec4(0.0, 0.0, 0.0, 0.0);
     p.color = vec4(0.0, 0.0, 0.0, 0.0);
     p.sizeRotation = vec4(0.0, 0.0, 0.0, 0.0);
-)LFX"
-R"LFX(    p.seedAlive = uvec4(0u, 0u, 0u, 0u);
+    p.seedAlive = uvec4(0u, 0u, 0u, 0u);
     return p;
 }
-// A fixed attribute by its slot in an LGPK packet, as the bits of its lanes (unused lanes zero).
+)LFX"
+R"LFX(// A fixed attribute by its slot in an LGPK packet, as the bits of its lanes (unused lanes zero).
 uvec4 LiberaParticleAttribute(LiberaParticle p, uint slot)
 {
     if (slot == 0u) return asuint(vec4(p.positionAge.xyz, 0.0));
@@ -9015,9 +8978,9 @@ float LiberaGpuExtendedScalar(uint op, float a, float b, float c, vec2 sourceRan
     if (op == LIBERA_OP_EXP) return LiberaGpuExp(a);
     if (op == LIBERA_OP_LOG) return LiberaGpuLog(a);
     if (op == LIBERA_OP_LERP) return LiberaGpuLerp(a, b, c);
+    if (op == LIBERA_OP_SMOOTHSTEP) return LiberaGpuSmoothstep(a, b, c);
 )LFX"
-R"LFX(    if (op == LIBERA_OP_SMOOTHSTEP) return LiberaGpuSmoothstep(a, b, c);
-    if (op == LIBERA_OP_REMAP) return LiberaGpuRemap(a, sourceRange, targetRange);
+R"LFX(    if (op == LIBERA_OP_REMAP) return LiberaGpuRemap(a, sourceRange, targetRange);
     if (op == LIBERA_OP_EASE) return LiberaGpuEase(a, b);
     if (op == LIBERA_OP_EASE_SPEEDS) return LiberaGpuEaseSpeeds(a, b, c);
     // #144 Fast math (FSin family): the guarded policy of the float operations above, nonfinite in or out is zero.
@@ -10630,26 +10593,26 @@ vec4 LiberaPointSetRead(vec4 location, uint column)
 #endif
 
 
-// #128: the first of the six Owner Discontinuity rows in FieldMappings, after the 4 x 4 texture-slot rows:
+// #128: the first of the six Owner Discontinuity rows in FieldMappings, after the four rows of Scene Depth:
 // +0 (Happened, Kind, Distance, 0), +1 (Offset, 0), +2..+5 the Delta Matrix rows.
 uint LiberaGpuDiscontinuityRow()
 {
-    return 16u;
+    return 4u;
 }
 
 // #182: the five Emitter Delta rows after the discontinuity rows: +0..+3 the Emitter Delta Matrix rows,
 // +4 (Delta Position, 0). The host computes them from the Emitter Matrix each sim.
 uint LiberaGpuEmitterDeltaRow()
 {
-    return 22u;
+    return 10u;
 }
 
 // #437 (docs/design/spread-births.md): the eight rows of births spread along the way of the Emitter Matrix, all zero when
 // they are not: +0 (births to spread, fraction at the start, 1 / amount, angle), +1..+3 the matrix at the start, +4..+6 at
-// the end turned back by the angle, +7 (axis, 1 for an emitter that stands still, #624). Core birth_spread::pack makes them. FieldMappings holds 35 rows.
+// the end turned back by the angle, +7 (axis, 1 for an emitter that stands still, #624). Core birth_spread::pack makes them. FieldMappings holds 23 rows.
 uint LiberaGpuBirthRow()
 {
-    return 27u;
+    return 15u;
 }
 
 uvec4 LiberaGpuAttribute(LiberaParticle p, uint slot, uint particle, uint type)
@@ -10672,21 +10635,8 @@ void LiberaGpuStoreAttribute(inout LiberaParticle p, uint slot, uvec4 bits, uint
     LiberaParticleSetAttribute(p, slot, bits);
 }
 
-// The 4 texture slots of a GPU Particle program (limit gpu-texture-slots, kGpuMaxFlowResources); Scene Depth is the one that is read.
-vec4 LiberaGpuSampleFlowMap(uint textureIndex, vec2 uv)
-{
-    switch (textureIndex)
-    {
-        case 0u: return textureLod(_FlowMap0,uv,float(0.0));
-        case 1u: return textureLod(_FlowMap1,uv,float(0.0));
-        case 2u: return textureLod(_FlowMap2,uv,float(0.0));
-        case 3u: return textureLod(_FlowMap3,uv,float(0.0));
-        default: return vec4(0.0, 0.0, 0.0, 0.0);
-    }
-}
-
-// Scene Depth (W7c, op 55/56). The slot's texture is the engine's linear view depth; its mapping
-// rows 0-2 take effect space to view space (x right, y up, z forward, effect units) and row 3 is
+// Scene Depth (W7c, op 55/56). The texture is the engine's linear view depth, the only texture that a particle reads; its
+// mapping rows 0-2 take effect space to view space (x right, y up, z forward, effect units) and row 3 is
 // (P00, P11, depth scale, 1 / width): depth * scale is in effect units, scale 0 = no depth. Negative P00 and P11 mark a view
 // without perspective (#627).
 struct LiberaSceneHit
@@ -10715,24 +10665,23 @@ float LiberaGpuSceneSpread(vec4 projection, float depth)
 }
 
 // The view-space point the depth texture shows at uv (texel-snapped, no filtering across silhouettes).
-vec3 LiberaGpuScenePoint(uint aux, vec4 projection, vec2 texel, vec2 uv)
+vec3 LiberaGpuScenePoint(vec4 projection, vec2 texel, vec2 uv)
 {
     vec2 size = 1.0 / texel;
     vec2 snapped = (min(floor(saturate(uv) * size), size - 1.0) + 0.5) * texel;
-    float depth = LiberaGpuSampleFlowMap(aux, snapped).r * projection.z;
+    float depth = textureLod(_SceneDepth,snapped,float(0.0)).r * projection.z;
     vec2 ndc = vec2(snapped.x * 2.0 - 1.0, 1.0 - snapped.y * 2.0);
     float spread = LiberaGpuSceneSpread(projection, depth);
     return vec3(ndc.x * spread / abs(projection.x), ndc.y * spread / abs(projection.y), depth);
 }
 
-LiberaSceneHit LiberaGpuSceneDepth(uint mapBase, uint aux, vec3 effectPosition)
+LiberaSceneHit LiberaGpuSceneDepthHit(uint row, vec3 effectPosition)
 {
     LiberaSceneHit hit;
     hit.surface = effectPosition;
     hit.normal = vec3(0.0, 0.0, 0.0);
     hit.distance = 1e6;
     hit.valid = false;
-    uint row = mapBase + aux * 4u;
     vec4 position = vec4(effectPosition, 1.0);
     vec3 view = vec3(dot(_FieldMappings[row], position), dot(_FieldMappings[row + 1u], position),
         dot(_FieldMappings[row + 2u], position));
@@ -10743,13 +10692,13 @@ LiberaSceneHit LiberaGpuSceneDepth(uint mapBase, uint aux, vec3 effectPosition)
     if (abs(ndc.x) > 1.0 || abs(ndc.y) > 1.0) return hit;
     vec2 uv = vec2(ndc.x * 0.5 + 0.5, 0.5 - ndc.y * 0.5);
     vec2 texel = vec2(projection.w, projection.w * projection.y / projection.x);
-    vec3 center = LiberaGpuScenePoint(aux, projection, texel, uv);
+    vec3 center = LiberaGpuScenePoint(projection, texel, uv);
     if (!(center.z > 1e-4)) return hit;
     // Normal from the neighbours on the side with the smaller depth step (keeps silhouettes sharp).
-    vec3 left = LiberaGpuScenePoint(aux, projection, texel, uv - vec2(texel.x, 0.0));
-    vec3 right = LiberaGpuScenePoint(aux, projection, texel, uv + vec2(texel.x, 0.0));
-    vec3 up = LiberaGpuScenePoint(aux, projection, texel, uv - vec2(0.0, texel.y));
-    vec3 down = LiberaGpuScenePoint(aux, projection, texel, uv + vec2(0.0, texel.y));
+    vec3 left = LiberaGpuScenePoint(projection, texel, uv - vec2(texel.x, 0.0));
+    vec3 right = LiberaGpuScenePoint(projection, texel, uv + vec2(texel.x, 0.0));
+    vec3 up = LiberaGpuScenePoint(projection, texel, uv - vec2(0.0, texel.y));
+    vec3 down = LiberaGpuScenePoint(projection, texel, uv + vec2(0.0, texel.y));
     vec3 du = abs(right.z - center.z) < abs(center.z - left.z) ? right - center : center - left;
     vec3 dv = abs(down.z - center.z) < abs(center.z - up.z) ? down - center : center - up;
     vec3 normal = cross(du, dv);
@@ -10757,8 +10706,7 @@ LiberaSceneHit LiberaGpuSceneDepth(uint mapBase, uint aux, vec3 effectPosition)
     normal = lengthSquared > 1e-20 ? normal * inversesqrt(lengthSquared) : vec3(0.0, 0.0, -1.0);
     // Toward the viewer: against the ray from the eye, or against the view where there is no perspective.
     if (dot(normal, projection.x < 0.0 ? vec3(0.0, 0.0, 1.0) : center) > 0.0) normal = -normal;
-)LFX"
-R"LFX(    // The surface point on the particle's view ray; the distance is along the view direction.
+    // The surface point on the particle's view ray; the distance is along the view direction.
     float side = LiberaGpuSceneSpread(projection, center.z) / spread;
     vec3 surface = view * vec3(side, side, center.z / view.z);
     hit.surface = LiberaGpuSceneToEffect(row, surface, false);
@@ -10769,10 +10717,11 @@ R"LFX(    // The surface point on the particle's view ray; the distance is along
     return hit;
 }
 
-// Op 55: integer.x = 1 inside, 2 distance, 4 normal, 7 surface point; immediate.x = thickness.
-uvec4 LiberaGpuSceneDepthRead(uint mapBase, uint aux, uint selector, float thickness, vec3 effectPosition)
+)LFX"
+R"LFX(// Op 55: integer.x = 1 inside, 2 distance, 4 normal, 7 surface point; immediate.x = thickness.
+uvec4 LiberaGpuSceneDepthRead(uint mapBase, uint selector, float thickness, vec3 effectPosition)
 {
-    LiberaSceneHit hit = LiberaGpuSceneDepth(mapBase, aux, effectPosition);
+    LiberaSceneHit hit = LiberaGpuSceneDepthHit(mapBase, effectPosition);
     if (selector == 1u) return asuint(vec4(hit.valid && hit.distance < 0.0 && hit.distance > -thickness ? 1.0 : 0.0, 0.0, 0.0, 0.0));
     if (selector == 2u) return asuint(vec4(hit.distance, 0.0, 0.0, 0.0));
     if (selector == 4u) return asuint(vec4(hit.normal, 0.0));
@@ -10781,9 +10730,9 @@ uvec4 LiberaGpuSceneDepthRead(uint mapBase, uint aux, uint selector, float thick
 
 // Op 56: a = position, b = velocity, c = (radius, bounce, friction); integer.x = 0 position, 1 velocity, 2 hit.
 // stepTime: the seconds that the particle has moved before this look (0 in Spawn).
-uvec4 LiberaGpuSceneCollide(uint mapBase, uint aux, uint selector, float thickness, vec3 position, vec3 velocity, vec3 settings, float stepTime)
+uvec4 LiberaGpuSceneCollide(uint mapBase, uint selector, float thickness, vec3 position, vec3 velocity, vec3 settings, float stepTime)
 {
-    LiberaSceneHit hit = LiberaGpuSceneDepth(mapBase, aux, position);
+    LiberaSceneHit hit = LiberaGpuSceneDepthHit(mapBase, position);
     float radius = max(settings.x, 0.0);
     // #175: contact and push-out along the surface normal (the plane through the surface point), as the CPU
     // Collide Scene Depth: a resting particle keeps its place along the surface.
@@ -11004,8 +10953,7 @@ uint LiberaGpuWholeId(uint operand, uint bits)
 }
 
 // The thread that kept the particle with this ID, or 0xffffffff. The births take the places of the ring in turn, so the ID gives the place;
-)LFX"
-R"LFX(// a later birth may have it by now, or the particle is dead: then the kept ID is another one.
+// a later birth may have it by now, or the particle is dead: then the kept ID is another one.
 uint LiberaGpuRememberedBy(uint i, uint id, LiberaGpuStep sim)
 {
     uint capacity = pc.Capacity;
@@ -11017,7 +10965,8 @@ uint LiberaGpuRememberedBy(uint i, uint id, LiberaGpuStep sim)
 }
 
 // A uniform of the packet, by its slot (GpuUniformSlot), for particle p at `at` in Particles. deltaTime, birth, bornNow and part are of the particle's own
-// step (LiberaGpuRunParticle). A shader written from a program (Converter/Gpu/GpuVela.cs) calls it too.
+)LFX"
+R"LFX(// step (LiberaGpuRunParticle). A shader written from a program (Converter/Gpu/GpuVela.cs) calls it too.
 uvec4 LiberaGpuParticleUniform(uint aux, uint integer, LiberaParticle p, uint at, LiberaGpuStep sim, float deltaTime, uint birth, bool bornNow, float part)
 {
     uint capacity = pc.Capacity;
@@ -11039,7 +10988,7 @@ uvec4 LiberaGpuParticleUniform(uint aux, uint integer, LiberaParticle p, uint at
     else if (aux == 22u) result = asuint(vec4(sim.qualityTier == 0u ? 2.0 : float(min(sim.qualityTier - 1u, 4u)), 0.0, 0.0, 0.0));
     else if (aux >= 3u && aux <= 6u) result = asuint(aux == 3u ? sim.emitterRow0 :
         aux == 4u ? sim.emitterRow1 : aux == 5u ? sim.emitterRow2 : sim.emitterRow3);
-    // #182 Emitter Delta Matrix rows (7-10, Float4) and Delta Position (11, Float3), FieldMappings rows 22-26.
+    // #182 Emitter Delta Matrix rows (7-10, Float4) and Delta Position (11, Float3), FieldMappings rows 10-14.
     else if (aux >= 7u && aux <= 11u && part >= 0.0 && _Instructions[1u].y != 0u && LiberaGpuBirthMoves(sim))
         result = asuint(LiberaGpuBirthDelta(sim, part, aux - 7u)); // #437
     // #502: any other birth is where the emitter is now, which has not moved since. After a rest of the effect (the last lane of the
@@ -11183,14 +11132,14 @@ void LiberaGpuRunParticle(uint i, LiberaGpuStep sim)
         else if (op == LIBERA_OP_WRITE_ATTRIBUTE) LiberaGpuStoreAttribute(p, aux, a, at, type);
         // World Field (#82 W6-1): aux = Field index, integer.x = output selector; positions in effect space.
         else if (op == LIBERA_OP_WORLD_FIELD) result = asuint(LiberaWorldFieldRead(aux, integer, asfloat(a).xyz));
-        else if (op == LIBERA_OP_SCENE_DEPTH) result = LiberaGpuSceneDepthRead(sim.mapBase, aux, integer, asfloat(d).x, asfloat(a).xyz);
-)LFX"
-R"LFX(        else if (op == LIBERA_OP_SCENE_COLLIDE) result = LiberaGpuSceneCollide(sim.mapBase, aux, integer, asfloat(d).x, asfloat(a).xyz, asfloat(b).xyz, asfloat(c).xyz, LiberaGpuMovedTime(deltaTime));
+        else if (op == LIBERA_OP_SCENE_DEPTH) result = LiberaGpuSceneDepthRead(sim.mapBase, integer, asfloat(d).x, asfloat(a).xyz);
+        else if (op == LIBERA_OP_SCENE_COLLIDE) result = LiberaGpuSceneCollide(sim.mapBase, integer, asfloat(d).x, asfloat(a).xyz, asfloat(b).xyz, asfloat(c).xyz, LiberaGpuMovedTime(deltaTime));
         // Point Sets: aux = set, integer.x = domain or attribute, immediate.x = random stream.
         else if (op == LIBERA_OP_POINT_SET_SAMPLE) result = asuint(LiberaGpuPointSetPlace(aux, integer, asfloat(a).x, asfloat(b).x, asfloat(d).x, p, sim));
         else if (op == LIBERA_OP_POINT_SET_READ) result = asuint(LiberaPointSetRead(asfloat(a), integer));
         else if (op == LIBERA_OP_POINT_SET_COUNT) result = asuint(vec4(LiberaPointSetCount(aux, integer), 0.0, 0.0, 0.0));
-        else if (op == LIBERA_OP_READ_ATTRIBUTE_BY_ID) result = LiberaGpuAttributeOf(LiberaGpuWholeId(first.z, a.x), integer, type, i, sim);
+)LFX"
+R"LFX(        else if (op == LIBERA_OP_READ_ATTRIBUTE_BY_ID) result = LiberaGpuAttributeOf(LiberaGpuWholeId(first.z, a.x), integer, type, i, sim);
         else if (op == LIBERA_OP_READ_PARTICLE_FOUND) result.x = LiberaGpuLived(LiberaGpuWholeId(first.z, a.x), i, sim) ? 1u : 0u;
         else if (op == LIBERA_OP_EMIT_EVENT) result.x = asuint(LiberaGpuEmitEvent(i, p, asfloat(a).x, integer));
         if (op != LIBERA_OP_WRITE_ATTRIBUTE) LiberaGpuStoreResult(first.y, type, sim.stride, i, result);
