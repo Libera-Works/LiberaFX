@@ -130,6 +130,7 @@ static_assert(LIBERA_GPU_WORK_MODULE_PARTICLE_SORT == static_cast<int>(work::Mod
     LIBERA_GPU_WORK_MODULE_FIELD_GATHER == static_cast<int>(work::Module::FieldGather) &&
     LIBERA_GPU_WORK_MODULE_TOPOLOGY == static_cast<int>(work::Module::Topology) &&
     LIBERA_GPU_WORK_MODULE_TOPOLOGY_CUSTOM == static_cast<int>(work::Module::TopologyCustom) &&
+    LIBERA_GPU_WORK_MODULE_TOPOLOGY_JOINED == static_cast<int>(work::Module::TopologyJoined) &&
     LIBERA_GPU_WORK_MODULE_TOPOLOGY_INTERPOLATE == static_cast<int>(work::Module::TopologyInterpolate) &&
     LIBERA_GPU_WORK_MODULE_TOPOLOGY_RENDER == static_cast<int>(work::Module::TopologyRender) &&
     LIBERA_GPU_WORK_MODULE_TOPOLOGY_SURFACE == static_cast<int>(work::Module::TopologySurface) &&

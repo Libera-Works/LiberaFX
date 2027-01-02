@@ -26,6 +26,7 @@ const FLiberaGpuModule& ModuleOf(uint32 index)
     case liberafx::gpu_work::Module::FieldReduce: return LiberaGpuFieldReduceModule();
     case liberafx::gpu_work::Module::FieldGather: return LiberaGpuFieldGatherModule();
     case liberafx::gpu_work::Module::Topology: return LiberaGpuTopologyModule();
+    case liberafx::gpu_work::Module::TopologyJoined: return LiberaGpuTopologyJoinedModule();
     case liberafx::gpu_work::Module::TopologyCustom: return LiberaGpuTopologyCustomModule();
     case liberafx::gpu_work::Module::TopologyInterpolate: return LiberaGpuTopologyInterpolateModule();
     case liberafx::gpu_work::Module::TopologyRender: return LiberaGpuTopologyRenderModule();

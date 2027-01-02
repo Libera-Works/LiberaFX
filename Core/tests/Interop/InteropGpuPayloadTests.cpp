@@ -157,6 +157,9 @@ auto walk(LiberaGpuPayloadHandle handle) -> std::uint32_t
             require(values<float>(handle, LIBERA_GPU_VALUES_TOPOLOGY_CUSTOM_INPUTS, p, t).size() == draw.customInputCount * 4u);
             require(values<std::uint8_t>(handle, LIBERA_GPU_VALUES_TOPOLOGY_RENDER_GRAPH, p, t).empty() ==
                 ((draw.flags & LIBERA_GPU_TOPOLOGY_HAS_RENDER_GRAPH) == 0));
+            // #524: only the rules that look for neighbours ask which ones may join.
+            require((draw.flags & LIBERA_GPU_TOPOLOGY_JOINS) == 0 ||
+                (draw.rule >= LIBERA_GPU_TOPOLOGY_SPATIAL && draw.rule <= LIBERA_GPU_TOPOLOGY_PROPAGATION));
         }
         for (auto f = 0u; f < program.particleFieldCount; ++f)
         {

@@ -264,6 +264,7 @@ namespace LiberaFx.Unity
                 cameraFacing = (info.flags & LiberaNative.LIBERA_GPU_TOPOLOGY_CAMERA_FACING) != 0,
                 crossRibbon = (info.flags & LiberaNative.LIBERA_GPU_TOPOLOGY_CROSS_RIBBON) != 0,
                 publishOnly = (info.flags & LiberaNative.LIBERA_GPU_TOPOLOGY_PUBLISH_ONLY) != 0,
+                joins = (info.flags & LiberaNative.LIBERA_GPU_TOPOLOGY_JOINS) != 0,
                 links = (info.flags & LiberaNative.LIBERA_GPU_TOPOLOGY_LINKS) == 0 ? 0u : (info.flags & LiberaNative.LIBERA_GPU_TOPOLOGY_LINKS_BEND) != 0 ? 2u : 1u,
                 constraint = info.constraint, group = info.group, surfaceSet = info.surfaceSet, valueRows = info.valueRows,
                 sort = Sort(info.targetKind, info.slotBlend, info.sortGroup, info.globalOrder, info.order,

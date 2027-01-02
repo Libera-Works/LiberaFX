@@ -24,8 +24,9 @@ uint LiberaRibbonParticleBits(LiberaParticle p, uint source, uint slot)
 float LiberaRibbonPointLane(LiberaParticle p, uint source, uint lane)
 {
     uint value = LIBERA_LOAD(PointValues, lane);
+    uint slot = value & 65535u;
     uint kind = value >> 16u;
-    uint bits = LiberaRibbonParticleBits(p, source, value & 65535u);
+    uint bits = LiberaRibbonParticleBits(p, source, slot);
     if (kind == 1u) return float(asint(bits));
     if (kind == 2u) return float(bits);
     if (kind == 3u) return bits != 0u ? 1.0 : 0.0;

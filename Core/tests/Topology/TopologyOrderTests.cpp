@@ -125,7 +125,10 @@ struct Ribbon {
         {
             const auto& entry = list.dispatches[index];
             auto k = LiberaTopologyComputeConstants{};
-            LIBERAFX_CHECK(entry.module == static_cast<std::uint32_t>(work::Module::Topology) && entry.constantsSize == sizeof k);
+            c.Joined = entry.module == static_cast<std::uint32_t>(work::Module::TopologyJoined); // #524
+            LIBERAFX_CHECK((c.Joined ? entry.kernel < 4 : entry.module == static_cast<std::uint32_t>(work::Module::Topology)) && entry.constantsSize == sizeof k);
+            constexpr std::uint32_t joined[]{LIBERA_TOPOLOGY_KERNEL_NEIGHBORS, LIBERA_TOPOLOGY_KERNEL_RELAX, LIBERA_TOPOLOGY_KERNEL_COUNT, LIBERA_TOPOLOGY_KERNEL_BUILD};
+            const auto kernel = c.Joined ? joined[entry.kernel] : entry.kernel;
             std::memcpy(&k, list.data + entry.constants, sizeof k);
             c.Capacity = k.capacity; c.TrailPoints = k.trailPoints; c.PointCapacity = k.pointCapacity; c.SegmentCapacity = k.segmentCapacity;
             c.Planes = k.planes; c.UvMode = k.uvMode; c.Reset = k.reset; c.Time = k.time; c.MaxAge = k.maxAge; c.MinDistance = k.minDistance;
@@ -135,7 +138,7 @@ struct Ribbon {
             c.Center = float4(k.center[0], k.center[1], k.center[2], k.center[3]);
             c.Neighbors = float4(k.neighbors[0], k.neighbors[1], k.neighbors[2], k.neighbors[3]);
             if (index + 1 == list.dispatchCount) ArgsMain(uint3{0, 0, 0});
-            else LIBERAFX_CHECK(emulator.dispatch(entry.kernel, k.rule));
+            else LIBERAFX_CHECK(emulator.dispatch(kernel, k.rule));
         }
         input.reset = 0;
         auto out = Built{};

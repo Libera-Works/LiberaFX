@@ -50,7 +50,9 @@ auto PackageGpuRenderer::Impl::createPrograms(bool fixedStep, String& error) -> 
     // The rest only when a system of the package, or of one of its templates, uses them.
     auto result = Result::Ok;
     if (any([](const EmitterConfig& config) { return !config.topologyDraws.empty(); }))
-        result = topologyPipelines.create(*device, error);
+        result = topologyPipelines.create(*device, any([](const EmitterConfig& config) {
+            return std::any_of(config.topologyDraws.begin(), config.topologyDraws.end(), [](const GpuTopologyDraw& draw) { return draw.settings->joins(); });
+        }), error);
     if (result == Result::Ok && any([](const EmitterConfig& config) { return config.metaball; }))
         result = metaballPipelines.create(*device, error);
     if (result == Result::Ok && any([](const EmitterConfig& config) { return !config.simulated().constraints.empty(); }))

@@ -206,11 +206,12 @@ enum class TopologyStage { All, Step, Frame };
 
 // The shared compute pipelines: Core's modules (#574), and what publishes into Godot's images.
 struct GpuTopologyPipelines {
-    std::array<GpuWorkPrograms, 5> programs; // Topology, TopologyCustom, TopologyInterpolate, TopologyRender, TopologySurface
+    std::array<GpuWorkPrograms, 6> programs; // Topology, TopologyCustom, TopologyInterpolate, TopologyRender, TopologySurface; TopologyJoined when a draw needs it
     godot::RID publishShader, publishPipeline, surfacePublishShader, surfacePublishPipeline;
 
     auto ready() const -> bool { return surfacePublishPipeline.is_valid(); }
-    auto create(godot::RenderingDevice& device, godot::String& error) -> Result;
+    // joins: a draw has a Min Distance or a Join Group (#524, gpu_payload::TopologyDraw::joins).
+    auto create(godot::RenderingDevice& device, bool joins, godot::String& error) -> Result;
 };
 
 // The frame a ribbon Render Graph sees (#128), as the GPU sprite Render Graph's: the effect time, the quality tier

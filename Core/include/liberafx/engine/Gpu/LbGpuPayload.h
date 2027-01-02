@@ -12,6 +12,7 @@
 // Malformed or out-of-range data is an error that names the place. The C ABI view is
 // liberafx/Gpu.h; docs/design/custom-engine-core.md lists the rules.
 
+#include "liberafx/engine/Gpu/LbGpuParticleLayout.h"
 #include "liberafx/engine/Renderer/LbDrawDescription.h"
 #include "liberafx/engine/Host/LbRuntimeResult.h"
 #include "liberafx/engine/Fields/LbFluid2D.h"
@@ -263,6 +264,8 @@ struct TopologyDraw final {
     {
         return rule == TopologyRule::Spatial || rule == TopologyRule::ShortestPath || rule == TopologyRule::Propagation;
     }
+    // #524: it runs kernels of gpu-topology-joined besides those of gpu-topology.
+    auto joins() const noexcept -> bool { return neighbours() && gpu::gpuTopologyJoins(joinGroup, minDistance); }
 };
 
 // A World Field source through GPU readback: the tags it publishes and the reduction cell (simulation units).

@@ -312,14 +312,17 @@ void rebuildRadial(LiberaRibbonTopology& topology, const std::vector<LiberaCpuPa
     }
 }
 
-// Neighbours (rules 3-5): of the particles that may join it (mayJoin), each particle's maxNeighbors nearest, made symmetric.
+// Neighbours (rules 3-5): of the particles within radius that may join it (mayJoin), each particle's maxNeighbors nearest, made symmetric.
 // A uniform grid of radius-sized cells keeps the search local. Particles are in spawn order.
 // Distances are binary32, as the topology kernels compute them (GpuTopology.lsl: distance() on float positions), so
 // the radius test and the nearest-first ties (lower spawn index first) pick the same lists on the CPU and on compute.
-auto neighbourEdges(LiberaRibbonTopology& topology, const std::vector<LiberaCpuParticleSnapshot>& particles)
+// Two searches come of this: a topology that asks nothing but the radius has no other test in its inner loop (#524).
+template <typename MayJoin>
+auto searchNeighbours(LiberaRibbonTopology& topology, const std::vector<LiberaCpuParticleSnapshot>& particles, const MayJoin& mayJoin)
     -> const liberafx::ribbon_topology::Neighbours&
 {
     using Link = liberafx::ribbon_topology::Neighbours::Link;
+    const auto radius = static_cast<float>(topology.desc.radius);
     auto& grid = topology.scratch.grid;
     auto& candidates = topology.scratch.candidates;
     auto& chosen = topology.scratch.chosen;
@@ -338,7 +341,7 @@ auto neighbourEdges(LiberaRibbonTopology& topology, const std::vector<LiberaCpuP
             const float dx = p[0] - q[0], dy = p[1] - q[1], dz = p[2] - q[2];
             const float squared = dx * dx + dy * dy + dz * dz;
             const float d = std::sqrt(squared);
-            if (liberafx::ribbon_topology::mayJoin(topology, index, other, d)) candidates.push_back({d, other});
+            if (d <= radius && mayJoin(index, other, d)) candidates.push_back({d, other});
         });
         const auto keep = std::min<std::size_t>(topology.desc.maxNeighbors, candidates.size());
         std::partial_sort(candidates.begin(), candidates.begin() + static_cast<std::ptrdiff_t>(keep), candidates.end());
@@ -372,6 +375,15 @@ auto neighbourEdges(LiberaRibbonTopology& topology, const std::vector<LiberaCpuP
     starts[particles.size()] = static_cast<std::uint32_t>(end);
     links.resize(end);
     return topology.scratch.neighbours;
+}
+
+auto neighbourEdges(LiberaRibbonTopology& topology, const std::vector<LiberaCpuParticleSnapshot>& particles)
+    -> const liberafx::ribbon_topology::Neighbours&
+{
+    if (topology.desc.joinGroup == 0 && !(topology.desc.minDistance > 0))
+        return searchNeighbours(topology, particles, [](std::uint32_t, std::uint32_t, float) { return true; });
+    return searchNeighbours(topology, particles,
+        [&](std::uint32_t index, std::uint32_t other, float d) { return liberafx::ribbon_topology::mayJoin(topology, index, other, d); });
 }
 
 // The particles by id, in the scratch of the update.

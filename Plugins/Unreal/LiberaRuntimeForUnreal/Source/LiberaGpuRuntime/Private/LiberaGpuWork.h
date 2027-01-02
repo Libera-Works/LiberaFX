@@ -56,6 +56,7 @@ const FLiberaGpuModule& LiberaGpuConstraintModule();
 const FLiberaGpuModule& LiberaGpuFieldReduceModule();
 const FLiberaGpuModule& LiberaGpuFieldGatherModule();
 const FLiberaGpuModule& LiberaGpuTopologyModule();
+const FLiberaGpuModule& LiberaGpuTopologyJoinedModule();
 const FLiberaGpuModule& LiberaGpuTopologyCustomModule();
 const FLiberaGpuModule& LiberaGpuTopologyInterpolateModule();
 const FLiberaGpuModule& LiberaGpuTopologyRenderModule();

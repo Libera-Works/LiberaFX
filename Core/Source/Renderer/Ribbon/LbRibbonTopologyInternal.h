@@ -258,12 +258,12 @@ void resetCompute(LiberaRibbonTopology& topology);
 void rebuildSurface(LiberaRibbonTopology& topology, const LiberaCpuParticleSnapshot* particles, std::uint32_t count);
 // #524: Scratch::groups for these particles; empty when the rule has no Join Group.
 void mapGroups(LiberaRibbonTopology& topology, const LiberaCpuParticleSnapshot* particles, std::uint32_t count);
-// #524: whether two particles at distance d may be neighbours; their places are those of rising ids. The kernels' twin:
-// LiberaTopologyMayJoin (GpuTopology.lsl).
+// #524: whether two particles at distance d within the radius may be neighbours; their places are those of rising ids. Only asked when
+// the topology has a Min Distance or a Join Group. The kernels' twin: LiberaTopologyMayJoin (GpuTopologyJoins.lsl).
 inline auto mayJoin(const LiberaRibbonTopology& topology, std::uint32_t a, std::uint32_t b, float d) noexcept -> bool
 {
     const auto& desc = topology.desc;
-    if (d > desc.radius || d < desc.minDistance) return false;
+    if (d < desc.minDistance) return false;
     const auto& groups = topology.scratch.groups;
     return desc.joinGroup == 0 || (groups[a].second == groups[b].second) == (desc.joinGroup == LIBERA_RIBBON_JOIN_SAME_GROUP);
 }

@@ -82,6 +82,9 @@ inline constexpr auto gpuJoinGroup(std::uint32_t mode, std::uint32_t slot, std::
 {
     return mode == 0u ? 0u : gpuPointValue(slot, type) | mode << 18;
 }
+// #524: whether a neighbour rule asks more of two particles than the radius. Such a topology runs the kernels of gpu-topology-joined, and
+// no other one compiles or runs them.
+inline constexpr auto gpuTopologyJoins(std::uint32_t joinGroup, float minDistance) -> bool { return joinGroup != 0u || minDistance > 0.0f; }
 inline constexpr auto gpuPointValueRows(std::size_t values) -> std::uint32_t { return values ? 1u + (static_cast<std::uint32_t>(values) + 3u) / 4u : 0u; }
 inline constexpr auto gpuParticleStorageBytes(std::uint32_t capacity, std::uint32_t layout) -> std::uint64_t
 {

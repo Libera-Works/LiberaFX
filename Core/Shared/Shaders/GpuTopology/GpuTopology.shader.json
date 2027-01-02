@@ -7,7 +7,7 @@
   "version": 4,
   "prefix": "LiberaGpuTopology",
   "source": "GpuTopology.lsl",
-  "imports": [ "../GpuShared/GpuLayout.generated.lsl", "../GpuShared/Random.lsl", "../GpuShared/LinkRandom.lsl", "../GpuShared/RibbonMaterialValues.lsl", "../GpuShared/RibbonParticleRows.lsl", "../GpuShared/RibbonPointValues.lsl", "../GpuShared/GpuRibbonUv.lsl", "../GpuTopologyStrip/GpuTopologyStrip.lsl", "../GpuShared/GpuRibbonSpare.lsl", "../GpuShared/GpuStripPlaces.lsl" ],
+  "imports": [ "../GpuShared/GpuLayout.generated.lsl", "../GpuShared/Random.lsl", "../GpuShared/LinkRandom.lsl", "../GpuShared/RibbonMaterialValues.lsl", "../GpuShared/RibbonParticleRows.lsl", "../GpuShared/RibbonPointValues.lsl", "../GpuShared/GpuRibbonUv.lsl", "../GpuTopologyStrip/GpuTopologyStrip.lsl", "../GpuShared/GpuRibbonSpare.lsl", "../GpuShared/GpuStripPlaces.lsl", "GpuTopologyNear.lsl" ],
   "resources": [
     { "name": "Particles", "kind": "buffer", "type": "LiberaParticle", "rows": true, "layout": "ParticleLayout" },
     // Trail history: per slot TrailPoints entries of 3 float4 (position + time, color, (width, emitted, 0, 0)).

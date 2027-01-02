@@ -44,6 +44,7 @@ auto moduleOf(std::uint32_t module) -> const GpuWorkModule*
         add(gpu_work::Module::FieldReduce, gpuFieldReduceModule());
         add(gpu_work::Module::FieldGather, gpuFieldGatherModule());
         add(gpu_work::Module::Topology, gpuTopologyModule());
+        add(gpu_work::Module::TopologyJoined, gpuTopologyJoinedModule());
         add(gpu_work::Module::TopologyCustom, gpuTopologyCustomModule());
         add(gpu_work::Module::TopologyInterpolate, gpuTopologyInterpolateModule());
         add(gpu_work::Module::TopologyRender, gpuTopologyRenderModule());

@@ -2823,6 +2823,7 @@ namespace LiberaFx
         internal const int LIBERA_GPU_TOPOLOGY_LINKS_BEND = 8192;
         internal const int LIBERA_GPU_TOPOLOGY_DIRECT = 16384;
         internal const int LIBERA_GPU_TOPOLOGY_HAS_LOOK = 32768;
+        internal const int LIBERA_GPU_TOPOLOGY_JOINS = 65536;
         internal const int LIBERA_GPU_FLUID_HAS_DRAW_MATRIX = 1;
         internal const int LIBERA_GPU_FLUID_AUTOMATIC_PLANE = 2;
         internal const int LIBERA_GPU_FLUID_HAS_FIELD_SOURCE = 4;
@@ -3148,6 +3149,7 @@ namespace LiberaFx
         internal const int LIBERA_GPU_WORK_MODULE_REACH = 21;
         internal const int LIBERA_GPU_WORK_MODULE_PARTICLES = 22;
         internal const int LIBERA_GPU_WORK_MODULE_FAKE_LIGHT_ROWS = 24;
+        internal const int LIBERA_GPU_WORK_MODULE_TOPOLOGY_JOINED = 25;
         internal const int LIBERA_GPU_WORK_MODULE_FLUID3D = 32;
         internal const int LIBERA_GPU_WORK_MODULE_FLUID3D_SURFACE_EVENTS = 33;
         internal const int LIBERA_GPU_WORK_MODULE_FLUID3D_VOLUME_TEXTURE = 34;

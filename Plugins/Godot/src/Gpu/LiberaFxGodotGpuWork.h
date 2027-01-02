@@ -51,6 +51,7 @@ auto gpuPointSetTopologyModule() -> const GpuWorkModule&;
 auto gpuPointSetInstallModule() -> const GpuWorkModule&;
 auto gpuConstraintModule() -> const GpuWorkModule&;
 auto gpuTopologyModule() -> const GpuWorkModule&;
+auto gpuTopologyJoinedModule() -> const GpuWorkModule&;
 auto gpuTopologyCustomModule() -> const GpuWorkModule&;
 auto gpuTopologyInterpolateModule() -> const GpuWorkModule&;
 auto gpuTopologyRenderModule() -> const GpuWorkModule&;

@@ -13,6 +13,12 @@ static_assert(TrailKernel == std::uint32_t{LIBERA_TOPOLOGY_KERNEL_TRAIL} && Neig
     SeedKernel == std::uint32_t{LIBERA_TOPOLOGY_KERNEL_SEED} && RelaxKernel == std::uint32_t{LIBERA_TOPOLOGY_KERNEL_RELAX} &&
     CountKernel == std::uint32_t{LIBERA_TOPOLOGY_KERNEL_COUNT} && BuildKernel == std::uint32_t{LIBERA_TOPOLOGY_KERNEL_BUILD});
 
+// Those of GpuTopologyJoined.shader.json (#524): the ones that ask which particles may be neighbours.
+constexpr auto joinedKernel(std::uint32_t kernel) noexcept -> std::uint32_t
+{
+    return kernel == NeighborsKernel ? 0u : kernel == RelaxKernel ? 1u : kernel == CountKernel ? 2u : kernel == BuildKernel ? 3u : kLbUnbound;
+}
+
 // GpuTopology.shader.json has the constants of a CPU ribbon's frame.
 using TopologyConstants = LiberaTopologyComputeConstants;
 static_assert(sizeof(TopologyConstants) == 128 && offsetof(TopologyConstants, uv) == 64);
@@ -192,7 +198,9 @@ struct TopologyPasses {
     void add(std::uint32_t kernel, std::uint32_t rule)
     {
         constants.rule = rule;
-        addDispatch(builder, module, kernel, Stage::None, step++, bound, append(builder.data, &constants, sizeof constants), sizeof constants,
+        // gpu-topology-joined has the same bindings and constants.
+        const auto joined = neighbourRule(rule & 0xffu) && gpu::gpuTopologyJoins(constants.reset, constants.minDistance) ? joinedKernel(kernel) : kLbUnbound;
+        addDispatch(builder, joined == kLbUnbound ? module : Module::TopologyJoined, joined == kLbUnbound ? kernel : joined, Stage::None, step++, bound, append(builder.data, &constants, sizeof constants), sizeof constants,
             kernel == ArgsKernel ? 1 : groupsFor(constants.capacity));
     }
 };

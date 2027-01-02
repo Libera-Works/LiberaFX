@@ -131,7 +131,8 @@ enum {
     /* #286: drawn by a Direct Draw's card: build it with the card's Draw Matrix (drawMatrixRows, identity without
        HAS_DRAW_MATRIX) alone, in place of the system's Draw Matrix (one Draw Matrix per point, the drawer's) */
     LIBERA_GPU_TOPOLOGY_DIRECT = 1u << 14,
-    LIBERA_GPU_TOPOLOGY_HAS_LOOK = 1u << 15 /* #562: read lookNodes for width and tint in every frame */
+    LIBERA_GPU_TOPOLOGY_HAS_LOOK = 1u << 15, /* #562: read lookNodes for width and tint in every frame */
+    LIBERA_GPU_TOPOLOGY_JOINS = 1u << 16 /* #524: its lists have LIBERA_GPU_WORK_MODULE_TOPOLOGY_JOINED */
 };
 enum {
     LIBERA_GPU_FLUID_HAS_DRAW_MATRIX = 1u << 0,

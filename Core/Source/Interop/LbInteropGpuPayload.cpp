@@ -511,7 +511,7 @@ LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_topology(
     full.rule = static_cast<std::uint32_t>(draw->rule);
     full.flags = (draw->includeSelf ? LIBERA_GPU_TOPOLOGY_INCLUDE_SELF : 0u) | (draw->cameraFacing ? LIBERA_GPU_TOPOLOGY_CAMERA_FACING : 0u) |
         (draw->crossRibbon ? LIBERA_GPU_TOPOLOGY_CROSS_RIBBON : 0u) |
-        (draw->custom ? LIBERA_GPU_TOPOLOGY_HAS_CUSTOM : 0u) | (draw->custom && draw->custom->wrap ? LIBERA_GPU_TOPOLOGY_CUSTOM_WRAP : 0u) |
+        (draw->joins() ? LIBERA_GPU_TOPOLOGY_JOINS : 0u) | (draw->custom ? LIBERA_GPU_TOPOLOGY_HAS_CUSTOM : 0u) | (draw->custom && draw->custom->wrap ? LIBERA_GPU_TOPOLOGY_CUSTOM_WRAP : 0u) |
         (draw->renderGraph ? LIBERA_GPU_TOPOLOGY_HAS_RENDER_GRAPH : 0u) | (draw->drawMatrix ? LIBERA_GPU_TOPOLOGY_HAS_DRAW_MATRIX : 0u) |
         (draw->bounds ? LIBERA_GPU_TOPOLOGY_HAS_BOUNDS : 0u) | (draw->publishOnly ? LIBERA_GPU_TOPOLOGY_PUBLISH_ONLY : 0u) |
         (draw->proceduralMaterial ? LIBERA_GPU_TOPOLOGY_HAS_PROCEDURAL_MATERIAL : 0u) | (draw->loop ? LIBERA_GPU_TOPOLOGY_LOOP : 0u) |

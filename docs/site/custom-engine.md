@@ -608,7 +608,8 @@ Numbers are only ever added at the end. Kernels, resources and constants are ind
 | 20 | `LIBERA_GPU_WORK_MODULE_PARTICLE_BLEND` | Fixed-step particle interpolation |
 | 21 | `LIBERA_GPU_WORK_MODULE_REACH` | Instance reach and longest World Offset |
 | 22 | `LIBERA_GPU_WORK_MODULE_PARTICLES` | GPU particle interpreter (`GpuParticle`) |
-| 24 | `LIBERA_GPU_WORK_MODULE_FAKE_LIGHT_ROWS` | GPU fake light rows |
+| 24 | `LIBERA_GPU_WORK_MODULE_FAKE_LIGHT_ROWS` | GPU fake light rows |
+| 25 | `LIBERA_GPU_WORK_MODULE_TOPOLOGY_JOINED` | Ribbon topology links with a Min Distance or a Join Group; only such a topology asks for it |
 | 32 | `LIBERA_GPU_WORK_MODULE_FLUID3D` | Fluid 3D simulation |
 | 33 | `LIBERA_GPU_WORK_MODULE_FLUID3D_SURFACE_EVENTS` | Fluid 3D spray and surface events |
 | 34 | `LIBERA_GPU_WORK_MODULE_FLUID3D_VOLUME_TEXTURE` | Fluid 3D volume textures |

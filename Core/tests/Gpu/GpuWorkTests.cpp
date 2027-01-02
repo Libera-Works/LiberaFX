@@ -469,6 +469,46 @@ int main()
             work::addTopology(other, grouped, joins);
             const auto asked = other.view();
             LIBERAFX_CHECK(asked.dispatchCount == 104 && word(asked, asked.dispatches[0], 7) == (14u | 1u << 16 | 1u << 18) && word(asked, asked.dispatches[0], 10) == 0x3e800000u); // 0.25
+            // Only such a topology has kernels of gpu-topology-joined: Neighbors, each Relax, Count and Build. Seed and Args ask for no neighbours.
+            constexpr auto joined = static_cast<std::uint32_t>(work::Module::TopologyJoined);
+            LIBERAFX_CHECK(kernels(joined).empty());
+            const auto modules = [&](float nearest, std::uint32_t group, std::uint32_t rule) {
+                auto input = strip;
+                input.minDistance = nearest;
+                input.joinGroup = group;
+                input.rule = rule;
+                input.passes = 2;
+                other.reset();
+                work::addTopology(other, input, joins);
+                auto text = std::string{};
+                const auto made = other.view();
+                for (auto at = 0u; at < made.dispatchCount; ++at)
+                {
+                    const auto& entry = made.dispatches[at];
+                    if (text.size() > 8 && at + 3 < made.dispatchCount) continue; // the passes between
+                    LIBERAFX_CHECK(entry.module == joined || entry.module == topology);
+                    text += static_cast<char>((entry.module == joined ? 'a' : '0') + entry.kernel);
+                }
+                return text;
+            };
+            LIBERAFX_CHECK(modules(0.25f, 0, 3) == "acd6" && modules(0, grouped.joinGroup, 3) == "acd6" && modules(0, 0, 3) == "1456");
+            LIBERAFX_CHECK(modules(0.25f, 0, 5) == "abbcd6" && modules(0, 0, 5) == "133456");
+            LIBERAFX_CHECK(modules(0.25f, 0, 4) == "a2bbbbbbbcd6" && modules(0, 0, 4) == "123333333456");
+            LIBERAFX_CHECK(modules(0.25f, 0, 1) == "0456" && modules(0.25f, 0, 0) == "456"); // a Trail's Min Distance is another thing
+            // A CPU topology on compute: the same choice from its frame.
+            auto frame = LiberaTopologyComputeFrame{};
+            const LiberaTopologyComputeDispatch steps[]{{LIBERA_TOPOLOGY_KERNEL_NEIGHBORS, 3, 1, 0}, {LIBERA_TOPOLOGY_KERNEL_COUNT, 3, 1, 0}, {LIBERA_TOPOLOGY_KERNEL_BUILD, 3, 1, 0}};
+            frame.constants.capacity = 100;
+            frame.dispatches = steps;
+            frame.dispatchCount = 3;
+            for (const auto nearest : {0.0f, 0.25f})
+            {
+                frame.constants.minDistance = nearest;
+                other.reset();
+                work::addTopologyFrame(other, frame, joins);
+                const auto made = other.view();
+                LIBERAFX_CHECK(made.dispatchCount == 3 && made.dispatches[0].module == (nearest > 0 ? joined : topology) && made.dispatches[0].kernel == (nearest > 0 ? 0u : 1u));
+            }
         }
         auto sizes = work::topologySizes(strip);
         LIBERAFX_CHECK(sizes.history == 1800 && sizes.meta == 100 && sizes.points == 1000 && sizes.segments == 200 && sizes.counters == 216 && sizes.starts == 0 && sizes.ranks == 0);

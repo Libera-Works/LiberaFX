@@ -76,10 +76,17 @@ How Core keeps that promise:
 
 - **Which particles can be neighbours (#524).** Spatial, Shortest Path and Propagation share one search, so Min Distance and Join Group
   are settings of all three. The rule stands once in Core (`ribbon_topology::mayJoin`) and once in its twin for the kernels
-  (`LiberaTopologyMayJoin`, GpuTopology.lsl), and both the search and the links ask it. A particle that may not join takes no place among
+  (`LiberaTopologyMayJoin`, GpuTopologyJoins.lsl), and both the search and the links ask it. A particle that may not join takes no place among
   the nearest ones. The group is a scalar attribute; two are of one group when the numbers are equal (-0 is 0). The kernels find it from
   the constant `Reset`, which these rules do not use otherwise: packet slot, type from bit 16, `LIBERA_RIBBON_JOIN_*` from bit 18, 0 for no
   groups. On compute for CPU particles the record's Seed carries the group, because these rules do not read the Seed.
+- **Who does not use them pays nothing (#524).** The rule is not in the kernels of `gpu-topology`. A second module, `gpu-topology-joined`,
+  is the same source with GpuTopologyJoins.lsl in the place of GpuTopologyNear.lsl, and has the four kernels that ask for neighbours:
+  Neighbors, Relax, Count and Build. Core names it in a work list only for a neighbour rule with a Min Distance or a Join Group
+  (`gpu::gpuTopologyJoins`); Seed, Trail and Args stay in `gpu-topology`, and the bindings and constants are the same. Godot and Unity make
+  its programs only for an effect that needs them; Unreal compiles it with its other global shaders. The plain kernels compile to the
+  code of before (fxc: Neighbors 220, Relax 285, Count 1280, Build 3465 instruction slots); the joined ones have 329, 401, 1398 and 3579.
+  On the CPU `neighbourEdges` chooses once between two searches, so the inner loop of a plain topology has only its radius test.
 
 What a ribbon reads of its particles' own attributes (#494, #507, #524) goes one way:
 

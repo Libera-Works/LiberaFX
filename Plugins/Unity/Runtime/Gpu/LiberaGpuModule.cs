@@ -119,6 +119,7 @@ namespace LiberaFx.Unity
             All[21] = Reach;
             All[22] = Particle;
             All[24] = FakeLightRows;
+            All[25] = TopologyJoined;
             All[32] = Fluid3D;
             All[33] = Fluid3DSurfaceEvents;
             All[34] = Fluid3DTexture;

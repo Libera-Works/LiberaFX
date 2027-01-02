@@ -2819,6 +2819,167 @@
       ]
     },
     {
+      "module": "gpu-topology-joined",
+      "moduleVersion": 1,
+      "profile": "compute",
+      "path": "Shaders/Private/LiberaGpuTopologyJoined.usf",
+      "sources": [
+        "Source/LiberaGpuRuntime/Private/Modules/LiberaGpuTopologyJoinedModule.generated.cpp"
+      ],
+      "bindings": [
+        {
+          "name": "Particles",
+          "engineName": "LiberaGpuTopologyJoinedParticles",
+          "slot": -1
+        },
+        {
+          "name": "History",
+          "engineName": "LiberaGpuTopologyJoinedHistory",
+          "slot": -1
+        },
+        {
+          "name": "Meta",
+          "engineName": "LiberaGpuTopologyJoinedMeta",
+          "slot": -1
+        },
+        {
+          "name": "Points",
+          "engineName": "LiberaGpuTopologyJoinedPoints",
+          "slot": -1
+        },
+        {
+          "name": "Segments",
+          "engineName": "LiberaGpuTopologyJoinedSegments",
+          "slot": -1
+        },
+        {
+          "name": "Counters",
+          "engineName": "LiberaGpuTopologyJoinedCounters",
+          "slot": -1
+        },
+        {
+          "name": "PointRows",
+          "engineName": "LiberaGpuTopologyJoinedPointRows",
+          "slot": -1
+        },
+        {
+          "name": "Drawn",
+          "engineName": "LiberaGpuTopologyJoinedDrawn",
+          "slot": -1
+        },
+        {
+          "name": "PointValues",
+          "engineName": "LiberaGpuTopologyJoinedPointValues",
+          "slot": -1
+        },
+        {
+          "name": "Places",
+          "engineName": "LiberaGpuTopologyJoinedPlaces",
+          "slot": -1
+        },
+        {
+          "name": "Capacity",
+          "engineName": "LiberaGpuTopologyJoinedCapacity",
+          "slot": -1
+        },
+        {
+          "name": "Rule",
+          "engineName": "LiberaGpuTopologyJoinedRule",
+          "slot": -1
+        },
+        {
+          "name": "TrailPoints",
+          "engineName": "LiberaGpuTopologyJoinedTrailPoints",
+          "slot": -1
+        },
+        {
+          "name": "PointCapacity",
+          "engineName": "LiberaGpuTopologyJoinedPointCapacity",
+          "slot": -1
+        },
+        {
+          "name": "SegmentCapacity",
+          "engineName": "LiberaGpuTopologyJoinedSegmentCapacity",
+          "slot": -1
+        },
+        {
+          "name": "Planes",
+          "engineName": "LiberaGpuTopologyJoinedPlanes",
+          "slot": -1
+        },
+        {
+          "name": "UvMode",
+          "engineName": "LiberaGpuTopologyJoinedUvMode",
+          "slot": -1
+        },
+        {
+          "name": "Reset",
+          "engineName": "LiberaGpuTopologyJoinedReset",
+          "slot": -1
+        },
+        {
+          "name": "Time",
+          "engineName": "LiberaGpuTopologyJoinedTime",
+          "slot": -1
+        },
+        {
+          "name": "MaxAge",
+          "engineName": "LiberaGpuTopologyJoinedMaxAge",
+          "slot": -1
+        },
+        {
+          "name": "MinDistance",
+          "engineName": "LiberaGpuTopologyJoinedMinDistance",
+          "slot": -1
+        },
+        {
+          "name": "MaxSegment",
+          "engineName": "LiberaGpuTopologyJoinedMaxSegment",
+          "slot": -1
+        },
+        {
+          "name": "TailWidth",
+          "engineName": "LiberaGpuTopologyJoinedTailWidth",
+          "slot": -1
+        },
+        {
+          "name": "TailAlpha",
+          "engineName": "LiberaGpuTopologyJoinedTailAlpha",
+          "slot": -1
+        },
+        {
+          "name": "WidthScale",
+          "engineName": "LiberaGpuTopologyJoinedWidthScale",
+          "slot": -1
+        },
+        {
+          "name": "ParticleLayout",
+          "engineName": "LiberaGpuTopologyJoinedParticleLayout",
+          "slot": -1
+        },
+        {
+          "name": "Uv",
+          "engineName": "LiberaGpuTopologyJoinedUv",
+          "slot": -1
+        },
+        {
+          "name": "Tint",
+          "engineName": "LiberaGpuTopologyJoinedTint",
+          "slot": -1
+        },
+        {
+          "name": "Center",
+          "engineName": "LiberaGpuTopologyJoinedCenter",
+          "slot": -1
+        },
+        {
+          "name": "Neighbors",
+          "engineName": "LiberaGpuTopologyJoinedNeighbors",
+          "slot": -1
+        }
+      ]
+    },
+    {
       "module": "particle-sprite",
       "moduleVersion": 1,
       "profile": "material",
