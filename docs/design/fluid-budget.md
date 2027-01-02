@@ -22,7 +22,7 @@ Who waits longest comes first. What those before it in the line need is not free
 
 A preview that catches up makes one step for a picture while a fluid waits (`PreviewClock`). So it is slower then, and the fluid loses no time.
 
-The effect says it once (`fluidHeldBack`), with the size of the fluid and what to change. The message goes where that of a fluid without memory goes.
+The effect says it once (`fluidHeldBack`), with the size of the fluid and what to change. The message goes where that of a fluid without memory goes. An engine tells it once for each effect package, not for each instance that plays (#192).
 
 ## 3. What an engine does
 
