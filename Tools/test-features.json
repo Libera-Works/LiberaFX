@@ -1184,7 +1184,7 @@
         "Editor/Assets/Nodes/Select.json", "Editor/Assets/Nodes/LogicRuntimeSelect*.json", "Editor/Assets/Enums/SelectRange.json",
         "Editor/Models/Graph/SelectSchema.cs", "Converter/Cpu/SelectLowering.cs",
         "Editor/Assets/Nodes/Branch.json", "Editor/Assets/Nodes/LogicRuntimeBranchCondition.json", "Converter/Cpu/BranchLowering.cs",
-        "Tests/RuntimeEnumBranchTests.cs",
+        "Tests/RuntimeEnumBranchTests.cs", "Tests/EnumSelectOutputTests.cs", "Converter/Cpu/EnumSelectOutputs.cs",
         "Tests/AuthoredLifecycleTests.cs",
         "Tests/LifecycleAuthoringInterfaceTests.cs",
         "Tests/FireworksLifecycleTests.cs",
