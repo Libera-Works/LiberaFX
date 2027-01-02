@@ -22,55 +22,66 @@
         "innerCircleAngle3 = scalarToVector3(innerCircleDegrees)",
         "innerCircleSpinAxis = multiplyVector3(innerCircleAngle3, (0, 1, 0))",
         "innerCircleTurn = transform(parent: innerCirclePlacement, rotation: innerCircleSpinAxis)",
-        "innerCirclePlacement = transform(parent: ownerMatrix, position: (0, 0.02, 0), rotation: (0, 0, 0), scale: (1, 1, 1))",
+        "innerCirclePlacement = transform(parent: `Owner Matrix`, position: (0, 0.02, 0), rotation: (0, 0, 0), scale: (1, 1, 1))",
         "`Inner circle model` = model()",
         "`Inner circle material` = material(texture0: `Inner circle texture`, resolution: 256, blend: 'additive', emission: 1.5, doubleSided: true)",
         "`Inner circle texture` = texture()",
         "innerCircle = directDraw(drawMatrix: innerCircleTurn, `Particle Input Model`: `Inner circle model`, `Particle Input Material`: `Inner circle material`)",
-        "groundGlowPlacement = transform(parent: ownerMatrix, position: (0, 0.01, 0), rotation: (90, 0, 0), scale: (1.8, 1.8, 1))",
+        "groundGlowPlacement = transform(parent: `Owner Matrix`, position: (0, 0.01, 0), rotation: (90, 0, 0), scale: (1.8, 1.8, 1))",
         "`Ground glow model` = model()",
         "`Ground glow material` = material(resolution: 256, blend: 'additive', emission: 1, doubleSided: true)",
         "groundGlow = directDraw(drawMatrix: groundGlowPlacement, `Particle Input Model`: `Ground glow model`, `Particle Input Material`: `Ground glow material`)",
-        "`Rising motes` = particles(emitterMatrix: ownerMatrix, Material: `Rising motes material`, capacity: 1024)",
+        "`Rising motes` = particles(emitterMatrix: `Owner Matrix`, Material: `Rising motes material`, capacity: 1024)",
         "`Rising motes texture` = texture()",
         "`Rising motes material` = material(texture0: `Rising motes texture`, blend: 'additive')",
-        "attributeGraph = attributeLayer()"
+        "attributeGraph = attributeLayer()",
+        "`Owner Matrix` = ownerMatrix"
       ],
       "layout": {
-        "ownerMatrix": {"x":0,"y":457,"title":"Owner Matrix"},
-        "outerCircleAge": {"x":0,"y":11,"title":"Outer circle age"},
-        "outerCircleDegrees": {"x":418,"y":11,"title":"Outer circle degrees"},
-        "outerCircleAngle3": {"x":885,"y":282,"title":"Outer circle angle ×3"},
-        "outerCircleSpinAxis": {"x":1418,"y":282,"title":"Outer circle spin axis"},
-        "outerCircleTurn": {"x":1885,"y":105,"title":"Outer circle turn"},
-        "outerCirclePlacement": {"x":1418,"y":0,"title":"Outer circle placement"},
-        "Outer circle model": {"x":1885,"y":363},
-        "Outer circle material": {"x":1885,"y":613},
-        "outerCircle": {"x":2352,"y":336,"title":"Outer circle"},
-        "innerCircleAge": {"x":0,"y":1253,"title":"Inner circle age"},
-        "innerCircleDegrees": {"x":418,"y":1253,"title":"Inner circle degrees"},
-        "innerCircleAngle3": {"x":885,"y":1052,"title":"Inner circle angle ×3"},
-        "innerCircleSpinAxis": {"x":1418,"y":1052,"title":"Inner circle spin axis"},
-        "innerCircleTurn": {"x":1885,"y":875,"title":"Inner circle turn"},
-        "innerCirclePlacement": {"x":1418,"y":770,"title":"Inner circle placement"},
-        "Inner circle model": {"x":1885,"y":1133},
-        "Inner circle material": {"x":1885,"y":1383},
-        "Inner circle texture": {"x":1418,"y":1383},
-        "innerCircle": {"x":2352,"y":1106,"title":"Inner circle"},
-        "groundGlowPlacement": {"x":418,"y":197,"title":"Ground glow placement"},
-        "Ground glow model": {"x":418,"y":479},
-        "Ground glow material": {"x":418,"y":729},
-        "groundGlow": {"x":885,"y":497,"title":"Ground glow"},
-        "Rising motes": {"x":885,"y":717},
-        "Rising motes texture": {"x":0,"y":991},
-        "Rising motes material": {"x":418,"y":991},
-        "attributeGraph": {"x":0,"y":782,"title":"Attribute Graph"}
+        "ownerMatrix": {"x":30,"y":123,"title":"Owner Matrix"},
+        "outerCircleAge": {"x":30,"y":407,"title":"Outer circle age"},
+        "outerCircleDegrees": {"x":360,"y":407,"title":"Outer circle degrees"},
+        "outerCircleAngle3": {"x":730,"y":407,"title":"Outer circle angle ×3"},
+        "outerCircleSpinAxis": {"x":1060,"y":407,"title":"Outer circle spin axis"},
+        "outerCircleTurn": {"x":1527,"y":230,"title":"Outer circle turn"},
+        "outerCirclePlacement": {"x":1060,"y":125,"title":"Outer circle placement"},
+        "Outer circle model": {"x":1527,"y":488},
+        "Outer circle material": {"x":1527,"y":738},
+        "outerCircle": {"x":1994,"y":462,"title":"Outer circle"},
+        "innerCircleAge": {"x":2470,"y":402,"title":"Inner circle age"},
+        "innerCircleDegrees": {"x":2800,"y":402,"title":"Inner circle degrees"},
+        "innerCircleAngle3": {"x":3170,"y":402,"title":"Inner circle angle ×3"},
+        "innerCircleSpinAxis": {"x":3500,"y":402,"title":"Inner circle spin axis"},
+        "innerCircleTurn": {"x":3967,"y":225,"title":"Inner circle turn"},
+        "innerCirclePlacement": {"x":3500,"y":120,"title":"Inner circle placement"},
+        "Inner circle model": {"x":3967,"y":483},
+        "Inner circle material": {"x":3967,"y":733},
+        "Inner circle texture": {"x":3500,"y":733},
+        "innerCircle": {"x":4434,"y":456,"title":"Inner circle"},
+        "groundGlowPlacement": {"x":2800,"y":1175,"title":"Ground glow placement"},
+        "Ground glow model": {"x":2800,"y":1457},
+        "Ground glow material": {"x":2800,"y":1707},
+        "groundGlow": {"x":3267,"y":1422,"title":"Ground glow"},
+        "Rising motes": {"x":3314,"y":2194},
+        "Rising motes texture": {"x":2470,"y":2287},
+        "Rising motes material": {"x":2888,"y":2287},
+        "attributeGraph": {"x":0,"y":1060,"title":"Attribute Graph"},
+        "Owner Matrix": {
+          "x": 360,
+          "y": 120,
+          "title": "Named Reroute Declaration",
+          "uses": [
+            {"x":3170,"y":120,"to":["innerCirclePlacement.parent"]},
+            {"x":2470,"y":1175,"to":["groundGlowPlacement.parent"]},
+            {"x":2888,"y":2149,"to":["Rising motes.emitterMatrix"]}
+          ]
+        }
       },
       "comments": [
         {
           "title": "Sample guide",
-          "x": 2798,
-          "y": 0,
+          "x": 0,
+          "y": -320,
           "values": {
             "text": [
               "Reference · Magic circle (looping)",
@@ -78,9 +89,13 @@
               "魔法陣。地面に沿った 2 つのリングが逆向きに回り、地面のすぐ上にやわらかい丸い光があり、縁から光の粒が上がります。"
             ],
             "width": 680,
-            "height": 220
+            "height": 240
           }
-        }
+        },
+        {"title":"Outer circle","x":0,"y":0,"values":{"text":["The large circle turns slowly.","大きな円がゆっくり回ります。"],"width":2320,"height":1000}},
+        {"title":"Inner circle","x":2440,"y":0,"values":{"text":["The small circle turns the other way.","小さな円が逆に回ります。"],"width":2320,"height":995}},
+        {"title":"Ground glow","x":2440,"y":1055,"values":{"text":["A soft light on the floor.","床のやわらかい光です。"],"width":1153,"height":914}},
+        {"title":"Rising motes","x":2440,"y":2029,"values":{"text":["Small lights that rise.","のぼっていく小さな光です。"],"width":1347,"height":520}}
       ],
       "ids": {
         "ownerMatrix": "ef5b2a3a-4522-aa83-08fc-9fa7a1614f08",
@@ -110,7 +125,8 @@
         "Rising motes": "97c254e5-eddf-44cc-9cac-3bac5065b164",
         "Rising motes texture": "af562439-3880-4a1b-916c-b89d40691ecb",
         "Rising motes material": "91d53d43-91c5-4f99-b7bf-a4ca514f6291",
-        "attributeGraph": "d1ff600d-7f47-4b07-a468-1d52af99af7d"
+        "attributeGraph": "d1ff600d-7f47-4b07-a468-1d52af99af7d",
+        "Owner Matrix": "aa8ff130-0b60-4516-ab79-232864412613"
       }
     },
     "Outer circle model": {

@@ -1157,9 +1157,10 @@
         "gap = mad(gapNow, -0.14, 1)",
         "gapAndThere = gap * `Has it come?`",
         "`Has it come?` : input Scalar = 0",
-        "size = grownSize * gapAndThere",
+        "size = grownSize * `Gap and there`",
         "output Size = size",
-        "output `Fire now` = fireNow"
+        "output `Fire now` = fireNow",
+        "`Gap and there` = gapAndThere"
       ],
       "data": {
         "noFireInDust": {
@@ -1289,42 +1290,55 @@
         }
       },
       "layout": {
-        "noFireInDust": {"x":1100,"y":1014,"title":"No fire in dust"},
-        "Burning, 0 to 1": {"x":30,"y":1150},
-        "burnsUntil": {"x":360,"y":1269,"title":"Burns until"},
-        "laterWhenItBurnsHarder": {"x":730,"y":1188,"title":"Later when it burns harder"},
-        "Time of the movement: stops softly at the tearing": {"x":360,"y":1131},
-        "fireBurnsDown": {"x":1100,"y":1170,"title":"Fire burns down"},
-        "fireNow": {"x":1441,"y":1080,"title":"Fire now"},
-        "whereTheGapsAre": {"x":1441,"y":924,"title":"Where the gaps are"},
-        "Way": {"x":1100,"y":554},
-        "sizeOnTheWay": {"x":1833,"y":148,"title":"Size on the way"},
-        "itsOwnPartByNumber": {"x":1441,"y":120,"title":"Its own part, by number"},
-        "Number": {"x":1100,"y":138},
-        "aLittleOfChance": {"x":1441,"y":276,"title":"A little of chance"},
-        "largerOrSmaller": {"x":1833,"y":304,"title":"Larger or smaller"},
-        "itsOwnSize": {"x":2203,"y":371,"title":"Its own size"},
-        "withTheSmoke": {"x":1833,"y":466,"title":"With the smoke"},
-        "Opening": {"x":1441,"y":630},
-        "itsFirstMoment": {"x":1441,"y":768,"title":"Its first moment"},
-        "How long on its way": {"x":1100,"y":786},
-        "comesIn": {"x":1833,"y":700,"title":"Comes in"},
-        "grown": {"x":2203,"y":533,"title":"Grown"},
-        "grownSize": {"x":2573,"y":539,"title":"Grown size"},
-        "gapNow": {"x":1833,"y":934,"title":"Gap now"},
-        "gap": {"x":2203,"y":695,"title":"Gap"},
-        "gapAndThere": {"x":2573,"y":701,"title":"Gap and there"},
-        "Has it come?": {"x":2203,"y":929},
-        "size": {"x":2943,"y":608,"title":"Size"},
-        "Size": {"x":3313,"y":608},
-        "Fire now": {"x":1833,"y":1152}
+        "noFireInDust": {"x":3722,"y":258,"title":"No fire in dust"},
+        "Burning, 0 to 1": {"x":2652,"y":394},
+        "burnsUntil": {"x":2982,"y":513,"title":"Burns until"},
+        "laterWhenItBurnsHarder": {"x":3352,"y":432,"title":"Later when it burns harder"},
+        "Time of the movement: stops softly at the tearing": {"x":2982,"y":375},
+        "fireBurnsDown": {"x":3722,"y":414,"title":"Fire burns down"},
+        "fireNow": {"x":4063,"y":302,"title":"Fire now"},
+        "whereTheGapsAre": {"x":4063,"y":146,"title":"Where the gaps are"},
+        "Way": {"x":30,"y":444,"reroute":{"x":360,"y":630,"uses":[{"x":3722,"y":120,"to":["whereTheGapsAre.time"]}]}},
+        "sizeOnTheWay": {"x":752,"y":239,"title":"Size on the way"},
+        "itsOwnPartByNumber": {"x":360,"y":120,"title":"Its own part, by number"},
+        "Number": {"x":30,"y":138},
+        "aLittleOfChance": {"x":360,"y":276,"title":"A little of chance"},
+        "largerOrSmaller": {"x":752,"y":395,"title":"Larger or smaller"},
+        "itsOwnSize": {"x":1122,"y":403,"title":"Its own size"},
+        "withTheSmoke": {"x":752,"y":557,"title":"With the smoke"},
+        "Opening": {"x":360,"y":768},
+        "itsFirstMoment": {"x":360,"y":906,"title":"Its first moment"},
+        "How long on its way": {"x":30,"y":924},
+        "comesIn": {"x":752,"y":791,"title":"Comes in"},
+        "grown": {"x":1122,"y":565,"title":"Grown"},
+        "grownSize": {"x":1492,"y":472,"title":"Grown size"},
+        "gapNow": {"x":4433,"y":167,"title":"Gap now"},
+        "gap": {"x":4803,"y":167,"title":"Gap"},
+        "gapAndThere": {"x":5173,"y":272,"title":"Gap and there"},
+        "Has it come?": {"x":4803,"y":401},
+        "size": {"x":1862,"y":541,"title":"Size"},
+        "Size": {"x":2232,"y":541},
+        "Fire now": {"x":4433,"y":347},
+        "Gap and there": {"x":5543,"y":272,"title":"Named Reroute Declaration","uses":[{"x":1492,"y":634,"to":["size.b"]}]}
       },
       "comments": [
         {
           "title": "Size",
           "x": 0,
+          "y": -320,
+          "values": {"text":["By its place on the way. In the stem it leaves gaps, through which one sees the fire.","道の上の場所で決まります。柱では、火が見えるすき間を空けます。"],"width":680,"height":240}
+        },
+        {
+          "title": "Gaps that the fire shows through",
+          "x": 2622,
           "y": 0,
-          "values": {"text":["By its place on the way. In the stem it leaves gaps, through which one sees the fire.","道の上の場所で決まります。柱では、火が見えるすき間を空けます。"],"width":3583,"height":1503}
+          "values": {"text":["Smaller lumps at some places, while it burns.","燃えている間、所々のかたまりを小さくします。"],"width":3191,"height":747}
+        },
+        {
+          "title": "Its own size",
+          "x": 0,
+          "y": 0,
+          "values": {"text":["By its place on the way and its number, and it grows at first.","進んだ場所と番号で決まり、最初は大きくなっていきます。"],"width":2502,"height":1062}
         }
       ],
       "ids": {
@@ -1356,7 +1370,8 @@
         "Has it come?": "e71937f4-490d-4421-b663-34ee64419877",
         "size": "7ee582c9-3b7e-40d7-a37d-d7cdaa968bf6",
         "Size": "6a1616a5-dc1d-491c-bb1b-9a786d627231",
-        "Fire now": "21aa8bd9-0dd9-4c8e-8288-03b687df66ff"
+        "Fire now": "21aa8bd9-0dd9-4c8e-8288-03b687df66ff",
+        "Gap and there": "4df1e5fd-7863-4707-803d-0ec8db7f0857"
       }
     },
     "Smoke/update/place": {
@@ -1608,34 +1623,36 @@
         }
       },
       "layout": {
-        "partOfTheFoot": {"x":360,"y":446,"title":"Part of the foot"},
-        "Way": {"x":30,"y":406},
-        "partOfTheStem": {"x":360,"y":290,"title":"Part of the stem"},
-        "partOfTheCap": {"x":1116,"y":329,"title":"Part of the cap"},
-        "withTheFoot": {"x":724,"y":659,"title":"With the foot"},
-        "Width of the foot": {"x":360,"y":602},
-        "withTheStem": {"x":1116,"y":623,"title":"With the stem"},
-        "Width of the stem": {"x":724,"y":521},
-        "withTheCap": {"x":1486,"y":455,"title":"With the cap"},
-        "Width of the cap": {"x":1116,"y":485},
-        "itsOwnDistanceByNumber": {"x":1486,"y":641,"title":"Its own distance, by number"},
-        "Number": {"x":360,"y":896},
-        "outwards": {"x":1878,"y":536,"title":"Outwards"},
-        "partOfTheHeight": {"x":360,"y":740,"title":"Part of the height"},
-        "ofTheWholeHeight": {"x":724,"y":821,"title":"Of the whole height"},
-        "Height of the smoke": {"x":360,"y":1034},
-        "itsOwnHeightByNumber": {"x":724,"y":983,"title":"Its own height, by number"},
-        "heightOnTheWay": {"x":1116,"y":874,"title":"Height on the way"},
-        "notIntoTheGround": {"x":1116,"y":1036,"title":"Not into the ground"},
-        "Size": {"x":724,"y":1139},
-        "height": {"x":1486,"y":943,"title":"Height"},
-        "Height": {"x":1878,"y":943},
-        "Outwards": {"x":2248,"y":536},
-        "Part of the stem": {"x":724,"y":120},
-        "Part of the foot": {"x":724,"y":258}
+        "partOfTheFoot": {"x":360,"y":522,"title":"Part of the foot"},
+        "Way": {"x":30,"y":325,"reroute":{"x":360,"y":384,"uses":[{"x":2631,"y":138,"to":["partOfTheHeight.time"]}]}},
+        "partOfTheStem": {"x":360,"y":228,"title":"Part of the stem"},
+        "partOfTheCap": {"x":1079,"y":247,"title":"Part of the cap"},
+        "withTheFoot": {"x":709,"y":646,"title":"With the foot"},
+        "Width of the foot": {"x":360,"y":678},
+        "withTheStem": {"x":1079,"y":541,"title":"With the stem"},
+        "Width of the stem": {"x":709,"y":508},
+        "withTheCap": {"x":1449,"y":373,"title":"With the cap"},
+        "Width of the cap": {"x":1079,"y":403},
+        "itsOwnDistanceByNumber": {"x":1449,"y":559,"title":"Its own distance, by number"},
+        "Number": {"x":30,"y":697,"reroute":{"x":360,"y":816,"uses":[{"x":2961,"y":414,"to":["itsOwnHeightByNumber.time"]}]}},
+        "outwards": {"x":1841,"y":454,"title":"Outwards"},
+        "partOfTheHeight": {"x":2961,"y":120,"title":"Part of the height"},
+        "ofTheWholeHeight": {"x":3325,"y":202,"title":"Of the whole height"},
+        "Height of the smoke": {"x":2961,"y":276},
+        "itsOwnHeightByNumber": {"x":3325,"y":364,"title":"Its own height, by number"},
+        "heightOnTheWay": {"x":3717,"y":300,"title":"Height on the way"},
+        "notIntoTheGround": {"x":3717,"y":462,"title":"Not into the ground"},
+        "Size": {"x":3325,"y":520},
+        "height": {"x":4087,"y":369,"title":"Height"},
+        "Height": {"x":4457,"y":369},
+        "Outwards": {"x":2211,"y":454},
+        "Part of the stem": {"x":709,"y":120},
+        "Part of the foot": {"x":709,"y":258}
       },
       "comments": [
-        {"title":"Place","x":0,"y":0,"values":{"text":["How far out and how high, by its place on the way.","道の上の場所で、中央からの距離と高さが決まります。"],"width":2518,"height":1277}}
+        {"title":"Place","x":0,"y":-320,"values":{"text":["How far out and how high, by its place on the way.","道の上の場所で、中央からの距離と高さが決まります。"],"width":680,"height":240}},
+        {"title":"How far outwards","x":0,"y":0,"values":{"text":["Foot, stem and cap each have their width.","足元、茎、かさに、それぞれの太さがあります。"],"width":2481,"height":954}},
+        {"title":"How high","x":2601,"y":0,"values":{"text":["Never so low that it goes into the ground.","地面にめり込む高さにはなりません。"],"width":2126,"height":658}}
       ],
       "ids": {
         "partOfTheFoot": "865fbc49-23d9-4bf5-aa72-28e978c8d435",
@@ -1988,15 +2005,15 @@
         "direction = itsOwnDirectionByNumber + turned",
         "directionX = cos(direction)",
         "directionZ = sin(direction)",
-        "placeInTheSmokeX = directionX * `Outwards at last`",
+        "placeInTheSmokeX = `Direction, X2` * `Outwards at last`",
         "`Outwards at last` : input Scalar = 0",
-        "placeInTheSmokeZ = directionZ * `Outwards at last`",
+        "placeInTheSmokeZ = `Direction, Z2` * `Outwards at last`",
         "placeInTheSmoke = vector3(placeInTheSmokeX, `Height at last`, placeInTheSmokeZ)",
         "`Height at last` : input Scalar = 0",
         "inTheWorld = transformPoint(matrix: `Emitter input`, point: placeInTheSmoke)",
         "`Emitter input` : input Matrix",
-        "minusX = directionX * -1",
-        "acrossItsDirection = vector3(directionZ, 0, minusX)",
+        "minusX = `Direction, X2` * -1",
+        "acrossItsDirection = vector3(`Direction, Z2`, 0, minusX)",
         "axisInTheWorld = transformDirection(matrix: `Emitter input`, direction: acrossItsDirection)",
         "howMuchItRolls = mad(`Burning, 0 to 1`, 0.6, 0.58)",
         "`Burning, 0 to 1` : input Scalar = 0",
@@ -2010,7 +2027,9 @@
         "output `Axis in the world` = axisInTheWorld",
         "output `Roll in degrees` = rollInDegrees",
         "output `Direction, X` = directionX",
-        "output `Direction, Z` = directionZ"
+        "output `Direction, Z` = directionZ",
+        "`Direction, X2` = directionX",
+        "`Direction, Z2` = directionZ"
       ],
       "data": {
         "itsOwnDirectionByNumber": {
@@ -2095,52 +2114,79 @@
         }
       },
       "layout": {
-        "itsOwnDirectionByNumber": {"x":400,"y":605,"title":"Its own direction, by number"},
-        "Number": {"x":30,"y":513},
-        "aLittleBeside": {"x":30,"y":651,"title":"A little beside"},
-        "turned": {"x":400,"y":761,"title":"Turned"},
-        "Turn": {"x":30,"y":1005},
-        "direction": {"x":792,"y":671,"title":"Direction"},
-        "directionX": {"x":1162,"y":731,"title":"Direction, X"},
-        "directionZ": {"x":1162,"y":575,"title":"Direction, Z"},
-        "placeInTheSmokeX": {"x":1532,"y":140,"title":"Place in the smoke, X"},
-        "Outwards at last": {"x":1162,"y":314},
-        "placeInTheSmokeZ": {"x":1532,"y":440,"title":"Place in the smoke, Z"},
-        "placeInTheSmoke": {"x":1902,"y":285,"title":"Place in the smoke"},
-        "Height at last": {"x":1532,"y":302},
-        "inTheWorld": {"x":2272,"y":344,"title":"In the world"},
-        "Emitter input": {"x":1902,"y":471},
-        "minusX": {"x":1532,"y":740,"title":"Minus X"},
-        "acrossItsDirection": {"x":1902,"y":609,"title":"Across its direction"},
-        "axisInTheWorld": {"x":2272,"y":533,"title":"Axis in the world"},
-        "howMuchItRolls": {"x":792,"y":975,"title":"How much it rolls"},
-        "Burning, 0 to 1": {"x":400,"y":975},
-        "andWithTheTime": {"x":400,"y":1314,"title":"And with the time"},
-        "Time of the movement: stops softly at the tearing": {"x":30,"y":1314},
-        "withTheWay": {"x":792,"y":1209,"title":"With the way"},
-        "Way": {"x":400,"y":1176},
-        "rolled": {"x":1162,"y":1080,"title":"Rolled"},
-        "rollInDegrees": {"x":1532,"y":1080,"title":"Roll in degrees"},
-        "In the world": {"x":2742,"y":344},
-        "Axis in the world": {"x":2742,"y":533},
-        "Roll in degrees": {"x":1902,"y":1080},
-        "Direction, X": {"x":1532,"y":942},
-        "Direction, Z": {"x":1532,"y":602}
+        "itsOwnDirectionByNumber": {"x":400,"y":261,"title":"Its own direction, by number"},
+        "Number": {"x":30,"y":169},
+        "aLittleBeside": {"x":30,"y":307,"title":"A little beside"},
+        "turned": {"x":400,"y":417,"title":"Turned"},
+        "Turn": {"x":30,"y":661},
+        "direction": {"x":792,"y":327,"title":"Direction"},
+        "directionX": {"x":1162,"y":171,"title":"Direction, X"},
+        "directionZ": {"x":1162,"y":447,"title":"Direction, Z"},
+        "placeInTheSmokeX": {"x":2282,"y":134,"title":"Place in the smoke, X"},
+        "Outwards at last": {"x":1952,"y":258},
+        "placeInTheSmokeZ": {"x":2282,"y":434,"title":"Place in the smoke, Z"},
+        "placeInTheSmoke": {"x":2652,"y":291,"title":"Place in the smoke"},
+        "Height at last": {"x":2282,"y":296},
+        "inTheWorld": {"x":3022,"y":267,"title":"In the world"},
+        "Emitter input": {"x":1952,"y":396,"reroute":{"x":2282,"y":596,"uses":[{"x":4602,"y":564,"to":["axisInTheWorld.matrix"]}]}},
+        "minusX": {"x":4232,"y":807,"title":"Minus X"},
+        "acrossItsDirection": {"x":4602,"y":702,"title":"Across its direction"},
+        "axisInTheWorld": {"x":4972,"y":621,"title":"Axis in the world"},
+        "howMuchItRolls": {"x":4602,"y":120,"title":"How much it rolls"},
+        "Burning, 0 to 1": {"x":4232,"y":120},
+        "andWithTheTime": {"x":4232,"y":459,"title":"And with the time"},
+        "Time of the movement: stops softly at the tearing": {"x":3902,"y":459},
+        "withTheWay": {"x":4602,"y":354,"title":"With the way"},
+        "Way": {"x":4232,"y":321},
+        "rolled": {"x":4972,"y":225,"title":"Rolled"},
+        "rollInDegrees": {"x":5442,"y":225,"title":"Roll in degrees"},
+        "In the world": {"x":3462,"y":267},
+        "Axis in the world": {"x":5442,"y":621},
+        "Roll in degrees": {"x":5812,"y":225},
+        "Direction, X": {"x":1532,"y":120},
+        "Direction, Z": {"x":1532,"y":396},
+        "Direction, X2": {
+          "x": 1532,
+          "y": 258,
+          "title": "Named Reroute Declaration",
+          "name": "Direction, X",
+          "uses": [{"x":1952,"y":120,"to":["placeInTheSmokeX.a"]},{"x":3902,"y":807,"to":["minusX.a"]}]
+        },
+        "Direction, Z2": {
+          "x": 1532,
+          "y": 534,
+          "title": "Named Reroute Declaration",
+          "name": "Direction, Z",
+          "uses": [{"x":1952,"y":534,"to":["placeInTheSmokeZ.a"]},{"x":4232,"y":669,"to":["acrossItsDirection.x"]}]
+        }
       },
       "comments": [
         {
           "title": "Place and roll",
           "x": 0,
-          "y": 0,
+          "y": -320,
           "values": {
             "text": [
               "Out from the middle in its own direction. It rolls about the line across that direction: up inside, down outside.",
               "Turn turns the whole smoke.",
               "中央から自分の向きへ外に出ます。その向きと直交する線を軸に巻きます。内側で上へ、外側で下へ回ります。Turn は煙全体を回します。"
             ],
-            "width": 3032,
-            "height": 1500
+            "width": 680,
+            "height": 240
           }
+        },
+        {
+          "title": "Its direction",
+          "x": 0,
+          "y": 0,
+          "values": {"text":["By its number, a little beside, and turned with the smoke.","番号で決まる向きから少しずらし、煙と一緒に回します。"],"width":1802,"height":799}
+        },
+        {"title":"Its place","x":1922,"y":0,"values":{"text":["So far outwards and so high, in the world.","外への距離と高さから、ワールドの場所を決めます。"],"width":1830,"height":734}},
+        {
+          "title": "Its roll",
+          "x": 3872,
+          "y": 0,
+          "values": {"text":["Around the axis across its direction; more with the way and the time.","向きに直角な軸で転がります。進むほど、時間がたつほど多く回ります。"],"width":2210,"height":993}
         }
       ],
       "ids": {
@@ -2174,7 +2220,9 @@
         "Axis in the world": "a4566a34-15b8-4ff9-978e-5b6e7ce0c6f9",
         "Roll in degrees": "491482a2-c4ce-432f-9a9a-958eb597f032",
         "Direction, X": "02fd6ed1-8494-4e6f-b684-9c751b70f213",
-        "Direction, Z": "da5353f7-35d3-4dd1-9702-d613b6cfc143"
+        "Direction, Z": "da5353f7-35d3-4dd1-9702-d613b6cfc143",
+        "Direction, X2": "813288d5-c350-4030-99b5-aa4b1560fa61",
+        "Direction, Z2": "065d0425-e411-4233-bbe5-4f0028bf6a80"
       }
     },
     "Smoke/update/wayToTheFire": {
@@ -2197,7 +2245,7 @@
         "`Burning, 0 to 1` : input Scalar = 0",
         "strengthOfTheFire = `Fire now` * harderBrighter",
         "`Fire now` : input Scalar = 0",
-        "howFar = lengthVector3(wayToTheFire)",
+        "howFar = lengthVector3(`Way to the fire`)",
         "withTheDistance = mad(howFar, -1.6, 0.4)",
         "fallsOff = exp(withTheDistance)",
         "heatHere = strengthOfTheFire * fallsOff",
@@ -2207,14 +2255,15 @@
         "`Part of the foot` : input Scalar = 0",
         "theFootCoolsFirst = 1 - footCools",
         "heat = heatHere * theFootCoolsFirst",
-        "toTheFireInTheWorld = transformDirection(matrix: `Emitter input`, direction: wayToTheFire)",
+        "toTheFireInTheWorld = transformDirection(matrix: `Emitter input`, direction: `Way to the fire`)",
         "`Emitter input` : input Matrix",
         "onlyTheDirection = normalizeVector3(toTheFireInTheWorld)",
         "itsThreeParts = breakVector3(onlyTheDirection)",
         "output `Its three parts` = itsThreeParts",
         "output `Its three parts2` = itsThreeParts.y",
         "output `Its three parts3` = itsThreeParts.z",
-        "output Heat = heat"
+        "output Heat = heat",
+        "`Way to the fire` = wayToTheFire"
       ],
       "data": {
         "afterTheBurst": {
@@ -2227,49 +2276,68 @@
         }
       },
       "layout": {
-        "aLittleLower": {"x":360,"y":549,"title":"A little lower"},
-        "Height at last": {"x":30,"y":683},
-        "nearestHeightOfTheFire": {"x":730,"y":549,"title":"Nearest height of the fire"},
-        "topOfTheFire": {"x":730,"y":783,"title":"Top of the fire"},
-        "Height of the smoke": {"x":360,"y":783},
-        "notIntoTheCap": {"x":1100,"y":705,"title":"Not into the cap"},
-        "backToTheMiddle": {"x":1100,"y":867,"title":"Back to the middle"},
-        "Outwards at last": {"x":730,"y":969},
-        "upOrDownToIt": {"x":1470,"y":792,"title":"Up or down to it"},
-        "wayToTheFireX": {"x":1470,"y":630,"title":"Way to the fire, X"},
-        "Direction, X": {"x":1100,"y":567},
-        "wayToTheFireZ": {"x":1470,"y":954,"title":"Way to the fire, Z"},
-        "Direction, Z": {"x":1100,"y":1053},
-        "wayToTheFire": {"x":1840,"y":768,"title":"Way to the fire"},
-        "harderBrighter": {"x":2680,"y":258,"title":"Harder, brighter"},
-        "Burning, 0 to 1": {"x":2210,"y":258},
-        "strengthOfTheFire": {"x":3120,"y":326,"title":"Strength of the fire"},
-        "Fire now": {"x":2680,"y":120},
-        "howFar": {"x":2210,"y":492,"title":"How far"},
-        "withTheDistance": {"x":2680,"y":492,"title":"With the distance"},
-        "fallsOff": {"x":3120,"y":488,"title":"Falls off"},
-        "heatHere": {"x":3490,"y":414,"title":"Heat here"},
-        "afterTheBurst": {"x":2680,"y":726,"title":"After the burst"},
-        "Time of the movement: stops softly at the tearing": {"x":2210,"y":744},
-        "footCools": {"x":3120,"y":644,"title":"Foot cools"},
-        "Part of the foot": {"x":2680,"y":882},
-        "theFootCoolsFirst": {"x":3490,"y":576,"title":"The foot cools first"},
-        "heat": {"x":3860,"y":483,"title":"Heat"},
-        "toTheFireInTheWorld": {"x":2210,"y":1020,"title":"To the fire, in the world"},
-        "Emitter input": {"x":1840,"y":1020},
-        "onlyTheDirection": {"x":2680,"y":1020,"title":"Only the direction"},
-        "itsThreeParts": {"x":3120,"y":1003,"title":"Its three parts"},
-        "Its three parts": {"x":3490,"y":889},
-        "Its three parts2": {"x":3490,"y":1027,"title":"Its three parts"},
-        "Its three parts3": {"x":3490,"y":1165,"title":"Its three parts"},
-        "Heat": {"x":4230,"y":483}
+        "aLittleLower": {"x":360,"y":120,"title":"A little lower"},
+        "Height at last": {"x":30,"y":254},
+        "nearestHeightOfTheFire": {"x":730,"y":120,"title":"Nearest height of the fire"},
+        "topOfTheFire": {"x":730,"y":354,"title":"Top of the fire"},
+        "Height of the smoke": {"x":360,"y":354},
+        "notIntoTheCap": {"x":1100,"y":276,"title":"Not into the cap"},
+        "backToTheMiddle": {"x":1100,"y":438,"title":"Back to the middle"},
+        "Outwards at last": {"x":730,"y":540},
+        "upOrDownToIt": {"x":1470,"y":363,"title":"Up or down to it"},
+        "wayToTheFireX": {"x":1470,"y":201,"title":"Way to the fire, X"},
+        "Direction, X": {"x":1100,"y":138},
+        "wayToTheFireZ": {"x":1470,"y":525,"title":"Way to the fire, Z"},
+        "Direction, Z": {"x":1100,"y":624},
+        "wayToTheFire": {"x":1840,"y":339,"title":"Way to the fire"},
+        "harderBrighter": {"x":3400,"y":258,"title":"Harder, brighter"},
+        "Burning, 0 to 1": {"x":2960,"y":258},
+        "strengthOfTheFire": {"x":3770,"y":323,"title":"Strength of the fire"},
+        "Fire now": {"x":3400,"y":120},
+        "howFar": {"x":2960,"y":492,"title":"How far"},
+        "withTheDistance": {"x":3400,"y":492,"title":"With the distance"},
+        "fallsOff": {"x":3770,"y":485,"title":"Falls off"},
+        "heatHere": {"x":4140,"y":411,"title":"Heat here"},
+        "afterTheBurst": {"x":3400,"y":726,"title":"After the burst"},
+        "Time of the movement: stops softly at the tearing": {"x":2960,"y":744},
+        "footCools": {"x":3770,"y":641,"title":"Foot cools"},
+        "Part of the foot": {"x":3400,"y":882},
+        "theFootCoolsFirst": {"x":4140,"y":573,"title":"The foot cools first"},
+        "heat": {"x":4510,"y":480,"title":"Heat"},
+        "toTheFireInTheWorld": {"x":2960,"y":1314,"title":"To the fire, in the world"},
+        "Emitter input": {"x":2630,"y":1257},
+        "onlyTheDirection": {"x":3430,"y":1314,"title":"Only the direction"},
+        "itsThreeParts": {"x":3870,"y":1314,"title":"Its three parts"},
+        "Its three parts": {"x":4200,"y":1200},
+        "Its three parts2": {"x":4200,"y":1338,"title":"Its three parts"},
+        "Its three parts3": {"x":4200,"y":1476,"title":"Its three parts"},
+        "Heat": {"x":4880,"y":480},
+        "Way to the fire": {"x":2210,"y":339,"title":"Named Reroute Declaration","uses":[{"x":2630,"y":492,"to":["howFar.a"]},{"x":2630,"y":1395,"to":["toTheFireInTheWorld.direction"]}]}
       },
       "comments": [
         {
           "title": "Way to the fire",
           "x": 0,
+          "y": -320,
+          "values": {"text":["Which way the fire is, and how hot it is here.","火がどちらにあるか、ここがどれだけ熱いかです。"],"width":680,"height":240}
+        },
+        {
+          "title": "Way to the nearest fire",
+          "x": 0,
           "y": 0,
-          "values": {"text":["Which way the fire is, and how hot it is here.","火がどちらにあるか、ここがどれだけ熱いかです。"],"width":4500,"height":1303}
+          "values": {"text":["The fire stands in the middle, as high as the smoke but not in its cap.","火は真ん中にあります。煙と同じ高さまでで、かさの中にはありません。"],"width":2480,"height":762}
+        },
+        {
+          "title": "How warm",
+          "x": 2600,
+          "y": 0,
+          "values": {"text":["Less with the distance; after the burst the foot cools first.","遠いほど弱くなります。爆発の後は、足元から先に冷めます。"],"width":2550,"height":1020}
+        },
+        {
+          "title": "Where the light comes from",
+          "x": 2600,
+          "y": 1080,
+          "values": {"text":["The way as a direction in the world, in three numbers.","ワールドでの向きを、3 つの数にします。"],"width":1870,"height":534}
         }
       ],
       "ids": {
@@ -2308,7 +2376,8 @@
         "Its three parts": "79641086-e9f8-48bc-b9e0-da10a09274f5",
         "Its three parts2": "0ba6658f-0a7c-4c3f-8ca0-17d1878d6458",
         "Its three parts3": "7778bc69-ab96-45b2-b5cf-64d1c59ad573",
-        "Heat": "86f3989d-3eb9-404c-b262-775410f5c818"
+        "Heat": "86f3989d-3eb9-404c-b262-775410f5c818",
+        "Way to the fire": "1dff6ac2-3995-4bf3-b8b3-2f64baa22063"
       }
     },
     "Smoke/update/whatTheMaterialGets": {
@@ -2342,10 +2411,12 @@
         "`Its three parts3` : input Scalar = 0",
         "Heat : input Scalar = 0",
         "edgeOfTheLightTone = mad(`Burning, 0 to 1`, 0.24, 0.5)",
-        "lump = vector4(onTheLightSide, burnsNow, Eaten, edgeOfTheLightTone)",
+        "lump = vector4(`On the light side?`, `Burns now`, Eaten, edgeOfTheLightTone)",
         "Eaten : input Scalar = 0",
         "output Fire = fire",
-        "output Lump = lump"
+        "output Lump = lump",
+        "`On the light side?` = onTheLightSide",
+        "`Burns now` = burnsNow"
       ],
       "data": {
         "looksUpOrDown": {
@@ -2373,53 +2444,68 @@
       },
       "layout": {
         "looksUpOrDown": {"x":360,"y":258,"title":"Looks up or down"},
-        "Way": {"x":30,"y":678},
-        "atLeast025": {"x":360,"y":600,"title":"At least 0.25"},
-        "Outwards": {"x":30,"y":507},
-        "upwards": {"x":730,"y":485,"title":"Upwards"},
-        "atLeast005": {"x":360,"y":414,"title":"At least 0.05"},
-        "outOfItsPlaceX": {"x":730,"y":323,"title":"Out of its place, X"},
+        "Way": {"x":30,"y":622,"reroute":{"x":360,"y":924,"uses":[{"x":3260,"y":216,"to":["coolsOnTheWay.time"]}]}},
+        "atLeast025": {"x":360,"y":414,"title":"At least 0.25"},
+        "Outwards": {"x":30,"y":484},
+        "upwards": {"x":730,"y":456,"title":"Upwards"},
+        "atLeast005": {"x":360,"y":600,"title":"At least 0.05"},
+        "outOfItsPlaceX": {"x":730,"y":294,"title":"Out of its place, X"},
         "Direction, X": {"x":360,"y":120},
-        "outOfItsPlaceZ": {"x":730,"y":647,"title":"Out of its place, Z"},
+        "outOfItsPlaceZ": {"x":730,"y":618,"title":"Out of its place, Z"},
         "Direction, Z": {"x":360,"y":786},
-        "outOfItsPlace": {"x":1160,"y":502,"title":"Out of its place"},
-        "outwardsInTheWorld": {"x":1530,"y":452,"title":"Outwards in the world"},
-        "Emitter input": {"x":1160,"y":364},
-        "outOfTheSmoke": {"x":2000,"y":452,"title":"Out of the smoke"},
-        "onTheLightSide": {"x":2440,"y":452,"title":"On the light side?"},
-        "coolsOnTheWay": {"x":360,"y":1062,"title":"Cools on the way"},
-        "coolsWithTheTime": {"x":730,"y":809,"title":"Cools with the time"},
-        "Time of the movement: stops softly at the tearing": {"x":360,"y":924},
-        "cooled": {"x":1160,"y":688,"title":"Cooled"},
-        "hottestAtFirst": {"x":1530,"y":626,"title":"Hottest at first"},
-        "burningHere": {"x":2000,"y":638,"title":"Burning here"},
-        "Burning, 0 to 1": {"x":1530,"y":860},
-        "burnsNow": {"x":2440,"y":638,"title":"Burns now"},
-        "fire": {"x":360,"y":1475,"title":"Fire"},
-        "Its three parts": {"x":30,"y":1304},
-        "Its three parts2": {"x":30,"y":1442,"title":"Its three parts"},
-        "Its three parts3": {"x":30,"y":1580,"title":"Its three parts"},
-        "Heat": {"x":30,"y":1718},
-        "edgeOfTheLightTone": {"x":2440,"y":1010,"title":"Edge of the light tone"},
-        "lump": {"x":2900,"y":707,"title":"Lump"},
-        "Eaten": {"x":2440,"y":872},
-        "Fire": {"x":730,"y":1475},
-        "Lump": {"x":3270,"y":707}
+        "outOfItsPlace": {"x":1100,"y":432,"title":"Out of its place"},
+        "outwardsInTheWorld": {"x":1470,"y":351,"title":"Outwards in the world"},
+        "Emitter input": {"x":1100,"y":294},
+        "outOfTheSmoke": {"x":1940,"y":351,"title":"Out of the smoke"},
+        "onTheLightSide": {"x":2380,"y":351,"title":"On the light side?"},
+        "coolsOnTheWay": {"x":3590,"y":258,"title":"Cools on the way"},
+        "coolsWithTheTime": {"x":3939,"y":197,"title":"Cools with the time"},
+        "Time of the movement: stops softly at the tearing": {"x":3590,"y":120},
+        "cooled": {"x":4309,"y":197,"title":"Cooled"},
+        "hottestAtFirst": {"x":4679,"y":197,"title":"Hottest at first"},
+        "burningHere": {"x":5049,"y":173,"title":"Burning here"},
+        "Burning, 0 to 1": {"x":3260,"y":354,"reroute":{"x":3590,"y":414,"uses":[{"x":6209,"y":534,"to":["edgeOfTheLightTone.a"]}]}},
+        "burnsNow": {"x":5419,"y":173,"title":"Burns now"},
+        "fire": {"x":6539,"y":843,"title":"Fire"},
+        "Its three parts": {"x":6209,"y":672},
+        "Its three parts2": {"x":6209,"y":810,"title":"Its three parts"},
+        "Its three parts3": {"x":6209,"y":948,"title":"Its three parts"},
+        "Heat": {"x":6209,"y":1086},
+        "edgeOfTheLightTone": {"x":6539,"y":534,"title":"Edge of the light tone"},
+        "lump": {"x":6909,"y":291,"title":"Lump"},
+        "Eaten": {"x":6539,"y":396},
+        "Fire": {"x":6909,"y":843},
+        "Lump": {"x":7339,"y":291},
+        "On the light side?": {"x":2840,"y":351,"title":"Named Reroute Declaration","uses":[{"x":6539,"y":120,"to":["lump.r"]}]},
+        "Burns now": {"x":5789,"y":173,"title":"Named Reroute Declaration","uses":[{"x":6539,"y":258,"to":["lump.g"]}]}
       },
       "comments": [
         {
           "title": "What the material gets",
           "x": 0,
-          "y": 0,
+          "y": -320,
           "values": {
             "text": [
               "Fire: the way to the fire and its heat. Lump: which side of the smoke it is on, how hard it still burns, how far it is eaten, and the edge of the light tone.",
               "Fire は火への向きと熱です。Lump は煙のどちら側か、まだどれだけ燃えているか、どれだけ食べられたか、明るい色の境目です。"
             ],
-            "width": 3640,
-            "height": 1856
+            "width": 680,
+            "height": 240
           }
-        }
+        },
+        {
+          "title": "Light side or dark side",
+          "x": 0,
+          "y": 0,
+          "values": {"text":["Which way the lump looks, against the light.","かたまりの向きを、光の向きと比べます。"],"width":3110,"height":1062}
+        },
+        {
+          "title": "Does it burn?",
+          "x": 3230,
+          "y": 0,
+          "values": {"text":["Hottest at first; it cools on the way and with the time.","最初が一番熱く、進むほど、時間がたつほど冷めます。"],"width":2829,"height":552}
+        },
+        {"title":"Packed for the material","x":6179,"y":0,"values":{"text":["Two times four numbers.","4 つの数を 2 組渡します。"],"width":1530,"height":1224}}
       ],
       "ids": {
         "looksUpOrDown": "6be9124b-138d-491c-8800-fc5a60860502",
@@ -2454,7 +2540,9 @@
         "lump": "f4768d90-b3c4-4d51-b3a2-5d406a2acbdd",
         "Eaten": "8eefcc7a-86fb-4fc2-9409-a0cbbad859d7",
         "Fire": "27be3dea-9e5c-4a6d-af26-ee9fa329a815",
-        "Lump": "ced0985c-b575-41cd-9f5b-d3533eac75b2"
+        "Lump": "ced0985c-b575-41cd-9f5b-d3533eac75b2",
+        "On the light side?": "f4fe7580-2836-416e-a563-82787e107501",
+        "Burns now": "d1bbba65-c27f-4e95-81ef-34d07d02a5e4"
       }
     },
     "Smoke/cpuModelRenderer": {

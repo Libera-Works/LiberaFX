@@ -22,53 +22,57 @@
         "circleBob = circle + bobY",
         "bobY3 = scalarToVector3(bob)",
         "bobY = multiplyVector3(bobY3, (0, 0.15, 0))",
-        "headPath = ribbonPointHistory(position: headPosition, capacity: 128, maxAge: 2, maxLength: 3, minDistance: 0.05, width: 0.34)",
+        "headPath = ribbonPointHistory(position: `Head position`, capacity: 128, maxAge: 2, maxLength: 3, minDistance: 0.05, width: 0.34)",
         "trailRibbon = directDraw(drawMatrix: ownerMatrix, `Particle Input Material`: `Glowing line`, directRibbonRenderer: headPath)",
         "`Glowing line` = material(resolution: 256, blend: 'additive', emission: 1, doubleSided: true)",
-        "atTheHead = transform(position: headPosition)",
+        "atTheHead = transform(position: `Head position`)",
         "`Head glow` = particles(emitterMatrix: atTheHead, Material: `Head glow material`, capacity: 1024)",
         "`Head glow texture` = texture()",
         "`Head glow material` = material(texture0: `Head glow texture`, blend: 'additive')",
-        "`Trail sparks` = particles(emitterMatrix: atTheHead, Material: `Trail sparks material`, capacity: 1024)",
+        "`Trail sparks` = particles(emitterMatrix: `At the head`, Material: `Trail sparks material`, capacity: 1024)",
         "`Trail sparks texture` = texture()",
         "`Trail sparks material` = material(texture0: `Trail sparks texture`, blend: 'additive')",
         "ownerMatrix = ownerMatrix()",
-        "attributeGraph = attributeLayer()"
+        "attributeGraph = attributeLayer()",
+        "`Head position` = headPosition",
+        "`At the head` = atTheHead"
       ],
       "layout": {
-        "trailAge": {"x":0,"y":782,"title":"Trail age"},
-        "angle": {"x":349,"y":782,"title":"Angle"},
-        "cos": {"x":719,"y":578},
-        "sin": {"x":719,"y":764},
-        "bobAngle": {"x":719,"y":968,"title":"Bob angle"},
-        "bob": {"x":1089,"y":950,"title":"Bob"},
-        "circle": {"x":1926,"y":720,"title":"Circle"},
-        "circleX3": {"x":1089,"y":596,"title":"Circle x ×3"},
-        "circleX": {"x":1459,"y":596,"title":"Circle x"},
-        "circleYAndZ3": {"x":1089,"y":782,"title":"Circle y and z ×3"},
-        "circleYAndZ": {"x":1459,"y":782,"title":"Circle y and z"},
-        "headPosition": {"x":2763,"y":789,"title":"Head position"},
-        "circleBob": {"x":2393,"y":789,"title":"Circle + bob"},
-        "bobY3": {"x":1459,"y":968,"title":"Bob y ×3"},
-        "bobY": {"x":1926,"y":882,"title":"Bob y"},
-        "headPath": {"x":3230,"y":400,"title":"Head path"},
-        "trailRibbon": {"x":3777,"y":190,"title":"Trail ribbon"},
-        "Glowing line": {"x":3230,"y":138},
-        "atTheHead": {"x":3230,"y":914,"title":"At the head"},
-        "Head glow": {"x":3777,"y":635},
-        "Head glow texture": {"x":2763,"y":541},
-        "Head glow material": {"x":3230,"y":652},
-        "Trail sparks": {"x":3777,"y":1021},
-        "Trail sparks texture": {"x":2763,"y":1172},
-        "Trail sparks material": {"x":3230,"y":1172},
-        "ownerMatrix": {"x":3230,"y":0,"title":"Owner Matrix"},
-        "attributeGraph": {"x":0,"y":1494,"title":"Attribute Graph"}
+        "trailAge": {"x":30,"y":324,"title":"Trail age"},
+        "angle": {"x":360,"y":324,"title":"Angle"},
+        "cos": {"x":730,"y":120},
+        "sin": {"x":730,"y":306},
+        "bobAngle": {"x":730,"y":510,"title":"Bob angle"},
+        "bob": {"x":1100,"y":492,"title":"Bob"},
+        "circle": {"x":1937,"y":262,"title":"Circle"},
+        "circleX3": {"x":1100,"y":138,"title":"Circle x ×3"},
+        "circleX": {"x":1470,"y":138,"title":"Circle x"},
+        "circleYAndZ3": {"x":1100,"y":324,"title":"Circle y and z ×3"},
+        "circleYAndZ": {"x":1470,"y":324,"title":"Circle y and z"},
+        "headPosition": {"x":2774,"y":331,"title":"Head position"},
+        "circleBob": {"x":2404,"y":331,"title":"Circle + bob"},
+        "bobY3": {"x":1470,"y":510,"title":"Bob y ×3"},
+        "bobY": {"x":1937,"y":424,"title":"Bob y"},
+        "headPath": {"x":3991,"y":520,"title":"Head path"},
+        "trailRibbon": {"x":4538,"y":257,"title":"Trail ribbon"},
+        "Glowing line": {"x":3991,"y":258},
+        "atTheHead": {"x":4056,"y":1214,"title":"At the head"},
+        "Head glow": {"x":4523,"y":997},
+        "Head glow texture": {"x":3661,"y":952},
+        "Head glow material": {"x":4056,"y":952},
+        "Trail sparks": {"x":5990,"y":165},
+        "Trail sparks texture": {"x":5146,"y":258},
+        "Trail sparks material": {"x":5564,"y":258},
+        "ownerMatrix": {"x":3991,"y":120,"title":"Owner Matrix"},
+        "attributeGraph": {"x":0,"y":756,"title":"Attribute Graph"},
+        "Head position": {"x":3241,"y":331,"title":"Named Reroute Declaration","uses":[{"x":3661,"y":538,"to":["headPath.position"]},{"x":3661,"y":1238,"to":["atTheHead.position"]}]},
+        "At the head": {"x":4523,"y":1245,"title":"Named Reroute Declaration","uses":[{"x":5564,"y":120,"to":["Trail sparks.emitterMatrix"]}]}
       },
       "comments": [
         {
           "title": "Sample guide",
-          "x": 4370,
-          "y": 0,
+          "x": 0,
+          "y": -320,
           "values": {
             "text": [
               "Reference · Trail (looping)",
@@ -76,9 +80,13 @@
               "光の頭が回りながら上下し（位置は Instance Age から）、Ribbon Point History が最大の長さ 3 m で通り道を覚え、Direct Ribbon Renderer がタイル（ワールド）で描きます。Render Graph で末尾へ向かってアルファを小さくします。幅は変えません。アルファが弱いと「光る線」が自分で細くなります。マテリアルは「光る線」です。中央の白から明るい色、本来の色へと変わり、ふちはなめらかに消えます。頭の光と火花は頭から出る CPU パーティクルです。"
             ],
             "width": 680,
-            "height": 220
+            "height": 240
           }
-        }
+        },
+        {"title":"Way of the head","x":0,"y":0,"values":{"text":["A circle that goes up and down twice as fast.","円を描きながら、上下にも動きます。"],"width":3511,"height":696}},
+        {"title":"Ribbon","x":3631,"y":0,"values":{"text":["Remembers where the head was, and draws it.","先頭が通った場所を覚えて、線にします。"],"width":1308.6,"height":772}},
+        {"title":"Glow at the head","x":3631,"y":832,"values":{"text":["Moves with the head.","先頭と一緒に動きます。"],"width":1365,"height":640}},
+        {"title":"Sparks","x":5116,"y":0,"values":{"text":["Are left behind on the way.","通った後に残ります。"],"width":1347,"height":520}}
       ],
       "ids": {
         "trailAge": "d66cf171-47f0-4458-80f2-bb7b459f1ca6",
@@ -107,7 +115,9 @@
         "Trail sparks texture": "819efea5-baa2-4e8d-8f9a-2346cda98ae4",
         "Trail sparks material": "b231bc1d-3e9a-4e76-a790-f5715f252d32",
         "ownerMatrix": "f5deb6af-8d9c-8014-f379-2dc8a2c2e67f",
-        "attributeGraph": "3f0c9460-7b8e-40ac-9b54-47b3200de400"
+        "attributeGraph": "3f0c9460-7b8e-40ac-9b54-47b3200de400",
+        "Head position": "80f191f6-cd86-46b7-bdd4-ec8a15114a18",
+        "At the head": "e63a5119-1843-431b-b6c1-b94885163427"
       }
     },
     "trailRibbon": {
