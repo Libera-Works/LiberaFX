@@ -74,6 +74,7 @@ public:
     auto handleEvent(const SpawnableHostEvent& event, godot::String& error) -> Result;
     // The fluids of one step (settings stepOrder), 0 to lastStep().
     auto advance(SpawnableHost& host, double elapsed, double delta, std::uint32_t step, int fixedStep, godot::String& error) -> Result;
+    auto drawnLayers() const -> std::uint32_t; // render_views::reachCameras
     auto lastStep() const noexcept -> std::uint32_t;
     void synchronizePresentation(bool exiting = false);
     auto isEmpty() const noexcept -> bool;

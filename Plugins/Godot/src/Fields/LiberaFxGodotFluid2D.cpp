@@ -535,6 +535,13 @@ auto PackageFluid2DRenderer::lastStep() const noexcept -> std::uint32_t
     return last;
 }
 
+auto PackageFluid2DRenderer::drawnLayers() const -> std::uint32_t
+{
+    auto layers = 0u;
+    for (const auto& state : impl_->active) layers |= state->program.layer;
+    return layers;
+}
+
 auto PackageFluid2DRenderer::advance(SpawnableHost& host, double elapsed, double delta,
     std::uint32_t step, int fixedStep, String& detail) -> Result
 {

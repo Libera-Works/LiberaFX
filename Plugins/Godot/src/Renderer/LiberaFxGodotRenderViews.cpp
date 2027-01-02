@@ -247,6 +247,20 @@ auto cameraFor(const godot::String& view, const godot::Node* context, godot::Cam
     return found ? found : fallback;
 }
 
+void reachCameras(std::uint32_t layers, const godot::Node* context)
+{
+    for (auto slot = 0; slot < kLbViewLayerCount; ++slot)
+    {
+        if ((layers & bitOf(slot)) == 0) continue;
+        auto view = godot::String{};
+        {
+            const auto guard = std::lock_guard(lock);
+            view = godot::String::utf8(views[static_cast<std::size_t>(slot)].name.c_str());
+        }
+        cameraFor(view, context, nullptr);
+    }
+}
+
 auto layersOf(std::uint64_t camera) -> std::uint32_t
 {
     if (camera == 0) return ~0u;

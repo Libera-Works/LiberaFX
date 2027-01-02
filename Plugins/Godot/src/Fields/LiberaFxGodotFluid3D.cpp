@@ -337,6 +337,13 @@ auto PackageFluid3DRenderer::addSystems(SpawnableHost& host, const std::string& 
     return Result::Ok;
 }
 
+auto PackageFluid3DRenderer::drawnLayers() const -> std::uint32_t
+{
+    auto layers = 0u;
+    for (const auto& state : impl_->active) layers |= state->program.layer;
+    return layers;
+}
+
 auto PackageFluid3DRenderer::advance(SpawnableHost& host, double elapsed, double delta, std::uint32_t step, int fixedStep, String& detail) -> Result
 {
     detail = String{};

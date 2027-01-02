@@ -65,6 +65,7 @@ struct PackageGpuRenderer::Impl : std::enable_shared_from_this<PackageGpuRendere
     std::unique_ptr<PackageFluid2DRenderer> fluids;
     std::unique_ptr<PackageFluid3DRenderer> volumes;
     std::uint64_t rootId = 0;
+    std::uint64_t ownerId = 0; // the node that attach was given; an effect with fluids alone has no root
     bool stopping = false;
     // #135: per-emitter visibility skip (LiberaFxGodotGpuVisibility.cpp), decided on the main thread before present.
     visibility::Tracker visibility;

@@ -271,6 +271,7 @@ auto PackageGpuRenderer::attach(godot::Node& owner, godot::String& error) -> Res
         return fail(error, "GPU playback requires an active scene owner on Godot's main thread",
             Result::NotReady);
     }
+    impl_->ownerId = owner.get_instance_id();
     if (impl_->device != nullptr) {
         auto* root = memnew(godot::Node3D);
         root->set_name("LiberaFxGpuRoot");
@@ -541,6 +542,8 @@ auto PackageGpuRenderer::advance(SpawnableHost& host, double elapsed, double del
             return fail(error, "Could not read a GPU model's material input source", inputs);
         }
     }
+    render_views::reachCameras((impl_->fluids ? impl_->fluids->drawnLayers() : 0u) | (impl_->volumes ? impl_->volumes->drawnLayers() : 0u),
+        Object::cast_to<Node>(ObjectDB::get_instance(impl_->ownerId)));
     // Each fluid after those that push it, whether they are flat or not.
     auto stepFluids = true;
     if (fixedStep >= 0)

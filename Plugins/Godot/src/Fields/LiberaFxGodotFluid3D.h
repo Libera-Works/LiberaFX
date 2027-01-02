@@ -64,6 +64,7 @@ public:
     auto addSystems(SpawnableHost& host, const std::string& effectName, godot::String& error) -> Result;
     // The fluids of one step (settings stepOrder), 0 to lastStep().
     auto advance(SpawnableHost& host, double elapsed, double delta, std::uint32_t step, int fixedStep, godot::String& error) -> Result;
+    auto drawnLayers() const -> std::uint32_t; // render_views::reachCameras
     auto lastStep() const noexcept -> std::uint32_t;
     auto isEmpty() const noexcept -> bool;
     // #128: grid bytes of the running fluids (added to bytes) and every fluid the pool cap dropped (added to dropped).
