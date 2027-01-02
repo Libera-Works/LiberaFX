@@ -301,15 +301,15 @@
       },
       "layout": {
         "Density": {"x":0,"y":0},
-        "Life": {"x":704,"y":132},
+        "Life": {"x":712,"y":132},
         "Water From": {"x":0,"y":138},
         "Not Before": {"x":0,"y":624},
-        "particleAttributes": {"x":0,"y":276},
-        "oldEnough": {"x":334,"y":363},
-        "inTheWater": {"x":334,"y":201},
-        "ends": {"x":704,"y":270},
-        "lifeOr0": {"x":1074,"y":165},
-        "Life2": {"x":1444,"y":165}
+        "particleAttributes": {"x":0,"y":276,"title":"Particle Attributes"},
+        "oldEnough": {"x":342,"y":363,"title":"Old enough"},
+        "inTheWater": {"x":342,"y":201,"title":"In the water"},
+        "ends": {"x":712,"y":270,"title":"Ends"},
+        "lifeOr0": {"x":1082,"y":165,"title":"Life or 0"},
+        "Life2": {"x":1452,"y":165,"title":"Life"}
       }
     },
     "Foam patches": {
@@ -377,9 +377,9 @@
         "Rotation": {"held":{"value":{"type":"float","value":0}}}
       },
       "layout": {
-        "renderParticle": {"x":0,"y":0},
+        "renderParticle": {"x":0,"y":0,"title":"Render Particle"},
         "Rotation": {"x":330,"y":186},
-        "rollAxes": {"x":660,"y":90},
+        "rollAxes": {"x":660,"y":90,"title":"Roll Axes"},
         "Right": {"x":1120,"y":33},
         "Up": {"x":1120,"y":171}
       }
@@ -490,16 +490,16 @@
         ]
       },
       "layout": {
-        "Water Velocity": {"x":1810,"y":0},
-        "Density": {"x":0,"y":105},
-        "Hold Speed": {"x":1070,"y":291},
-        "partOfWater": {"x":330,"y":105},
-        "twice": {"x":700,"y":105},
-        "underOrAbove": {"x":1070,"y":105},
-        "upOrDown": {"x":1440,"y":186},
-        "toTheSurface": {"x":1810,"y":138},
-        "withTheWater": {"x":2257,"y":57},
-        "Velocity": {"x":2627,"y":57}
+        "Water Velocity": {"x":1482,"y":0},
+        "Density": {"x":0,"y":120},
+        "Hold Speed": {"x":742,"y":300},
+        "partOfWater": {"x":372,"y":120,"title":"Part of water"},
+        "twice": {"x":742,"y":120,"title":"Twice"},
+        "underOrAbove": {"x":1112,"y":120,"title":"Under or above"},
+        "upOrDown": {"x":1482,"y":180,"title":"Up or down"},
+        "toTheSurface": {"x":1852,"y":180,"title":"To the surface"},
+        "withTheWater": {"x":2222,"y":60,"title":"With the water"},
+        "Velocity": {"x":2592,"y":60}
       }
     },
     "Drop material": {
