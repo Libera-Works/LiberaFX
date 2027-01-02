@@ -5,6 +5,7 @@
 #include <atomic>
 #include <chrono>
 #include <cstddef>
+#include <type_traits>
 
 namespace liberafx {
 
@@ -122,6 +123,7 @@ private:
         std::size_t depth = 0;
     };
     static thread_local ThreadState threadState_;
+    static_assert(std::is_trivially_destructible_v<decltype(threadState_)>);
     static std::uint64_t steadyClock(void*) noexcept
     {
         return static_cast<std::uint64_t>(std::chrono::duration_cast<std::chrono::nanoseconds>(

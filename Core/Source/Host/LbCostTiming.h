@@ -14,6 +14,7 @@
 
 #include <chrono>
 #include <cstdint>
+#include <type_traits>
 
 namespace liberafx::cost_timing
 {
@@ -65,6 +66,7 @@ struct ThreadState
 inline auto thread() noexcept -> ThreadState&
 {
     thread_local auto state = ThreadState{};
+    static_assert(std::is_trivially_destructible_v<decltype(state)>);
     return state;
 }
 
