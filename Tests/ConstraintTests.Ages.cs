@@ -47,8 +47,8 @@ public static partial class ConstraintTests
         var rule = new GraphSnapshot([point, above, floor, far, next, link, output],
         [
             new(point.Id, above.Id, "a", port), new(above.Id, floor.Id, "a"), new(floor.Id, far.Id, "a", "value"),
-            new(point.Id, next.Id, "a", "index"), new(next.Id, link.Id, "a", "value"), new(far.Id, link.Id, "b", "value"),
-            new(link.Id, output.Id, "linkTo", "value")
+            new(point.Id, next.Id, "a", "index"), new(next.Id, link.Id, "a"), new(far.Id, link.Id, "b"),
+            new(link.Id, output.Id, "linkTo")
         ]);
         var rope = Rope(rule: TopologyLayer.CustomKind);
         var ribbon = Node(GraphNodeDefinition.All.Single(item => item.TypeId == Guid.Parse(RibbonRendererCompiler.CpuTypeId)).TypeName, (TopologyLayer.DrawParameter, "string", RopeTopology));
