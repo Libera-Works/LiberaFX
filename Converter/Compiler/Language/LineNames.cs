@@ -11,6 +11,9 @@ namespace LiberaFx.Converter.Language;
 /// </summary>
 internal static class LineNames
 {
+    /// <summary>How many names with a number were tried, for tests.</summary>
+    internal static int Tried { get; private set; }
+
     /// <param name="nodes">The nodes without the comments, and which of them are closed lines.</param>
     /// <param name="known">The names that lines have already.</param>
     /// <param name="root">The graph of a line 'main' would be the outermost one, so there no line has this name.</param>
@@ -27,6 +30,8 @@ internal static class LineNames
             if ((known.GetValueOrDefault(node.Id) ?? (closed ? node.Name : null)) is { } name && !string.IsNullOrWhiteSpace(name) &&
                 (closed || Own(node) is not { } own || IsOf(name, own)) && taken.Add(name)) names[index] = name;
         }
+        // Where the numbers of a name go on: those before are taken, and hundreds of nodes can have one title.
+        var numbers = new Dictionary<string, int>(StringComparer.Ordinal);
         var read = wires.Select(wire => wire.SourceNodeId).Concat(nodes.Select(item => item.Node.ReadsParameter?.NodeId).OfType<Guid>()).ToHashSet();
         foreach (var index in Enumerable.Range(0, nodes.Count).Where(index => names[index] is null).OrderBy(index => Own(nodes[index].Node) is null).ToArray())
         {
@@ -38,7 +43,13 @@ internal static class LineNames
                 name = !nameUnwired && !read.Contains(node.Id) && node.ChildGraph is null && Words.IsPlain(implied) ? implied : Made(node.Name, implied);
             }
             var unique = name;
-            for (var next = 2; !taken.Add(unique); next++) unique = Numbered(name, next);
+            var next = numbers.GetValueOrDefault(name, 2);
+            while (!taken.Add(unique))
+            {
+                unique = Numbered(name, next++);
+                Tried++;
+            }
+            numbers[name] = next;
             names[index] = unique;
         }
         return names!;

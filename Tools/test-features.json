@@ -510,6 +510,7 @@
         "Editor/Services/Preview/FormulaSampler.cs",
         "Editor/ViewModels/Graph/FormulaValue.cs",
         "Editor/ViewModels/Graph/GraphWorkspaceViewModel.Formulas.cs",
+        "Editor/ViewModels/Graph/FormulaTexts.cs",
         "Editor/ViewModels/Graph/NodeParameterEditorViewModel.Formula.cs",
         "Editor/Views/Controls/CompletionPopup.cs",
         "Editor/Views/Controls/FormulaField.cs",

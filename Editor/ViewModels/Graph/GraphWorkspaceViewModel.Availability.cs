@@ -61,10 +61,10 @@ public sealed partial class GraphWorkspaceViewModel
     /// Availability problems of the nodes of <paramref name="level"/> (this workspace's graph): the nodes that are
     /// not usable here, and the owners whose graphs hold such nodes, so the way to them is visible.
     /// </summary>
-    internal IEnumerable<(Guid NodeId, string Message)> AvailabilityProblems(GraphSnapshot level)
+    internal IEnumerable<(Guid NodeId, string Message)> AvailabilityProblems(GraphSnapshot level, IReadOnlyDictionary<Guid, GraphNodeDefinition>? resolved = null)
     {
         var place = CurrentPlace;
-        foreach (var problem in NodeAvailability.Problems(level, place, _graphPath, recursive: false).Where(problem => !SaysNotOnGpu(problem)))
+        foreach (var problem in NodeAvailability.Problems(level, place, _graphPath, recursive: false, resolved).Where(problem => !SaysNotOnGpu(problem)))
         {
             yield return (problem.Node.Id, AvailabilityMessage(problem));
         }

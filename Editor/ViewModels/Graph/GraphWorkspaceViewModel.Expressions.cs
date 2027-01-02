@@ -60,7 +60,7 @@ public sealed partial class GraphWorkspaceViewModel
     public string? GetExpressionText(GraphNodeViewModel owner, string? portId)
     {
         if (!Nodes.Contains(owner)) return null;
-        return ExpressionNodes.ToText(CreateCurrentSnapshot(), owner.Id, portId, CurrentOwnerKind(), Lines?.Names);
+        return Formulas().Text(owner.Id, portId);
     }
 
     public void SetExpression(GraphNodeViewModel owner, string? portId, string text)

@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text.Json;
 using CommunityToolkit.Mvvm.Input;
 using LiberaFx.Converter.Language;
+using LiberaFx.Models.Graph;
 using LiberaFx.Services.Preview;
 using LiberaFx.Services.Settings;
 
@@ -12,6 +13,7 @@ public sealed partial class NodeParameterEditorViewModel
 {
     private const int WholePart = -1;
     private (string Whole, FormulaPart[]? Parts)? _formula;
+    private int _formulaTextsVersion; // of the texts that _formula was looked up in
     private bool _starting;
     // What stands in the box that somebody types in, letter for letter; the graph has it in its own spelling.
     private (int Part, string Text)? _typed;
@@ -23,7 +25,18 @@ public sealed partial class NodeParameterEditorViewModel
     public IRelayCommand ExpandFormulaCommand { get; private set; } = null!;
     public IRelayCommand ShowPartsCommand { get; private set; } = null!;
 
-    public bool CanHaveFormula => _exposed is null && _graph.TakesFormula(_node, _definition);
+    public bool CanHaveFormula
+    {
+        get
+        {
+            if (_exposed is not null || _node.IsExpressionNode) return false;
+            // Asked after every edit, and the pins of the card say it.
+            if (!ReferenceEquals(_takesFormula.Of, _node.Definition)) _takesFormula = (_node.Definition, _graph.TakesFormula(_node, _definition));
+            return _takesFormula.Yes;
+        }
+    }
+    private (GraphNodeDefinition? Of, bool Yes) _takesFormula;
+
     /// <summary>The value, or one of its numbers, is a formula, or one is being written.</summary>
     public bool IsFormula => _formula is not null || _starting || Drafts().Any();
     /// <summary>One text for the whole value; false for boxes, of which some have a formula.</summary>
@@ -87,9 +100,11 @@ public sealed partial class NodeParameterEditorViewModel
 
     private void OnFormulasChanged()
     {
-        if (_disposed || _formula is null && !_graph.HasFormula(_node)) return;
+        if (_disposed || _formula is null && (_node.IsExpressionNode || !_graph.HasFormula(_node))) return;
         var before = _formula;
-        if (_graph.IsOpen(_node)) _formula = _graph.FormulaOf(_node, _definition);
+        // The numbers in the boxes of a constant are values of its card, and no part of a text.
+        if (_graph.IsOpen(_node) && (_formulaTextsVersion != _graph.FormulaTextsVersion || _node.ConstantKind is not null))
+            (_formula, _formulaTextsVersion) = (_graph.FormulaOf(_node, _definition), _graph.FormulaTextsVersion);
         _formulaValue?.Follow();
         if (before?.Whole != _formula?.Whole) Refresh();
         else if (_raised != Shown()) RaiseFormula();

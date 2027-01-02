@@ -80,6 +80,8 @@ public sealed partial class GraphNodeViewModel : ObservableObject
     public ParameterReference? ReadsParameter { get; internal set; }
     /// <summary>#621: the constant that this node was, and still looks like, while its number is a formula.</summary>
     public GraphNodeKind? ConstantKind { get; }
+    /// <summary>What <see cref="GraphWorkspaceViewModel"/> last made of this node.</summary>
+    internal GraphNodeSnapshot? LastSnapshot { get; set; }
     public IReadOnlyList<NodeParameterSnapshot>? Parameters => _parameters;
     public GraphSnapshot? ChildGraph { get; private set; }
     public IReadOnlyList<GroupInstanceValue>? GroupOverrides { get; private set; }

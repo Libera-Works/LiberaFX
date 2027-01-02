@@ -21,6 +21,9 @@ public sealed class GraphConnectionViewModel : ObservableObject
     public GraphNodeViewModel Target { get; }
     public string? TargetPortId { get; }
     public string? SourcePortId { get; }
+    private GraphConnectionSnapshot? _snapshot;
+    /// <summary>A wire never changes, so this is the same object each time.</summary>
+    internal GraphConnectionSnapshot Snapshot => _snapshot ??= new(Source.Id, Target.Id, TargetPortId, SourcePortId);
     public int SignalOrder { get; private set; }
     public int SignalOrderCount { get; private set; }
     public string? SignalOrderHelp => SignalOrder == 0 ? null :

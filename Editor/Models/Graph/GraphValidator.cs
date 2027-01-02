@@ -45,7 +45,6 @@ public static class GraphValidator
             throw new InvalidDataException("Exposed items must belong to a group.");
         var definitions = GraphNodeDefinition.ByKind;
         var nodes = new Dictionary<Guid, GraphNodeSnapshot>();
-        var effectiveDefinitions = new Dictionary<Guid, GraphNodeDefinition>();
         foreach (var node in snapshot.Nodes)
         {
             // Game I/O, Current Camera and Owner Matrix may sit in any Graph Group or Spawnable Group; compilation gives them
@@ -108,11 +107,6 @@ public static class GraphValidator
                 node.ChildGraph!.Nodes.Where(child => SpawnableGroupSchema.IsInput(child.Kind))
                     .Sum(child => SpawnableGroupSchema.InputWidth(child.PortType)) > SpawnableGroupSchema.MaxInputLanes)
                 throw new InvalidDataException($"A Spawnable Group supports at most {SpawnableGroupSchema.MaxInputLanes} input value lanes.");
-            effectiveDefinitions.Add(node.Id, GroupBoundarySchema.Effective(SpawnableGroupSchema.Effective(
-                DynamicPinSchema.Effective(SequenceSchema.Effective(GameIoSchema.Effective(
-                    RenderNodeSchema.Effective(definition, node.Parameters), node.Parameters), node.Parameters),
-                    node.Parameters),
-                node.ChildGraph), node.ChildGraph));
         }
 
         if (snapshot.Connections.Any(connection => connection is null ||
@@ -121,7 +115,7 @@ public static class GraphValidator
             throw new InvalidDataException("The project contains an invalid graph connection.");
         }
         if (around is not null) outerNames = OuterNames.Of(around, parentKind);
-        effectiveDefinitions = GraphPolymorphism.Resolve(snapshot, outerNames).ToDictionary(pair => pair.Key, pair => pair.Value);
+        var effectiveDefinitions = GraphPolymorphism.Resolve(snapshot, outerNames);
 
         var connections = new HashSet<(Guid SourceId, string? SourcePortId, Guid TargetId, string? TargetPortId)>();
         var occupiedInputs = new HashSet<(Guid TargetId, string PortId)>();

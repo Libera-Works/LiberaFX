@@ -62,30 +62,41 @@ public sealed partial class GraphWorkspaceViewModel
         };
     }
 
-    private static GraphNodeSnapshot SnapshotOf(GraphNodeViewModel node) => new(
-        node.Id,
-        node.BaseDefinition.Kind,
-        node.Name,
-        node.X,
-        node.Y,
-        node.BaseDefinition.PortType,
-        node.BaseDefinition.PortCategory,
-        node.Curve,
-        node.ChildGraph,
-        node.Parameters,
-        node.GroupAsset,
-        node.IsPolymorphic,
-        node.GroupOverrides) { SignalKeys = node.SignalKeys, ExpressionOwner = node.ExpressionOwner, ReadsParameter = node.ReadsParameter, ConstantKind = node.ConstantKind };
+    // A node that did not change gives the same object again: an edit asks for the whole graph several times, and what compares two states of it sees at once what is equal.
+    private static GraphNodeSnapshot SnapshotOf(GraphNodeViewModel node)
+    {
+        var definition = node.BaseDefinition;
+        if (node.LastSnapshot is { } last && last.X.Equals(node.X) && last.Y.Equals(node.Y) && ReferenceEquals(last.Parameters, node.Parameters) && last.Name == node.Name &&
+            ReferenceEquals(last.ChildGraph, node.ChildGraph) && ReferenceEquals(last.Curve, node.Curve) && ReferenceEquals(last.GroupAsset, node.GroupAsset) &&
+            ReferenceEquals(last.GroupOverrides, node.GroupOverrides) && ReferenceEquals(last.SignalKeys, node.SignalKeys) && last.ExpressionOwner == node.ExpressionOwner &&
+            last.ReadsParameter == node.ReadsParameter && last.ConstantKind == node.ConstantKind && last.IsPolymorphic == node.IsPolymorphic &&
+            last.Kind == definition.Kind && last.PortType == definition.PortType && last.PortCategory == definition.PortCategory) return last;
+        return node.LastSnapshot = new(
+            node.Id,
+            definition.Kind,
+            node.Name,
+            node.X,
+            node.Y,
+            definition.PortType,
+            definition.PortCategory,
+            node.Curve,
+            node.ChildGraph,
+            node.Parameters,
+            node.GroupAsset,
+            node.IsPolymorphic,
+            node.GroupOverrides) { SignalKeys = node.SignalKeys, ExpressionOwner = node.ExpressionOwner, ReadsParameter = node.ReadsParameter, ConstantKind = node.ConstantKind };
+    }
+
+    /// <summary>How often a whole graph was read, and how often one was looked through for its types and problems. Tests hold them, as times say little on a busy machine.</summary>
+    internal static int SnapshotsMade { get; private set; }
+    internal static int GraphsChecked { get; private set; }
 
     public GraphSnapshot CreateCurrentSnapshot()
     {
+        SnapshotsMade++;
         var nodes = Nodes.Select(SnapshotOf).ToArray();
         var connections = Connections
-            .Select(connection => new GraphConnectionSnapshot(
-                connection.Source.Id,
-                connection.Target.Id,
-                connection.TargetPortId,
-                connection.SourcePortId))
+            .Select(connection => connection.Snapshot)
             .ToArray();
 
         var currentGraph = GetCurrentGraph();

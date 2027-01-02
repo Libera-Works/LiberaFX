@@ -167,6 +167,8 @@
 - **A part of a card that is never shown stays outside the tree** (`LazyPart`, `LazyParts`; by recommendation, 2026-12-31): it is made when it is first shown and then stays.
 - Open: the longest pause of a first visit is about 0.1 s, and about half of it is the garbage collector. Only fewer controls in a card make that smaller; another size of its first generation did not in a short trial.
 
+- **The texts of the formulas are made once and kept over an edit** (`FormulaTexts`, #641, by recommendation, 2027-01-02): a value on a card that no formula reads makes none again, a new formula only its own lines. What a formula says of another card is its name and the names of its pins; who adds something to that adds it to `FormulaTexts.SaysTheSame`. `--formula-many` counts the work of an edit with 10 and with 60 formulas and compares every text with a new one after each kind of edit; `LIBERAFX_FORMULA_EDITS=1000,5000` prints the table of times.
+
 ## Graphs that no canvas shows (#604, by recommendation, 2026-12-31 and 2027-01-01)
 
 - **Every edit is checked once, when it is made**: the Field, Topology and Attribute graphs of a scope and the Connect of a particle are not lost while their owner stays, and not changed from another canvas. Else the edit is refused with the name of the graph and nothing changes. *Why:* nobody sees such a loss on the canvas. Undo and Redo are not checked. The check is `HiddenGraphCheck`, called for ordinary edits by `ExecuteEdit` and for the others by `ReplaceGraphSnapshotCommand`.

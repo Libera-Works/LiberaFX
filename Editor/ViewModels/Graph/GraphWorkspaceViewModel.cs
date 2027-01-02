@@ -595,6 +595,7 @@ public sealed partial class GraphWorkspaceViewModel : ObservableObject, IDisposa
             {
                 if (weakGraph.TryGetTarget(out var graph))
                 {
+                    graph._formulaTexts = null; // the pins of a node can have other names
                     graph.RefreshTypeDiagnostics();
                 }
                 else
@@ -608,6 +609,7 @@ public sealed partial class GraphWorkspaceViewModel : ObservableObject, IDisposa
         DeleteSelectedNodeCommand = new RelayCommand(DeleteSelectedNode, () => HasAnySelection);
         Connections.CollectionChanged += (_, e) =>
         {
+            _formulaTextsDue = true;
             if (_restoringGraph) return;
             if (e.Action == NotifyCollectionChangedAction.Reset)
                 RefreshAdvancedConnections();
@@ -664,7 +666,9 @@ public sealed partial class GraphWorkspaceViewModel : ObservableObject, IDisposa
             return;
         }
         var snapshot = CreateCurrentSnapshot();
-        var effective = GraphPolymorphism.Resolve(snapshot, CurrentOuterNames());
+        GraphsChecked++;
+        var outer = CurrentOuterNames();
+        var effective = GraphPolymorphism.Resolve(snapshot, outer);
         foreach (var node in Nodes)
         {
             node.ApplyResolvedDefinition(effective[node.Id]);
@@ -690,8 +694,8 @@ public sealed partial class GraphWorkspaceViewModel : ObservableObject, IDisposa
             problems.Add(new GraphProblemViewModel(target, text));
         }
         // #121: nodes that are not usable here (pasted or loaded), and owners whose graphs hold such nodes.
-        FindNotOnGpu(); // before the places: what this says is not said twice
-        foreach (var (nodeId, message) in AvailabilityProblems(snapshot))
+        FindNotOnGpu(snapshot); // before the places: what this says is not said twice
+        foreach (var (nodeId, message) in AvailabilityProblems(snapshot, outer is null ? effective : null))
         {
             if (byId.TryGetValue(nodeId, out var target)) problems.Add(new GraphProblemViewModel(target, message));
         }
@@ -829,6 +833,7 @@ public sealed partial class GraphWorkspaceViewModel : ObservableObject, IDisposa
     private void OnNodesChanged(object? sender, NotifyCollectionChangedEventArgs e)
     {
         _openNodes = null;
+        _formulaTextsDue = true;
         if (e.Action is NotifyCollectionChangedAction.Reset or NotifyCollectionChangedAction.Move)
         {
             foreach (var existing in _observedWorkspaceNodes)
@@ -884,6 +889,7 @@ public sealed partial class GraphWorkspaceViewModel : ObservableObject, IDisposa
 
     private void OnWorkspaceNodePropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
+        _formulaTextsDue = true;
         if (sender is not GraphNodeViewModel node) return;
         if (e.PropertyName == nameof(GraphNodeViewModel.IsExpressionNode))
         {
