@@ -26,11 +26,11 @@ public sealed record RenderGraphOrientationSummary(
 
     /// <summary>
     /// The summary of a renderer node (its authored Render Graph, or the default one). Null when its contract has
-    /// no orientation pins (metaballs, topology rules).
+    /// no orientation pins (topology rules), and for metaballs that are balls.
     /// </summary>
     public static RenderGraphOrientationSummary? Describe(GraphNodeSnapshot renderer)
     {
-        if (Pins(renderer.Kind) is not { } pins) return null;
+        if (Pins(renderer.Kind) is not { } pins || MetaballRenderer.Is(renderer.Kind) && !MetaballRenderer.HasShape(renderer)) return null;
         var contract = GraphNodeDefinition.Find(renderer.Kind)!.RenderGraph!;
         var graph = renderer.ChildGraph ?? RenderGraphSchema.CreateDefault(renderer.Kind);
         var byId = graph.Nodes.ToDictionary(node => node.Id);

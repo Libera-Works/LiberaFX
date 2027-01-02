@@ -37,10 +37,12 @@ public static class RenderGraphSchema
 
     /// <summary>
     /// The contract of one renderer node: its definition's, plus, for a Point Attributes card (#107), the user
-    /// attribute columns its Render Output declares, or, for a Sprite or Model Renderer (#300), the material parameters.
+    /// attribute columns its Render Output declares, or, for a Sprite or Model Renderer (#300), the material parameters; a
+    /// Metaball Renderer's has a shape or not (#489).
     /// </summary>
     public static RenderGraphContract Contract(GraphNodeSnapshot renderer) =>
         IsPointRule(renderer.Kind) ? WithColumns(Contract(renderer.Kind), PointAttributeColumns.Of(renderer))
+            : MetaballRenderer.Is(renderer.Kind) ? MetaballRenderer.Contract(renderer, Contract(renderer.Kind))
             : WithParameters(Contract(renderer.Kind), [.. MaterialParameterPins.Of(renderer).Select(pin => pin.Slot), .. AnimationPin(renderer)]);
 
     // #351: the place in the animation, while the Model Renderer draws a Vertex Animation.
@@ -109,7 +111,7 @@ public static class RenderGraphSchema
     /// The default graph of every new renderer, wired explicitly (nothing is implicit): the particle's
     /// attributes go to the slots that default to them; a sprite gets
     /// <c>Facing (Camera) → Roll Axes (angle = Render Particle Rotation) → Right / Up</c> and a model
-    /// <c>Render Context Draw Matrix → Orient Axes (Render Particle Orientation) → X / Y / Z Axis</c> (#127).
+    /// <c>Render Context Draw Matrix → Orient Axes (Render Particle Orientation) → X / Y / Z Axis</c> (#127), and so does a metaball (#489).
     /// </summary>
     public static GraphSnapshot CreateDefault(GraphNodeKind rendererKind)
     {

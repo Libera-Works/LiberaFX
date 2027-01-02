@@ -58,7 +58,7 @@ LiberaMetaballShape LiberaMetaballShapeOf(float radius, float kind, float3 size,
     }
     if (s.kind == 3u)
     {
-        float tube = min(0.5f * box.y, 0.25f * box.x);
+        float tube = min(0.5f * box.y, box.x / 6.0f); // the hole is never smaller than the tube
         s.size = float3(0.5f * box.x - tube, tube, tube);
     }
     return s;

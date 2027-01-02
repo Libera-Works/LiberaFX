@@ -22,7 +22,7 @@ Size says the whole box, because that is what one measures:
 
 - Box: the three edges.
 - Capsule: it stands along Y. Y is the whole length with both caps, X is the diameter. Y less than X is a ball of the diameter Y. Z is not read.
-- Ring: it lies in the XZ plane. X is the outer diameter, Y is the thickness of the tube (at most half of X). Z is not read.
+- Ring: it lies in the XZ plane. X is the outer diameter, Y is the thickness of the tube (at most a third of X, so that there is always a hole). Z is not read.
 
 The numbers 0 to 3 and the distance functions are those of the shapes of an SDF Field ([sdf.md](sdf.md)).
 

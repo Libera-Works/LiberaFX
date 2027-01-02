@@ -284,7 +284,7 @@ LiberaMetaballShape LiberaMetaballShapeOf(float radius, float kind, vec3 size, f
     }
     if (s.kind == 3u)
     {
-        float tube = min(0.5 * box.y, 0.25 * box.x);
+        float tube = min(0.5 * box.y, box.x / 6.0); // the hole is never smaller than the tube
         s.size = vec3(0.5 * box.x - tube, tube, tube);
     }
     return s;
@@ -1076,7 +1076,7 @@ LiberaMetaballShape LiberaMetaballShapeOf(float radius, float kind, vec3 size, f
     }
     if (s.kind == 3u)
     {
-        float tube = min(0.5 * box.y, 0.25 * box.x);
+        float tube = min(0.5 * box.y, box.x / 6.0); // the hole is never smaller than the tube
         s.size = vec3(0.5 * box.x - tube, tube, tube);
     }
     return s;
@@ -1868,7 +1868,7 @@ LiberaMetaballShape LiberaMetaballShapeOf(float radius, float kind, vec3 size, f
     }
     if (s.kind == 3u)
     {
-        float tube = min(0.5 * box.y, 0.25 * box.x);
+        float tube = min(0.5 * box.y, box.x / 6.0); // the hole is never smaller than the tube
         s.size = vec3(0.5 * box.x - tube, tube, tube);
     }
     return s;
@@ -2660,7 +2660,7 @@ LiberaMetaballShape LiberaMetaballShapeOf(float radius, float kind, vec3 size, f
     }
     if (s.kind == 3u)
     {
-        float tube = min(0.5 * box.y, 0.25 * box.x);
+        float tube = min(0.5 * box.y, box.x / 6.0); // the hole is never smaller than the tube
         s.size = vec3(0.5 * box.x - tube, tube, tube);
     }
     return s;
@@ -3452,7 +3452,7 @@ LiberaMetaballShape LiberaMetaballShapeOf(float radius, float kind, vec3 size, f
     }
     if (s.kind == 3u)
     {
-        float tube = min(0.5 * box.y, 0.25 * box.x);
+        float tube = min(0.5 * box.y, box.x / 6.0); // the hole is never smaller than the tube
         s.size = vec3(0.5 * box.x - tube, tube, tube);
     }
     return s;
@@ -4244,7 +4244,7 @@ LiberaMetaballShape LiberaMetaballShapeOf(float radius, float kind, vec3 size, f
     }
     if (s.kind == 3u)
     {
-        float tube = min(0.5 * box.y, 0.25 * box.x);
+        float tube = min(0.5 * box.y, box.x / 6.0); // the hole is never smaller than the tube
         s.size = vec3(0.5 * box.x - tube, tube, tube);
     }
     return s;
@@ -5036,7 +5036,7 @@ LiberaMetaballShape LiberaMetaballShapeOf(float radius, float kind, vec3 size, f
     }
     if (s.kind == 3u)
     {
-        float tube = min(0.5 * box.y, 0.25 * box.x);
+        float tube = min(0.5 * box.y, box.x / 6.0); // the hole is never smaller than the tube
         s.size = vec3(0.5 * box.x - tube, tube, tube);
     }
     return s;
@@ -5828,7 +5828,7 @@ LiberaMetaballShape LiberaMetaballShapeOf(float radius, float kind, vec3 size, f
     }
     if (s.kind == 3u)
     {
-        float tube = min(0.5 * box.y, 0.25 * box.x);
+        float tube = min(0.5 * box.y, box.x / 6.0); // the hole is never smaller than the tube
         s.size = vec3(0.5 * box.x - tube, tube, tube);
     }
     return s;
@@ -6620,7 +6620,7 @@ LiberaMetaballShape LiberaMetaballShapeOf(float radius, float kind, vec3 size, f
     }
     if (s.kind == 3u)
     {
-        float tube = min(0.5 * box.y, 0.25 * box.x);
+        float tube = min(0.5 * box.y, box.x / 6.0); // the hole is never smaller than the tube
         s.size = vec3(0.5 * box.x - tube, tube, tube);
     }
     return s;

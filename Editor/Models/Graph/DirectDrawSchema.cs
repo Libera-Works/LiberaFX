@@ -188,7 +188,7 @@ public static class DirectDrawSchema
 
     /// <summary>
     /// A Direct Draw's sprite and metaball take their size from the Draw Matrix as its models do: the Render Graph's Size is
-    /// multiplied by the lengths of the matrix's X and Y columns, its Radius by the longest column. A length has no sign, so a
+    /// multiplied by the lengths of the matrix's X and Y columns, its Radius and Melt Width by the longest column. A length has no sign, so a
     /// mirroring scale only sizes. A particle system's Draw Matrix spaces its particles and leaves their size alone.
     /// </summary>
     private static GraphNodeSnapshot ScaleByDrawMatrix(GraphNodeSnapshot renderer)
@@ -241,14 +241,19 @@ public static class DirectDrawSchema
             Wire(most, scale, "a");
             Wire(Column("z", [0, 0, 1]), scale, "b");
         }
-        var scaled = Add("scaled", sprite ? "MultiplyVector2" : "Multiply");
-        // The authored value: what is wired to the pin, or the slot's default.
-        var wired = edges.FirstOrDefault(edge => edge.TargetNodeId == output.Id && edge.TargetPortId == slot.Id);
-        if (wired is not null) edges[edges.IndexOf(wired)] = wired with { TargetNodeId = scaled.Id, TargetPortId = "a" };
-        else if (slot.Default.Particle is { } attribute) Wire(Add("particle", RenderGraphSchema.ParticleKind), scaled, "a", attribute);
-        else Wire(Add("default", "Float", new NodeParameterSnapshot("value", "float", JsonSerializer.SerializeToElement(slot.Default.Value![0]))), scaled, "a");
-        Wire(scale, scaled, "b");
-        Wire(scaled, output, slot.Id);
+        void Scale(RenderGraphOutputDefinition slot, string role)
+        {
+            var scaled = Add(role + "scaled", sprite ? "MultiplyVector2" : "Multiply");
+            // The authored value: what is wired to the pin, or the slot's default.
+            var wired = edges.FirstOrDefault(edge => edge.TargetNodeId == output.Id && edge.TargetPortId == slot.Id);
+            if (wired is not null) edges[edges.IndexOf(wired)] = wired with { TargetNodeId = scaled.Id, TargetPortId = "a" };
+            else if (slot.Default.Particle is { } attribute) Wire(Add(role + "particle", RenderGraphSchema.ParticleKind), scaled, "a", attribute);
+            else Wire(Add(role + "default", "Float", new NodeParameterSnapshot("value", "float", JsonSerializer.SerializeToElement(slot.Default.Value![0]))), scaled, "a");
+            Wire(scale, scaled, "b");
+            Wire(scaled, output, slot.Id);
+        }
+        Scale(slot, "");
+        if (MetaballRenderer.Is(renderer.Kind) && MetaballRenderer.HasShape(renderer)) Scale(contract.Find("melt")!, "melt.");
         return renderer with { ChildGraph = graph with { Nodes = nodes.ToArray(), Connections = edges.ToArray() } };
     }
 
