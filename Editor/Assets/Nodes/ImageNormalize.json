@@ -8,6 +8,7 @@
   "displayNameKey": "Editor.Node.Normalize",
   "descriptionKey": "Procedural.PixelDesc.Normalize",
   "group": "Procedural",
+  "order": 5550,
   "groupNameKey": "Procedural.Group",
   "portType": "FloatX4",
   "portCategory": "Parameter",

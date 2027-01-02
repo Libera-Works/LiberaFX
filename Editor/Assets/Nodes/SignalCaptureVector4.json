@@ -7,6 +7,7 @@
   "displayNameKey": "Lifecycle.SignalCapture",
   "descriptionKey": "Lifecycle.SignalCaptureHelp",
   "group": "Logic",
+  "order": 1620,
   "groupNameKey": "Editor.NodeGroup.Logic",
   "portType": "FloatX4",
   "portCategory": "Parameter",
@@ -17,6 +18,6 @@
   ],
   "outputPorts": [
     { "id": "value", "name": "Captured value", "portType": "FloatX4", "category": "Parameter" },
-    { "id": "signal", "name": "Signal with value", "portType": "Signal", "category": "Signal" }
+    { "id": "signal", "passes": ["signal"], "name": "Signal with value", "portType": "Signal", "category": "Signal" }
   ]
 }

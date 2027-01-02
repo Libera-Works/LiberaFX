@@ -447,16 +447,17 @@ The CPU side stays on the custom node ABI.
 **As built for the built-in pack (#318):** `Converter/Gpu.Nodes/operators.json`.
 
 - Fields per operator: `id`, `displayName`, `dslName`, `typePolicy`, `inputs`, `minInputs`, `maxInputs`, `outputs`, `renderGraph`,
-  `renderNodes`, `comment`.
+  `comment`.
   What is left out has a default: the names follow from the id, the input counts from `inputs`, and an input's `default` is 0
   (Matrix: identity; one number fills every component). An unknown field is an error.
 - `outputs` is given only where the type does not follow from the inputs. The type policies read it, so Curl Noise and FBM share one
   policy without naming either.
 - `renderGraph: true` (#320): a GPU Render Graph may use the operator.
-- `renderNodes` (#319) names the Render Graph nodes that are exactly this operator, as a node kind, or `{ "node", "inputs" }` when
+- The Render Graph nodes that are exactly one operator stand in the catalogue (#648), `"nodes"` in `gpu` of `Editor/Assets/Vm/Operations.json`, or `"nodes"` of the
+  operation itself when the CPU has the same nodes: as a node kind, or `{ "node", "inputs" }` when
   the operator takes the node's input ports in another order. A node that is several operators is one entry in
-  `Editor/Services/Gpu/GpuRenderGraph.Nodes.cs`. A new operator therefore needs no change in a switch of the Render Graph. The link is
-  here and not in the node's own JSON, so the format that projects write for their nodes does not change before #320.
+  `Editor/Services/Gpu/GpuRenderGraph.Nodes.cs`. A new operator therefore needs no change in a switch of the Render Graph. A pack
+  of a project still names its nodes in `renderNodes`.
 - **The JSON is not read at run time.** `Tools/Write-VmOperations.py` (`Tools/liberatools/gpu_operators.py`) turns it and the numbers
   into `Converter/Gpu/GpuOperators.generated.cs`: the `GpuOp` enum, the descriptors and every full name as a constant. Reading the
   file at start added about 10 ms to a start in a prototype; the generated table costs the same as the old C# table. The

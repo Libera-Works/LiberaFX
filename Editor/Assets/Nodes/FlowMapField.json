@@ -9,6 +9,7 @@
   "displayNameKey": "LocalField.FlowMap.Node",
   "groupNameKey": "Gpu.Group",
   "group": "GPU",
+  "order": 690,
   "portType": "Float",
   "portCategory": "Parameter",
   "needs": ["fluids"],

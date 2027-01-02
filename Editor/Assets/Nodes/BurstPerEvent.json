@@ -7,6 +7,8 @@
   "displayNameKey": "Emission.Node.BurstPerEvent",
   "descriptionKey": "Emission.Help.BurstPerEvent",
   "group": "Emission",
+  "order": 1920,
+  "births": "finite",
   "portType": "Float",
   "portCategory": "Parameter",
   "places": { "emission": "usable" },
@@ -16,7 +18,7 @@
   ],
   "parameters": [
     { "id": "pointSet", "name": "Point Set", "displayNameKey": "PointSet.PointSet", "type": "string", "defaultValue": "",
-      "editor": { "kind": "choices", "choices": [{ "value": "", "name": "(none)", "displayNameKey": "PointSet.None" }] } },
+      "editor": { "kind": "pointSet" } },
     { "id": "perEvent", "name": "Particles per event", "displayNameKey": "Emission.Param.PerEvent", "type": "float", "whole": true, "defaultValue": 20 }
   ]
 }

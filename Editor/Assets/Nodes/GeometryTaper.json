@@ -7,6 +7,7 @@
   "displayNameKey": "Procedural.Modifier.Taper",
   "descriptionKey": "Procedural.ModifierDesc.Taper",
   "group": "Procedural",
+  "order": 5670,
   "groupNameKey": "Procedural.Group",
   "portType": "Geometry",
   "portCategory": "Parameter",

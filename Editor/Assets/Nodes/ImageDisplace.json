@@ -7,6 +7,7 @@
   "displayNameKey": "Procedural.Pixel.Displace",
   "descriptionKey": "Procedural.PixelDesc.Displace",
   "group": "Procedural",
+  "order": 5350,
   "groupNameKey": "Procedural.Group",
   "portType": "FloatX4",
   "portCategory": "Parameter",

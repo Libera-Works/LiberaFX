@@ -134,13 +134,13 @@ public static class RendererNeeds
 
     // #562: a Particle card on the GPU needs what GPU particles need, and its renderers what the ones that draw GPU particles need.
     private static GraphNodeKind KindOf(GraphNodeSnapshot node, RendererNeedsScope scope) => RunsOnSetting.IsOnGpu(node) ? GpuParticleEditorService.Kind
-        : scope.OnGpu && (CpuParticleSchema.IsRenderer(node.Kind) || CpuParticleSchema.IsRibbonRenderer(node.Kind)) ? LiberaFx.Converter.Cpu.RunsOnLowering.RendererKind(CpuParticleSchema.Name(node.Kind)) ?? node.Kind : node.Kind;
+        : scope.OnGpu && (CpuParticleSchema.IsRenderer(node.Kind) || CpuParticleSchema.IsRibbonRenderer(node.Kind)) ? RendererDrawings.OnGpu(node.Kind) ?? node.Kind : node.Kind;
 
     private static Extra Rules(GraphNodeSnapshot node, GraphNodeDefinition definition, GraphSnapshot level, RendererNeedsScope scope)
     {
         if (definition.TypeName == "ProceduralTexture")
             return level.Connections.Any(edge => edge.TargetNodeId == node.Id) || TextureMotion.UsesTime(node) ? Extra.MovingTexture : Extra.None;
-        if (definition.TypeName == "EngineMaterial") return scope.FluidTargets.Contains(node.Id) ? Extra.Fluid : Extra.None;
+        if (EngineCards.IsMaterial(definition.Kind)) return scope.FluidTargets.Contains(node.Id) ? Extra.Fluid : Extra.None;
         if (GpuParticleEditorService.IsGpu(node.Kind) && !GpuParticleEditorService.IsFluid(node.Kind) && node.Parameters is { } parameters)
             return ReadsSceneDepth.GetValue(parameters, _ => new(Read(node, state => GpuSceneDepth.Uses(state.Program), false))).Value ? Extra.SceneDepth : Extra.None;
         if (definition.RendererCards.Count == 0) return PostProcessModules.Draws(node) ? Extra.PostProcess : Extra.None;
@@ -155,21 +155,21 @@ public static class RendererNeeds
         var material = RendererInputs.OuterPin(level, node.Id, RendererInputs.MaterialPort) is { } pin ? scope.Materials.GetValueOrDefault(pin) : null;
         if (scope.FluidTargets.Contains(node.Id)) extra |= Extra.Fluid;
         if (material is null || !IsEngineMaterial(material)) return extra;
-        if (IsGpuSurface(definition)) extra |= Extra.SurfaceMaterial;
+        if (definition.IsGpuRenderer && IsSurface(definition)) extra |= Extra.SurfaceMaterial;
         if (IsDecal(definition) && scope.FluidTargets.Contains(material.Id)) extra |= Extra.DecalFluid;
         return extra;
     }
 
-    internal static bool IsEngineMaterial(GraphNodeSnapshot node) => GraphNodeDefinition.Find(node.Kind)?.TypeName == "EngineMaterial";
-    internal static bool IsMaterial(GraphNodeSnapshot node) => GraphNodeDefinition.Find(node.Kind)?.TypeName is "EngineMaterial" or "ProceduralMaterial";
+    internal static bool IsEngineMaterial(GraphNodeSnapshot node) => EngineCards.IsMaterial(node.Kind);
+    internal static bool IsMaterial(GraphNodeSnapshot node) => IsEngineMaterial(node) || ProceduralResourceSchema.Name(node.Kind) == "ProceduralMaterial";
 
     /// <summary>A renderer whose rules look at the material on its pin.</summary>
     internal static bool AsksForMaterial(GraphNodeSnapshot node) =>
-        GraphNodeDefinition.Find(node.Kind) is { RendererCards.Count: > 0 } definition && (IsGpuSurface(definition) || definition.TypeName is "CpuParticleMetaballRenderer" or "CpuParticleRibbonRenderer" || IsDecal(definition));
+        GraphNodeDefinition.Find(node.Kind) is { RendererCards.Count: > 0 } definition && (IsSurface(definition) || IsDecal(definition));
 
-    private static bool IsSprite(GraphNodeDefinition definition) => definition.TypeName is "CpuParticleSpriteDraw" or "GpuParticleSpriteRenderer";
-    private static bool IsGpuSurface(GraphNodeDefinition definition) => definition.TypeName is "GpuParticleMetaballRenderer" or "GpuParticleRibbonRenderer";
-    private static bool IsDecal(GraphNodeDefinition definition) => definition.TypeName is "CpuParticleDecalRenderer" or "GpuParticleDecalRenderer";
+    private static bool IsSprite(GraphNodeDefinition definition) => definition.Roles.Draws == RendererDrawings.Sprite;
+    private static bool IsSurface(GraphNodeDefinition definition) => definition.Roles.Draws is RendererDrawings.Metaball or RendererDrawings.Ribbon;
+    private static bool IsDecal(GraphNodeDefinition definition) => definition.Roles.Draws == RendererDrawings.Decal;
 
     /// <summary>
     /// The nodes that show the fluid's texture and nothing without it: renderer cards and materials. A Procedural Material that reads only the

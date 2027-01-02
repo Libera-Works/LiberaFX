@@ -9,6 +9,7 @@
   "descriptionKey": "Editor.NodeHelp.FloatFCurve",
   "groupNameKey": "Editor.NodeGroup.Curves",
   "group": "Curve nodes",
+  "order": 890,
   "portType": "Float",
   "portCategory": "Parameter", "places": { "default": "usable", "gpuRender": "usable" },
   "inputPorts": [

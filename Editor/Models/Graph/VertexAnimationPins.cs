@@ -23,8 +23,7 @@ public static class VertexAnimationPins
     private sealed record Playing(bool Loop, float Seconds);
 
     public static bool Is(GraphNodeKind kind) => GraphNodeDefinition.Find(kind)?.TypeName == NodeType;
-    public static bool Supports(GraphNodeKind renderer) =>
-        GraphNodeDefinition.Find(renderer)?.TypeName is "CpuParticleModelDraw" or GpuRenderGraph.ModelRendererName;
+    public static bool Supports(GraphNodeKind renderer) => RendererDrawings.Is(renderer, RendererDrawings.Model);
 
     public static bool Shown(IReadOnlyList<NodeParameterSnapshot>? output) =>
         output?.FirstOrDefault(parameter => parameter.Id == Parameter)?.Value.ValueKind == JsonValueKind.True;
@@ -57,9 +56,8 @@ public static class VertexAnimationPins
         {
             if (graph.Nodes.FirstOrDefault(node => node.Id == edge.SourceNodeId) is not { } source) return false;
             if (Is(source.Kind)) return true;
-            var type = GraphNodeDefinition.Find(source.Kind)?.TypeName;
-            if (type is "EngineModel" or "ProceduralModel") return false;
-            if (type != "Reroute") return null;
+            if (EngineCards.IsModel(source.Kind) || ProceduralGraph.IsModel(source.Kind)) return false;
+            if (GraphNodeDefinition.Find(source.Kind)?.TypeName != "Reroute") return null;
             edge = graph.Connections.FirstOrDefault(item => item.TargetNodeId == source.Id);
         }
         return false;

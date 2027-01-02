@@ -7,6 +7,7 @@
   "displayNameKey": "Procedural.Pixel.SurfaceNormal",
   "descriptionKey": "Procedural.PixelDesc.SurfaceNormal",
   "group": "Procedural",
+  "order": 5600,
   "groupNameKey": "Procedural.Group",
   "portType": "FloatX4",
   "portCategory": "Parameter",

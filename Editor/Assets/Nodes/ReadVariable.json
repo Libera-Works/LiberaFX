@@ -8,6 +8,7 @@
   "descriptionKey": "Variable.Description.ReadVariable",
   "groupNameKey": "Editor.NodeGroup.Logic",
   "group": "Logic",
+  "order": 1490,
   "keywords": [
     "get variable",
     "local variable",
@@ -38,16 +39,7 @@
       "descriptionKey": "Variable.Help.Pick",
       "type": "string",
       "defaultValue": "",
-      "editor": {
-        "kind": "choices",
-        "choices": [
-          {
-            "value": "",
-            "name": "(choose a variable)",
-            "displayNameKey": "Variable.Choice.None"
-          }
-        ]
-      }
+      "editor": { "kind": "variable" }
     },
     {
       "id": "type",

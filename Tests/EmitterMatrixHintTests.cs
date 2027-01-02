@@ -14,6 +14,7 @@ internal static class EmitterMatrixHintTests
 
     public static void Run(string library)
     {
+        LifeWordTests.Space();
         var wrong = new List<string>();
         void Check(string name, GraphSnapshot graph, params Guid[] expected)
         {
@@ -84,10 +85,10 @@ internal static class EmitterMatrixHintTests
     }
 
     // The system with one more node in its Spawn stage; a port of it is used by the stage.
-    private static GraphNodeSnapshot InSpawn(GraphNodeSnapshot system, GraphNodeSnapshot added, string? port = null, bool toPosition = false)
+    internal static GraphNodeSnapshot InSpawn(GraphNodeSnapshot system, GraphNodeSnapshot added, string? port = null, bool toPosition = false)
     {
         var position = FinishFixtures.Node("CpuParticleSetPosition");
-        if (toPosition) return InSpawn(InSpawn(system, position), added, new(added.Id, position.Id, "value"));
+        if (toPosition) return InSpawn(InSpawn(system, position), added, new(added.Id, position.Id, "value", port));
         return InSpawn(system, added, port is null ? null : new GraphConnectionSnapshot(added.Id, system.Id, "value", port));
     }
 

@@ -7,6 +7,7 @@
   "displayNameKey": "Procedural.Pixel.Fresnel",
   "descriptionKey": "Procedural.PixelDesc.Fresnel",
   "group": "Procedural",
+  "order": 5590,
   "groupNameKey": "Procedural.Group",
   "portType": "FloatX4",
   "portCategory": "Parameter",

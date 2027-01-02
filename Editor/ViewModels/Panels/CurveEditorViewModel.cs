@@ -581,7 +581,7 @@ public sealed class CurveEditorViewModel : Tool, IDisposable
                      .OrderBy(item => item.Order))
         {
             var targets = item.Targets.Select(target => child.Nodes.FirstOrDefault(node =>
-                node.Id == target.NodeId && node.Kind == GraphNodeKind.FloatFCurve && node.Curve is not null)).ToArray();
+                node.Id == target.NodeId && node.Curve is not null)).ToArray();
             var value = group.GroupOverrides?.FirstOrDefault(candidate => candidate.ItemId == item.Id);
             if (targets.Any(node => node is null) || value is not null &&
                 (value.Components.Count != targets.Length || value.Components.Any(component => component.Curve is null)))

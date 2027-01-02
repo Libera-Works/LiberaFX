@@ -7,6 +7,7 @@
   "name": "Spring",
   "displayNameKey": "Goal.Node.Spring",
   "group": "CPU Particles",
+  "order": 4880,
   "groupNameKey": "Editor.NodeGroup.CpuParticles",
   "portType": "FloatX3",
   "portCategory": "Parameter",

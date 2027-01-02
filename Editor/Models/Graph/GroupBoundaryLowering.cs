@@ -51,8 +51,7 @@ public static class GroupBoundaryLowering
                     "FloatX3" => GraphNodeKind.FloatX3,
                     "FloatX4" => GraphNodeKind.FloatX4,
                     "Int32" => GraphNodeKind.Int32,
-                    "Color" => GraphNodeDefinition.All.Single(item => item.TypeName == "Color" &&
-                        item.Namespace == "LiberaFx").Kind,
+                    "Color" => new GraphNodeKind("Color"),
                     "Signal" => GraphNodeKind.Signal,
                     "Matrix" => new GraphNodeKind("MatrixRuntimeBoundary"),
                     _ => throw new InvalidDataException("Unsupported group boundary type.")

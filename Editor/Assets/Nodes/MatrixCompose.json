@@ -3,7 +3,7 @@
   "typeId": "b0af61d2-29f6-4cc9-a71e-000000000101",
   "namespace": "LiberaFx", "kind": "MatrixCompose", "call": "composeMatrix", "name": "Compose Matrix",
   "descriptionKey": "NodeHelp.MatrixCompose",
-  "displayNameKey": "Matrix.Node.Compose", "group": "Matrices", "groupNameKey": "Matrix.Group",
+  "displayNameKey": "Matrix.Node.Compose", "group": "Matrices", "order": 3230, "groupNameKey": "Matrix.Group",
   "portType": "Matrix", "portCategory": "Parameter",
   "places": { "default": "usable", "gpuRender": "usable", "localField": "usable", "constraint": "usable", "attribute": "usable" },
   "inputPorts": [

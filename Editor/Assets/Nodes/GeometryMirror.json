@@ -7,6 +7,7 @@
   "displayNameKey": "Procedural.Modifier.Mirror",
   "descriptionKey": "Procedural.ModifierDesc.Mirror",
   "group": "Procedural",
+  "order": 5740,
   "groupNameKey": "Procedural.Group",
   "portType": "Geometry",
   "portCategory": "Parameter",

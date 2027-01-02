@@ -7,6 +7,8 @@
   "name": "CPU Particle Sprite Draw",
   "displayNameKey": "Editor.Node.CpuParticleSpriteDraw",
   "group": "Rendering",
+  "order": 3940,
+  "draws": "sprite",
   "rendererTarget": "Cpu",
   "rendererCards": {
     "cpuParticle": { "name": "CPU Sprite Renderer", "displayNameKey": "Editor.Node.CpuParticleSpriteDraw", "targets": ["framebuffer", "renderTexture"] },

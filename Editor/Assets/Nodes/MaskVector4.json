@@ -8,6 +8,7 @@
   "displayNameKey": "Vectors.Node.MaskVector4",
   "groupNameKey": "Vectors.Group",
   "group": "Vectors",
+  "order": 2410,
   "portType": "FloatX4",
   "portCategory": "Parameter",
   "places": { "default": "usable", "gpuRender": "usable" },

@@ -157,7 +157,7 @@ public static class NodeAvailability
 
     /// <summary>#562: why a renderer does not draw the particles of a card that runs on the GPU; null for every other node.</summary>
     private static string? CardProblem(GraphNodeDefinition definition, NodePlace place) =>
-        place == NodePlace.GpuCard && definition.RendererTarget == "Cpu" && RunsOnLowering.RendererKind(definition.TypeName) is null ? "it does not draw GPU particles." : null;
+        place == NodePlace.GpuCard && definition.RendererTarget == "Cpu" && RendererDrawings.OnGpu(definition.Kind) is null ? "it does not draw GPU particles." : null;
 
     /// <summary>The places <paramref name="definition"/> is usable in (data and value types), in declaration order.</summary>
     public static IEnumerable<NodePlace> UsablePlaces(GraphNodeDefinition definition) =>
@@ -280,7 +280,7 @@ public static class NodeAvailability
                 ? " Read it in the graph that has the Life Time, and hand the value on."
             : problem.Node.Kind.Value == "PointSetCurveFollow"
                 ? " It moves a particle, so it belongs in Spawn or Update. For a place on the curve use Sample Curve."
-            : problem.Node.Kind.Value.StartsWith("PointSet", StringComparison.Ordinal) && GraphNodeDefinition.Find(problem.Node.Kind)?.Places.IsUsable(NodePlace.CpuUpdate) == true
+            : NamedThings.ReadsPointSet(problem.Node.Kind) && GraphNodeDefinition.Find(problem.Node.Kind)!.Places.IsUsable(NodePlace.CpuUpdate)
                 ? " Read the Point Set in Update, or in the graph of the effect, and hand the value on, for example by an attribute. A small CPU particle system that keeps its points can do this."
                 : "";
 

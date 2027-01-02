@@ -6,6 +6,7 @@
   "name": "Sin",
   "descriptionKey": "ScalarMath.Help.Sin",
   "group": "Math",
+  "order": 2600,
   "portType": "Float",
   "portCategory": "Parameter",
   "places": {

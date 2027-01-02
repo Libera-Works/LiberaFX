@@ -5,6 +5,8 @@
   "kind": "LogicRuntimeSelectVector4", "call": "selectVector4",
   "name": "Internal Select of two (Vector4)",
   "group": "Logic Runtime",
+  "order": 1400,
+  "internal": true,
   "portType": "FloatX4",
   "portCategory": "Parameter",
   "places": {
@@ -15,7 +17,8 @@
     {
       "id": "number",
       "name": "Number",
-      "portType": "Float"
+      "portType": "Float",
+      "defaultValue": 0
     },
     {
       "id": "limit",

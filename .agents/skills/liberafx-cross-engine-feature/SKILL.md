@@ -36,7 +36,7 @@ Every feature must work on each target below. Record new per-engine decisions in
 
 ## 1. Definition and editor
 
-- **Node data.** Nodes are data: `Editor/Assets/Nodes/<Node>.json` (typeId, ports, settings, `enabledWhen`) plus the built-in id list.
+- **Node data.** Nodes are data: `Editor/Assets/Nodes/<Node>.json` (typeId, ports, settings, `enabledWhen`). The file is found by itself: it has the name of its `kind`, and `order` is its place in the lists (take a number between two others, #648).
   - Renderer card names and eligibility come from the JSON `rendererCards` (`cpuParticle` / `gpuParticle` / `directDraw`).
   - Never use a C# switch on type names: projects must be able to add renderers without changing the tool.
 - **Rendering rules.**

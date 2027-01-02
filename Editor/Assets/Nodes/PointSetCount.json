@@ -7,6 +7,9 @@
   "displayNameKey": "PointSet.Node.Count",
   "descriptionKey": "PointSet.Help.Count",
   "group": "Emitters",
+  "order": 1910,
+  "births": "finite",
+  "birthsWhen": {"parameter": "domain", "equals": "events"},
   "groupNameKey": "Editor.NodeGroup.Emitters",
   "portType": "Float",
   "portCategory": "Parameter",
@@ -21,7 +24,7 @@
       "displayNameKey": "PointSet.PointSet",
       "type": "string",
       "defaultValue": "",
-      "editor": { "kind": "choices", "choices": [{ "value": "", "name": "(none)", "displayNameKey": "PointSet.None" }] }
+      "editor": { "kind": "pointSet" }
     },
     {
       "id": "domain",

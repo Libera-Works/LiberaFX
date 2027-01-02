@@ -6,6 +6,7 @@
   "name": "Log",
   "descriptionKey": "ScalarMath.Help.Log",
   "group": "Math",
+  "order": 2580,
   "portType": "Float",
   "portCategory": "Parameter",
   "places": {

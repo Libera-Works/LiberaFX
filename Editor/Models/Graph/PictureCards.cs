@@ -15,7 +15,7 @@ public static class PixelSource
 
     /// <summary>The outputs of a kind of image node, as its node file has them.</summary>
     public static IReadOnlyList<GraphOutputPortDefinition> Outputs(uint kind) =>
-        GraphNodeDefinition.Find(new("Image" + ProceduralResourceSchema.PixelNames[kind]))?.OutputPorts ?? [];
+        ProceduralPixelGraph.Definition(kind)?.OutputPorts ?? [];
 
     /// <summary>Whether an input of row <paramref name="reader"/> (counted from 0) can read this.</summary>
     public static bool IsValid(uint source, ProceduralPixelOperation[] operations, int reader) => Row(source) <= reader &&
@@ -29,7 +29,6 @@ public static class PixelSource
 /// </summary>
 public static class TileCard
 {
-    public const string Kind = "ImageTiles", ShapeKind = "ImageShape";
     public const int Hexagons = 0, Bricks = 1, Triangles = 2, Rhombuses = 3, Sphere = 4;
     /// <summary>The angle between two neighbouring corners of an icosahedron, which has 5 edges around its middle.</summary>
     public const float SphereEdge = 1.10714872f;

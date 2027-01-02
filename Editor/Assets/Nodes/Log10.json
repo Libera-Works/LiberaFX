@@ -6,6 +6,7 @@
   "descriptionKey": "NodeHelp.Log10",
   "name": "Log10",
   "group": "Math",
+  "order": 2590,
   "portType": "Float",
   "portCategory": "Parameter",
   "places": { "default": "usable", "gpuRender": "usable" },

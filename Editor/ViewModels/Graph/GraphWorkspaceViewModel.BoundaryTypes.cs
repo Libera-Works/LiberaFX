@@ -83,12 +83,13 @@ public sealed partial class GraphWorkspaceViewModel
         }
 
         // A node that takes its type from its wires has one only when another wire gave it.
-        bool IsShaped(GraphNodeViewModel node, string? port) => !node.IsPolymorphic || !GraphPolymorphism.TryFamily(node.BaseDefinition.Kind, out var family) ||
-            port is not null && !family.DomainInputs.Contains(port) ||
-            scene.Connections.Any(wire => wire.Target == node && wire.TargetPortId is { } pin && pin != port && family.DomainInputs.Contains(pin));
+        bool IsShaped(GraphNodeViewModel node, string? port) => GraphPolymorphism.ShapingInputs(node.BaseDefinition.Kind, node.IsPolymorphic) is not { } shaping ||
+            port is not null && !shaping.Contains(port) ||
+            scene.Connections.Any(wire => wire.Target == node && wire.TargetPortId is { } pin && pin != port && shaping.Contains(pin));
 
-        bool Broadcasts() => target.IsPolymorphic && output.PortType == GraphPolymorphism.ScalarType &&
-            GraphPolymorphism.TryFamily(target.BaseDefinition.Kind, out var family) && targetPortId is not null && family.BroadcastInputs.Contains(targetPortId);
+        bool Broadcasts() => output.PortType == GraphPolymorphism.ScalarType && targetPortId is not null &&
+            (target.IsPolymorphic && GraphPolymorphism.TryFamily(target.BaseDefinition.Kind, out var family) && family.BroadcastInputs.Contains(targetPortId) ||
+                target.BaseDefinition.AnyPins.Contains(targetPortId));
     }
 
     /// <summary>The new type and the wire in one undo step.</summary>

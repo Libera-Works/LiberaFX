@@ -231,7 +231,7 @@ public sealed partial class GraphWorkspaceViewModel
     internal static string? NamedInput(GraphNodeViewModel source, string? sourcePort, GraphNodeViewModel target, string? port)
     {
         if (port is not null || target.Definition.InputPorts?.FirstOrDefault() is not { } first) return port;
-        if (target.IsPolymorphic || source.IsAnyReroute || source.Definition.GetOutputPortType(sourcePort) is not { } type) return first.Id;
+        if (GraphPolymorphism.ShapingInputs(target.BaseDefinition.Kind, target.IsPolymorphic) is not null || source.IsAnyReroute || source.Definition.GetOutputPortType(sourcePort) is not { } type) return first.Id;
         string? TypeOf(GraphInputPortDefinition input) => target.Definition.GetInputPortType(input.Id);
         return TypeOf(first) == type || GraphMatrixTypes.IsMatrix(TypeOf(first)) == GraphMatrixTypes.IsMatrix(type) ? first.Id
             : target.Definition.InputPorts.FirstOrDefault(input => TypeOf(input) == type)?.Id ?? first.Id;
@@ -617,7 +617,8 @@ public sealed partial class GraphWorkspaceViewModel
     private static IEnumerable<string> TypesOf(WireScene scene, WireEnd end) => end.Node is not { } node ? [end.PortType] : !end.IsOutput
         ? WireTypes.OfInput(node.BaseDefinition.Kind, node.IsPolymorphic, end.Port, end.PortType)
         : IsOpen(scene, node) && GraphPolymorphism.TryFamily(node.BaseDefinition.Kind, out var family)
-            ? family.Variants.Values.Select(variant => variant.GetOutputPortType(end.Port) ?? variant.PortType).Distinct() : [end.PortType];
+            ? family.Variants.Values.Select(variant => variant.GetOutputPortType(end.Port) ?? variant.PortType).Distinct()
+        : node.BaseDefinition.AnyPins.Contains(Converter.Language.ContentText.AnyOutput(end.Port ?? "value")) && IsOpen(scene, node) ? Converter.Language.ContentText.Widths : [end.PortType];
 
     /// <summary>The types that an output can have, for a list of nodes that could follow it.</summary>
     internal IReadOnlyList<string> OutputTypes(GraphNodeViewModel node, string? port) => [.. TypesOf(CurrentScene(), new(node, port, true))];
@@ -628,9 +629,9 @@ public sealed partial class GraphWorkspaceViewModel
         if (!(visited ??= []).Add(node)) return false;
         if (SelectSchema.IsNode(node.BaseDefinition.Kind))
             return !scene.Connections.Any(wire => wire.Target == node && SelectSchema.IsValuePort(wire.TargetPortId));
-        if (!node.IsPolymorphic || !GraphPolymorphism.TryFamily(node.BaseDefinition.Kind, out var family)) return false;
+        if (GraphPolymorphism.ShapingInputs(node.BaseDefinition.Kind, node.IsPolymorphic) is not { } shaping) return false;
         var open = false;
-        foreach (var port in family.DomainInputs)
+        foreach (var port in shaping)
         {
             var wire = scene.Connections.FirstOrDefault(item => item.Target == node && item.TargetPortId == port);
             if (wire.Source is null || OutputEnd(scene, wire.Source, wire.SourcePortId) is not { IsOutput: true } given || given.Node is { } giver && IsOpen(scene, giver, visited)) open = true;

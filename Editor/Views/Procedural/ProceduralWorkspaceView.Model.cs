@@ -17,11 +17,8 @@ public sealed partial class ProceduralWorkspaceView
     private int StageCount(ProceduralRecipe r) => Model ? _rows.Count - 1 : r.Operations.Length;
     private Guid StageId(ProceduralRecipe r, int index) => Model ? _rows[index + 1].Id : r.Operations[index].Id;
 
-    private static string KindKey(GeometryRow row) => KindKey(row.Kind.Value["Geometry".Length..]);
-    private static string KindKey(string name) => name switch
-    {
-        "Shape" => "Shape", "Merge" => "GeometryMerge", "CopyToPoints" => "CopyToPoints", "PointSet" => "GeometryPointSet", _ => "Modifier." + name
-    };
+    private static string KindKey(GeometryRow row) => KindKey(GraphNodeDefinition.Find(row.Kind)!);
+    private static string KindKey(GraphNodeDefinition node) => node.DisplayNameKey!["Procedural.".Length..];
     private static string DescriptionKey(string kindKey) => kindKey.Split('.') is [var domain, var name] ? $"{domain}Desc.{name}" : kindKey + "Desc";
 
     private string ShapeSummary(ProceduralRecipe shape)
@@ -97,9 +94,9 @@ public sealed partial class ProceduralWorkspaceView
         var current = _rows[index];
         if (current.Inputs.Count == 0)
         {
-            string[] sources = [ProceduralGeometryGraph.ShapeKind, ProceduralGeometryGraph.SweepKind, ProceduralGeometryGraph.MeshKind, ProceduralGeometryGraph.RevolveKind, ProceduralGeometryGraph.FillKind];
-            Choice(parent, "GeometrySource", [T("Shape"), T("Modifier.Sweep"), LocalizationService.Shared.Get("PointSet.PointSet"), T("Modifier.Revolve"), T("Modifier.Fill")], Array.IndexOf(sources, current.Kind.Value),
-                kind => Save(GeometryGraphEdits.SetSource(_node.ChildGraph!, current.Id, new(sources[kind]))));
+            var sources = ProceduralGeometryGraph.SourceNodes.ToArray();
+            Choice(parent, "GeometrySource", sources.Select(source => T(KindKey(source))), Array.FindIndex(sources, source => source.Kind == current.Kind),
+                kind => Save(GeometryGraphEdits.SetSource(_node.ChildGraph!, current.Id, sources[kind].Kind)));
         }
         if (current.Mesh is { } mesh) PointSetChoice(parent, mesh.PointSet, set => EditRow(index, row => row with { Mesh = row.Mesh! with { PointSet = set } }), mesh.Fill is null ? null : T("FillLines"));
         if (current.Mesh?.Fill is { } fill) FillInspector(parent, index, fill);

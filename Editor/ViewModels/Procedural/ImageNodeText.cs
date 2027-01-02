@@ -7,6 +7,6 @@ namespace LiberaFx.ViewModels.Procedural;
 public static class ImageNodeText
 {
     /// <param name="name">Its name in <see cref="ProceduralResourceSchema.PixelNames"/>.</param>
-    public static string Title(string name) => GraphNodeDefinition.Find(new GraphNodeKind("Image" + name)) is { } image
+    public static string Title(string name) => ProceduralPixelGraph.Definition(name) is { } image
         ? LocalizationService.Shared.GetOrDefault(image.DisplayNameKey, image.Name) : LocalizationService.Shared.Get("Procedural.Pixel." + name);
 }

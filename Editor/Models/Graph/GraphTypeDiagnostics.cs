@@ -47,9 +47,11 @@ public static class GraphTypeDiagnostics
     public static Func<IReadOnlyList<GraphTypeDiagnostic>, string>? Presenter { get; set; }
 
     /// <summary>Throws InvalidDataException when connections carry types their inputs do not accept.</summary>
-    public static void Validate(GraphSnapshot graph)
+    public static void Validate(GraphSnapshot graph) => Refuse(Analyze(graph));
+
+    /// <summary>Throws for these wires, if there are any.</summary>
+    public static void Refuse(IReadOnlyList<GraphTypeDiagnostic> diagnostics)
     {
-        var diagnostics = Analyze(graph);
         if (diagnostics.Count == 0) return;
         var exception = new InvalidDataException(Presenter is { } presenter ? presenter(diagnostics) : Describe(diagnostics));
         exception.Data[ExceptionDataKey] = diagnostics;

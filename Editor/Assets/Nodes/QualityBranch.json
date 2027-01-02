@@ -7,6 +7,8 @@
   "displayNameKey": "Lifecycle.QualityBranch",
   "descriptionKey": "Lifecycle.QualityHelp",
   "group": "Logic",
+  "order": 1310,
+  "listed": false,
   "groupNameKey": "Editor.NodeGroup.Logic",
   "portType": "Float",
   "portCategory": "Parameter",
@@ -14,8 +16,8 @@
   "inputPorts": [{ "id": "signal", "name": "Signal", "portType": "Signal", "category": "Signal" }],
   "outputPorts": [
     { "id": "condition", "name": "Last comparison", "hint": "0/1", "portType": "Float", "category": "Parameter" },
-    { "id": "whenTrue", "name": "True", "portType": "Signal", "category": "Signal" },
-    { "id": "whenFalse", "name": "False", "portType": "Signal", "category": "Signal" }
+    { "id": "whenTrue", "passes": ["signal"], "name": "True", "portType": "Signal", "category": "Signal" },
+    { "id": "whenFalse", "passes": ["signal"], "name": "False", "portType": "Signal", "category": "Signal" }
   ],
   "parameters": [
     { "id": "comparison", "name": "Comparison", "type": "enum:4a94e882-39e8-4efb-92c7-180000000041", "defaultValue": 5 },

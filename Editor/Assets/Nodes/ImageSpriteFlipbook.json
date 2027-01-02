@@ -7,6 +7,7 @@
   "displayNameKey": "Procedural.Pixel.SpriteFlipbook",
   "descriptionKey": "Procedural.PixelDesc.SpriteFlipbook",
   "group": "Procedural",
+  "order": 5280,
   "groupNameKey": "Procedural.Group",
   "portType": "FloatX4",
   "portCategory": "Parameter",

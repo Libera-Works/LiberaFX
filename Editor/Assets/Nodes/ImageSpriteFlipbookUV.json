@@ -7,6 +7,7 @@
   "displayNameKey": "Procedural.Pixel.SpriteFlipbookUV",
   "descriptionKey": "Procedural.PixelDesc.SpriteFlipbookUV",
   "group": "Procedural",
+  "order": 5290,
   "groupNameKey": "Procedural.Group",
   "portType": "FloatX4",
   "portCategory": "Parameter",

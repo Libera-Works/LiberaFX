@@ -392,7 +392,7 @@ internal static partial class ExpressionNodes
             return (internalSource.Node, internalSource.Pins, false);
         if (existingByName.TryGetValue(value.Name, out var externalSource) && !externalSource.Closed)
             return externalSource;
-        throw LineParser.Error(value.Column, $"There is no line '{value.Name}'.");
+        throw LineParser.Error(value.Column, $"There is no line '{value.Name}'." + Words.TypeHint(value.Name));
     }
 
     /// <summary>The node of a call that gives one value and takes none, such as the time; null for another word.</summary>

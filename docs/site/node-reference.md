@@ -262,7 +262,7 @@ This reference covers 502 built-in authoring definitions. Some typed variants ar
 `InstanceAge` — Read elapsed time for the current spawned instance, or for the effect at its root, with separate scaled-time and real-time outputs.
 
 - **Inputs:** None
-- **Outputs:** Scaled Age `value`: `Float`, Real Age `real`: `Float`
+- **Outputs:** Scaled Time `value`: `Float`, Real Time `real`: `Float`
 - **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, GPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes
 
 <span id="node-onstart"></span>
@@ -2179,7 +2179,7 @@ This reference covers 502 built-in authoring definitions. Some typed variants ar
 
 `Transform` — Build a local matrix from position, rotation and scale. Optional Parent produces Parent × Local (rightmost acts first); disconnected leaves Local unchanged.
 
-- **Inputs:** Parent `parent`: `Matrix3x4`, Position `position`: `FloatX3`, Rotation `rotation`: `FloatX3`, Scale `scale`: `FloatX3`
+- **Inputs:** Parent (Optional parent matrix. Output is Parent × Local; disconnected uses Local unchanged.) `parent`: `Matrix3x4`, Position `position`: `FloatX3`, Rotation `rotation`: `FloatX3`, Scale `scale`: `FloatX3`
 - **Outputs:** Matrix `value`: `Matrix3x4`
 - **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Attribute, Local Field, particle's Constraint, Motion graph of the preview
 - **Also found by:** `Make Transform`, `TRS`, `SRT`, `Position Rotation Scale`
@@ -3777,7 +3777,6 @@ This reference covers 502 built-in authoring definitions. Some typed variants ar
 - **Usable in:** CPU stage, GPU stage
 - **Settings and defaults:**
   - Field `field` (`string`): `""`
-  - Enabled `enabled` (`bool`): `true`
 
 <span id="node-cpuparticleworldfieldcolor"></span>
 #### World Field (Color)

@@ -7,6 +7,7 @@
   "displayNameKey": "PointSet.Node.EngineSpline",
   "descriptionKey": "PointSet.Help.EngineSpline",
   "group": "Point Sets",
+  "order": 190,
   "groupNameKey": "PointSet.Group",
   "portType": "Model",
   "portCategory": "Parameter",

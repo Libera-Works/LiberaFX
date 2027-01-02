@@ -50,7 +50,7 @@ internal static class CodePictureTests
         return (PixelProgramCompiler.Compile(ProceduralResourceSchema.Name(picture.Kind)!, recipe, picture, Array.Empty<GraphConnectionSnapshot>().ToLookup(wire => wire.TargetNodeId)), recipe);
     }
 
-    private static string Kinds(GraphSnapshot graph) => string.Join(",", graph.Nodes.Where(node => ImageNodeCatalog.Has(node.Kind)).Select(node => node.Kind.Value["Image".Length..]).Order(StringComparer.Ordinal));
+    private static string Kinds(GraphSnapshot graph) => string.Join(",", graph.Nodes.Where(node => PictureTypes.Has(node.Kind)).Select(node => node.Kind.Value["Image".Length..]).Order(StringComparer.Ordinal));
 
     // What each text is, and how the same nodes are written.
     private static void Texts()

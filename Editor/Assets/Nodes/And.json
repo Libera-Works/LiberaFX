@@ -8,6 +8,7 @@
   "descriptionKey": "ValueLogic.Description.And",
   "groupNameKey": "Editor.NodeGroup.Logic",
   "group": "Logic",
+  "order": 1320,
   "keywords": ["&&", "all", "both", "かつ", "論理積", "すべて", "両方"],
   "portType": "Bool",
   "portCategory": "Parameter",

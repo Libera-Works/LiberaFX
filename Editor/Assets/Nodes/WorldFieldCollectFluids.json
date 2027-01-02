@@ -7,6 +7,9 @@
   "displayNameKey": "Editor.Node.WorldFieldCollectFluids",
   "descriptionKey": "Field.Help.CollectFluids",
   "group": "Field",
+  "order": 470,
+  "collects": "fluids",
+  "size": [0, 34],
   "groupNameKey": "Field.Group",
   "portType": "Float",
   "portCategory": "Parameter",
@@ -30,6 +33,7 @@
       "name": "Field name",
       "type": "string",
       "defaultValue": "Fluid",
+      "gives": "field",
       "displayNameKey": "Field.Param.Name"
     },
     {

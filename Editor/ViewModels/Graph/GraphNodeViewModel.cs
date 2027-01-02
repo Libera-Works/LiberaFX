@@ -7,6 +7,7 @@ using CommunityToolkit.Mvvm.Input;
 using LiberaFx.Models.Graph;
 using LiberaFx.Services.Assets;
 using LiberaFx.Converter.Cpu;
+using LiberaFx.Converter.Language;
 using LiberaFx.Services.Gpu;
 using LiberaFx.Services.Settings;
 
@@ -95,7 +96,7 @@ public sealed partial class GraphNodeViewModel : ObservableObject
             ? value.GetString() : null) : null;
     public bool IsEffectNode => EffectLink is not null;
     public bool IsSequence => SequenceSchema.IsSequence(Definition.Kind);
-    public bool IsPreviewDebugDraw => Definition.Kind.Value is "DebugText" or "DebugModel";
+    public bool IsPreviewDebugDraw => PreviewDebugDraw.IsDebugNode(Definition.Kind);
     public bool IsCpuSpriteDraw => CpuParticleSchema.IsRenderer(Definition.Kind);
     public string CpuSpriteDrawSummary
     {
@@ -139,8 +140,8 @@ public sealed partial class GraphNodeViewModel : ObservableObject
     public string PreviewDebugDrawStatus => !IsPreviewDebugDraw ? string.Empty :
         LocalizationService.Shared.Get(Parameters?.FirstOrDefault(item => item.Id == "enabled")?.Value.GetBoolean() == false
             ? "DebugDraw.Disabled" : "DebugDraw.Active");
-    private bool CollectsField => BaseDefinition.Kind.Value is "WorldFieldCollectParticles" or "WorldFieldCollectFluids" or
-        LiberaFx.Converter.Cpu.WorldFieldTable.GatherKind;
+    private bool CollectsField => FieldCollections.Of(BaseDefinition.Kind) is FieldCollections.Particles or FieldCollections.Fluids ||
+        BaseDefinition.Kind.Value == LiberaFx.Converter.Cpu.WorldFieldTable.GatherKind;
     // Also a World Field node that reads a Local Field (#120): its lag note.
     public bool IsFieldCollect => CollectsField || FieldReadbackSummary.Length > 0;
     public string FieldReadbackSummary => CollectsField ? _workspace.FieldReadbackSummary(this)
@@ -284,7 +285,7 @@ public sealed partial class GraphNodeViewModel : ObservableObject
     // These are authored sources. Keep old relay connections readable in saved projects,
     // but do not offer an input connector on new constant/event nodes.
     public bool HasUnnamedInput => HasPorts && Definition.InputPorts is null &&
-        BaseDefinition.Kind.Value is not ("Float" or "FloatX2" or "FloatX3" or "FloatX4" or "Int32" or "Bool" or "Signal" or "OwnerMatrix");
+        !ConstantFormula.Is(BaseDefinition.Kind) && BaseDefinition.Kind.Value is not ("Signal" or "OwnerMatrix");
     public bool HasVisibleUnnamedInput => HasUnnamedInput && (IsAdvancedExpanded ||
         !Definition.IsAdvancedInput(null) || _workspace.Connections.Any(c => c.Target == this && c.TargetPortId is null));
     public bool HasCustomInputs => HasPorts && ConstantKind is null && Definition.InputPorts is { Count: > 0 };
@@ -434,8 +435,7 @@ public sealed partial class GraphNodeViewModel : ObservableObject
     public double CommentFontSize => IsComment && Definition.Parameters.FirstOrDefault(item => item.Id == "fontSize") is { } size
         && GetParameterValue(size).TryGetDouble(out var value) && value > 0 ? Math.Clamp(value, 6, 96) : 0;
     public bool HasParameters => InlineParameters.Count > 0;
-    public bool HasConstantEditor => ShownDefinition.Kind.Value is
-        "Float" or "FloatX2" or "FloatX3" or "FloatX4" or "Int32" or "Bool";
+    public bool HasConstantEditor => ConstantFormula.Is(ShownDefinition.Kind);
     public bool HasExpandableParameters => HasParameters && !HasConstantEditor;
     public IReadOnlyList<NodeParameterEditorViewModel> InlineParameters { get; private set; }
     public IReadOnlyList<NodeParameterEditorViewModel> VisibleInlineParameters =>
@@ -699,7 +699,6 @@ public sealed partial class GraphNodeViewModel : ObservableObject
         if (_notDrawn is not null || _isNeverDrawn) RaiseNotDrawnText();
         OnPropertyChanged(nameof(OriginalNodeName));
         if (CpuParticleSchema.IsContainer(BaseDefinition.Kind) ||
-            BaseDefinition.Kind.Value is "EffectAge" or "InstanceAge" ||
             Definition.OutputPorts?.Any(port => port.DisplayNameKey is not null) == true)
         {
             OnPropertyChanged(nameof(OutputPorts));
@@ -707,7 +706,7 @@ public sealed partial class GraphNodeViewModel : ObservableObject
         }
         OnPropertyChanged(nameof(DisplayName));
         if (CpuParticleSchema.IsContainer(BaseDefinition.Kind) ||
-            IsPreviewDebugDraw || Definition.Kind.Value == "Transform" || ProceduralResourceSchema.IsMetadata(Definition.Kind) ||
+            ProceduralResourceSchema.IsMetadata(Definition.Kind) ||
             Definition.InputPorts?.Any(port => port.DisplayNameKey is not null) == true) OnPropertyChanged(nameof(InputPorts));
         OnPropertyChanged(nameof(Description));
         OnPropertyChanged(nameof(HeaderHelp));

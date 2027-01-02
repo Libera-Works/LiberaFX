@@ -16,13 +16,9 @@ public sealed partial record WorldFieldTable
     /// <summary>The CPU package value of a Local row that the package's scope cannot read.</summary>
     public const byte LocalHidden = 0xff;
 
-    /// <summary>The Field kinds a Local Field graph holds (node places "localField").</summary>
-    public static bool IsLocalKind(string kind) => kind is "WorldFieldPublishAttractor" or CompositeKind or CarryKind or ProceduralKind or DerivedKind or LineVelocityKind or SdfKind or GatherKind or
-        LocalCollectKind;
-
-    /// <summary>#202: Collect Libera Particles in a Local Field graph collects only this effect's own tagged sources
-    /// (Point Set Outputs and particle systems; the runtime's selfOnly flag) and pulls toward them like a Derived Field.</summary>
-    public const string LocalCollectKind = "WorldFieldCollectParticles";
+    /// <summary>The Field kinds a Local Field graph holds (node places "localField"). #202: Collect Libera Particles collects only this effect's own
+    /// tagged sources there (Point Set Outputs and particle systems; the runtime's selfOnly flag) and pulls toward them like a Derived Field.</summary>
+    public static bool IsLocalKind(string kind) => IsFieldKind(kind) && GraphNodeDefinition.Find(new(kind))!.Places.IsUsable(NodePlace.LocalField);
 
     public IEnumerable<WorldFieldDefinition> LocalFields => Fields.Where(row => row.IsLocal);
 

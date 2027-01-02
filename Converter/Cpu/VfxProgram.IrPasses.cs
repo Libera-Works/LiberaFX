@@ -70,7 +70,7 @@ public sealed partial class VfxProgram
         }
         var plain = Run(false);
         var before = options.Optimize ? WriteIr(plain, options) : after;
-        var readIds = _customInstructions.Where(item => IrAttributeReadTypes.Contains(item.TypeId)).Select(item => item.NodeId).ToHashSet();
+        var readIds = _customInstructions.Where(item => ReadsAttribute(item.TypeId)).Select(item => item.NodeId).ToHashSet();
         var readsAfter = readIds.Count(id => ir.HasCode(ir.Rows[ir.IndexById[id]]));
         var (instructionsBefore, codeBefore, valuesBefore, constantsBefore) = IrCounts(before);
         var (instructionsAfter, codeAfter, valuesAfter, constantsAfter) = IrCounts(after);

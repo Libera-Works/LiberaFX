@@ -2,7 +2,7 @@
   "schemaVersion": 1, "typeId": "9bd7a620-c8e1-4f35-a962-000000000025",
   "namespace": "LiberaFx", "kind": "RandomInSphere", "name": "Random In Sphere",
   "displayNameKey": "QuaternionRandom.Node.RandomInSphere", "descriptionKey": "QuaternionRandom.Help.RandomInSphere",
-  "group": "Random", "groupNameKey": "QuaternionRandom.Group.Random", "portType": "FloatX3", "portCategory": "Parameter", "places": { "default": "usable", "gpuRender": "usable", "gpuStage": "usable" },
+  "group": "Random", "order": 3900, "groupNameKey": "QuaternionRandom.Group.Random", "portType": "FloatX3", "portCategory": "Parameter", "places": { "default": "usable", "gpuRender": "usable", "gpuStage": "usable" },
   "runtime": { "kind": "custom", "abiVersion": 1, "execution": "parameter" },
   "inputPorts": [{ "id": "seed", "name": "Seed", "hint": "uint32", "portType": "Float" }, { "id": "sampleIndex", "name": "Sample Index", "hint": "uint32", "portType": "Float" }, { "id": "nodeSeed", "name": "Node Seed", "hint": "0..65535", "portType": "Float" }],
   "outputPorts": [{ "id": "value", "name": "Point" }],

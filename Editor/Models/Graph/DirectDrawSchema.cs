@@ -32,7 +32,7 @@ public static class DirectDrawSchema
     /// <summary>A new Direct Draw starts with one Sprite renderer and its Material pin.</summary>
     public static GraphSnapshot CreateChild()
     {
-        var spriteDefinition = GraphNodeDefinition.All.Single(item => item.TypeName == "CpuParticleSpriteDraw");
+        var spriteDefinition = RendererDrawings.Card(RendererDrawings.Sprite, gpu: false);
         var materialDefinition = GraphNodeDefinition.All.Single(item => item.TypeName == "CpuParticleInputMaterial");
         var draw = new GraphNodeSnapshot(Guid.NewGuid(), spriteDefinition.Kind, spriteDefinition.Card(RendererCardContext.DirectDraw)!.Name, 720, 80,
             spriteDefinition.PortType, spriteDefinition.PortCategory,
@@ -53,8 +53,8 @@ public static class DirectDrawSchema
             var definition = GraphNodeDefinition.All.Single(item => item.TypeName == typeName);
             return new(Guid.NewGuid(), definition.Kind, name ?? definition.Name, x, y, definition.PortType, definition.PortCategory);
         }
-        var modelDefinition = GraphNodeDefinition.All.Single(item => item.TypeName == "CpuParticleModelDraw");
-        var draw = RenderGraphSchema.WithDefault(Node("CpuParticleModelDraw", modelDefinition.Card(RendererCardContext.DirectDraw)!.Name, 720, 80));
+        var modelDefinition = RendererDrawings.Card(RendererDrawings.Model, gpu: false);
+        var draw = RenderGraphSchema.WithDefault(Node(modelDefinition.TypeName, modelDefinition.Card(RendererCardContext.DirectDraw)!.Name, 720, 80));
         var model = Node("CpuParticleInputModel", null, 480, 140);
         var material = Node("CpuParticleInputMaterial", null, 480, 220);
         modelPin = CpuParticleSchema.PortId(model.Id);
@@ -68,7 +68,7 @@ public static class DirectDrawSchema
     /// </summary>
     public static GraphSnapshot CreateDecalChild(out Guid card, out string materialPin)
     {
-        var definition = GraphNodeDefinition.All.Single(item => item.TypeName == DecalRenderer.TypeName);
+        var definition = RendererDrawings.Card(RendererDrawings.Decal, gpu: false);
         var materialDefinition = GraphNodeDefinition.All.Single(item => item.TypeName == "CpuParticleInputMaterial");
         var draw = new GraphNodeSnapshot(Guid.NewGuid(), definition.Kind, definition.Card(RendererCardContext.DirectDraw)!.Name, 720, 80,
             definition.PortType, definition.PortCategory, ChildGraph: RenderGraphSchema.CreateDefault(definition.Kind));
@@ -80,15 +80,15 @@ public static class DirectDrawSchema
     }
 
     /// <summary>#150 a Direct Draw child with one Light renderer (Direct Light Renderer).</summary>
-    public static GraphSnapshot CreateLightChild(out Guid card) => CreatePinlessChild(LightRenderer.TypeName, out card);
+    public static GraphSnapshot CreateLightChild(out Guid card) => CreatePinlessChild(RendererDrawings.Light, out card);
 
     /// <summary>#556 a Direct Draw child with one Radial Blur renderer (Direct Radial Blur Renderer).</summary>
-    public static GraphSnapshot CreateRadialBlurChild(out Guid card) => CreatePinlessChild(RadialBlurRenderer.TypeName, out card);
+    public static GraphSnapshot CreateRadialBlurChild(out Guid card) => CreatePinlessChild(RendererDrawings.RadialBlur, out card);
 
     // A renderer without a pin of its own.
-    private static GraphSnapshot CreatePinlessChild(string typeName, out Guid card)
+    private static GraphSnapshot CreatePinlessChild(string drawing, out Guid card)
     {
-        var definition = GraphNodeDefinition.All.Single(item => item.TypeName == typeName);
+        var definition = RendererDrawings.Card(drawing, gpu: false);
         var draw = new GraphNodeSnapshot(Guid.NewGuid(), definition.Kind, definition.Card(RendererCardContext.DirectDraw)!.Name, 720, 80,
             definition.PortType, definition.PortCategory, ChildGraph: RenderGraphSchema.CreateDefault(definition.Kind));
         card = draw.Id;
@@ -113,7 +113,7 @@ public static class DirectDrawSchema
 
     /// <summary>The outer Material pin of a Direct Draw child's first Sprite renderer.</summary>
     public static string? SpriteMaterialPin(GraphSnapshot child) =>
-        child.Nodes.FirstOrDefault(node => CpuParticleSchema.Name(node.Kind) == "CpuParticleSpriteDraw") is { } sprite &&
+        child.Nodes.FirstOrDefault(node => RendererDrawings.Is(node.Kind, RendererDrawings.Sprite)) is { } sprite &&
         child.Connections.FirstOrDefault(edge => edge.TargetNodeId == sprite.Id && edge.TargetPortId == "material") is { } edge
             ? CpuParticleSchema.PortId(edge.SourceNodeId) : null;
 

@@ -7,6 +7,8 @@
   "displayNameKey": "Noise.Node.GradientNoise",
   "descriptionKey": "Noise.Help.GradientNoise",
   "group": "Noise",
+  "order": 1830,
+  "size": [350, 0],
   "groupNameKey": "Editor.NodeGroup.Noise",
   "portType": "Float",
   "portCategory": "Parameter",

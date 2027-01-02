@@ -7,6 +7,7 @@
   "displayNameKey": "Editor.Node.ExtractTRMatrix",
   "descriptionKey": "Editor.Help.ExtractTRMatrix",
   "group": "Matrices",
+  "order": 3720,
   "groupNameKey": "Matrix.Group",
   "portType": "Matrix",
   "portCategory": "Parameter",

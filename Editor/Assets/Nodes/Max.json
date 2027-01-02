@@ -8,6 +8,7 @@
   "displayNameKey": "Editor.Node.Max",
   "groupNameKey": "Editor.NodeGroup.Math",
   "group": "Math",
+  "order": 2700,
   "portType": "Float",
   "portCategory": "Parameter",
   "places": { "default": "usable", "gpuRender": "usable" },

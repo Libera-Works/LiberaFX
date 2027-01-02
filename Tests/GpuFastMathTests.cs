@@ -94,7 +94,7 @@ internal static class GpuFastMathTests
     // particle input keeps the chain from folding to a constant.
     private static GraphNodeSnapshot Renderer(string step)
     {
-        var definition = Definition(GpuRenderGraph.SpriteRendererName);
+        var definition = Definition("GpuParticleSpriteRenderer");
         var graph = RenderGraphSchema.CreateDefault(definition.Kind);
         var output = graph.Nodes.Single(node => node.Kind.Value == RenderGraphSchema.OutputKind);
         var particle = graph.Nodes.Single(node => node.Kind.Value == RenderGraphSchema.ParticleKind);

@@ -28,6 +28,7 @@ internal static class NodeAvailabilityTests
             throw new InvalidOperationException("Node definitions failed to load: " + string.Join("; ", GraphNodeDefinition.LoadWarnings));
         var directory = Path.Combine(AppContext.BaseDirectory, "Assets", "Nodes");
         var loaded = GraphNodeDefinition.All.Select(item => item.TypeName).ToHashSet(StringComparer.Ordinal);
+        var orders = new Dictionary<int, string>();
         foreach (var path in Directory.EnumerateFiles(directory, "*.json"))
         {
             if (Path.GetFileName(path).Equals("nodes.json", StringComparison.OrdinalIgnoreCase)) continue;
@@ -35,12 +36,18 @@ internal static class NodeAvailabilityTests
             if (!document.RootElement.TryGetProperty("kind", out var kind)) continue;
             if (!loaded.Contains(kind.GetString()!))
                 throw new InvalidOperationException($"{Path.GetFileName(path)} did not load as a node definition.");
+            // The file is the one place that says what a node is called and where it stands in the lists (#648).
+            if (kind.GetString() != Path.GetFileNameWithoutExtension(path))
+                throw new InvalidOperationException($"{Path.GetFileName(path)} holds the node {kind.GetString()}: a file has the name of its node.");
+            if (document.RootElement.TryGetProperty("order", out var order) && !orders.TryAdd(order.GetInt32(), kind.GetString()!))
+                throw new InvalidOperationException($"{kind.GetString()} and {orders[order.GetInt32()]} both have the order {order.GetInt32()}. Take a number between two others.");
         }
     }
 
     public static void Run()
     {
         VerifyShippedDefinitionsLoad();
+        VerifyWords();
         VerifyFormat();
         VerifyDefinitionsAgreeWithTypes();
         var world = World.Create();
@@ -55,6 +62,109 @@ internal static class NodeAvailabilityTests
         Console.WriteLine("Node availability: places format, type rule, menus per place, paste red frame, compile errors, " +
                           "wire types, MCP catalog, GPU compiler agreement, generated docs and samples passed.");
     }
+
+    // #648: what the rest of the program asks a node stands in its file, and a word that the loader does not know is an error and not nothing.
+    private static void VerifyWords()
+    {
+        var folder = Directory.CreateTempSubdirectory("liberafx-words-").FullName;
+        try
+        {
+            string Load(string words, string output = "", string value = "")
+            {
+                File.WriteAllText(Path.Combine(folder, "Card.json"), $$"""
+                    { "schemaVersion": 1, "typeId": "{{Guid.NewGuid():D}}", "namespace": "Words", "kind": "Card{{Guid.NewGuid():N}}", "name": "Card", "group": "Words",
+                      "portType": "Float", "portCategory": "Parameter", {{words}}
+                      "inputPorts": [{ "id": "matrix", "name": "Matrix" }],
+                      "outputPorts": [{ "id": "value", "name": "Value"{{output}} }],
+                      "parameters": [{ "id": "follow", "name": "Follow", "type": "bool", "defaultValue": true{{value}} }] }
+                    """);
+                var loaded = GraphNodeDefinition.LoadDirectory(folder, out var warnings);
+                _loaded = loaded.SingleOrDefault();
+                return string.Join("; ", warnings);
+            }
+            void Refused(string expected, string words, string output = "", string value = "")
+            {
+                var said = Load(words, output, value);
+                Require(_loaded is null && said == "Card.json: " + expected, $"{words}{output}{value}: {said}");
+            }
+
+            Require(Load("\"draws\": null, \"space\": \"emitter\", \"spaceUnlessWired\": \"matrix\", \"births\": \"finite\", \"birthsWhen\": { \"parameter\": \"follow\", \"equals\": true }, \"size\": [10, 20],",
+                    ", \"passes\": [\"matrix\"], \"space\": \"world\"", ", \"gives\": \"pointSet\"") == "" &&
+                _loaded!.Roles is { Space: "emitter", SpaceUnlessWired: "matrix", Births: "finite", BirthsWhen.Parameter: "follow", Size: (10, 20), Draws: null } &&
+                _loaded.OutputPorts![0] is { Space: "world", Passes: ["matrix"] } && _loaded.Parameters[0].Gives == "pointSet" && _loaded.IsListed && !_loaded.IsInternalRuntime,
+                "The words of a node do not arrive.");
+            Require(Load("") == "" && ReferenceEquals(_loaded!.Roles, NodeRoles.None), "A node without words has a role.");
+            Refused("Unknown word 'birth'. Did you mean births?", "\"birth\": \"finite\",");
+            Refused("Unknown word 'pases' in outputPorts[0]. Did you mean passes?", "", ", \"pases\": []");
+            Refused("Unknown word 'nothingLikeIt' in parameters[0].", "", "", ", \"nothingLikeIt\": 1");
+            Refused("Unknown word 'equal' in birthsWhen. Did you mean equals?", "\"births\": \"finite\", \"birthsWhen\": { \"parameter\": \"follow\", \"equal\": true },");
+            Refused("\"births\" cannot be 'finit'. It is one of endless, onSignal, finite. Did you mean finite?", "\"births\": \"finit\",");
+            Refused("The node has no input 'matrx'. Did you mean matrix?", "", ", \"passes\": [\"matrx\"]");
+            Refused("The node has no value 'folow'.", "\"space\": \"effect\", \"spaceWhen\": { \"parameter\": \"folow\", \"equals\": true },");
+            Refused("Only a renderer \"draws\".", "\"draws\": \"sprite\",");
+            Refused("\"draws\" is for the standard renderers. A project's own has \"renderer\".", "\"draws\": \"sprite\", \"rendererTarget\": \"Cpu\", \"renderer\": \"studio.renderers.words/Card\", \"renderGraph\": { \"outputs\": [{ \"id\": \"position\", \"name\": \"Position\", \"portType\": \"FloatX3\", \"space\": \"Position\", \"default\": { \"particle\": \"position\" } }] },");
+            Require(Load("", "", " }, { \"id\": \"set\", \"name\": \"Set\", \"type\": \"string\", \"defaultValue\": \"\", \"editor\": { \"kind\": \"pointSet\" }") == "" &&
+                _loaded!.Parameters[1] is { Names: "pointSet", Editor: { Control: "choices", Typed: false } }, "The name of a thing is not a list.");
+            Require(Load("", "", " }, { \"id\": \"set\", \"name\": \"Set\", \"type\": \"string\", \"defaultValue\": \"\", \"editor\": { \"kind\": \"field\", \"typed\": true }") == "" &&
+                _loaded!.Parameters[1] is { Names: "field", Editor.Control: null }, "A typed name is not a text.");
+            Refused("The name of a thing is a string, not 'bool'.", "", "", ", \"editor\": { \"kind\": \"pointSet\" }");
+            Refused("Only the name of a thing can be \"typed\": pointSet, field, topology, attribute, pointAttribute, variable, system, event.", "", "", ", \"editor\": { \"kind\": \"radio\", \"typed\": true }");
+            Refused("Only a standard node can be \"internal\" or a \"sink\".", "\"internal\": true,");
+        }
+        finally { Directory.Delete(folder, true); }
+
+        // Which cards read a Point Set or a Field follows from what their values name, and from where they stand.
+        static string Kinds(Func<GraphNodeKind, bool> question) => string.Join(" ", GraphNodeDefinition.Core.Where(item => question(item.Kind)).Select(item => item.Kind.Value).Order(StringComparer.Ordinal));
+        Require(Kinds(NamedThings.ReadsPointSet) == "BurstPerEvent EmitFromShape EventOfParticle PointSet PointSetCount PointSetCurveFollow PointSetCurveSample PointSetInfo PointSetRead PointSetReadAttribute PointSetSample",
+            $"Read a Point Set: {Kinds(NamedThings.ReadsPointSet)}");
+        Require(Kinds(NamedThings.ReadsField) == "CollideField CpuParticleWorldField", $"Read a Field: {Kinds(NamedThings.ReadsField)}");
+        static string Gives(string thing) => Kinds(kind => NamedThings.Gives(kind, thing));
+        Require(Gives(NamedThings.Field) == "WorldFieldCarry WorldFieldCollectExternal WorldFieldCollectFields WorldFieldCollectFluids WorldFieldCollectParticles WorldFieldComposite WorldFieldDerived WorldFieldGather " +
+            "WorldFieldLineVelocity WorldFieldProcedural WorldFieldPublishAttractor WorldFieldSceneDepth WorldFieldSdf WorldFieldSimulation", $"Give a Field: {Gives(NamedThings.Field)}");
+        Require($"{Gives(NamedThings.PointSet)} {Gives(NamedThings.Topology)} {Gives(NamedThings.Variable)} {Gives(NamedThings.Event)}" == "PointSetOutput TopologyOutput Variable CpuParticleEmitEvent",
+            "A card does not say that it gives a name.");
+        Require(Kinds(kind => LiberaFx.Converter.Cpu.WorldFieldTable.IsLocalKind(kind.Value)) == "WorldFieldCarry WorldFieldCollectParticles WorldFieldComposite WorldFieldDerived WorldFieldGather " +
+            "WorldFieldLineVelocity WorldFieldProcedural WorldFieldPublishAttractor WorldFieldSdf", "The Fields of a Local Field graph.");
+
+        // The roles of a card: what it draws, what it collects, and whether it stands for a resource of the engine.
+        foreach (var drawing in NodeRoles.Drawings)
+        {
+            var cpu = RendererDrawings.Card(drawing, gpu: false);
+            Require(RendererDrawings.Is(cpu.Kind, drawing, gpu: false) && (drawing == RendererDrawings.RadialBlur ? RendererDrawings.OnGpu(cpu.Kind) is null :
+                RendererDrawings.OnGpu(cpu.Kind) == RendererDrawings.Card(drawing, gpu: true).Kind), $"The renderers that draw {drawing}.");
+        }
+        // A GPU renderer in a CPU particle, as a damaged file can have it, is refused before the draws are made. In a GPU Particle it stays.
+        foreach (var drawing in NodeRoles.Drawings.Where(drawing => drawing != RendererDrawings.RadialBlur))
+        {
+            var system = ValueLogicTests.Node("CpuParticle");
+            var (child, card) = (CpuParticleSchema.CreateChild(system.Kind), FinishFixtures.Node(RendererDrawings.Card(drawing, gpu: true).TypeName));
+            if (CpuParticleSchema.HasChild(card.Kind)) card = card with { ChildGraph = CpuParticleSchema.CreateChild(card.Kind) };
+            var document = new GraphSnapshot([system with { ChildGraph = child with { Nodes = [.. child.Nodes, card] } }], []);
+            string Said(GraphSnapshot graph)
+            {
+                try { LiberaFx.Converter.Cpu.SpawnableGroupPackage.Compile(graph); }
+                catch (InvalidDataException error) { return error.Message; }
+                return "";
+            }
+            var said = Said(document);
+            var instead = RendererDrawings.Card(drawing, gpu: false).Card(RendererCardContext.CpuParticle)!.Name;
+            Require(said == $"'{card.Name}' in the CPU Particle '{system.Name}' draws only GPU particles. Take a {instead} instead." &&
+                instead == $"CPU {char.ToUpperInvariant(drawing[0])}{drawing[1..]} Renderer",
+                $"A GPU renderer that draws {drawing} in a CPU particle: {said}");
+            CpuParticleSchema.RefuseGpuRenderers(new([FinishFixtures.Node("GpuParticle") with { ChildGraph = new([card], []) }], []));
+            Require(Said(new([new(Guid.NewGuid(), GraphNodeKind.SpawnableGroup, "Inside", 0, 0, "Signal", GraphPortCategory.Signal, ChildGraph: document)], [])) == said, $"The same in a Spawnable Group: {drawing}.");
+            if (drawing == RendererDrawings.Ribbon) GraphValidator.ValidateDocument(document); // it opened before, and the author has to be able to change the card
+            var onGpu = document with { Nodes = [.. document.Nodes.Select(node => node with { Parameters = [new(RunsOnSetting.ParameterId, RunsOnSetting.ParameterType, System.Text.Json.JsonSerializer.SerializeToElement(RunsOnSetting.Gpu))] })] };
+            Require(!Said(onGpu).Contains("draws only GPU particles", StringComparison.Ordinal), $"A particle that runs on the GPU takes a GPU renderer: {drawing}.");
+        }
+        LiberaFx.Converter.Cpu.SpawnableGroupPackage.Compile(LiberaFx.Services.Assets.BundledSamples.Open("GpuRibbonDust")); // its Ribbon card runs on the GPU with its particle
+        Require(GraphNodeDefinition.Core.All(item => (item.Roles.Draws is null) == !item.IsParticleRenderer), "A standard renderer does not say what it draws.");
+        Require(Kinds(EngineCards.Is) == "EngineMaterial EngineModel EngineTexture" && Kinds(EngineCards.IsMaterial) == "EngineMaterial" && Kinds(EngineCards.IsModel) == "EngineModel" &&
+            Kinds(EngineCards.IsTexture) == "EngineTexture", $"From the engine: {Kinds(EngineCards.Is)}");
+        Require(string.Join(" ", NodeRoles.Collections.Select(word => Kinds(kind => FieldCollections.Of(kind) == word))) ==
+            "WorldFieldCollectParticles WorldFieldCollectFluids WorldFieldCollectFields WorldFieldCollectExternal", "What the cards of the World Field collect.");
+    }
+    private static GraphNodeDefinition? _loaded;
 
     private static void VerifyFormat()
     {

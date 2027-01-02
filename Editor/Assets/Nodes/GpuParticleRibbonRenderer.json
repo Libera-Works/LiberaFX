@@ -8,6 +8,8 @@
   "descriptionKey": "Ribbon.RendererDescription",
   "groupNameKey": "Assets.Rendering",
   "group": "Rendering",
+  "order": 750,
+  "draws": "ribbon",
   "portType": "RenderInstance",
   "portCategory": "Parameter",
   "needs": ["gpuParticles"],
@@ -124,16 +126,7 @@
       "displayNameKey": "Ribbon.Topology",
       "type": "string",
       "defaultValue": "",
-      "editor": {
-        "kind": "choices",
-        "choices": [
-          {
-            "value": "",
-            "name": "(none)",
-            "displayNameKey": "Ribbon.TopologyNone"
-          }
-        ]
-      }
+      "editor": { "kind": "topology" }
     },
     {
       "id": "particleTopology",

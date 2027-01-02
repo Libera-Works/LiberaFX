@@ -6,6 +6,7 @@
   "name": "Tan",
   "descriptionKey": "ScalarMath.Help.Tan",
   "group": "Math",
+  "order": 2620,
   "portType": "Float",
   "portCategory": "Parameter",
   "places": {

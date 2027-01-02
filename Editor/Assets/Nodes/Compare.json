@@ -8,6 +8,7 @@
   "descriptionKey": "Logical.Description.Compare",
   "groupNameKey": "Editor.NodeGroup.Logic",
   "group": "Logic",
+  "size": [0, 6],
   "portType": "Float",
   "portCategory": "Parameter",
   "places": { "default": "usable", "cpuRender": "unusable", "customTopology": "unusable", "pointAttributes": "unusable", "previewMotion": "unusable", "gpuStage": "usable", "field": "unusable", "localField": "unusable" },

@@ -7,13 +7,14 @@
   "displayNameKey": "PointSet.Node.Events",
   "descriptionKey": "PointSet.Help.Events",
   "group": "Point Sets",
+  "order": 130,
   "groupNameKey": "PointSet.Group",
   "portType": "Model",
   "portCategory": "Parameter",
   "places": { "attribute": "usable" },
   "outputPorts": [
     {
-      "id": "points",
+      "id": "points", "space": "world",
       "name": "Points",
       "portType": "Model",
       "category": "Parameter",
@@ -27,7 +28,7 @@
       "displayNameKey": "PointSet.ParticleSystem",
       "type": "string",
       "defaultValue": "",
-      "editor": { "kind": "choices", "choices": [ { "value": "", "name": "(none)", "displayNameKey": "PointSet.None" } ] }
+      "editor": { "kind": "system" }
     },
     {
       "id": "events",
@@ -54,7 +55,7 @@
       "type": "string",
       "defaultValue": "",
       "enabledWhen": { "parameter": "events", "equals": ["emitted", "all"] },
-      "editor": { "kind": "choices", "choices": [ { "value": "", "name": "(any)", "displayNameKey": "PointSet.EventName.Any" } ] }
+      "editor": { "kind": "event" }
     },
     {
       "id": "amount",

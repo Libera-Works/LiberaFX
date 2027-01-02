@@ -273,7 +273,7 @@
       "code": [
         "worldField.publishAttractor(fieldName: 'Core', radius: 3, strength: 3, offset: (1.2, 0.8, 0.5), liberafxTags: @)",
         "worldField.collectFields(fieldName: 'Pull', excludeSelf: false, liberafxTags: @)",
-        "worldField.collectParticles(fieldName: 'Smoke', radius: 1.5, strength: float 2, excludeSelf: false, maxSources: 1024, liberafxTags: @)"
+        "worldField.collectParticles(fieldName: 'Smoke', radius: 1.5, strength: scalar 2, excludeSelf: false, maxSources: 1024, liberafxTags: @)"
       ],
       "data": {
         "publishAttractor": {"values":{"liberafxTags":{"type":"liberaTags","value":["Libera.Attractor"]}}},

@@ -10,7 +10,8 @@ public static class WireTypes
 
     /// <summary>The types that an input can have: of a pin that takes its type from a wire those of its family, of every other pin its own.</summary>
     public static IEnumerable<string> OfInput(GraphNodeKind kind, bool polymorphic, string? port, string type) =>
-        polymorphic && port is not null && GraphPolymorphism.TryFamily(kind, out var family) && family.DomainInputs.Contains(port) ? family.Variants.Keys : [type];
+        polymorphic && port is not null && GraphPolymorphism.TryFamily(kind, out var family) && family.DomainInputs.Contains(port) ? family.Variants.Keys
+            : port is not null && GraphNodeDefinition.Find(kind)?.AnyPins.Contains(port) == true ? Converter.Language.ContentText.Widths : [type];
 
     /// <summary>Whether one of the types that the source can have fits one that the input can have.</summary>
     public static bool MayFit(IEnumerable<string> gives, GraphNodeKind target, bool polymorphic, string? port, string type, bool picture)

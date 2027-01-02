@@ -30,9 +30,9 @@ public sealed partial class NodeParameterEditorViewModel : ObservableObject, IDi
         LocalizationService.Shared.GetOrDefault(_definition.DisplayNameKey, _definition.Name);
     /// <summary>What stands once above this row and the next ones: the node that their values come from. Empty: nothing.</summary>
     public string Heading { get; init; } = "";
-    public string Description => _exposed is { } item
-        ? LocalizationService.Shared.GetOrDefault(_exposedDescriptionKey, item.Description)
-        : _definition.DisplayNameKey is { } key ? LocalizationService.Shared.GetOrDefault(key + "Help", Name) : Name;
+    public string Description => _exposed is { } item && LocalizationService.Shared.GetOrDefault(_exposedDescriptionKey, item.Description) is { Length: > 0 } own ? own
+        : LocalizationService.Shared.GetOrDefault(_definition.DescriptionKey, "") is { Length: > 0 } help ? help
+        : _exposed is not null ? "" : _definition.DisplayNameKey is { } key ? LocalizationService.Shared.GetOrDefault(key + "Help", Name) : Name;
     private string? Hint => IsMaterialSlot ? null : LocalizationService.Shared.GetHint(_definition.DisplayNameKey, _definition.Hint);
     // Why a number of a Field card has no pin (docs/design/field-inputs.md).
     private string? WhyFixed => LiberaFx.Converter.Cpu.WorldFieldTable.FixedNumberKey(_node.Definition.Kind.Value, _definition.Id) is { } why
@@ -102,7 +102,7 @@ public sealed partial class NodeParameterEditorViewModel : ObservableObject, IDi
     public string BrowseResourceHint => LocalizationService.Shared.Get("Resources.BrowseParameter");
     public string RevealResourceHint => LocalizationService.Shared.Get("Resources.RevealParameter");
     public NodeParameterEditorDefinition? Editor => _definition.Editor;
-    public IReadOnlyList<NodeParameterChoice> StringChoices => IsVariableChoice ? VariableChoices() : IsAttributeChoice ? AttributeChoices() : IsGroupChoice ? GroupChoices() : IsTopologyChoice ? TopologyChoices() : IsFieldChoice ? FieldChoices() : IsPointSetChoice ? PointSetChoices() : IsEventSourceChoice ? EventSourceChoices() : IsEventNameChoice ? EventNameChoices() : IsSharedNameChoice ? SharedNameChoices() : (_definition.Editor?.Choices ?? [])
+    public IReadOnlyList<NodeParameterChoice> StringChoices => Thing is { } thing ? NameChoices(thing) : IsSharedNameChoice ? SharedNameChoices() : (_definition.Editor?.Choices ?? [])
         .Select(choice => choice with { Name = Id == MathPrecision.ParameterId && choice.Value.Length == 0 && MathPrecision.IsNode(_node.BaseDefinition.Kind)
             ? LocalizationService.Shared.Get("ScalarMath.Precision.ProjectIs", GraphNodeViewModel.MathPrecisionName(MathPrecision.Current))
             : LocalizationService.Shared.GetOrDefault(choice.DisplayNameKey, choice.Name) }).ToArray();
@@ -136,119 +136,64 @@ public sealed partial class NodeParameterEditorViewModel : ObservableObject, IDi
         }
     }
 
-    // A Ribbon renderer's topology or a Constraint Solver's links (#193): none, or one of the document's ◆ topologies.
-    private bool IsTopologyChoice => _exposed is null && (RibbonRendererSchema.Is(_node.Definition.Kind) && Id == TopologyLayer.DrawParameter ||
-        _node.Definition.TypeName is "CpuParticleConstraintSolver" or "PointSetConstrain" && Id is "stretchTopology" or "bendTopology");
-
-    // The Field that pushes a Constrain Points card's points (#193) or a fluid (#455), or fills one (#528): none, or one its graph can read.
-    private bool IsFieldChoice => _exposed is null && (_node.Definition.TypeName is "PointSetConstrain" or "CollideField" && Id == "field" ||
-        _node.Definition.TypeName is "Fluid2D" or "Fluid3D" && LiberaFx.Converter.Cpu.FluidPushes.Pins.Contains(Id));
-
     /// <summary>The names to choose from may be others now, though this parameter is the same.</summary>
     internal void RefreshNameChoices()
     {
-        if (IsVariableChoice || IsAttributeChoice || IsGroupChoice || IsTopologyChoice || IsFieldChoice || IsPointSetChoice || IsEventSourceChoice)
-            OnPropertyChanged(nameof(StringChoices));
+        if (Thing is not null) OnPropertyChanged(nameof(StringChoices));
     }
 
-    private IReadOnlyList<NodeParameterChoice> FieldChoices()
+    // The thing that is picked by its name from a list (NamedThings), or null.
+    private string? Thing => _definition.Editor is { Typed: false, Choices: null } ? _definition.Names : null;
+
+    private IReadOnlyList<NodeParameterChoice> NameChoices(string thing)
     {
-        var names = _graph.Document.ReadableFieldNames(_node.Id).ToList();
+        var (none, sign) = thing switch
+        {
+            NamedThings.Topology => ("Ribbon.TopologyNone", "◆ "),
+            NamedThings.Field => ("PointSet.None", "◇ "),
+            NamedThings.PointSet => ("PointSet.None", "▲ "),
+            NamedThings.Attribute => ("RenderGraph.Attribute.None", ""),
+            NamedThings.Variable => ("Variable.Choice.None", ""),
+            NamedThings.Event => ("PointSet.EventName.Any", ""),
+            _ => ("PointSet.None", "")
+        };
+        List<NodeParameterChoice> choices = [new("", LocalizationService.Shared.Get(none))];
+        if (_exposed is null) choices.AddRange(NamesOf(thing).Select(name => new NodeParameterChoice(name.Id, sign + name.Label)));
         var current = Value.ValueKind == JsonValueKind.String ? Value.GetString() ?? "" : "";
-        if (current.Length > 0 && !names.Contains(current, StringComparer.Ordinal)) names.Add(current); // kept, so it can be seen and changed
-        return [new NodeParameterChoice("", LocalizationService.Shared.Get("PointSet.None")), .. names.Select(name => new NodeParameterChoice(name, "◇ " + name))];
-    }
-
-    // A Point Set Sample / Point Set Info's Point Set: one of the Attribute Graph's Point Set Outputs.
-    private bool IsPointSetChoice => _exposed is null && _node.Definition.TypeName is "PointSet" or "PointSetSample" or "EmitFromShape" or "PointSetInfo" or "PointSetCount" or "BurstPerEvent" or "EventOfParticle" or "PointSetCurveSample" or "PointSetCurveFollow" or ProceduralGeometryGraph.CopyKind or ProceduralGeometryGraph.SweepKind or ProceduralGeometryGraph.RevolveKind or ProceduralGeometryGraph.MeshKind or ProceduralGeometryGraph.FillKind or PictureLineSource.Kind or "TopologySurfaceEdges" or LiberaFx.Converter.Cpu.WorldFieldTable.SdfShapeKind && Id == "pointSet" ||
-        _exposed is null && _node.Definition.TypeName == "PointSetSample" && Id == "fitTo";
-
-    // #225, #359: Render Particle Custom and the attribute cards of a CPU stage name one of their particle's attributes.
-    private bool IsAttributeChoice => _exposed is null && (RenderParticleCustomSchema.Is(_node.Definition.Kind) || ParticleAttributeSchema.IsUse(_node.Definition.Kind)) &&
-        Id == RenderParticleCustomSchema.Attribute;
-
-    // #359: Read Variable and Set Variable name one of the Variable cards of their own graph.
-    private bool IsVariableChoice => _exposed is null && VariableSchema.IsUse(_node.Definition.Kind) && Id == VariableSchema.Name;
-
-    private IReadOnlyList<NodeParameterChoice> VariableChoices()
-    {
-        var names = _graph.VariableNames().ToList();
-        var current = Value.ValueKind == JsonValueKind.String ? Value.GetString() ?? "" : "";
-        if (current.Length > 0 && !names.Contains(current, StringComparer.Ordinal)) names.Add(current); // kept, so it can be seen and changed
-        return [new NodeParameterChoice("", LocalizationService.Shared.Get("Variable.Choice.None")), .. names.Select(name => new NodeParameterChoice(name, name))];
-    }
-
-    private IReadOnlyList<NodeParameterChoice> AttributeChoices()
-    {
-        var choices = new List<NodeParameterChoice> { new("", LocalizationService.Shared.Get("RenderGraph.Attribute.None")) };
-        if (_graph.RenderedGpuProgram is { } program)
-            choices.AddRange(RenderParticleCustomSchema.Choices(program).Select(attribute => new NodeParameterChoice(attribute.Id, $"{attribute.Id} ({attribute.Type})")));
-        else
-            choices.AddRange(_graph.ParticleAttributes().Select(attribute => new NodeParameterChoice(attribute.Name, $"{attribute.Name} ({VariableSchema.TypeName(attribute.Type)})")));
-        var current = Value.ValueKind == JsonValueKind.String ? Value.GetString() ?? "" : "";
-        if (choices.All(choice => choice.Value != current)) choices.Add(new(current, current)); // kept, so it can be seen and changed
+        if (choices.All(choice => choice.Value != current)) choices.Add(new(current, sign + current)); // kept, so it can be seen and changed
         return choices;
     }
 
-    // #524: the Group of a neighbour rule is an attribute of the particles that flow into it.
-    private bool IsGroupChoice => _exposed is null && Id == TopologyLayer.GroupParameter && TopologyLayer.IsNeighbourRule(_node.Definition.Kind);
-
-    private IReadOnlyList<NodeParameterChoice> GroupChoices()
+    private IEnumerable<(string Id, string Label)> NamesOf(string thing)
     {
-        var names = TopologyLayer.GroupAttributes(_graph.Document.CreateSnapshot(), _node.Id).ToList();
-        var current = Value.ValueKind == JsonValueKind.String ? Value.GetString() ?? "" : "";
-        if (current.Length > 0 && !names.Contains(current, StringComparer.Ordinal)) names.Add(current); // kept, so it can be seen and changed
-        return [new NodeParameterChoice("", LocalizationService.Shared.Get("Topology.JoinAttribute.None")), .. names.Select(name => new NodeParameterChoice(name, name))];
-    }
-
-    private IReadOnlyList<NodeParameterChoice> PointSetChoices()
-    {
-        var names = _graph.Document.PointSetNames().ToList();
-        var current = Value.ValueKind == JsonValueKind.String ? Value.GetString() ?? "" : "";
-        if (current.Length > 0 && !names.Contains(current, StringComparer.Ordinal)) names.Add(current); // kept, so it can be seen and changed
-        return [new NodeParameterChoice("", LocalizationService.Shared.Get("PointSet.None")), .. names.Select(name => new NodeParameterChoice(name, "▲ " + name))];
-    }
-
-    // Event Points' source: a particle system, for Broken links (#193) also a Point Set with Constrain Points, for spray and foam (#399) a water.
-    private bool IsEventSourceChoice => _exposed is null && _node.Definition.TypeName == "PointSetEvents" && Id == "system";
-
-    private IReadOnlyList<NodeParameterChoice> EventSourceChoices()
-    {
-        var events = _node.Definition.Parameters.FirstOrDefault(parameter => parameter.Id == "events") is { } choice
-            ? _node.GetParameterValue(choice).GetString() ?? "" : "";
-        var names = _graph.Document.EventSourceNames(events).ToList();
-        var current = Value.ValueKind == JsonValueKind.String ? Value.GetString() ?? "" : "";
-        if (current.Length > 0 && !names.Contains(current, StringComparer.Ordinal)) names.Add(current); // kept, so it can be seen and changed
-        return [new NodeParameterChoice("", LocalizationService.Shared.Get("PointSet.None")), .. names.Select(name => new NodeParameterChoice(name, name))];
-    }
-
-    // #347: Event Points read the events of one name, of those that the system's Emit Events fire.
-    private bool IsEventNameChoice => _exposed is null && _node.Definition.TypeName == "PointSetEvents" && Id == LiberaFx.Converter.Cpu.EventNames.Parameter;
-
-    private IReadOnlyList<NodeParameterChoice> EventNameChoices()
-    {
-        var system = _node.Definition.Parameters.FirstOrDefault(parameter => parameter.Id == "system") is { } choice
-            ? _node.GetParameterValue(choice).GetString() ?? "" : "";
-        var names = _graph.Document.EventNames(system).ToList();
-        var current = Value.ValueKind == JsonValueKind.String ? Value.GetString() ?? "" : "";
-        if (current.Length > 0 && !names.Contains(current, StringComparer.Ordinal)) names.Add(current); // kept, so it can be seen and changed
-        return [new NodeParameterChoice("", LocalizationService.Shared.Get("PointSet.EventName.Any")), .. names.Select(name => new NodeParameterChoice(name, name))];
-    }
-
-    private IReadOnlyList<NodeParameterChoice> TopologyChoices()
-    {
-        // A Constraint of a particle's Connect links with a ◆ above it (#469).
-        var names = (_graph.ConstraintChoices(_graph.CurrentGraphPath) ?? _graph.Document.TopologyNames()).ToList();
-        var current = Value.ValueKind == JsonValueKind.String ? Value.GetString() ?? "" : "";
-        if (current.Length > 0 && !names.Contains(current, StringComparer.Ordinal)) names.Add(current); // kept, so it can be seen and changed
-        return [new NodeParameterChoice("", LocalizationService.Shared.Get("Ribbon.TopologyNone")),
-            .. names.Select(name => new NodeParameterChoice(name, "◆ " + name))];
+        // Another value of the same card, such as the system whose events it reads.
+        string Other(string id) => _node.Definition.Parameters.FirstOrDefault(parameter => parameter.Id == id) is { } choice ? _node.GetParameterValue(choice).GetString() ?? "" : "";
+        // #524: a neighbour rule's Group is an attribute of the particles that flow into it, not of a stage around it.
+        if (thing == NamedThings.Attribute && TopologyLayer.IsNeighbourRule(_node.Definition.Kind))
+            return TopologyLayer.GroupAttributes(_graph.Document.CreateSnapshot(), _node.Id).Select(name => (name, name));
+        if (thing == NamedThings.Attribute)
+            return _graph.RenderedGpuProgram is { } program
+                ? RenderParticleCustomSchema.Choices(program).Select(attribute => (attribute.Id, $"{attribute.Id} ({attribute.Type})"))
+                : _graph.ParticleAttributes().Select(attribute => (attribute.Name, $"{attribute.Name} ({VariableSchema.TypeName(attribute.Type)})"));
+        IEnumerable<string> names = thing switch
+        {
+            // A Constraint of a particle's Connect links with a ◆ above it (#469).
+            NamedThings.Topology => _graph.ConstraintChoices(_graph.CurrentGraphPath) ?? _graph.Document.TopologyNames(),
+            NamedThings.Field => _graph.Document.ReadableFieldNames(_node.Id),
+            NamedThings.PointSet => _graph.Document.PointSetNames(),
+            NamedThings.Variable => _graph.VariableNames(),
+            // A particle system, for Broken links (#193) also a Point Set with Constrain Points, for spray and foam (#399) a water.
+            NamedThings.ParticleSystem => _graph.Document.EventSourceNames(Other("events")),
+            NamedThings.Event => _graph.Document.EventNames(Other("system")),
+            _ => []
+        };
+        return names.Select(name => (name, name));
     }
     public bool IsEnabled
     {
         get
         {
-            if (_exposed is null && _node.Definition.TypeName == "CpuParticleSpriteDraw" &&
+            if (_exposed is null && RendererDrawings.Is(_node.Definition.Kind, RendererDrawings.Sprite, gpu: false) &&
                 Id is "textureSource" or "assetPath" &&
                 _graph.Connections.Any(c => c.Target == _node && c.TargetPortId == "material"))
             {

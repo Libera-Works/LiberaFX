@@ -8,6 +8,7 @@
   "displayNameKey": "Editor.Node.Comment",
   "groupNameKey": "Editor.NodeGroup.Utilities",
   "group": "Utilities",
+  "order": 2090,
   "portType": "Comment",
   "portCategory": "Parameter",
   "places": { "all": "usable" },

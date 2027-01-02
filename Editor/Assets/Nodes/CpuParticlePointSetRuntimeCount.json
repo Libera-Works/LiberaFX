@@ -5,6 +5,8 @@
   "kind": "CpuParticlePointSetRuntimeCount",
   "name": "CpuParticlePointSetRuntimeCount",
   "group": "CPU Particles",
+  "order": 4740,
+  "internal": true,
   "portType": "Float",
   "portCategory": "Parameter",
   "inputPorts": [

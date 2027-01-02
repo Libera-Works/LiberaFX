@@ -23,7 +23,7 @@ public static class DecalRendererTests
 
     public static void Run()
     {
-        var definition = GraphNodeDefinition.All.Single(item => item.Namespace == "LiberaFx" && item.TypeName == DecalRenderer.TypeName);
+        var definition = GraphNodeDefinition.All.Single(item => item.Namespace == "LiberaFx" && item.TypeName == "CpuParticleDecalRenderer");
         Require(definition.Card(RendererCardContext.CpuParticle)?.Name == "CPU Decal Renderer",
             "The Decal Renderer declares its cpuParticle card.");
         Require(definition.Card(RendererCardContext.DirectDraw)?.Name == "Direct Decal Renderer",
@@ -59,7 +59,7 @@ public static class DecalRendererTests
             Connections = [.. graph.Connections, new(procedural.Id, direct.Id, CpuParticleSchema.PortId(materialInput.Id), "value")]
         };
         RequireRejected(() => SpawnableGroupPackage.Compile(wired), DecalRenderer.ProceduralMaterialUnsupported(
-            direct.ChildGraph.Nodes.First(node => GraphNodeDefinition.Find(node.Kind)?.TypeName == DecalRenderer.TypeName).Name),
+            direct.ChildGraph.Nodes.First(node => GraphNodeDefinition.Find(node.Kind)?.TypeName == "CpuParticleDecalRenderer").Name),
             "A Procedural Material");
 
         Gpu();
@@ -105,7 +105,7 @@ public static class DecalRendererTests
     // default decal material), the rejections, and Core reading the binding as a decal renderer (kind 3).
     private static void Gpu()
     {
-        var definition = GraphNodeDefinition.All.Single(item => item.Namespace == "LiberaFx" && item.TypeName == GpuRenderGraph.DecalRendererName);
+        var definition = GraphNodeDefinition.All.Single(item => item.Namespace == "LiberaFx" && item.TypeName == "GpuParticleDecalRenderer");
         Require(definition.Card(RendererCardContext.GpuParticle)?.Name == "GPU Decal Renderer" &&
             definition.Card(RendererCardContext.GpuParticle)!.Targets.SequenceEqual(["framebuffer"]),
             "The GPU Decal Renderer declares its gpuParticle card, framebuffer only.");
@@ -115,7 +115,7 @@ public static class DecalRendererTests
         var gpu = original with { ChildGraph = GpuRenderGraph.Synchronize(original.ChildGraph, GpuParticleEditorService.ReadState(original)!, original.Id) };
         graph = graph with { Nodes = [.. graph.Nodes.Select(node => node.Id == gpu.Id ? gpu : node)] };
         var renderer = gpu.ChildGraph!.Nodes.Single(node => GpuRenderGraph.IsRenderer(node.Kind));
-        Require(GraphNodeDefinition.Find(renderer.Kind)!.TypeName == GpuRenderGraph.DecalRendererName,
+        Require(GraphNodeDefinition.Find(renderer.Kind)!.TypeName == "GpuParticleDecalRenderer",
             "GpuDecalLights draws through a GPU Decal Renderer node.");
         var package = SpawnableGroupPackage.Compile(graph);
         var binding = JsonNode.Parse(JsonDocument.Parse(package.RootGpuPrograms).RootElement.GetProperty("programs")[0]
@@ -210,7 +210,7 @@ public static class DecalRendererTests
         {
             ChildGraph = child with
             {
-                Nodes = [.. child.Nodes.Select(node => GraphNodeDefinition.Find(node.Kind)?.TypeName == DecalRenderer.TypeName
+                Nodes = [.. child.Nodes.Select(node => GraphNodeDefinition.Find(node.Kind)?.TypeName == "CpuParticleDecalRenderer"
                     ? node with { Parameters = [.. (node.Parameters ?? []).Where(p => p.Id != "maxAngle"),
                         new("maxAngle", "float", JsonSerializer.SerializeToElement(maxAngle))] }
                     : node)]

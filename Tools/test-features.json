@@ -445,6 +445,7 @@
         "docs/design/bytecode.md",
         "Converter/Cpu/VfxProgram*.cs",
         "Converter/Cpu/VmOperations.generated.cs",
+        "Converter/Cpu/VmNodes.cs",
         "Tests/LfxbReader.cs",
         "Tests/VmIrReportTool.cs",
         "Tests/VmIrPassTests.cs",
@@ -621,7 +622,6 @@
         "Editor/Assets/Nodes/Fbm.json",
         "Editor/Assets/Nodes/GradientNoise.json",
         "Editor/Assets/Nodes/Turbulence.json",
-        "Editor/Models/Graph/QuaternionRandomNodeCatalog.cs",
         "Editor/Models/Graph/QuaternionConstantLowering.cs",
         "Core/Source/Math/LbVectorMath.h",
         "Core/Source/Math/LbQuaternionMath.h",
@@ -763,6 +763,8 @@
         "Core/Shared/Shaders/GpuShared/GpuOperations.generated.lsl",
         "Core/Shared/Shaders/Procedural/PixelOperations.generated.lsl",
         "Tools/liberatools/vm_catalogue.py",
+        "Tools/liberatools/vm_nodes.py",
+        "Tools/Test-VmNodes.py",
         "Tools/liberatools/operation_names.py",
         "Tools/liberatools/vela_calls.py",
         "Core/Source/Vm/LbVmReference.h",
@@ -875,6 +877,7 @@
         "Plugins/Unity/Runtime/Interop/LiberaFxCoordinates*.cs",
         "Plugins/Godot/src/Renderer/LiberaFxGodotCoordinates.h",
         "Tests/EmitterMatrixHintTests.cs",
+        "Tests/LifeWordTests.cs",
         "Tests/MatrixNodeTests.cs",
         "Tests/MatrixDecomposeParityTests.cs",
         "Tests/TypedMatrixCompilationTests.cs",
@@ -1357,7 +1360,6 @@
       "summary": "CPU particle emitters, update stages, custom attributes, modules and the native batch simulator.",
       "paths": [
         "Tests/CpuParticleCompilationTests.Optimizer.cs", "Tests/CpuParticleSnapshotLayout.cs", "Tests/EngineComparisonTemplateFixture.cs", "Tests/StageTimeFixtures.cs",
-        "Editor/Models/Graph/CpuParticleNodeCatalog.cs",
         "Editor/Models/Graph/CpuParticleSchema.cs",
         "Editor/Models/Graph/ParticleEmission.cs",
         "Converter/Cpu/CpuParticleCompilation.cs",
@@ -2212,6 +2214,7 @@
         "Editor/Models/Graph/BirthSpreadSetting.cs",
         "Converter/Cpu/BirthSpreadLowering.cs",
         "Converter/Cpu/EmissionTimingLowering.cs", "Editor/Models/Graph/BurstTiming.cs", "Tests/EmissionTimingTests.cs",
+        "Tests/LifeWordTests.cs",
         "Tests/SpreadBirthsFixtures.cs", "Tests/SpreadBirthsFixtures.LifeSteps.cs", "Tests/SpreadBirthsFixtures.Standing.cs", "Tests/SpreadBirthsFixtures.Stopped.cs"
       ],
       "dependsOn": ["spawn-timing", "fixed-step-engines"],
@@ -5109,7 +5112,6 @@
         "Converter/Cpu/GeometryPlanWriter.cs",
         "Converter/Cpu/GeometryPointSetBinding.cs",
         "Editor/Models/Graph/ProceduralGraph.cs",
-        "Editor/Models/Graph/GeometryNodeCatalog.cs",
         "Editor/Models/Graph/GeometryBudget.cs",
         "Editor/Models/Graph/GeometryGraphEdits.cs",
         "Editor/Models/Graph/GeometrySweep.cs",
@@ -5221,7 +5223,6 @@
         "Editor/Models/Graph/ColorKeysParameter.cs", "Editor/Models/Graph/LineStripsParameter.cs",
         "Editor/ViewModels/Graph/NodeParameterEditorViewModel.Picture.cs",
         "Editor/Models/Graph/ProceduralPixelGraph.cs",
-        "Editor/Models/Graph/ImageNodeCatalog.cs",
         "Editor/Models/Graph/NoiseCard.cs", "Editor/Models/Graph/PictureCards.cs", "Editor/Assets/Enums/TileRows.json", "Editor/Models/Graph/NoisePresets.cs", "Editor/Models/Graph/BlueNoise.cs",
         "Editor/Assets/Textures/BlueNoise.pgm", "Editor/Assets/Enums/NoiseDistance.json", "Tools/Write-BlueNoise.py",
         "Tests/Fixtures/Procedural/GeometryPlans.json",
@@ -6647,6 +6648,10 @@
       "summary": "Where each node is usable (node JSON places): menus, paste red frames, wire types, compile errors at the node, MCP catalog, GPU Render Graph agreement and the generated usable-node docs (#121).",
       "paths": [
         "Editor/Models/Graph/NodePlaces.cs",
+        "Editor/Models/Graph/NodeRoles.cs",
+        "Editor/Models/Graph/CardRoles.cs",
+        "Editor/Models/Graph/LifeRoles.cs",
+        "Editor/Models/Graph/NamedThings.cs",
         "Editor/Models/Graph/OuterNames.cs",
         "Editor/Models/Graph/NodeAvailability.cs",
         "Editor/ViewModels/Graph/GraphWorkspaceViewModel.Availability.cs",
@@ -6665,6 +6670,28 @@
       },
       "smoke": {
         "dotnet": ["--node-availability"]
+      }
+    },
+    {
+      "id": "node-content",
+      "title": "Content of nodes",
+      "group": "core",
+      "summary": "#648: a node whose definition holds what it does, as lines of Carina, which the converter puts in the place of the card.",
+      "paths": [
+        "Converter/Cpu/NodeContent.cs",
+        "Converter/Cpu/ContentReading.cs",
+        "Converter/Compiler/Language/ContentText.cs",
+        "Editor/Models/Graph/GraphNodeDefinition.Content.cs",
+        "Tests/NodeContentTests.cs",
+        "Tests/Fixtures/ContentNodes/**",
+        "docs/design/carina-grammar.md"
+      ],
+      "dependsOn": ["graph-model", "effect-language"],
+      "tests": {
+        "dotnet": ["--node-content", "--ir-owners"]
+      },
+      "smoke": {
+        "dotnet": ["--node-content"]
       }
     },
     {

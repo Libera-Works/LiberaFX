@@ -235,11 +235,11 @@ internal static class GroupBoundaryTests
         GraphValidator.Validate(saved);
         var program = VfxProgram.Compile(saved);
         var code = program.TypedInstructions;
-        var inputCode = code.Single(item => item.NodeId == input.Id);
-        var outputCode = code.Single(item => item.NodeId == output.Id);
-        var targetCode = code.Single(item => item.NodeId == target.Id);
-        if (inputCode.DefaultA[0] != 2 || code[inputCode.InputA].NodeId != source.Id ||
-            code[outputCode.InputA].NodeId != input.Id || code[targetCode.InputA].NodeId != output.Id)
+        var inputCode = program.Table(input.Id).Inputs[0];
+        var outputCode = program.Table(output.Id).Inputs[0];
+        var targetCode = program.Table(target.Id).Inputs[0];
+        if (inputCode.Defaults[0] != 2 || code[inputCode.SourceIndex].NodeId != source.Id ||
+            code[outputCode.SourceIndex].NodeId != input.Id || code[targetCode.SourceIndex].NodeId != output.Id)
             throw new InvalidOperationException("Group input/output did not compile to the parent and child sources.");
         VerifyNativeNumeric(program.ToPackageBinary(), target.Id);
         using var stream = new MemoryStream();
@@ -312,9 +312,9 @@ internal static class GroupBoundaryTests
             if (!graph.TryConnectNodes(input, output, out _))
                 throw new InvalidOperationException($"Cannot connect {suffix} group boundaries.");
             graph.NavigateToGraph(0);
-            var code = VfxProgram.Compile(graph.CreateSnapshot()).TypedInstructions;
-            if (!code.Single(item => item.NodeId == input.Id).DefaultA.Take(expected.Length).SequenceEqual(expected) ||
-                !code.Single(item => item.NodeId == output.Id).DefaultA.Take(expected.Length).SequenceEqual(expected))
+            var code = VfxProgram.Compile(graph.CreateSnapshot());
+            if (!code.Table(input.Id).Inputs[0].Defaults.Take(expected.Length).SequenceEqual(expected) ||
+                !code.Table(output.Id).Inputs[0].Defaults.Take(expected.Length).SequenceEqual(expected))
                 throw new InvalidOperationException($"{suffix} boundary defaults did not survive compilation.");
         }
     }
@@ -381,8 +381,8 @@ internal static class GroupBoundaryTests
             !graph.TryConnectNodes(outer, target, out _, sourcePortId: GroupBoundarySchema.OutputPortId(outerOutput.Id)))
             throw new InvalidOperationException("Cannot connect outer group boundaries.");
         var snapshot = graph.CreateSnapshot();
-        var code = VfxProgram.Compile(snapshot).TypedInstructions;
-        Guid Source(Guid id) => code[code.Single(item => item.NodeId == id).InputA].NodeId;
+        var code = VfxProgram.Compile(snapshot);
+        Guid Source(Guid id) => code.TypedInstructions[code.Table(id).Inputs[0].SourceIndex].NodeId;
         if (Source(outerInput.Id) != source.Id || Source(innerInput.Id) != outerInput.Id ||
             Source(innerOutput.Id) != innerInput.Id || Source(outerOutput.Id) != innerOutput.Id ||
             Source(target.Id) != outerOutput.Id)

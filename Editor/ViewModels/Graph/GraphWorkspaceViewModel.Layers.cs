@@ -445,7 +445,7 @@ public sealed partial class GraphWorkspaceViewModel
         if (collector.Kind.Value == LiberaFx.Converter.Cpu.WorldFieldTable.GatherKind)
             return ParticleFieldLag(_document._rootSnapshot, collector);
         var sources = LiberaFx.Services.Gpu.GpuFieldReadback.Sources(_document._rootSnapshot, collector);
-        if (collector.Kind.Value == "WorldFieldCollectFluids")
+        if (FieldCollections.Of(collector.Kind) == FieldCollections.Fluids)
         {
             const int low = LiberaFx.Services.Gpu.GpuFluidField.MinimumLatencyFrames, high = LiberaFx.Services.Gpu.GpuFluidField.MaximumLatencyFrames;
             var fluidKilobytes = Math.Round(sources.Sum(LiberaFx.Services.Gpu.GpuFluidField.TransferBytesOf) / 1024.0, 1);

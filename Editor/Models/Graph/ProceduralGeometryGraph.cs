@@ -87,8 +87,17 @@ public static class ProceduralGeometryGraph
         return Modifier(new NodeValues(new(Guid.NewGuid(), definition.Kind, definition.Name, 0, 0, definition.PortType, definition.PortCategory)), kind);
     }
 
+    private static readonly Lazy<IReadOnlyDictionary<string, GraphNodeDefinition>> ByOperator = new(() =>
+        GraphNodeDefinition.Core.Where(item => item.GeometryOperator is not null).ToDictionary(item => item.GeometryOperator!, StringComparer.Ordinal));
+
+    /// <summary>The geometry node that runs an operator, by the name behind <see cref="OperatorPrefix"/>, or null.</summary>
+    public static GraphNodeDefinition? Definition(string name) => ByOperator.Value.GetValueOrDefault(OperatorPrefix + name);
+
+    /// <summary>The geometry nodes that a model can start from: they read no other one. In the order of the lists.</summary>
+    public static IReadOnlyList<GraphNodeDefinition> SourceNodes => [.. GraphNodeDefinition.Core.Where(item => item is { GeometryOperator: not null, InputPorts.Count: 0 })];
+
     private static GraphNodeDefinition ModifierDefinition(int kind) => kind >= 0 && kind < ProceduralResourceSchema.ModifierNames.Length &&
-        GraphNodeDefinition.Find(new GraphNodeKind("Geometry" + ProceduralResourceSchema.ModifierNames[kind])) is { } definition ? definition
+        Definition(ProceduralResourceSchema.ModifierNames[kind]) is { } definition ? definition
             : throw new InvalidDataException($"The geometry node of modifier {kind} is missing.");
 
     /// <summary>The modifier (an index of <see cref="ProceduralResourceSchema.ModifierNames"/>) an operator name runs, or null.</summary>

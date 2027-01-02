@@ -7,13 +7,14 @@
   "displayNameKey": "PointSet.Node.Particles",
   "descriptionKey": "PointSet.Help.Particles",
   "group": "Point Sets",
+  "order": 120,
   "groupNameKey": "PointSet.Group",
   "portType": "Model",
   "portCategory": "Parameter",
   "places": { "attribute": "usable" },
   "outputPorts": [
     {
-      "id": "points",
+      "id": "points", "space": "world",
       "name": "Points",
       "portType": "Model",
       "category": "Parameter",
@@ -26,7 +27,8 @@
       "name": "Particle system",
       "displayNameKey": "PointSet.ParticleSystem",
       "type": "string",
-      "defaultValue": ""
+      "defaultValue": "",
+      "editor": { "kind": "system", "typed": true }
     }
   ]
 }

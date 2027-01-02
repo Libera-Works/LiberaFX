@@ -36,7 +36,7 @@ public static class GraphMatrixLowering
 
     public static MatrixLoweringResult Lower(GraphSnapshot graph) => ToRows(GraphTypedMatrixLowering.Lower(graph, forRows: true));
 
-    private static bool IsTyped(GraphNodeSnapshot node) => GraphTypedMatrixLowering.TypedKinds.Contains(node.Kind.Value);
+    private static bool IsTyped(GraphNodeSnapshot node) => LiberaFx.Converter.Cpu.VmNodes.HasMatrix(node.Kind);
 
     private static MatrixLoweringResult ToRows(MatrixLoweringResult typed)
     {

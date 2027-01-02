@@ -1,0 +1,78 @@
+{
+  "schemaVersion": 1,
+  "typeId": "648e0000-0000-4000-8000-000000000002",
+  "namespace": "ContentTests",
+  "kind": "Choose",
+  "name": "Choose",
+  "group": "Tests",
+  "portType": "Float",
+  "portCategory": "Parameter",
+  "places": {
+    "default": "usable",
+    "gpuRender": "usable"
+  },
+  "inputPorts": [
+    {
+      "id": "number",
+      "name": "Number"
+    }
+  ],
+  "parameters": [
+    {
+      "id": "number",
+      "name": "Number",
+      "type": "float",
+      "defaultValue": 0.0
+    },
+    {
+      "id": "shape",
+      "name": "Shape",
+      "type": "string",
+      "defaultValue": "circle",
+      "editor": {
+        "kind": "choices",
+        "choices": [
+          {
+            "name": "Circle",
+            "value": "circle"
+          },
+          {
+            "name": "Line",
+            "value": "line"
+          },
+          {
+            "name": "Dot",
+            "value": "dot"
+          }
+        ]
+      }
+    },
+    {
+      "id": "flip",
+      "name": "Flip",
+      "type": "bool",
+      "defaultValue": false
+    },
+    {
+      "id": "steps",
+      "name": "Steps",
+      "type": "int",
+      "defaultValue": 3,
+      "editor": {
+        "kind": "slider",
+        "minimum": 0,
+        "maximum": 8
+      }
+    }
+  ],
+  "content": [
+    "Number : input Scalar",
+    "Shape  : setting",
+    "Flip   : setting",
+    "Steps  : setting",
+    "",
+    "turned = Shape == .circle ? sin(Number) : Shape == 'line' and not Flip ? Number * 2 : Number + Steps",
+    "strong = Steps > 2 or Flip ? turned * 0.5 : turned",
+    "output Value = strong"
+  ]
+}

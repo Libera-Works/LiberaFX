@@ -44,7 +44,7 @@ CPU Rain/update: 28 instructions
   v19 = Constant Float3 (0, 1, 0)                                       ; Rain/update/ground
   v20 = CallParameter Float3+Float3+Float CollidePlane v17, v17[4], v12, v13, v14, v18, v19 ; Rain/update/ground
   v21 = CallSignal CpuParticleSetPosition v20                           ; (028f7237)
-  v22 = Logical Float e9778c40-209b-4ce8-918d-35c000000001 v20[8], v2   ; Rain/update/hitTheGround
+  v22 = Logical Float Compare v20[8], v2                                ; Rain/update/hitTheGround
   v23 = CallSignal CpuParticleSetVelocity v20[4]                        ; (ddd6c76d)
   v24 = Parameter Float 0                                               ; Rain/update/emitEvent
   v25 = CallSignal CpuParticleEmitEvent v24                             ; Rain/update/emitEvent

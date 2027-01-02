@@ -7,6 +7,7 @@
   "displayNameKey": "Procedural.Pixel.LodFade",
   "descriptionKey": "Procedural.PixelDesc.LodFade",
   "group": "Procedural",
+  "order": 5340,
   "groupNameKey": "Procedural.Group",
   "portType": "FloatX4",
   "portCategory": "Parameter",

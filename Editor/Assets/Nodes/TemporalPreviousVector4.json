@@ -5,6 +5,8 @@
   "kind": "TemporalPreviousVector4",
   "name": "TemporalPreviousVector4",
   "group": "Internal",
+  "order": 1580,
+  "internal": true,
   "portType": "FloatX4",
   "portCategory": "Parameter",
   "places": { "default": "usable", "cpuRender": "unusable", "customTopology": "unusable", "pointAttributes": "unusable", "previewMotion": "unusable", "field": "unusable", "localField": "unusable" },

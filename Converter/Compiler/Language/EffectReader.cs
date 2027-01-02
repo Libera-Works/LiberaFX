@@ -58,13 +58,13 @@ public static partial class EffectReader
     /// <summary>The text of a Code node (<see cref="CodeText.Read"/>).</summary>
     /// <param name="pins">What the settings of the graph say of pins that no line has any more (<see cref="CodeText.PinsKey"/>).</param>
     /// <param name="picture">The text stands in the graph of a picture.</param>
-    internal static CodeRead ReadCode(string text, Guid card, IReadOnlyDictionary<string, Guid> ids, NodePlace? place, bool picture, IReadOnlyList<string>? pins = null)
+    internal static CodeRead ReadCode(string text, Guid card, IReadOnlyDictionary<string, Guid> ids, NodePlace? place, bool picture, IReadOnlyList<string>? pins = null, ContentText? content = null)
     {
         var file = new EffectFile();
         if (picture) file.Settings[CodeText.PictureKey] = true;
         if (pins is not null) file.Settings[CodeText.PinsKey] = new JsonArray([.. pins.Select(pin => (JsonNode)pin)]);
         file.Graphs.Add(EffectFile.Main, new() { Code = [.. CodeText.Lines(text)], Ids = new(ids, StringComparer.Ordinal) });
-        return new Reading(file, new Dictionary<(string, int), (int, string)>(), false).RunCode(card, place);
+        return new Reading(file, new Dictionary<(string, int), (int, string)>(), false) { Content = content }.RunCode(card, place);
     }
 
     /// <summary>As <see cref="Read(EffectFile)"/>, for the printer: it compares every node and wire with those that it wrote, so nothing else about them has to be asked.</summary>
@@ -691,7 +691,7 @@ public static partial class EffectReader
                     {
                         var input = Input(row, argument, index);
                         var signal = row.Pins.Definition is { } definition && definition.GetInputPortCategory(input) == GraphPortCategory.Signal;
-                        if (!_byName.TryGetValue(value.Name, out var source) || source.IsBlock) throw LineParser.Error(value.Column, $"There is no line '{value.Name}'." + NearLine(value.Name));
+                        if (!_byName.TryGetValue(value.Name, out var source) || source.IsBlock) throw LineParser.Error(value.Column, $"There is no line '{value.Name}'." + NearLine(value.Name) + Words.TypeHint(value.Name));
                         if (source == row) throw LineParser.Error(value.Column, "A line cannot use its own value.");
                         var output = Output(row, source, value, signal, row.Pins.Definition is null);
                         if (source.Pins.Definition is { } from && row.Pins.Definition is not null && from.GetOutputPortCategory(output) == GraphPortCategory.Signal != signal)
@@ -717,7 +717,7 @@ public static partial class EffectReader
             if (before is not null)
                 return before.Pins.First(true, out var next) ? (before, next) : throw LineParser.Error(1, $"'{before.Name}' gives no Signal to go on with. Only one line can follow it on its Signal.");
             var value = (WireOperand)on.Line!.Arguments[0].Value;
-            if (!_byName.TryGetValue(value.Name, out var source) || source.IsBlock) throw new BadTriggerException(value.Column, $"There is no line '{value.Name}'.");
+            if (!_byName.TryGetValue(value.Name, out var source) || source.IsBlock) throw new BadTriggerException(value.Column, $"There is no line '{value.Name}'." + Words.TypeHint(value.Name));
             try
             {
                 var output = Output(on, source, value, true, false);

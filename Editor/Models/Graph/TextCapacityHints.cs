@@ -302,13 +302,13 @@ internal static class TextCapacityHints
             {
                 if (current.Port is not null && edge.SourcePortId != current.Port) continue;
                 if (!byId.TryGetValue(edge.TargetNodeId, out var target)) continue;
-                if (target.Kind.Value == "EmissionBurst" && edge.TargetPortId == "value") return true;
+                if (EmissionBirths.Of(target) == EmissionBirths.OnSignal && edge.TargetPortId == "value") return true;
                 if (GroupBoundarySchema.IsOutput(target.Kind))
                 {
                     groupOutputs.Add(GroupBoundarySchema.OutputPortId(target.Id));
                     continue;
                 }
-                if (target.Kind.Value is "EmitterRate" or "Divide") continue;
+                if (EmissionBirths.Of(target) == EmissionBirths.Endless || target.Kind.Value == "Divide") continue;
                 pending.Enqueue((target.Id, null));
             }
         }
@@ -324,9 +324,9 @@ internal static class TextCapacityHints
         {
             if (node.Kind == GraphNodeKind.GraphGroup && EffectNodeSchema.Read(node) is null && node.ChildGraph is { } child)
                 total += StaticBurstCount(child);
-            if (node.Kind.Value != "EmissionBurst") continue;
+            if (EmissionBirths.Of(node) != EmissionBirths.OnSignal) continue;
             var wire = incoming[node.Id].FirstOrDefault(edge => edge.TargetPortId == "value");
-            var times = BurstTiming.Of(node)!.Value.Count;
+            var times = BurstTiming.Of(node)?.Count ?? 1;
             if (wire is null)
             {
                 if (PointSetTable.EffectiveValue(node, "value") is { ValueKind: JsonValueKind.Number } num && double.IsFinite(num.GetDouble()))

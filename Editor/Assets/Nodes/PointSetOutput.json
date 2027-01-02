@@ -7,6 +7,7 @@
   "displayNameKey": "PointSet.Node.Output",
   "descriptionKey": "PointSet.Help.Output",
   "group": "Point Sets",
+  "order": 110,
   "groupNameKey": "PointSet.Group",
   "portType": "PointSetOutput",
   "portCategory": "Parameter",
@@ -26,7 +27,8 @@
       "name": "Point Set name",
       "displayNameKey": "PointSet.Name",
       "type": "string",
-      "defaultValue": "Mesh"
+      "defaultValue": "Mesh",
+      "gives": "pointSet"
     },
     {
       "id": "mergeDistance",

@@ -16,7 +16,7 @@ public static class RadialBlurRendererTests
 
     public static void Run()
     {
-        var definition = GraphNodeDefinition.All.Single(item => item.Namespace == "LiberaFx" && item.TypeName == RadialBlurRenderer.TypeName);
+        var definition = GraphNodeDefinition.All.Single(item => item.Namespace == "LiberaFx" && item.TypeName == "CpuParticleRadialBlurRenderer");
         Require(definition.Card(RendererCardContext.CpuParticle)?.Name == "CPU Radial Blur Renderer" &&
             definition.Card(RendererCardContext.DirectDraw)?.Name == "Direct Radial Blur Renderer", "The Radial Blur Renderer declares its two cards.");
 

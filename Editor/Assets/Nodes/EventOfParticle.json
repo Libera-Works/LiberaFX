@@ -7,6 +7,7 @@
   "displayNameKey": "Emission.Node.EventOfParticle",
   "descriptionKey": "Emission.Help.EventOfParticle",
   "group": "Emitters",
+  "order": 1930,
   "groupNameKey": "Editor.NodeGroup.Emitters",
   "portType": "Location",
   "portCategory": "Parameter",
@@ -20,6 +21,6 @@
   ],
   "parameters": [
     { "id": "pointSet", "name": "Point Set", "displayNameKey": "PointSet.PointSet", "type": "string", "defaultValue": "",
-      "editor": { "kind": "choices", "choices": [{ "value": "", "name": "(none)", "displayNameKey": "PointSet.None" }] } }
+      "editor": { "kind": "pointSet" } }
   ]
 }

@@ -7,6 +7,7 @@
   "displayNameKey": "Editor.Node.OwnerDestroy",
   "descriptionKey": "Editor.NodeHelp.OwnerDestroy",
   "group": "Spawnable Group",
+  "order": 1660,
   "portType": "Signal",
   "portCategory": "Signal",
   "places": { "spawnable": "usable" },

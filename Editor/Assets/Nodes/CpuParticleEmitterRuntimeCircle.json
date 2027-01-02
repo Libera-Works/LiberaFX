@@ -5,6 +5,8 @@
   "kind": "CpuParticleEmitterRuntimeCircle",
   "name": "CpuParticleEmitterRuntimeCircle",
   "group": "CPU Particles",
+  "order": 4410,
+  "internal": true,
   "portType": "FloatX3",
   "portCategory": "Parameter",
   "places": {

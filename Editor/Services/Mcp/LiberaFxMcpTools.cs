@@ -339,9 +339,12 @@ public sealed partial class LiberaFxMcpTools
             var problems = GraphTypeDiagnostics.Analyze(snapshot, outer: names);
             if (problems.Count != 0) throw new McpException("Fix graph type mismatches before resolving runtime outputs.");
             // The program that plays: matrices are typed values in it, and only the ones of the host are rows.
-            var program = GraphPolymorphism.LowerWithOutputs(GroupBoundaryLowering.LowerGroupContents(snapshot), typedMatrices: true);
+            var expanded = Converter.Cpu.NodeContent.Expand(snapshot, node.Id, out var lines);
+            var program = GraphPolymorphism.LowerWithOutputs(GroupBoundaryLowering.LowerGroupContents(expanded), typedMatrices: true);
             object Output(string? portId, Guid source, string? sourcePort, string? type)
             {
+                // The card of a content is gone: one of its lines gives the value.
+                if (lines.TryGetValue(sourcePort ?? "", out var line)) (source, sourcePort) = line;
                 var rows = program.Outputs.TryGetValue((source, sourcePort), out var made) ? made : [new(source, sourcePort)];
                 return new
                 {

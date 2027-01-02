@@ -9,6 +9,7 @@
   "descriptionKey": "Procedural.Description.ProceduralTexture",
   "groupNameKey": "Procedural.Group",
   "group": "Procedural",
+  "order": 720,
   "portType": "ProceduralTexture",
   "portCategory": "Parameter",
   "needs": ["stillTextures"],

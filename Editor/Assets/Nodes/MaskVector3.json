@@ -8,6 +8,7 @@
   "displayNameKey": "Vectors.Node.MaskVector3",
   "groupNameKey": "Vectors.Group",
   "group": "Vectors",
+  "order": 2400,
   "portType": "FloatX3",
   "portCategory": "Parameter",
   "places": { "default": "usable", "gpuRender": "usable" },

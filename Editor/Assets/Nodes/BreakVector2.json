@@ -8,6 +8,7 @@
   "displayNameKey": "Vectors.Node.BreakVector2",
   "groupNameKey": "Vectors.Group",
   "group": "Vectors",
+  "order": 2300,
   "portType": "FloatX2",
   "portCategory": "Parameter",
   "places": { "default": "usable", "gpuRender": "usable" },

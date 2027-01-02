@@ -8,6 +8,7 @@
   "displayNameKey": "Vectors.Node.DivideVector4",
   "groupNameKey": "Vectors.Group",
   "group": "Vectors",
+  "order": 2260,
   "portType": "FloatX4",
   "portCategory": "Parameter",
   "places": { "default": "usable", "gpuRender": "usable" },

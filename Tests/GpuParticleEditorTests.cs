@@ -239,7 +239,7 @@ internal static class GpuParticleEditorTests
         vm.ChangeProgram(program => program.With(Update() with { Nodes = [.. Update().Nodes.Select(n => n.Id == invalid.Id ? n with { Type = GpuType.Bool } : n)] }));
         Check(graph.TypeProblems.Any(p => p.Node.Id == container.Id && p.Message.Contains(invalid.Id)), "Node-specific GPU diagnostics in Problems");
         Check(otherBefore == JsonSerializer.Serialize(GpuParticleEditorService.ReadState(graph.GetNode(other.Id)), GpuParticleEditorService.Json), "Container isolation");
-        Check(VfxProgram.Compile(graph.CreateSnapshot()).Instructions.Count == 0, "CPU ignores GPU containers, validates independently");
+        Check(VfxProgram.Compile(graph.CreateSnapshot()).TypedInstructions.Count == 0, "CPU ignores GPU containers, validates independently");
         var request = Guid.Empty;
         graph.GpuEditorRequested += (_, id) => request = id;
         graph.OpenGpuEditor(graph.GetNode(container.Id));

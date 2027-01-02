@@ -7,6 +7,8 @@
   "displayNameKey": "Procedural.Modifier.Revolve",
   "descriptionKey": "Procedural.ModifierDesc.Revolve",
   "group": "Procedural",
+  "order": 5820,
+  "size": [0, 134],
   "groupNameKey": "Procedural.Group",
   "portType": "Geometry",
   "portCategory": "Parameter",
@@ -18,7 +20,7 @@
   ],
   "parameters": [
     {"id": "path", "name": "Profile", "displayNameKey": "Procedural.RevolveProfile", "type": "string", "defaultValue": "upright", "editor": {"kind": "choices", "choices": [{"value": "upright", "name": "Upright", "displayNameKey": "Procedural.RevolveProfile.Upright"}, {"value": "flat", "name": "Flat", "displayNameKey": "Procedural.RevolveProfile.Flat"}, {"value": "pointSet", "name": "Spline (Point Set)", "displayNameKey": "Procedural.SweepPath.PointSet"}]}},
-    {"id": "pointSet", "name": "Point Set", "displayNameKey": "PointSet.PointSet", "type": "string", "defaultValue": "", "enabledWhen": {"parameter": "path", "equals": "pointSet"}, "editor": {"kind": "choices", "choices": [{"value": "", "name": "(none)", "displayNameKey": "PointSet.None"}]}},
+    {"id": "pointSet", "name": "Point Set", "displayNameKey": "PointSet.PointSet", "type": "string", "defaultValue": "", "enabledWhen": {"parameter": "path", "equals": "pointSet"}, "editor": { "kind": "pointSet" }},
     {"id": "set", "name": "Set index", "type": "float", "whole": true, "defaultValue": -1, "hidden": true},
     {"id": "follows", "name": "Follows a spline of the game", "type": "bool", "defaultValue": false, "hidden": true},
     {"id": "pathCurves", "name": "Curves of the path", "type": "int", "defaultValue": 1, "hidden": true},

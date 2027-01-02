@@ -29,8 +29,7 @@ public sealed partial class GraphWorkspaceViewModel
     {
         name = name.Trim();
         int Count(GraphSnapshot graph) => graph.Nodes.Sum(node =>
-            (node.Parameters?.Any(value => value.Id is "pointSet" or "fitTo" && value.Value.ValueKind == System.Text.Json.JsonValueKind.String &&
-                value.Value.GetString()?.Trim() == name) == true ||
+            (NamedThings.Taken(node, NamedThings.PointSet).Contains(name, StringComparer.Ordinal) ||
              node.KindDomain == "GpuParticle" && GpuPointSets.Used(GpuParticleEditorService.ReadState(node).Program).Contains(name, StringComparer.Ordinal) ? 1 : 0) +
             (node.ChildGraph is { } child && !EffectNodeSchema.IsEffect(node) ? Count(child) : 0)); // a placed effect has names of its own
         return name.Length == 0 ? 0 : Count(_document.CreateSnapshot());
@@ -49,12 +48,8 @@ public sealed partial class GraphWorkspaceViewModel
         string? New(string? name) => name is not null && names.TryGetValue(name.Trim(), out var renamed) ? renamed : null;
         GraphNodeSnapshot Read(GraphNodeSnapshot node)
         {
-            node = node with
-            {
-                ChildGraph = node.ChildGraph is { } child && !EffectNodeSchema.IsEffect(node) ? Follow(child) : node.ChildGraph,
-                Parameters = node.Parameters?.Select(value => value.Id is "pointSet" or "fitTo" && value.Value.ValueKind == System.Text.Json.JsonValueKind.String &&
-                    New(value.Value.GetString()) is { } name ? value with { Value = System.Text.Json.JsonSerializer.SerializeToElement(name) } : value).ToArray()
-            };
+            node = NamedThings.Renamed(node, NamedThings.PointSet, New);
+            if (node.ChildGraph is { } child && !EffectNodeSchema.IsEffect(node)) node = node with { ChildGraph = Follow(child) };
             if (node.KindDomain != "GpuParticle") return node;
             var state = GpuParticleEditorService.ReadState(node);
             return !GpuPointSets.Used(state.Program).Any(names.ContainsKey) ? node : GpuParticleEditorService.WithState(node, state with

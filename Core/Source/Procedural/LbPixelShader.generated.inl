@@ -1359,7 +1359,7 @@ struct ParticleMaterialValues
     float4 spriteTime;
     // The scene around the pixel (soft-particles.md), in metres: x how far the scene's depth lies behind the pixel
     // along the view axis, y the pixel's distance from the camera. 65504 (far) where unknown: nothing fades.
-    // z is 1 where the material sees U from 0 to 1 in every repeat: a ribbon with Tile or Tile (World).
+    // z is -1 where the material sees U from 0 to 1 in every repeat: a ribbon with Tile or Tile (World).
     float4 view;
     // The draw's LOD transition in this view (quality-lod.md 8.2f.9), as engines store it: 1 - fade, 1 - progress,
     // direction. Zero (nothing set) reads fully shown.
@@ -1781,11 +1781,11 @@ float4 PixelLines(float2 uv, uint table, bool isRound LIBERA_CONTEXT_PARAMS)
         }
         else
         {
-            // Both sides, and an end only where the strip is open. A strip is one shape: its pieces are put together first.
+            // Both sides, and an end only where the strip is open. A strip is one shape: its pieces are put together first. 4: no side is an edge (a tight corner).
             uint ends = uint(how.z);
             for (uint side = 0u; side < 4u; ++side)
             {
-                if (side < 2u || (ends & (side == 2u ? 1u : 2u)) != 0u)
+                if (side < 2u ? (ends & 4u) == 0u : (ends & (side == 2u ? 1u : 2u)) != 0u)
                 {
                     float2 a = side == 0u ? left.xy() : side == 1u ? right.xy() : side == 2u ? left.xy() : left.zw();
                     float2 b = side == 0u ? left.zw() : side == 1u ? right.zw() : side == 2u ? right.xy() : right.zw();

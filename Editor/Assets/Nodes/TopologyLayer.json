@@ -6,6 +6,8 @@
   "name": "World Topology",
   "displayNameKey": "Layers.Topology",
   "group": "Layers",
+  "order": 70,
+  "internal": true,
   "portType": "Float",
   "portCategory": "Parameter",
   "places": { "effect": "usable" }

@@ -22,7 +22,7 @@ internal static class ManyRenderersFixture
         OwnerFile = "many-renderers-owner.lfxp", OwnerGpuFile = "many-renderers-owner-gpu.lfxp";
     public const double SecondX = 1.5, SpritesZ = 3, ModelZ = -2;
     public static readonly string[] Kinds =
-        ["CpuParticleSpriteDraw", "CpuParticleModelDraw", "CpuParticleMetaballRenderer", DecalRenderer.TypeName, LightRenderer.TypeName];
+        ["CpuParticleSpriteDraw", "CpuParticleModelDraw", "CpuParticleMetaballRenderer", "CpuParticleDecalRenderer", "CpuParticleLightRenderer"];
     private static readonly double[] Red = [1, 0, 0, 1], Green = [0, 1, 0, 1], Blue = [0, 0, 1, 1];
 
     public static void Write(string directory)

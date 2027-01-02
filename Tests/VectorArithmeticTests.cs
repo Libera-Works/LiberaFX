@@ -48,9 +48,9 @@ public static class VectorArithmeticTests
         Require(graph.History.Undo() && graph.Connections.Count == 4 &&
                 graph.History.Redo() && graph.Connections.Count == 5,
             "Undo/redo must preserve the identity of a multi-output connection.");
-        var code = VfxProgram.Compile(graph.CreateSnapshot()).TypedInstructions;
+        var code = VfxProgram.Compile(graph.CreateSnapshot());
         for (var index = 0; index < consumers.Length; index++)
-            Require(code.Single(item => item.NodeId == consumers[index]).InputASourceComponent == index,
+            Require(code.Table(consumers[index]).Inputs[0].SourcePort == index,
                 "Break consumers must compile to their own source components.");
         using var project = new MemoryStream();
         new ProjectFileService().SaveAsync(project, graph).GetAwaiter().GetResult();
@@ -132,14 +132,14 @@ public static class VectorArithmeticTests
         Require(SavedGraph.Same(graph, loaded) && loaded.Connections.Single(connection =>
                 connection.TargetNodeId == scalar.Id).SourcePortId == "w",
             "Multi-output connection IDs must survive snapshot serialization.");
-        var code = VfxProgram.Compile(loaded).TypedInstructions;
-        Require(code.Single(item => item.NodeId == mask.Id).DefaultA.Take(2).SequenceEqual([3.0, 1.0]),
+        var code = VfxProgram.Compile(loaded);
+        Require(code.Table(mask.Id).Inputs[1].Defaults.SequenceEqual([3.0, 1.0]),
             "Mask channels must be stored in selected order.");
-        Require(code.Single(item => item.NodeId == breakNode.Id).OutputWidth == 4,
+        Require(code.Table(breakNode.Id).Outputs.Select(output => output.Field).SequenceEqual([0, 1, 2, 3]),
             "Break must preserve all components for its output pins.");
-        Require(code.Single(item => item.NodeId == scalar.Id).InputASourceComponent == 3,
+        Require(code.Table(scalar.Id).Inputs[0].SourcePort == 3,
             "A connection from the W output must select its source lane.");
-        Require(code.Single(item => item.NodeId == extended.Id).DefaultA[0] == 7,
+        Require(code.Table(extended.Id).Inputs[1].Defaults[0] == 7,
             "Dimension extension must preserve its explicit fill value.");
     }
 

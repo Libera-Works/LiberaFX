@@ -7,6 +7,7 @@
   "displayNameKey": "Collide.Node.CollideSceneDepth",
   "descriptionKey": "Collide.Help.CollideSceneDepth",
   "group": "Collision",
+  "order": 4870,
   "groupNameKey": "Editor.NodeGroup.Collision",
   "portType": "FloatX3",
   "portCategory": "Parameter",

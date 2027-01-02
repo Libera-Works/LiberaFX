@@ -56,7 +56,7 @@ auto recordMirroredModels(RenderingDevice& device, const GpuWorkPrograms& progra
     input.split = mirrored.is_valid() ? 1u : 0u;
     input.firstRow = -1; // the second node is mirrored (kMirror)
     input.turn = turn;
-    static thread_local auto builder = gpu_work::Builder{};
+    auto& builder = perThread<gpu_work::Builder>([] {});
     builder.reset();
     const auto indirect = groups.is_valid() ? gpu_work::IndirectGroups{2, gpu_work::kLbLiveInstanceGroups} : gpu_work::IndirectGroups{};
     const auto word = gpu_work::addMirroredModels(builder, input, 0, 1, indirect);

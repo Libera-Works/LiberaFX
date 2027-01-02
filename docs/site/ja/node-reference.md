@@ -134,7 +134,7 @@ title: 標準ノード図鑑
 `EffectAge` — エフェクト全体の経過時間を、時間倍率適用後と実時間の二つの出力で読み取ります。Effect ノードが再生するエフェクトの中では、いちばん外側のエフェクトが始まってからの時間です。このエフェクトと一緒に始まる動きには、「インスタンス経過時間」を使います。
 
 - **入力:** なし
-- **出力:** Scaled Time `value`: `Float`, Real Time `real`: `Float`
+- **出力:** 倍率適用後の時間 `value`: `Float`, 実時間 `real`: `Float`
 - **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、GPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes
 
 <span id="node-enterend"></span>
@@ -262,7 +262,7 @@ title: 標準ノード図鑑
 `InstanceAge` — 現在の生成済みインスタンスの経過時間を、ルートではエフェクトの経過時間を、時間倍率適用後と実時間の二つの出力で読み取ります。
 
 - **入力:** なし
-- **出力:** Scaled Age `value`: `Float`, Real Age `real`: `Float`
+- **出力:** 倍率適用後の時間 `value`: `Float`, 実時間 `real`: `Float`
 - **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、GPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes
 
 <span id="node-onstart"></span>
@@ -2179,7 +2179,7 @@ title: 標準ノード図鑑
 
 `Transform` — 位置・回転・スケールからローカル行列を作ります。親を接続すると親 × ローカル（右から作用）、未接続ならローカルのままです。
 
-- **入力:** 親 `parent`: `Matrix3x4`, Position `position`: `FloatX3`, Rotation `rotation`: `FloatX3`, Scale `scale`: `FloatX3`
+- **入力:** 親（省略可能な親行列。出力は 親 × ローカル、未接続の場合はローカル行列です。） `parent`: `Matrix3x4`, Position `position`: `FloatX3`, Rotation `rotation`: `FloatX3`, Scale `scale`: `FloatX3`
 - **出力:** Matrix `value`: `Matrix3x4`
 - **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、Attribute、Local Field、パーティクルの Constraint、プレビューの動きのグラフ
 - **検索でも見つかる語:** `Make Transform`, `TRS`, `SRT`, `Position Rotation Scale`
@@ -3654,7 +3654,7 @@ title: 標準ノード図鑑
 - **出力:** Then `then`: `Signal`
 - **使える場所:** CPU ステージ、GPU ステージ
 - **設定と既定値:**
-  - Parameter name `parameterName` (`string`): `"Parameter"`
+  - パラメーター名 `parameterName` (`string`): `"Parameter"`
   - 型 `type` (`string`): `"Float"`
   - Value `value` (`float`): `0`
 
@@ -3777,7 +3777,6 @@ title: 標準ノード図鑑
 - **使える場所:** CPU ステージ、GPU ステージ
 - **設定と既定値:**
   - Field `field` (`string`): `""`
-  - Enabled `enabled` (`bool`): `true`
 
 <span id="node-cpuparticleworldfieldcolor"></span>
 #### World Field (Color)

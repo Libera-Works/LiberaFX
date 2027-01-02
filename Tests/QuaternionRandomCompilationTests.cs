@@ -11,8 +11,7 @@ public static class QuaternionRandomCompilationTests
     {
         QuaternionMatrixNodeTests.Run();
         ParticleRandomTests.Run();
-        var builtIns = QuaternionRandomNodeCatalog.BuiltInIds.Select(pair =>
-            GraphNodeDefinition.Core.Single(item => item.TypeId == pair.Key && item.Kind.Value == pair.Value)).ToArray();
+        var builtIns = GraphNodeDefinition.Core.Where(item => item.Kind.Value == item.TypeName && item.TypeId.ToString("D").StartsWith("9bd7a620-c8e1-4f35-a962-", StringComparison.Ordinal)).ToArray();
         Require(builtIns.Length == 18, "All quaternion/random built-ins must retain symbolic kinds.");
         // #156: Quaternion (constant) and Quaternion To Matrix compile without the custom kernel ABI.
         var definitions = builtIns.Where(definition => definition.Runtime is not null).ToArray();

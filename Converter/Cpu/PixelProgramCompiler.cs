@@ -84,11 +84,15 @@ internal sealed record PictureNode(Guid Id, PictureKind Kind, int[] Inputs, floa
 /// <summary>
 /// Compiles a picture to the row form (docs/design/procedural-textures-2.md). It asks the result for its value at the pixel's
 /// UV, and each node asks what it reads. Displace and Normal Map ask at another UV; one node at one UV is computed once.
-/// A new kind of node needs one case in <see cref="Make"/>.
+/// A node that is exactly one step of its pins stands in the catalogue (<see cref="PixelOperations.Nodes"/>). Any other kind needs one case in <see cref="Make"/>.
 /// </summary>
 internal sealed class PixelProgramCompiler
 {
     private const float SmallestStep = 1e-4f, LargestStep = .25f, DefaultStep = .005f, CurlRange = .1f;
+    /// <summary>The nodes that are one step, by their kinds.</summary>
+    private static readonly Dictionary<PictureKind, (PixelStepKind Step, int[] Inputs)> OneStep = PixelOperations.Nodes.ToDictionary(
+        node => Array.IndexOf(ProceduralResourceSchema.PixelNames, node.Row) is >= 0 and var kind ? (PictureKind)kind : throw new InvalidDataException($"The catalogue names an unknown image operator '{node.Row}'."),
+        node => (node.Step, node.Inputs));
     private readonly IReadOnlyList<PictureNode> _nodes;
     private readonly PixelTables _tables = new();
     private readonly PixelIr _picture;
@@ -415,7 +419,6 @@ internal sealed class PixelProgramCompiler
             case PictureKind.Uv: break;
             case PictureKind.Output: result = In(0); break;
             case PictureKind.Constant: result = Row(V(0), V(1), V(2), V(3)); break;
-            case PictureKind.Time: result = Step(PixelStepKind.Time); break;
             case PictureKind.PixelSize:
                 result = Step(PixelStepKind.PixelSize);
                 if (output > 0) result = Lanes(result, output - 1);
@@ -427,11 +430,6 @@ internal sealed class PixelProgramCompiler
             case PictureKind.Stripes: result = Step(PixelStepKind.Stripes, In(0), Row(V(0), V(1), V(2))); break;
             case PictureKind.Checker: result = Step(PixelStepKind.Checker, In(0), Row(V(0), V(1))); break;
             case PictureKind.WarpUv: result = Step(PixelStepKind.MoveUv, In(0), In(1), Row(V(0), 0, V(1)), Splat(1), variant: 1); break;
-            case PictureKind.Add: result = Step(PixelStepKind.Add, In(0), In(1)); break;
-            case PictureKind.Multiply: result = Step(PixelStepKind.Multiply, In(0), In(1)); break;
-            case PictureKind.Subtract: result = Step(PixelStepKind.Subtract, In(0), In(1)); break;
-            case PictureKind.Min: result = Step(PixelStepKind.Min, In(0), In(1)); break;
-            case PictureKind.Max: result = Step(PixelStepKind.Max, In(0), In(1)); break;
             case PictureKind.Lerp: result = Step(PixelStepKind.Lerp, In(0), In(1), Splat(V(0))); break;
             case PictureKind.Power:
             {
@@ -439,7 +437,6 @@ internal sealed class PixelProgramCompiler
                 result = Power(In(0), exponent);
                 break;
             }
-            case PictureKind.Saturate: result = Step(PixelStepKind.Saturate, In(0)); break;
             case PictureKind.Invert: result = Step(PixelStepKind.Subtract, Splat(one), In(0)); break;
             case PictureKind.Smoothstep: result = Step(PixelStepKind.Smoothstep, Splat(Lower(node, 0, 1)), Splat(V(1)), In(0)); break;
             case PictureKind.TwoColorRamp:
@@ -475,7 +472,6 @@ internal sealed class PixelProgramCompiler
                 break;
             }
             case PictureKind.Channel: result = Step(PixelStepKind.Swizzle, In(0), Splat(V(0))); break;
-            case PictureKind.AlphaMask: result = Step(PixelStepKind.AlphaMask, In(0), In(1)); break;
             case PictureKind.TextureSample when FluidPicture.Reading(node.Values) is { } fluid:
             {
                 // The lowest row of a fluid is its first, and it does not tile: turn V, and stop in the middle of the outermost cells.
@@ -522,7 +518,6 @@ internal sealed class PixelProgramCompiler
             case PictureKind.FlipbookUv: result = Step(PixelStepKind.FlipbookUv, In(0), In(1), Row(V(0), V(1), V(2), V(3))); break;
             case PictureKind.Compose2: result = Step(PixelStepKind.Compose, In(0), In(1), Splat(0), Splat(0)); break;
             case PictureKind.Compose3: result = Step(PixelStepKind.Compose, In(0), In(1), In(2), Splat(0)); break;
-            case PictureKind.Compose4: result = Step(PixelStepKind.Compose, In(0), In(1), In(2), In(3)); break;
             case PictureKind.SpriteFlipbook: result = Step(PixelStepKind.SpriteFlipbook, In(0), Row(V(0), EngineTextureWiring.Reading(node.Values))); break;
             case PictureKind.SpriteFlipbookUv:
             {
@@ -675,11 +670,7 @@ internal sealed class PixelProgramCompiler
                 result = Step(PixelStepKind.Lerp, Splat(V(2)), Splat(V(3)), part);
                 break;
             }
-            case PictureKind.Abs: result = Step(PixelStepKind.Abs, In(0)); break;
             case PictureKind.Step: result = Step(PixelStepKind.Subtract, Splat(one), Step(PixelStepKind.Less, In(0), InOr(1))); break;
-            case PictureKind.Fraction: result = Step(PixelStepKind.Frac, In(0)); break;
-            case PictureKind.Sin: result = Step(PixelStepKind.Sin, In(0)); break;
-            case PictureKind.Cos: result = Step(PixelStepKind.Cos, In(0)); break;
             case PictureKind.Dot:
             {
                 // Linear is a.x * b.x + a.y * b.y + b.z: the other products come in as b.z.
@@ -843,7 +834,13 @@ internal sealed class PixelProgramCompiler
                     variant: node.Variant);
                 break;
             }
-            default: throw new InvalidDataException($"Unknown picture node {(int)node.Kind}.");
+            default:
+            {
+                if (!OneStep.TryGetValue(node.Kind, out var step)) throw new InvalidDataException($"Unknown picture node {(int)node.Kind}.");
+                IrInstruction? Operand(int index) => index < step.Inputs.Length ? In(step.Inputs[index]) : null;
+                result = Step(step.Step, Operand(0), Operand(1), Operand(2), Operand(3));
+                break;
+            }
         }
         _asking.Result = result;
     }

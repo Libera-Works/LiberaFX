@@ -9,6 +9,8 @@
   "displayNameKey": "Fluid.Node",
   "groupNameKey": "Gpu.Group",
   "group": "GPU",
+  "order": 40,
+  "size": [407, -5],
   "portType": "Float",
   "portCategory": "Parameter",
   "needs": ["fluids"],
@@ -28,7 +30,7 @@
   ],
   "parameters": [
     { "id": "pushedBy", "name": "Pushed by", "displayNameKey": "Fluid.PushedBy", "type": "string", "defaultValue": "",
-      "editor": { "kind": "choices", "choices": [ { "value": "", "name": "(none)", "displayNameKey": "PointSet.None" } ] } },
+      "editor": { "kind": "field" } },
     { "id": "fieldWrite", "name": "Write to World Field", "displayNameKey": "Field.WriteToWorldField", "type": "bool", "defaultValue": false },
     { "id": "fieldStrength", "name": "Strength", "displayNameKey": "Fluid.FieldStrength", "type": "float", "defaultValue": 1 },
     {

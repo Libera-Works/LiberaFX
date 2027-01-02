@@ -7,6 +7,7 @@
   "displayNameKey": "Procedural.Modifier.Solidify",
   "descriptionKey": "Procedural.ModifierDesc.Solidify",
   "group": "Procedural",
+  "order": 5770,
   "groupNameKey": "Procedural.Group",
   "portType": "Geometry",
   "portCategory": "Parameter",

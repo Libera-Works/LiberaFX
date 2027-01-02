@@ -10,13 +10,12 @@ namespace LiberaFx.Models.Graph;
 /// </summary>
 public static class LightRenderer
 {
-    public const string TypeName = "CpuParticleLightRenderer", GpuTypeName = "GpuParticleLightRenderer";
     public const string TypeParameter = "lightType", MaximumParameter = "maxLights";
     public const string Fake = "fake", Engine = "engine";
     /// <summary>How many particles of one card may be engine lights at once.</summary>
     public const int DefaultMaximum = 8, MaximumLights = 4096;
 
-    public static bool Is(GraphNodeKind kind) => GraphNodeDefinition.Find(kind)?.TypeName is TypeName or GpuTypeName;
+    public static bool Is(GraphNodeKind kind) => RendererDrawings.Is(kind, RendererDrawings.Light);
 
     /// <summary>The card's settings; throws when a value is not allowed.</summary>
     public static (string Type, int Maximum) Read(GraphNodeSnapshot card)

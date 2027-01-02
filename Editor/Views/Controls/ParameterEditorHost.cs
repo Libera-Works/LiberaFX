@@ -50,7 +50,7 @@ public sealed class ParameterEditorHost : ContentControl
             Content = null;
             return;
         }
-        var editorKind = parameter.Editor?.Kind;
+        var editorKind = parameter.Editor?.Control;
         var pluginService = InspectorPluginService.Shared;
         var custom = editorKind is null
             ? pluginService.HasConfiguredDefault(parameter.Type)
@@ -300,7 +300,7 @@ public sealed class ParameterEditorHost : ContentControl
         base.OnAttachedToVisualTree(e);
         if (Content is null) BuildParameterEditor();
         LocalizationService.Shared.LanguageChanged += OnLanguageChanged;
-        RefreshLocalizedLabels(DataContext is NodeParameterEditorViewModel parameter ? parameter.Editor?.Kind : null);
+        RefreshLocalizedLabels(DataContext is NodeParameterEditorViewModel parameter ? parameter.Editor?.Control : null);
     }
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
@@ -318,7 +318,7 @@ public sealed class ParameterEditorHost : ContentControl
     }
 
     private void OnLanguageChanged(object? sender, EventArgs e) =>
-        RefreshLocalizedLabels(DataContext is NodeParameterEditorViewModel parameter ? parameter.Editor?.Kind : null);
+        RefreshLocalizedLabels(DataContext is NodeParameterEditorViewModel parameter ? parameter.Editor?.Control : null);
 
     private void RefreshLocalizedLabels(string? editorKind)
     {

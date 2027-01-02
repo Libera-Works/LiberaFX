@@ -7,6 +7,7 @@
   "displayNameKey": "Editor.Node.TopologyShortestPath",
   "descriptionKey": "Topology.Help.ShortestPath",
   "group": "Topology",
+  "order": 570,
   "groupNameKey": "Topology.Group",
   "portType": "Topology",
   "portCategory": "Parameter",
@@ -47,7 +48,7 @@
       "displayNameKey": "Topology.JoinAttribute", "descriptionKey": "Topology.Help.JoinAttribute",
       "type": "string",
       "defaultValue": "",
-      "editor": { "kind": "choices", "choices": [ { "value": "", "name": "(none)", "displayNameKey": "Topology.JoinAttribute.None" } ] }
+      "editor": { "kind": "attribute" }
     },
     {
       "id": "joinGroup",

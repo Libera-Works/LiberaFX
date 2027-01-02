@@ -6,6 +6,7 @@
   "descriptionKey": "NodeHelp.Sqrt",
   "name": "Sqrt",
   "group": "Math",
+  "order": 2560,
   "portType": "Float",
   "portCategory": "Parameter",
   "places": { "default": "usable", "gpuRender": "usable" },

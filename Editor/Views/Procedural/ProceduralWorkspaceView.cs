@@ -517,7 +517,7 @@ public sealed partial class ProceduralWorkspaceView : UserControl
             if (!Model && ProceduralResourceSchema.IsMaterialOnly((uint)kind) && ProceduralResourceSchema.Name(_node.Definition.Kind) != "ProceduralMaterial") continue;
             if (!Model && ProceduralResourceSchema.IsTextureOnly((uint)kind) && ProceduralResourceSchema.Name(_node.Definition.Kind) != "ProceduralTexture") continue;
             if (!Model && !ProceduralResourceSchema.IsAuthorable((uint)kind)) continue;
-            var key = Model ? KindKey(choices[i]) : "Pixel." + choices[i];
+            var key = Model ? KindKey(ProceduralGeometryGraph.Definition(choices[i])!) : "Pixel." + choices[i];
             var item = new MenuItem { Header = T(key) };
             var tip = StageDescription(DescriptionKey(key));
             if (!string.IsNullOrEmpty(tip)) ToolTip.SetTip(item, tip);
@@ -1057,7 +1057,7 @@ public sealed partial class ProceduralWorkspaceView : UserControl
         var r = Recipe;
         if (Model)
         {
-            AddRow(new GraphNodeKind("Geometry" + GeometryChoices[kind]), Math.Clamp(insertAt ?? (_selected >= -1 ? _selected + 1 : _rows.Count - 1), 0, _rows.Count - 1));
+            AddRow(ProceduralGeometryGraph.Definition(GeometryChoices[kind])!.Kind, Math.Clamp(insertAt ?? (_selected >= -1 ? _selected + 1 : _rows.Count - 1), 0, _rows.Count - 1));
         }
         else
         {

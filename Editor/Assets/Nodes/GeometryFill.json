@@ -7,6 +7,8 @@
   "displayNameKey": "Procedural.Modifier.Fill",
   "descriptionKey": "Procedural.ModifierDesc.Fill",
   "group": "Procedural",
+  "order": 5822,
+  "size": [372, 108],
   "groupNameKey": "Procedural.Group",
   "portType": "Geometry",
   "portCategory": "Parameter",
@@ -18,7 +20,7 @@
   ],
   "parameters": [
     {"id": "pointSet", "name": "Lines", "displayNameKey": "Procedural.FillLines", "type": "string", "defaultValue": "",
-      "editor": {"kind": "choices", "choices": [{"value": "", "name": "(none)", "displayNameKey": "PointSet.None"}]}},
+      "editor": {"kind": "pointSet"}},
     {"id": "set", "name": "Set index", "type": "float", "whole": true, "defaultValue": -1, "hidden": true},
     {"id": "holes", "name": "Holes", "displayNameKey": "Procedural.FillHoles", "type": "string", "defaultValue": "byDirection",
       "editor": {"kind": "choices", "choices": [

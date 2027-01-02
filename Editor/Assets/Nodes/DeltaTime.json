@@ -7,6 +7,7 @@
   "descriptionKey": "NodeHelp.DeltaTime",
   "displayNameKey": "Editor.Node.DeltaTime",
   "group": "Lifecycle",
+  "order": 1700,
   "groupNameKey": "Editor.NodeGroup.Lifecycle",
   "portType": "Float",
   "portCategory": "Parameter",

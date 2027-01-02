@@ -619,7 +619,7 @@ public sealed partial class LayerFlowView : GraphOverview
         // Tags of a Field or a Point Set Output (#106: also on the Output card).
         // #202: a Local Collect Libera Particles matches this effect's own tagged Point Sets and particles by tag.
         if (graph.SelectedNodes.Count == 1 && (graph.IsFieldLayer || graph.IsAttributeLayer ||
-                graph.IsLocalFieldLayer && graph.SelectedNodes[0].BaseDefinition.Kind.Value == "WorldFieldCollectParticles"))
+                graph.IsLocalFieldLayer && FieldCollections.Of(graph.SelectedNodes[0].BaseDefinition.Kind) == FieldCollections.Particles))
         {
             var selected = graph.SelectedNodes[0];
             var tags = new MenuItem { Header = text.Get("Layers.Card.Tags"), IsEnabled = editable };

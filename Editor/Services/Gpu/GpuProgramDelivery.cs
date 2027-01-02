@@ -464,7 +464,7 @@ public static class GpuProgramDeliveryService
             if (definition?.TypeName == "ProceduralMaterial")
                 targets.AddRange(MaterialTextures(node).Select(port => new GpuDrawTextureTarget(node.Id, node.Name, port, "Texture " + ProceduralResourceSchema.TextureSlot(port))));
             // Render nodes, and Engine Materials feeding a Direct Draw / particle renderer's Material pin.
-            if (definition is null || !(RenderProgramBindings.IsRenderNode(node.Kind) || definition.TypeName == "EngineMaterial")) continue;
+            if (definition is null || !(RenderProgramBindings.IsRenderNode(node.Kind) || EngineCards.IsMaterial(node.Kind))) continue;
             foreach (var parameter in RenderNodeSchema.Read(definition, node.Parameters).Where(parameter => parameter.Kind == "texture"))
                 targets.Add(new(node.Id, node.Name, parameter.Id, parameter.Name));
         }
@@ -473,7 +473,7 @@ public static class GpuProgramDeliveryService
 
     public static IReadOnlyList<GpuProgramDelivery> Create(GraphSnapshot graph, long programSequence)
     {
-        graph = PlainMaterials.Lower(GpuKernelGroups.Expand(graph));
+        graph = PlainMaterials.Lower(GpuKernelGroups.Expand(NodeContent.Expand(graph)));
         if (Containers(graph).Any(n => ParticleEmission.Stage(n.ChildGraph) is not null && !ParticleEmission.TryStaticDefaults(n.ChildGraph, out _, out _)))
             throw new InvalidDataException("Emission graphs require whole-effect package delivery; shader-only export cannot execute the host emission graph.");
         if (GroupBoundaryLowering.Lower(graph).Connections.Any(edge =>
@@ -697,7 +697,7 @@ public static class GpuProgramDeliveryService
         if (RibbonMaterialSource(card, flatNodes, flatIncoming) is not { } source) return draw;
         if (ProceduralResourceSchema.Name(source.Kind) == "ProceduralMaterial")
             return draw with { ExposureCompensation = 0, Material = SpriteMaterial.Procedural, ProceduralMaterial = ParticleMaterialRenderCompilation.RibbonMaterial(card, source, values.Links) };
-        if (GraphNodeDefinition.Find(source.Kind)?.TypeName != "EngineMaterial")
+        if (!EngineCards.IsMaterial(source.Kind))
             throw new InvalidDataException($"GPU Ribbon Renderer '{card.Name}': its Material pin takes an Engine or a Procedural Material.");
         var material = ReadMaterialBindings(source, resources, flatNodes, flatIncoming);
         if (material is null || material.Materials.Length != 1)
@@ -820,9 +820,9 @@ public static class GpuProgramDeliveryService
         var procedural = materialPin is null ? null : ProceduralProgramBindings.Source(gpu, materialPin, "ProceduralMaterial", flatNodes, flatIncoming, scopes);
         return new(
             procedural,
-            material is not null && GraphNodeDefinition.Find(material.Kind)?.TypeName == "EngineMaterial"
+            material is not null && EngineCards.IsMaterial(material.Kind)
                 ? ReadMaterialBindings(material, resources, flatNodes, flatIncoming) : null,
-            model is not null && GraphNodeDefinition.Find(model.Kind)?.TypeName == "EngineModel" ? model : null,
+            model is not null && EngineCards.IsModel(model.Kind) ? model : null,
             modelPin is null ? null : ProceduralProgramBindings.Source(gpu, modelPin, "ProceduralModel", flatNodes, flatIncoming, scopes),
             resources, flatIncoming, procedural is { } source && flatNodes.TryGetValue(source, out var recipe)
                 ? ProceduralResourceSchema.ReadEffective(recipe) : null)
