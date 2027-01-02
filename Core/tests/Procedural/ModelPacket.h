@@ -99,6 +99,8 @@ inline auto writeCopies(const LiberaProceduralModelDescriptor& shape, std::uint3
         {
             word(0);
         }
+        word(~0u); // no column for the number of a copy (#539)
+        word(~0u); // and none for its place
     }
     const std::uint32_t sizes[]{sets + 1, static_cast<std::uint32_t>(out.size())};
     std::memcpy(out.data() + 8, sizes, sizeof(sizes));

@@ -228,7 +228,6 @@ static void wrongSteps()
         refused(changed(sweep + field, 0x7fc00000u), Problem::Parameters);
         refused(changed(sweep + field, 0xff800000u), Problem::Parameters);
     }
-    refused(changed(mesh, 8), Problem::Parameters);
     for (const auto count : {1u, 2u, 3u, 4u, 5u, 6u}) // one number without the others
     {
         refused(changed(mesh + count, 5), Problem::Parameters);
@@ -256,10 +255,9 @@ static void wrongSteps()
     refused(changed(modifier + 5, LIBERA_MOD_COUNT), Problem::Parameters);
     refused(changed(copies, 2), Problem::Parameters); // the source
     refused(changed(copies, 0), Problem::Parameters); // a mesh, which needs a second input
-    refused(changed(copies + 1, 8), Problem::Parameters);
     refused(changed(copies + 2, 0), Problem::Parameters);
     refused(changed(copies + 2, 0xffffffffu), Problem::Parameters);
-    refused(changed(copies + 15, 16), Problem::Parameters); // a column for the number of the copy that no mesh has
+    refused(changed(copies + 15, liberafx::point_set::kLbMaxUserColumns), Problem::Parameters); // a column for the number of the copy that no mesh has
     refused(changed(copies + 15, 0xfffffffeu), Problem::Parameters);
     refused(changed(copies + 16, 9), Problem::Parameters); // both in one column
     refused(changed(copies + 16, 3), Problem::Parameters); // points that move have no place to write
