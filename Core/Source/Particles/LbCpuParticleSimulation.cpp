@@ -423,8 +423,7 @@ auto System::tick(Instance& root, double time, bool emitting, bool jumped, doubl
             requested = plain = std::floor(remainder);
             remainder -= requested;
         }
-        requested += burst;
-        burst = 0;
+        if (!std::exchange(burstDone, true)) requested += burst;
     }
     if (rehearsal && nextId == 1) requested = std::max(requested, static_cast<double>(std::min(kLbRehearsalBirths, capacity)));
     if (birthSpread) spreadStep(root, emitting, jumped, hostStep, plain);

@@ -57,10 +57,12 @@ Acquiring from a fixed-size
 resets clocks, inputs, matrices/basis, quality, IDs, emission and events while
 retaining simulation storage. Configure each new lease before advancing it.
 
-`host::PreparedPlaybackCache` stores at most 64 byte-identified package/options
-combinations. It compares package contents so an edited asset cannot acquire a
-stale instance. Cache eviction keeps checked-out playbacks alive through shared
-pool ownership. Prepared memory scales with capacity and, for each template,
+The pools of an effect belong to its loaded asset, which holds `host::PreparedPools`
+beside the `EffectPlan` (#135). All who hold the same plan hold the same pools, and a
+plan is found by the package's bytes, so an edited asset cannot acquire a stale
+instance. A playback keeps its own pool alive until it is returned.
+`host::PreparedPlaybackCache` owns no pool: it has their common memory budget (the
+only limit), their threads and their totals. Prepared memory scales with capacity and, for each template,
 `maxActivePerTemplate` times its child VM and particle storage. Preparation
 reserves the complete configured capacity and fails if its generator memory
 budget is insufficient; it does not silently reduce that limit. Immutable

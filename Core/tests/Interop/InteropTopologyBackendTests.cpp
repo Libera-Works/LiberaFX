@@ -123,19 +123,22 @@ int main(int argc, char** argv)
     {
         auto cache = LiberaPreparedCacheHandle{};
         require(libera_prepared_cache_create(&cache) == LIBERA_OK);
+        auto plan = LiberaEffectPlanHandle{};
+        require(libera_effect_plan_hold(bytes.data(), bytes.size(), &plan) == LIBERA_OK);
         auto parentOptions = LiberaSpawnableHostOptions{};
         parentOptions.structSize = sizeof parentOptions;
-        require(libera_prepared_cache_prepare(cache, bytes.data(), bytes.size(), 1, 1, &parentOptions) == LIBERA_OK);
+        require(libera_prepared_cache_prepare(cache, plan, 1, 1, &parentOptions) == LIBERA_OK);
         auto computeOptions = parentOptions;
         computeOptions.topologyBackend = LIBERA_TOPOLOGY_BACKEND_COMPUTE_ONLY;
         auto prepared = LiberaSpawnableHostHandle{};
-        require(libera_prepared_cache_acquire_compatible(cache, bytes.data(), bytes.size(), &computeOptions, &prepared) ==
+        require(libera_prepared_cache_acquire_compatible(cache, plan, &computeOptions, &prepared) ==
             LIBERA_NOT_READY);
-        require(libera_prepared_cache_acquire_compatible(cache, bytes.data(), bytes.size(), &parentOptions, &prepared) == LIBERA_OK);
+        require(libera_prepared_cache_acquire_compatible(cache, plan, &parentOptions, &prepared) == LIBERA_OK);
         auto backend = 99u;
         require(libera_spawnable_host_topology_backend(prepared, &backend) == LIBERA_OK && backend == LIBERA_TOPOLOGY_BACKEND_PARENT);
         require(libera_spawnable_host_release(prepared) == LIBERA_OK);
         require(libera_prepared_cache_release(cache) == LIBERA_OK);
+        libera_effect_plan_release(plan);
     }
 
     auto camera = LiberaRibbonCamera{};

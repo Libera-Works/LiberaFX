@@ -10,10 +10,11 @@ class UWorld;
 
 namespace LiberaSharedEffects
 {
-// refusal: what the user should read about a limit that refused it, each limit once; else nullptr.
-liberafx::Result Prepare(UWorld *world, const uint8 *bytes, std::size_t size,
+// The pools belong to the effect's asset (ULiberaSpawnableAsset::HoldPlans), and outlive a world.
+// refusal: what the user should read about the memory budget that refused it, once; else nullptr.
+liberafx::Result Prepare(UWorld *world, const std::shared_ptr<const liberafx::host::EffectPlan> &plan,
                          const liberafx::SpawnableHostPoolOptions &options, const char *&refusal);
-liberafx::Result Acquire(UWorld *world, const uint8 *bytes, std::size_t size,
+liberafx::Result Acquire(UWorld *world, const std::shared_ptr<const liberafx::host::EffectPlan> &plan,
                          const liberafx::SpawnableHostPoolOptions &options, liberafx::host::PlaybackHost &out);
 // #251: where the last shared frame's game-thread time went, in seconds: gathering the queued effects (and scene
 // depth), the effect world's advance (its phases in World), and completing each component's frame (render hand-off).
@@ -27,9 +28,9 @@ struct FFrameTimings
     double Wait = 0;
 };
 LIBERARUNTIMEFORUNREAL_API bool LastFrameTimings(UWorld *world, FFrameTimings &out);
-// #153: the world's prepared pools summed (empty outside a game world).
+// #153: the game's prepared pools summed (empty outside a game world).
 liberafx::host::PreparedPlaybackStats PreparedStats(UWorld *world);
-// #153: frees idle prepared hosts of the world's pools down to `keep` each (0 = each pool's starting capacity).
+// #153: frees idle prepared hosts of the game's pools down to `keep` each (0 = each pool's starting capacity).
 liberafx::Result TrimPrepared(UWorld *world, std::size_t keep);
 // Whether the effects of this world's game are with another thread now; it does not wait.
 bool IsAdvancing(UWorld *world);

@@ -30,6 +30,13 @@ Result debug(void *, const DebugNodeVisit &) noexcept
 {
     return Result::Ok;
 }
+// Null for bytes that are no package.
+std::shared_ptr<host::PreparedPools> preparedPools(const std::vector<std::uint8_t> &bytes)
+{
+    auto plan = std::shared_ptr<const host::EffectPlan>{};
+    (void)host::processEffectPlans().get(bytes.data(), bytes.size(), plan);
+    return host::PreparedPools::of(plan);
+}
 void fixture(const char *path, Threads threads = {})
 {
     auto stream = std::ifstream(path, std::ios::binary);
@@ -46,22 +53,23 @@ void fixture(const char *path, Threads threads = {})
     options.maximumCapacity = 8;
     options.preparationWorkers = 3;
     auto cache = host::PreparedPlaybackCache{};
-    check(cache.prepare(bytes.data(), bytes.size(), options));
+    const auto pools = preparedPools(bytes);
+    check(cache.prepare(pools, options));
     auto compatible = host::PlaybackHost{};
-    check(cache.acquireCompatible(bytes.data(), bytes.size(), options.host, compatible));
+    check(cache.acquireCompatible(pools, options.host, compatible));
     compatible.reset();
     auto incompatibleHost = options.host;
     ++incompatibleHost.maxActivePerTemplate;
-    require(cache.acquireCompatible(bytes.data(), bytes.size(), incompatibleHost, compatible) == Result::NotReady,
+    require(cache.acquireCompatible(pools, incompatibleHost, compatible) == Result::NotReady,
             "Changed child capacity acquired an incompatible prepared host.");
     auto otherBackend = options;
     otherBackend.host.topologyBackend = TopologyBackend::ComputeOnly;
-    require(cache.acquire(bytes.data(), bytes.size(), otherBackend, compatible) == Result::NotReady &&
-                cache.acquireCompatible(bytes.data(), bytes.size(), otherBackend.host, compatible) == Result::NotReady,
+    require(cache.acquire(pools, otherBackend, compatible) == Result::NotReady &&
+                cache.acquireCompatible(pools, otherBackend.host, compatible) == Result::NotReady,
             "A changed topology backend acquired an incompatible prepared host.");
     auto changed = bytes;
     changed.back() ^= 1;
-    require(cache.acquireCompatible(changed.data(), changed.size(), options.host, compatible) == Result::NotReady,
+    require(cache.acquireCompatible(preparedPools(changed), options.host, compatible) == Result::NotReady,
             "Changed asset contents reused a stale prepared package.");
     std::array<host::PlaybackHost, 8> hosts;
     std::array<std::unique_ptr<SpawnableHost>, 8> references;
@@ -80,7 +88,7 @@ void fixture(const char *path, Threads threads = {})
     {
         for (auto index = 0u; index < hosts.size(); ++index)
         {
-            check(cache.acquire(bytes.data(), bytes.size(), options, hosts[index]));
+            check(cache.acquire(pools, options, hosts[index]));
             auto referenceOptions = SpawnableHostOptions{};
             referenceOptions.cpuParticleBatching = false;
             check(SpawnableHost::create(package, referenceOptions, references[index]));
@@ -88,7 +96,7 @@ void fixture(const char *path, Threads threads = {})
             check(references[index]->setTimeScale(index == 0 ? .25 : 1));
         }
         auto excess = host::PlaybackHost{};
-        require(cache.acquire(bytes.data(), bytes.size(), options, excess) == Result::NotReady,
+        require(cache.acquire(pools, options, excess) == Result::NotReady,
                 "Prepared cache grew on exhaustion.");
         frames[0] = {hosts[0].get(), 0, 0};
         frames[1] = frames[0];
@@ -153,7 +161,7 @@ void fixture(const char *path, Threads threads = {})
         auto tables = std::array<BudgetTable, 5>{};
         for (auto &table : tables) table.world[0] = 8;
         check(ranked->setBudget(tables.data(), tables.size()));
-        check(cache.acquire(bytes.data(), bytes.size(), options, hosts[0]));
+        check(cache.acquire(pools, options, hosts[0]));
         double origin[3] = {};
         hosts[0]->budgetPosition(origin);
         const double views[] = {origin[0] + 10, origin[1], origin[2], origin[0] + 4, origin[1], origin[2], origin[0] + 2, origin[1], origin[2]};
@@ -172,7 +180,7 @@ void fixture(const char *path, Threads threads = {})
         hosts[0].reset();
     }
     // Cache eviction must not destroy storage held by an outstanding playback.
-    check(cache.acquire(bytes.data(), bytes.size(), options, hosts[0]));
+    check(cache.acquire(pools, options, hosts[0]));
     cache.clear();
     check(hosts[0]->advance(0, 0));
     hosts[0].reset();

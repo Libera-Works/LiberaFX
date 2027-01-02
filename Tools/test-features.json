@@ -1034,6 +1034,7 @@
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Public/LiberaPreparedPoolLibrary.h",
         "docs/design/spawnable-group.md",
         "Core/Source/Host/LbSpawnableHost*.cpp",
+        "Core/Source/Host/LbSpawnableHostPlay.h",
         "Core/Source/Host/LbSpawnableHostInternal.h", "Core/Source/Host/LbSpawnableHostCursors.h", "Core/Source/Host/LbScopeRecord.h", "Core/Source/Host/LbGraphStep.h",
         "Core/Source/Host/LbGeneratorPool*",
         "Core/Source/Interop/LbInterop.cpp",

@@ -231,7 +231,7 @@ int LiberaFxEffect::startPlayback(const PackedByteArray& packageBytes)
     candidate->package = packageBytes;
     candidate->plan = plan;
     result = shared_world()->prepared.acquireCompatible(
-        played.bytes, played.count, options, host,
+        host::PreparedPools::of(plan), options, host,
         projectNodes.descriptors, projectNodes.count);
     const auto prepared = result == Result::Ok;
     if (result == Result::NotReady) {

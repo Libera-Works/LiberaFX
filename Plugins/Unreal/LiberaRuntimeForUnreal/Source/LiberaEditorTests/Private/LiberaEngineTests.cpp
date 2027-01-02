@@ -30,6 +30,7 @@
 #include "Components/LiberaFieldComponents.h"
 #include "Components/LiberaPointSourceComponent.h"
 #include "Components/LiberaRenderViewsComponent.h"
+#include "LiberaPreparedPoolLibrary.h"
 #include "LiberaQualityContext.h"
 #include "LiberaQualityLibrary.h"
 #include "LiberaScopeTestScene.h"
@@ -315,6 +316,21 @@ struct FPlayer
                 else effect->RegisterComponent();
             }
             else if (what == TEXT("losePackage")) effect->Package = nullptr;
+            else if (what == TEXT("unload"))
+            {
+                const ULiberaSpawnableAsset *gone = effect->Package;
+                for (auto &other : effects)
+                    if (other.component->Package == gone) other.component->Package = nullptr;
+                for (auto item = packages.CreateIterator(); item; ++item)
+                    if (item.Value().Get() == gone) item.RemoveCurrent();
+                CollectGarbage(GARBAGE_COLLECTION_KEEPFLAGS);
+            }
+            else if (what == TEXT("countPools"))
+            {
+                auto pools = FLiberaPreparedPoolStatistics{};
+                ULiberaPreparedPoolLibrary::GetPreparedPoolStatistics(world, pools);
+                result = static_cast<ELiberaRuntimeResult>(pools.Pools);
+            }
             else if (what == TEXT("prepare"))
             {
                 effect->PreparedHostCapacity = step.GetIntegerField(TEXT("frames"));

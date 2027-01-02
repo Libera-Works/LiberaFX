@@ -105,6 +105,28 @@ std::size_t SpawnableHost::simulationWorkEstimate() const noexcept
     }
     return work;
 }
+void SpawnableHost::Impl::restartPlay() noexcept
+{
+    auto gone = std::move(play.gone);
+    gone.clear();
+    static_cast<spawnable_host_detail::HostPlay &>(*this) = {};
+    play.gone = std::move(gone);
+    signalValueLimit = options.valuedSignalFiringsPerFrame;
+    gameTags.resize(packageGameTags.size()); // #289: the package's tags come first and are never changed
+    retiredSystems.clear();
+    childGameEvents.clear();
+    if (auto *properties = signalProperties())
+    {
+        properties->clear();
+        properties->drops = 0;
+        clearOrigins();
+    }
+    pendingForceEvents.clear();
+    scheduledRoutes.clear();
+    warmupSignals.clear(); // #630
+    clearFixedSteps();
+}
+
 // #145: what the last user handed this host (its Field sources, Owner Matrix, curve edits, Point Set meshes and the
 // Field frame it advanced alone with) goes, so a reused host starts as a fresh one. Between frames only: a source
 // removed here is no different from one the engine removes with tagCount 0.
@@ -119,36 +141,17 @@ Result SpawnableHost::Impl::resetUserInputsForPoolReuse() noexcept
     host.gpuFieldSources.clear();
     host.fluidFieldSources.clear();
     host.particleFieldSources.clear();
-    host.ownerMatrix = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
-    host.stepOwnerMatrix = host.passedOwner = host.frameOwner = host.ownerMatrix; // #283, #437
-    host.ownerCorrectionActive = false;
-    // #233: a reused host is a new instance for the budget (new serial, Run, the package's priority).
-    host.budgetPriorityOverridden = false;
-    host.budgetPriorityOverride = 0;
-    host.budgetReport = {};
-    host.budgetEpoch.reset();
-    host.budgetEpochSeen = 0;
-    host.origin = host.originRest = {};
-    host.originFixed = false;
     (void)host.publishOrigin();
-    host.selfFieldFrame.reset();
-    host.selfLinger.reset();
-    host.warmWind = false;
     host.boneSlots.clear(); // #165
-    host.boneOwner = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
-    host.boneOwnerJumped = false;
-    host.ownerJumped = host.gpuRested = host.resumed = false;
-    host.wayShare = 1;
-    host.passedOwnerAhead = 0;
     host.rootGpuBirthTracks.clear();
     host.gpuBirthRows.clear();
-    if (!host.pointSetMeshes->sets.empty())
+    if (!host.pointSetMeshes->sets.empty() || !host.pointSetMeshes->textures.empty())
     {
         try
         {
             // A new, empty set with a newer revision: CPU worlds that built from the old one rebuild.
             auto empty = std::make_shared<PointSetMeshes>();
-            empty->revision = host.pointSetMeshes->revision + 1;
+            empty->revision = host.pointSetMeshes->revision + 1; empty->textureRevision = host.pointSetMeshes->textureRevision + 1;
             host.pointSetMeshes = std::move(empty);
         }
         catch (const std::bad_alloc&) { return Result::InsufficientWork; }
@@ -168,10 +171,6 @@ Result SpawnableHost::resetForPoolReuse() noexcept
     if (!supportsPoolReuse()) return Result::UnsupportedBinary;
     auto operation=OwnerOperation(host.operationActive);
     endPlay(host.endReason());
-    host.play.id=PlayRecord::nextId(); host.play.sender=0; host.play.senders=0;
-    host.play.ownerHidden=host.play.paused=false;
-    // #289: a released instance forgets its creation tags, hidden / frozen and Stop Signal, and leaves the effect world.
-    host.resetGameState();
     if (host.effectWorld) host.effectWorld->forgetInstance(this);
     auto generation=std::uint64_t{};
     auto status=nextHostGeneration(generation);
@@ -192,6 +191,8 @@ Result SpawnableHost::resetForPoolReuse() noexcept
             }
         }
         state->instances.clear();
+        static_cast<Impl::TemplatePlay &>(*state) = {};
+        std::fill(state->sentSignals.begin(), state->sentSignals.end(), 0);
         if (!state->data->cpuPrograms.empty() && state->idleCpuWorlds.size() != state->preparedCpuWorlds)
         {
             return Result::InsufficientWork;
@@ -202,6 +203,7 @@ Result SpawnableHost::resetForPoolReuse() noexcept
         state->curveOverrides.items.clear();
         state->curveOverrides.views.clear();
     }
+    host.restartPlay();
     status = host.resetUserInputsForPoolReuse();
     if (status != Result::Ok) { host.failure = status; return status; }
     // The lifecycle detaches borrowed deferred storage before reinitialization.
@@ -222,23 +224,7 @@ Result SpawnableHost::resetForPoolReuse() noexcept
     if (status==Result::Ok && host.gameIo) status=host.gameIo->resetBindings();
     if (status!=Result::Ok) { host.failure=status; return status; }
     host.lifecycle.emplace(*host.rootInstance,host.gameIo.get(),host.lifecycleStorage);
-    host.eventHead=host.eventCount=host.pendingForceEventHead=0; host.askedToRead=host.readSinceAsked=false; host.refusedSeconds=0;
-    host.childGameEvents.clear();
-    for (auto &state : host.templates) std::fill(state->sentSignals.begin(), state->sentSignals.end(), 0);
-    if (auto *properties = host.signalProperties()) { properties->clear(); host.clearOrigins(); }
-    host.pendingForceEvents.clear();
-    host.scheduledRoutes.clear();
-    host.time=-1; host.rootScope={}; host.frameDelta=0;
-    host.realElapsed=host.effectElapsed=host.realFrameDelta=0; host.realTicks=host.effectTicks=0; host.timeScale=host.tickScale=1; host.scaledRealTicks=host.scaledEffectTicks=0; host.fixedInputTicks=host.fixedPendingTicks=host.fixedDroppedTicks=0; host.fixedInputDelta=0; host.fixedStarted=false; host.warmedTicks=host.heldTicks=0; host.warmupSignals.clear(); host.warmSteps=host.warmupGoesOn=host.warmupOver=host.warmupHides=false; host.clearFixedSteps();
-    host.renderInterpolation=kLbRenderInterpolationDefault; // #250: the next user starts from the default
-    host.signalValueLimit=host.options.valuedSignalFiringsPerFrame; host.toldFluidLeftOut=false;
-    host.coordinateBasis={}; host.quality={}; host.qualityPublished=false; host.retiredDrops={}; host.resetStatistics();
-    host.nextToken=host.nextScopeTag=1; host.currentOwnerTag=0;
-    host.activeCpuParticles=nullptr;
-    host.started=host.pendingPump=false;
-    host.failure=Result::Ok;
     host.debugGeneration=generation;
-    host.executionDebugAttached=false;
     return Result::Ok;
 }
 

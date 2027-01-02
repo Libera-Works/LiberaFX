@@ -516,11 +516,18 @@ or reads one with another tag.
   takes about 10–30 µs per host). Prepare the count you expect at loading time
   to avoid this.
 - **Maximum:** a pool grows to at most **1024 playbacks** (the platform
-  profile's `preparedHostPool` changes it), and all pools of a world together
+  profile's `preparedHostPool` changes it), and all pools of the game together
   stay within the profile's `preparedPoolMemoryMiB` ([Scalability](scalability.md)).
-- **Kinds of effect:** one world holds at most **64 pools**, one for each effect with the same settings. The 65th is
-  not prepared: it plays on an ordinary host, and a warning says so once. Prepare the effects that start often. In
-  Unity and Godot the pools stay for the whole game, also after a change of the scene; in Unreal they go with the world.
+- **Kinds of effect:** there is one pool for each effect with the same settings, and no limit for their number, only the
+  memory budget. An effect that the budget has no room for plays on an ordinary host, and a warning says so once.
+- **Lifetime:** the pools belong to the loaded effect asset (`ULiberaSpawnableAsset`, `LiberaFxEffectAsset`, the package
+  resource in Godot). They stay after a change of the level or scene while something refers to the asset, and go when the
+  engine unloads it or when it gets another package. To keep an effect prepared for the whole game, keep a reference to
+  its asset. An effect that is playing keeps its playback until it ends. When Play ends in the editor, all pools go, so the
+  next Play starts without any. What was built from the effect (its models, pictures and materials) stays with the
+  loaded asset and makes that Play start faster, so measure the first use of an effect in a packaged game.
+- **Several worlds:** the worlds of one process (a server and its clients in one editor) share the pools. The statistics
+  count all of them, and a trim in one world frees idle playbacks only, never one that plays in another.
 - **Exhaustion:** at the maximum or the budget the pool counts the play as
   `exhausted` and prepares nothing. The component then plays on an ordinary
   (unprepared) host, as if nothing had been prepared.

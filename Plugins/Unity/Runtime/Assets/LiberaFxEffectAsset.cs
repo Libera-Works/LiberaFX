@@ -105,6 +105,14 @@ namespace LiberaFx.Unity
         [NonSerialized] private readonly IntPtr[] plans = new IntPtr[2];
         [NonSerialized] private readonly byte[][] planBytes = new byte[2][];
         [NonSerialized] private readonly bool[] planRead = new bool[2]; // ReadPlanAhead
+        [NonSerialized] private readonly NativeResult[] planResults = new NativeResult[2];
+
+        /// <summary>What the last HoldPlan holds: Core's plan, and with it the pools that Prewarm prepared. Zero: the package was refused, and the result says why.</summary>
+        internal IntPtr HeldPlan(bool bound, out NativeResult result)
+        {
+            result = planResults[bound ? 1 : 0];
+            return plans[bound ? 1 : 0];
+        }
 
         /// <summary>Why the last HoldPlan refused the package, where there is more to say than its result; or null.</summary>
         internal string PlanProblem => planProblem;
@@ -119,19 +127,20 @@ namespace LiberaFx.Unity
             if (!holders.Contains(this)) holders.Add(this);
             if (!bound) LetGo(); // of another package
             var plan = IntPtr.Zero;
+            NativeResult result;
             fixed (byte* data = bytes)
             {
                 var count = (ulong)(bytes?.LongLength ?? 0);
                 // Bytes of a live preview and bytes bound to a library were never with the importer.
                 if (!importChecked || !ReferenceEquals(bytes, packageBytes))
                 {
-                    if (LiberaNative.libera_effect_plan_hold(data, count, out plan) != NativeResult.Ok) plan = IntPtr.Zero;
+                    if ((result = LiberaNative.libera_effect_plan_hold(data, count, out plan)) != NativeResult.Ok) plan = IntPtr.Zero;
                 }
                 else
                 {
                     var text = stackalloc byte[1024];
                     fixed (byte* own = System.Text.Encoding.UTF8.GetBytes(name + "\0"))
-                        if (LiberaNative.libera_effect_plan_hold_imported(data, count, own, out plan, text, 1024, out var length) != NativeResult.Ok)
+                        if ((result = LiberaNative.libera_effect_plan_hold_imported(data, count, own, out plan, text, 1024, out var length)) != NativeResult.Ok)
                         {
                             plan = IntPtr.Zero;
                             if (length != 0) planProblem = System.Text.Encoding.UTF8.GetString(text, (int)Math.Min(length, 1023u));
@@ -140,6 +149,7 @@ namespace LiberaFx.Unity
             }
             ReleasePlan(place); // after the new one: the same bytes keep their plan
             plans[place] = plan;
+            planResults[place] = result;
             planBytes[place] = planProblem == null ? bytes : null; // refused for another effect, which may be gone the next time
         }
 

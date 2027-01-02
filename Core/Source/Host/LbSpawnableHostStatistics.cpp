@@ -4,19 +4,6 @@
 
 namespace liberafx {
 
-void SpawnableHost::Impl::resetStatistics() noexcept
-{
-    retiredSystems.clear();
-    retiredTruncations = {};
-    engineStatistics = {};
-    statisticsDue = true;
-    statisticsAt = 0;
-    engineCounts = {};
-    valuedSignalRejects = 0;
-    if (auto* properties = signalProperties()) properties->drops = 0;
-    advanceCount = advanceLastNs = advanceMaxNs = advanceTotalNs = 0;
-}
-
 auto SpawnableHost::counters(
     std::array<std::uint64_t, static_cast<std::size_t>(StatisticsCounter::Count)>& counters) const noexcept -> Result
 {

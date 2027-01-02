@@ -208,6 +208,7 @@ void smallStorageTests()
         auto world = std::unique_ptr<CpuParticleWorld>{};
         LIBERAFX_CHECK(CpuParticleWorld::create(package.data(), package.size(), nullptr, 0, world) == Result::Ok);
         auto bytes = std::uint64_t{};
+        auto runs = std::uint64_t{};
         for (auto life = 0; life < 2; ++life)
         {
             LIBERAFX_CHECK(world->advance(root, 0, true, {}) == Result::Ok && world->activeCount() == burst);
@@ -220,6 +221,11 @@ void smallStorageTests()
             world->collectStatistics(systems);
             LIBERAFX_CHECK(systems.size() == 1 && (life == 0 || systems[0].bytes == bytes));
             bytes = systems[0].bytes;
+            // The host has added what the life before ran when it gave the world back, so this one counts from 0.
+            const auto& spawn = systems[0].stages[0];
+            LIBERAFX_CHECK(life == 0 || spawn.batchedRuns + spawn.interpretedRuns == runs);
+            runs = spawn.batchedRuns + spawn.interpretedRuns;
+            LIBERAFX_CHECK(runs == burst);
             LIBERAFX_CHECK(world->resetForPoolReuse() == Result::Ok);
         }
         return bytes;

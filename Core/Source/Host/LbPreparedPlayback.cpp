@@ -9,27 +9,31 @@
 namespace liberafx::host
 {
 // What the user reads, the same in every engine.
-inline constexpr const char *kLbPoolsFull =
-    "64 pools are prepared already, and there can be no more: one for each effect with the same settings. This effect and further ones still play, "
-    "but each start makes what it needs and takes longer. Prepare only the effects that start often.";
-static_assert(kLbMaxPreparedPools == 64, "kLbPoolsFull names the number");
 inline constexpr const char *kLbPoolMemoryFull =
     "The prepared effects have reached preparedPoolMemoryMiB of the runtime profile. This effect and further ones still play, but each start makes "
     "what it needs and takes longer. Raise preparedPoolMemoryMiB, or prepare fewer effects or fewer of each.";
-struct PreparedPlaybackCache::Impl final
+struct PreparedPools::Impl final
 {
     struct Entry final
     {
-        std::vector<std::uint8_t> bytes;
-        SpawnableHostPoolOptions options;
+        SpawnableHostPoolOptions options; // sharedBudget: that of the cache that prepared it
         std::shared_ptr<SpawnableHostPool> pool;
         std::vector<CustomNodeDescriptor> registry;
     };
+    std::shared_ptr<const EffectPlan> plan;
     std::vector<Entry> entries;
+};
+PreparedPools::PreparedPools(std::shared_ptr<const EffectPlan> plan) : impl_(std::make_unique<Impl>()) { impl_->plan = std::move(plan); }
+PreparedPools::~PreparedPools() = default;
+
+struct PreparedPlaybackCache::Impl final
+{
+    using Entry = PreparedPools::Impl::Entry;
+    std::vector<std::weak_ptr<PreparedPools>> effects; // that have had a pool of this cache
     std::thread::id owner = std::this_thread::get_id();
     std::size_t maximumCapacity = 0, growthChunk = 0;
     const char *refusal = nullptr; // takeRefusal
-    bool toldPools = false, toldMemory = false;
+    bool toldMemory = false;
     double idleTrimSeconds = 0; // #153: 0 = automatic shrinking off
     Threads threads{};          // #259: set by setThreads; unset keeps each request's own
     std::shared_ptr<SpawnableHostPoolBudget> budget = std::make_shared<SpawnableHostPoolBudget>();
@@ -83,11 +87,9 @@ struct PreparedPlaybackCache::Impl final
         }
         return true;
     }
-    static bool matches(const Entry &entry, const std::uint8_t *bytes, std::size_t size,
-                        const SpawnableHostPoolOptions &options) noexcept
+    bool matches(const Entry &entry, const SpawnableHostPoolOptions &options) const noexcept
     {
-        return entry.bytes.size() == size && std::equal(entry.bytes.begin(), entry.bytes.end(), bytes) &&
-               entry.options.capacity == options.capacity &&
+        return entry.options.sharedBudget == budget && entry.options.capacity == options.capacity &&
                entry.options.preparationWorkers == options.preparationWorkers &&
                entry.options.maximumCapacity == options.maximumCapacity &&
                entry.options.growthChunk == options.growthChunk &&
@@ -95,63 +97,63 @@ struct PreparedPlaybackCache::Impl final
                sameHost(entry.options.host, options.host) &&
                sameRegistry(entry, options.registry, options.registryCount);
     }
+    static Result take(const Entry &entry, PlaybackHost &out) noexcept
+    {
+        SpawnableHost *value = nullptr;
+        auto lease = SpawnableHostLease{};
+        const auto result = entry.pool->acquire(lease, value);
+        if (result == Result::Ok) out = PlaybackHost(value, PreparedHostDeleter{entry.pool, lease});
+        return result;
+    }
+    // Every pool of this cache whose effect is still loaded.
+    template <typename Visit> void each(const Visit &visit) const
+    {
+        for (const auto &known : effects)
+            if (const auto pools = known.lock())
+                for (const auto &entry : pools->impl_->entries)
+                    if (entry.options.sharedBudget == budget) visit(*entry.pool);
+    }
+    void remember(const std::shared_ptr<PreparedPools> &pools)
+    {
+        effects.erase(std::remove_if(effects.begin(), effects.end(), [](const auto &known) { return known.expired(); }), effects.end());
+        if (std::none_of(effects.begin(), effects.end(), [&](const auto &known) { return known.lock() == pools; })) effects.push_back(pools);
+    }
 };
 PreparedPlaybackCache::PreparedPlaybackCache() : impl_(std::make_unique<Impl>())
 {
 }
-PreparedPlaybackCache::~PreparedPlaybackCache() = default;
-Result PreparedPlaybackCache::prepare(const std::uint8_t *bytes, std::size_t size,
-                                      const SpawnableHostPoolOptions &requested) noexcept
+PreparedPlaybackCache::~PreparedPlaybackCache() { clear(); }
+Result PreparedPlaybackCache::prepare(const std::shared_ptr<PreparedPools> &pools, const SpawnableHostPoolOptions &requested) noexcept
 {
-    auto options = SpawnableHostPoolOptions{};
-    try { options = impl_->effective(requested); }
-    catch (...) { return Result::InsufficientWork; }
     if (impl_->owner != std::this_thread::get_id())
     {
         return Result::Busy;
     }
-    if (!bytes || !size)
+    if (!pools)
     {
         return Result::InvalidArgument;
     }
-    for (const auto &entry : impl_->entries)
-    {
-        if (Impl::matches(entry, bytes, size, options))
-        {
-            return Result::Ok;
-        }
-    }
-    if (impl_->entries.size() >= kLbMaxPreparedPools)
-    {
-        if (!std::exchange(impl_->toldPools, true)) impl_->refusal = kLbPoolsFull;
-        return Result::InsufficientWork;
-    }
     try
     {
-        auto plan = std::shared_ptr<const EffectPlan>{}; // #394: the one that Play finds
-        auto result = processEffectPlans().get(bytes, size, plan);
-        if (result != Result::Ok)
-        {
-            return result;
-        }
+        const auto options = impl_->effective(requested);
+        auto &entries = pools->impl_->entries;
+        if (std::any_of(entries.begin(), entries.end(), [&](const auto &entry) { return impl_->matches(entry, options); })) return Result::Ok;
         auto pool = std::unique_ptr<SpawnableHostPool>{};
-        result = SpawnableHostPool::create(std::move(plan), options, pool);
+        const auto result = SpawnableHostPool::create(pools->impl_->plan, options, pool);
         if (result != Result::Ok)
         {
             if (result == Result::InsufficientWork && impl_->budget->limitBytes && !std::exchange(impl_->toldMemory, true))
                 impl_->refusal = kLbPoolMemoryFull;
             return result;
         }
-        auto next = Impl::Entry{};
-        next.bytes.assign(bytes, bytes + size);
-        next.options = options;
+        auto next = Impl::Entry{options, std::move(pool), {}};
         if (options.registryCount)
         {
             next.registry.assign(options.registry, options.registry + options.registryCount);
         }
         next.options.registry = next.registry.data();
-        next.pool = std::move(pool);
-        impl_->entries.push_back(std::move(next));
+        impl_->remember(pools);
+        entries.push_back(std::move(next));
         return Result::Ok;
     }
     catch (...)
@@ -159,8 +161,8 @@ Result PreparedPlaybackCache::prepare(const std::uint8_t *bytes, std::size_t siz
         return Result::InsufficientWork;
     }
 }
-Result PreparedPlaybackCache::acquire(const std::uint8_t *bytes, std::size_t size,
-                                      const SpawnableHostPoolOptions &requested, PlaybackHost &out) noexcept
+Result PreparedPlaybackCache::acquire(const std::shared_ptr<PreparedPools> &pools, const SpawnableHostPoolOptions &requested,
+                                      PlaybackHost &out) noexcept
 {
     auto options = SpawnableHostPoolOptions{};
     try { options = impl_->effective(requested); }
@@ -169,23 +171,14 @@ Result PreparedPlaybackCache::acquire(const std::uint8_t *bytes, std::size_t siz
     {
         return Result::Busy;
     }
-    if (!bytes || !size || out)
+    if (!pools || out)
     {
         return Result::InvalidArgument;
     }
-    for (const auto &entry : impl_->entries)
+    for (const auto &entry : pools->impl_->entries)
     {
-        if (!Impl::matches(entry, bytes, size, options))
-        {
-            continue;
-        }
-        auto lease = SpawnableHostLease{};
-        SpawnableHost *value = nullptr;
-        const auto result = entry.pool->acquire(lease, value);
-        if (result == Result::Ok)
-        {
-            out = PlaybackHost(value, PreparedHostDeleter{entry.pool, lease});
-        }
+        if (!impl_->matches(entry, options)) continue;
+        const auto result = Impl::take(entry, out);
         return result == Result::InsufficientWork ? Result::NotReady : result; // the pool has counted it
     }
     return Result::NotReady;
@@ -194,47 +187,44 @@ void PreparedPlaybackCache::clear() noexcept
 {
     if (impl_->owner == std::this_thread::get_id())
     {
-        impl_->entries.clear();
+        for (const auto &known : impl_->effects)
+        {
+            const auto pools = known.lock();
+            if (!pools) continue;
+            auto &entries = pools->impl_->entries;
+            entries.erase(std::remove_if(entries.begin(), entries.end(),
+                              [&](const auto &entry) { return entry.options.sharedBudget == impl_->budget; }), entries.end());
+        }
+        impl_->effects.clear();
         impl_->refusal = nullptr;
-        impl_->toldPools = impl_->toldMemory = false;
+        impl_->toldMemory = false;
     }
 }
 const char *PreparedPlaybackCache::takeRefusal() noexcept
 {
     return impl_->owner == std::this_thread::get_id() ? std::exchange(impl_->refusal, nullptr) : nullptr;
 }
-Result PreparedPlaybackCache::acquireCompatible(const std::uint8_t *bytes, std::size_t size,
-                                                const SpawnableHostOptions &host, PlaybackHost &out,
-                                                const CustomNodeDescriptor *registry,
+Result PreparedPlaybackCache::acquireCompatible(const std::shared_ptr<PreparedPools> &pools, const SpawnableHostOptions &host,
+                                                PlaybackHost &out, const CustomNodeDescriptor *registry,
                                                 std::size_t registryCount) noexcept
 {
     if (impl_->owner != std::this_thread::get_id())
     {
         return Result::Busy;
     }
-    if (!bytes || !size || out)
+    if (!pools || out)
     {
         return Result::InvalidArgument;
     }
-    for (const auto &entry : impl_->entries)
+    for (const auto &entry : pools->impl_->entries)
     {
-        if (entry.bytes.size() != size || !std::equal(entry.bytes.begin(), entry.bytes.end(), bytes) ||
-            !Impl::sameHost(entry.options.host, host) || !Impl::sameRegistry(entry, registry, registryCount))
+        if (entry.options.sharedBudget != impl_->budget || !Impl::sameHost(entry.options.host, host) ||
+            !Impl::sameRegistry(entry, registry, registryCount))
         {
             continue;
         }
-        SpawnableHost *value = nullptr;
-        auto lease = SpawnableHostLease{};
-        const auto result = entry.pool->acquire(lease, value);
-        if (result == Result::InsufficientWork)
-        {
-            continue; // the pool has counted it
-        }
-        if (result == Result::Ok)
-        {
-            out = PlaybackHost(value, PreparedHostDeleter{entry.pool, lease});
-        }
-        return result;
+        const auto result = Impl::take(entry, out);
+        if (result != Result::InsufficientWork) return result; // else the pool has counted it
     }
     return Result::NotReady;
 }
@@ -270,14 +260,14 @@ Result PreparedPlaybackCache::trim(std::size_t keep) noexcept
         return Result::Busy;
     }
     auto result = Result::Ok;
-    for (const auto &entry : impl_->entries)
+    impl_->each([&](SpawnableHostPool &pool)
     {
-        const auto status = entry.pool->trim(keep);
+        const auto status = pool.trim(keep);
         if (status != Result::Ok && result == Result::Ok)
         {
             result = status;
         }
-    }
+    });
     return result;
 }
 void PreparedPlaybackCache::setThreads(const Threads &threads) noexcept
@@ -305,14 +295,14 @@ Result PreparedPlaybackCache::update() noexcept
         return Result::Ok;
     }
     auto result = Result::Ok;
-    for (const auto &entry : impl_->entries)
+    impl_->each([&](SpawnableHostPool &pool)
     {
-        const auto status = entry.pool->trimIfIdle(impl_->idleTrimSeconds);
+        const auto status = pool.trimIfIdle(impl_->idleTrimSeconds);
         if (status != Result::Ok && result == Result::Ok)
         {
             result = status;
         }
-    }
+    });
     return result;
 }
 PreparedPlaybackStats PreparedPlaybackCache::stats() const noexcept
@@ -322,9 +312,9 @@ PreparedPlaybackStats PreparedPlaybackCache::stats() const noexcept
     {
         return out;
     }
-    for (const auto &entry : impl_->entries)
+    impl_->each([&](const SpawnableHostPool &each)
     {
-        const auto pool = entry.pool->stats();
+        const auto pool = each.stats();
         ++out.pools;
         out.hosts += pool.capacity;
         out.active += pool.active;
@@ -336,7 +326,7 @@ PreparedPlaybackStats PreparedPlaybackCache::stats() const noexcept
         out.trimmed += pool.trimmed;
         out.peakHosts += pool.peakHosts;
         out.peakActive += pool.peakActive;
-    }
+    });
     out.memoryBudgetBytes = impl_->budget->limitBytes;
     return out;
 }

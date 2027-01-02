@@ -550,16 +550,18 @@ struct EmitterMotion final {
     bool started = false;
 };
 // #437 (docs/design/spread-births.md): the births of this step along the way of the Emitter Matrix.
-struct BirthSpread final {
-    birth_spread::Rates rates;
+struct BirthSpreadRun {
     birth_spread::Track track;
     birth_spread::Way way;
     birth_spread::Births births;
     std::uint64_t firstId = 1; // of the step
     std::uint64_t firstStep = 0; // of the host, in which the system started
     double step = 0;           // its seconds
-    bool placed = false;       // the emitter has a matrix that Spawn reads; without one it stands still (#624)
     bool active = false;       // this step's births are spread
+};
+struct BirthSpread final : BirthSpreadRun {
+    birth_spread::Rates rates; // room only: read anew in each step
+    bool placed = false;       // the emitter has a matrix that Spawn reads; without one it stands still (#624)
     auto places() const noexcept -> bool { return active && births.moves; } // each has an Emitter Matrix of its own
     auto part(std::uint64_t id) const noexcept -> double { return births.part(id - firstId); }
     auto lived(std::uint64_t id) const noexcept -> double { return (1 - part(id)) * step; }
@@ -582,7 +584,40 @@ struct SignalInput final {
     System* system;
     const Callback* input; // of its program
 };
-struct System final : ProgramTraits, SystemSettings {
+// What one play of a system changes. System::restart assigns a new one, so a member added here starts again without
+// anybody thinking of it. What has room to keep (queues, columns, the parts made by initialize) is in System.
+struct SystemRun {
+    std::uint32_t seed = 0; // this instance's system Seed (#213: instanceSystemSeed(authoredSeed, instance seed))
+    bool burstDone = false; // the burst of its first step was born, or a stop took it
+    double remainder = 0, lastTotal = 0, lastTime = -1, stepDelta = 0;
+    double frameDelta = 0;
+    double realTime = 0, realDelta = 0;
+    double ownerRealAge = 0;  // #389: Instance Age's real output, of the owner
+    // #316: the phase of the effect or Spawnable instance this system belongs to and its time (#389), as of this step.
+    vfx_runtime_detail::OwnerPhase ownerPhase{};
+    bool updatesBirths = false; // the Update that runs now is the first one of this step's births (FirstUpdate)
+    // #465: this step holds the Age of the particles (SystemProgram::staysAt, and the scope has not ended). Every death test
+    // is over(): it takes a particle whose Age is held, also after its Update wrote Age or Lifetime.
+    bool holdsAge = false;
+    bool qualityStopped = false; // #231: stopped last advance
+    std::uint64_t nextId = 1;
+    // The particles spawned in this step: the first id and how many (#105 Point Set Sample "Uniform").
+    std::uint64_t spawnFirstId = 1;
+    std::uint32_t spawnCount = 0;
+    std::size_t live = 0;
+    // #109 counted drops: work that did not fit (capacity, Event Points, the signal queue) is dropped and counted, not an error.
+    std::uint64_t droppedSpawns = 0, droppedEvents = 0, droppedSignals = 0;
+    std::size_t runEvents = 0; // eventPoints.size() when this run began
+    ParticleStage stages[2];
+    // #151: per stage, which of StageTables::plans this system runs: that of its owner's phase (selectPhasePlans).
+    std::array<std::int32_t, 2> planPhase{};
+    std::size_t incomingCount = 0; // Signals waiting in queues->incoming
+    Result failure = Result::Ok;
+    // #445: where the failure came from: a node of the stage's program, or the rate that the graph gives.
+    std::uint8_t failedStage = 0;
+    std::uint32_t failedNode = Instance::kLbNoFailedNode;
+};
+struct System final : ProgramTraits, SystemSettings, SystemRun {
     ~System()
     {
         // The VMs of the slots borrow the program of the tables.
@@ -591,18 +626,12 @@ struct System final : ProgramTraits, SystemSettings {
     }
     // The scope's Point Sets (owned by the world); null when the package has none.
     PointSetLibrary* pointSets = nullptr;
-    bool rehearsal = false; // #579
-    std::uint32_t seed = 0; // this instance's system Seed (#213: instanceSystemSeed(authoredSeed, instance seed))
-    double remainder = 0, lastTotal = 0, lastTime = -1, stepDelta = 0;
-    double frameDelta = 0;
-    double realTime = 0, realDelta = 0;
-    double ownerRealAge = 0;  // #389: Instance Age's real output, of the owner
-    // #316: the phase of the effect or Spawnable instance this system belongs to and its time (#389), as of this step.
-    vfx_runtime_detail::OwnerPhase ownerPhase{};
+    bool rehearsal = false; // #579: set by the host (rehearse)
+    // The system as it was made, with the room it has: for the next play (CpuParticleWorld::resetForPoolReuse).
+    Result restart() noexcept;
     std::unique_ptr<EmitterMotion> emitterMotion; // usesEmitterMotion
     std::unique_ptr<BirthSpread> birthSpread;     // #437: SystemProgram::spreadBirths
-    bool updatesBirths = false; // the Update that runs now is the first one of this step's births (FirstUpdate)
-    // Whether those are births of a spread step: each has its own delta (deltaOf).
+    // Whether updatesBirths are births of a spread step: each has its own delta (deltaOf).
     auto updatesSpreadBirths() const noexcept -> bool { return updatesBirths && birthSpread && birthSpread->active; }
     auto deltaOf(std::uint32_t slot) const noexcept -> double
     {
@@ -614,9 +643,6 @@ struct System final : ProgramTraits, SystemSettings {
     void fillBirths(BatchWork& work, const std::uint32_t* particles, std::size_t size) noexcept;
     auto born(std::uint32_t slot) noexcept -> bool;
     static constexpr double kLbLastPartOfStep = 0.05;
-    // #465: this step holds the Age of the particles (SystemProgram::staysAt, and the scope has not ended). Every death test
-    // is over(): it takes a particle whose Age is held, also after its Update wrote Age or Lifetime.
-    bool holdsAge = false;
     void holdAge(std::uint32_t slot) noexcept
     {
         if (!holdsAge) return;
@@ -634,9 +660,8 @@ struct System final : ProgramTraits, SystemSettings {
     // A particle's Spawn and first Update in the interpreter, and what follows a birth on either path.
     Result bear(std::uint32_t slot, double time, const HostQualitySnapshot& quality) noexcept;
     void finishBirth(std::uint32_t slot) noexcept;
-    // #231: bit t = stopped at quality tier t (CpuParticleWorld::setQualityStops); qualityStopped: stopped last advance.
+    // #231: bit t = stopped at quality tier t (CpuParticleWorld::setQualityStops).
     std::uint8_t stoppedTiers = 0;
-    bool qualityStopped = false;
     // Stops the system for its tier (LbCpuParticles.cpp): its particles end, its spawn state
     // and pending work restart, and its time and emission total follow the effect so it resumes without a catch-up.
     Result holdStopped(Instance& root, double time) noexcept;
@@ -655,13 +680,6 @@ struct System final : ProgramTraits, SystemSettings {
     std::unique_ptr<DrawRows> drawRows;
     auto drawMatrix() const noexcept -> const world_field::Matrix& { return drawRows ? drawRows->matrix : world_field::kLbIdentity; }
     const std::vector<liberafx::world_field::Definition>* worldFields = nullptr;
-    std::uint64_t nextId = 1;
-    // The particles spawned in this step: the first id and how many (#105 Point Set Sample "Uniform").
-    std::uint64_t spawnFirstId = 1;
-    std::uint32_t spawnCount = 0;
-    std::size_t live = 0;
-    // #109 counted drops: work that did not fit (capacity, Event Points, the signal queue) is dropped and counted, not an error.
-    std::uint64_t droppedSpawns = 0, droppedEvents = 0, droppedSignals = 0;
     // #152 Event Points: the kinds an Event Points source reads from this system (0: none, nothing is recorded), the
     // events of the current advance (in the order they happened; past kLbMaxEventPoints they count in droppedEvents).
     // The world publishes and clears them after every advance (readers see the previous frame).
@@ -671,7 +689,6 @@ struct System final : ProgramTraits, SystemSettings {
     void recordEventPoint(std::uint8_t kind, std::uint32_t slot) noexcept;
     // An Emit Event of the running interpreter: a second one in the same run adds its name to the point of the first (#347).
     void recordEmittedEvent(std::uint32_t slot, double name) noexcept;
-    std::size_t runEvents = 0; // eventPoints.size() when this run began
     // The point recordEventPoint makes of the particle; false when it has no finite point.
     bool makeEventPoint(std::uint8_t kind, std::uint32_t slot, EventPoint& out) const noexcept;
     // #151: an Emit Event of a batched block: keeps the point in `blockEvents`; recordBatchEvent records it later.
@@ -679,7 +696,6 @@ struct System final : ProgramTraits, SystemSettings {
     void recordBatchEvent(const EventPoint& event) noexcept;
     // The links the Constraint Solver broke in this step, by id pair (kLbEventBroken).
     void recordBrokenLinks() noexcept;
-    ParticleStage stages[2];
     // #384: the columns and VMs that the worlds of a group share, the program in them, and the columns and VMs this step
     // uses (bindWork, bindVm; null without a plan).
     std::shared_ptr<SystemTables> tables;
@@ -688,8 +704,6 @@ struct System final : ProgramTraits, SystemSettings {
     std::array<StageVm*, 2> vms{};
     std::uint32_t updateWidth = kLbBatchLanes; // #270 D: how wide the Update may run; it grows with the slots
     std::uint32_t updateWidthIndex = 0;        // BatchWorks::widthIndex(updateWidth)
-    // #151: per stage, which of StageTables::plans this system runs: that of its owner's phase (selectPhasePlans).
-    std::array<std::int32_t, 2> planPhase{};
     ParticleStorage particleData;
     // #250: made by the first capture of a fixed-step effect that interpolates (LbCpuParticleRenderBlend.cpp).
     std::unique_ptr<RenderPrevious> renderPrevious;
@@ -778,17 +792,12 @@ struct System final : ProgramTraits, SystemSettings {
     };
     static inline thread_local CurrentParticle currentParticle{nullptr, UINT32_MAX};
     std::unique_ptr<EventQueues> queues; // null: it publishes nothing and receives no Signal
-    std::size_t incomingCount = 0;       // Signals waiting in queues->incoming
     // A Signal from the graph around the system: for its next step. The second is what that graph calls (SignalInput).
     void receive(const Callback& input) noexcept;
     static Result receive(CustomNodeInvocation& call) noexcept;
     // This step's value of every bound input of the two stages (Io::input).
     std::vector<std::array<double, 4>> boundInputs;
-    Result failure = Result::Ok;
-    // #445: where the failure came from: a node of the stage's program, or the rate that the graph gives.
-    static constexpr std::uint8_t kLbFailedRate = 2;
-    std::uint8_t failedStage = 0;
-    std::uint32_t failedNode = Instance::kLbNoFailedNode;
+    static constexpr std::uint8_t kLbFailedRate = 2; // failedStage of a failed rate
 
     // Runs `system`; with the tables of its group when another world of it made them, else with its own.
     Result initialize(std::shared_ptr<const SystemProgram> system, std::shared_ptr<SystemTables> group);
@@ -926,7 +935,13 @@ struct CpuParticleProgram::Impl final {
     std::vector<world_field::Definition> worldFields;
     std::vector<std::uint8_t> pointSetTable;
 };
-struct CpuParticleWorld::Impl final {
+// What one play of a world changes, as cpu_particle_detail::SystemRun.
+struct CpuParticleWorldRun {
+    bool budgetStopped = false; // #233: every system stopped by the effect world's budget
+    // #128: binds that left sources out (LbStatistics.h FieldTruncations / ParticleFieldTruncations).
+    std::uint64_t fieldTruncations = 0, particleFieldTruncations = 0;
+};
+struct CpuParticleWorld::Impl final : CpuParticleWorldRun {
     std::vector<std::unique_ptr<cpu_particle_detail::System>> systems;
     std::vector<CustomNodeDescriptor> signals;
     std::vector<cpu_particle_detail::SignalInput> signalInputs; // their contexts
@@ -963,13 +978,10 @@ struct CpuParticleWorld::Impl final {
     void tellTooLargeToLinger();
     void tellLeftOutPoints(const std::vector<world_field::Binding>& bindings);
     void tellCrowdedFields(const std::vector<world_field::Binding>& bindings);
-    bool budgetStopped = false; // #233: every system stopped by the effect world's budget
     bool hasPointSets = false;
     bool gpuFields = false;
     bool fieldNumbers = false; // nodes give numbers of a Field
     bool usesWorldFields = false;
     bool usesSceneDepth = false;
-    // #128: binds that left sources out (LbStatistics.h FieldTruncations / ParticleFieldTruncations).
-    std::uint64_t fieldTruncations = 0, particleFieldTruncations = 0;
 };
 }

@@ -19,11 +19,13 @@ namespace liberafx { class SpawnableHost; class CpuParticleProgram; struct Custo
 
 namespace liberafx::host
 {
+class PreparedPools;
 class LIBERA_RUNTIME_CORE_API EffectPlan final
 {
     struct Impl;
     std::unique_ptr<Impl> impl_;
     friend class ::liberafx::SpawnableHost;
+    friend class PreparedPools; // knows them weakly
     std::shared_ptr<const void> hostFacts() const; // SpawnableHost's own part
 
 public:

@@ -1,5 +1,6 @@
 // #394: what is read once for an effect (LbEffectPlan.h).
 #include "liberafx/engine/Host/LbEffectPlan.h"
+#include "liberafx/engine/Host/LbPreparedPlayback.h"
 #include "../Gpu/LbGpuPayloadDetail.h"
 #include "LbSpawnableHostInternal.h"
 #include "liberafx/engine/Package/LbPackageBlocks.generated.h"
@@ -120,6 +121,7 @@ namespace host
 struct EffectPlan::Impl final
 {
     std::shared_ptr<const SpawnablePackage> package;
+    std::weak_ptr<PreparedPools> pools;
     mutable std::mutex mutex;
     std::shared_ptr<const void> hostFacts;
     std::once_flag portsRead;
@@ -333,6 +335,19 @@ void EffectPlan::readAhead(std::uint32_t featureLevel, bool includePreview) cons
         (void)render(scope, featureLevel, description, nullptr, includePreview);
         (void)gpu(scope, featureLevel, payload);
     }
+}
+
+std::shared_ptr<PreparedPools> PreparedPools::of(const std::shared_ptr<const EffectPlan> &plan) noexcept
+{
+    if (!plan) return nullptr;
+    try
+    {
+        const auto lock = std::lock_guard<std::mutex>(plan->impl_->mutex);
+        auto pools = plan->impl_->pools.lock();
+        if (!pools) plan->impl_->pools = pools = std::shared_ptr<PreparedPools>(new PreparedPools(plan));
+        return pools;
+    }
+    catch (...) { return nullptr; }
 }
 
 struct EffectPlans::Impl final

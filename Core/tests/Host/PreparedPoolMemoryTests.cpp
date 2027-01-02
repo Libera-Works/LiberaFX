@@ -5,6 +5,7 @@
 // - The pool's byte estimate tracks the counted bytes, and a shared budget caps what a cache prepares.
 // - trim gives a grown pool's idle hosts back (hosts in use untouched), the pool grows again afterwards, and the
 //   automatic shrinking (trimIfIdle, off unless given seconds) waits for the pool to stay quiet.
+// - The pools of an effect go with its last holder, and all of their memory with them.
 #include "../CountingAllocator.h"
 #include "../TestCheck.h"
 #include "liberafx/engine/Host/LbPreparedPlayback.h"
@@ -47,6 +48,13 @@ std::int64_t prepare(const SpawnablePackage &package, std::unique_ptr<SpawnableH
     const auto before = counting::liveBytes();
     LIBERAFX_CHECK(SpawnableHostPool::create(package, SpawnableHostPoolOptions{}, pool) == Result::Ok);
     return counting::liveBytes() - before;
+}
+
+std::shared_ptr<host::PreparedPools> heldPools(const std::vector<std::uint8_t> &bytes)
+{
+    auto plan = std::shared_ptr<const host::EffectPlan>{};
+    LIBERAFX_CHECK(host::processEffectPlans().get(bytes.data(), bytes.size(), plan) == Result::Ok);
+    return host::PreparedPools::of(plan);
 }
 
 void directSprite(const std::string &root)
@@ -147,11 +155,12 @@ void trim(const std::string &root)
     LIBERAFX_CHECK(pool->trimIfIdle(0.05) == Result::Ok && pool->stats().capacity == kLbDefaultPreparedHosts);
 
     // The cache: trim and update reach every pool; update does nothing until idle seconds are set.
+    const auto pools = heldPools(bytes);
     auto cache = host::PreparedPlaybackCache{};
-    LIBERAFX_CHECK(cache.prepare(bytes.data(), bytes.size(), SpawnableHostPoolOptions{}) == Result::Ok);
+    LIBERAFX_CHECK(cache.prepare(pools, SpawnableHostPoolOptions{}) == Result::Ok);
     auto playbacks = std::vector<host::PlaybackHost>(24);
     for (auto &playback : playbacks)
-        LIBERAFX_CHECK(cache.acquire(bytes.data(), bytes.size(), SpawnableHostPoolOptions{}, playback) == Result::Ok);
+        LIBERAFX_CHECK(cache.acquire(pools, SpawnableHostPoolOptions{}, playback) == Result::Ok);
     playbacks.clear();
     LIBERAFX_CHECK(cache.update() == Result::Ok && cache.stats().hosts >= 24);
     cache.setIdleTrimSeconds(0.01);
@@ -166,32 +175,72 @@ void trim(const std::string &root)
     wrong.capacity = 0;
     wrong.preparationWorkers = 99;
     auto playback = host::PlaybackHost{};
-    LIBERAFX_CHECK(small.prepare(bytes.data(), bytes.size(), wrong) == Result::Ok && small.stats().hosts == 1);
-    LIBERAFX_CHECK(small.acquire(bytes.data(), bytes.size(), wrong, playback) == Result::Ok && playback);
+    LIBERAFX_CHECK(small.prepare(pools, wrong) == Result::Ok && small.stats().hosts == 1);
+    LIBERAFX_CHECK(small.acquire(pools, wrong, playback) == Result::Ok && playback);
 
-    // The 65th pool is refused with a sentence that names the number, once; what is prepared stays; clear starts again.
     auto full = host::PreparedPlaybackCache{};
     auto one = SpawnableHostPoolOptions{};
     one.capacity = 1;
-    for (auto index = std::size_t{}; index < host::kLbMaxPreparedPools; ++index)
-    {
-        one.host.eventCapacity = 64 + index;
-        LIBERAFX_CHECK(full.prepare(bytes.data(), bytes.size(), one) == Result::Ok && !full.takeRefusal());
-    }
-    auto further = one;
-    further.host.eventCapacity = 200;
-    LIBERAFX_CHECK(full.prepare(bytes.data(), bytes.size(), further) == Result::InsufficientWork);
-    const auto *said = full.takeRefusal();
-    LIBERAFX_CHECK(said && std::string(said).find(std::to_string(host::kLbMaxPreparedPools)) == 0);
-    LIBERAFX_CHECK(full.prepare(bytes.data(), bytes.size(), further) == Result::InsufficientWork && !full.takeRefusal());
-    LIBERAFX_CHECK(full.prepare(bytes.data(), bytes.size(), one) == Result::Ok && full.stats().pools == host::kLbMaxPreparedPools);
-    full.clear();
-    LIBERAFX_CHECK(full.prepare(bytes.data(), bytes.size(), further) == Result::Ok && full.stats().pools == 1);
-    // The memory of the pools is another limit, with the name of its setting.
+    // The memory of the pools is the only limit, told once with the name of its setting until clear starts again.
     full.setLimits(0, 0, 1);
-    LIBERAFX_CHECK(full.prepare(bytes.data(), bytes.size(), one) == Result::InsufficientWork);
-    said = full.takeRefusal();
+    LIBERAFX_CHECK(full.prepare(pools, one) == Result::InsufficientWork);
+    const auto *said = full.takeRefusal();
     LIBERAFX_CHECK(said && std::string(said).find("preparedPoolMemoryMiB") != std::string::npos);
+    LIBERAFX_CHECK(full.prepare(pools, one) == Result::InsufficientWork && !full.takeRefusal());
+    full.clear();
+    LIBERAFX_CHECK(full.prepare(pools, one) == Result::InsufficientWork && full.takeRefusal());
+}
+
+// #135: the pools belong to the loaded effect, as many as there are effects and settings. They go with its last holder, all of their memory
+// with them; a play that is still on its way keeps the one pool of its host.
+void poolsOfTheEffect(const std::string &root)
+{
+    const auto bytes = read(root + "/direct-sprite.lfxp");
+    (void)heldPools(bytes); // what the process keeps after the first package
+    auto cache = host::PreparedPlaybackCache{};
+    auto options = SpawnableHostPoolOptions{};
+    options.capacity = 1;
+    const auto round = [&](bool playing)
+    {
+        auto pools = heldPools(bytes);
+        auto second = heldPools(bytes); // another asset with the same bytes
+        LIBERAFX_CHECK(pools == second);
+        for (auto index = std::size_t{}; index < 200; ++index)
+        {
+            options.host.eventCapacity = 64 + index;
+            LIBERAFX_CHECK(cache.prepare(pools, options) == Result::Ok && !cache.takeRefusal());
+        }
+        LIBERAFX_CHECK(cache.stats().pools == 200);
+        auto playback = host::PlaybackHost{};
+        if (playing) LIBERAFX_CHECK(cache.acquire(pools, options, playback) == Result::Ok);
+        pools.reset();
+        LIBERAFX_CHECK(cache.stats().pools == 200);
+        second.reset();
+        LIBERAFX_CHECK(cache.stats().pools == 0 && host::processEffectPlans().size() == (playing ? 1u : 0u));
+        LIBERAFX_CHECK(cache.trim() == Result::Ok && cache.update() == Result::Ok);
+        if (!playing) return;
+        // Loaded again while the play is on its way: nothing of the old pool is found.
+        pools = heldPools(bytes);
+        auto other = host::PlaybackHost{};
+        LIBERAFX_CHECK(cache.acquire(pools, options, other) == Result::NotReady && !other);
+        LIBERAFX_CHECK(playback->advance(0, 0) == Result::Ok && playback->advance(1 / 60.0, 1 / 60.0) == Result::Ok);
+    };
+    round(true);
+    const auto before = counting::liveBytes();
+    round(false);
+    round(true);
+    // Less than one pool: the table of shared program bytes keeps an empty entry of each program that has gone, until it has 64.
+    LIBERAFX_CHECK(counting::liveBytes() - before < 1024);
+    // A cache that goes takes its pools out of an effect that stays; those of another cache stay.
+    const auto pools = heldPools(bytes);
+    LIBERAFX_CHECK(cache.prepare(pools, options) == Result::Ok);
+    const auto held = counting::liveBytes();
+    {
+        auto further = host::PreparedPlaybackCache{};
+        LIBERAFX_CHECK(further.prepare(pools, options) == Result::Ok && further.stats().pools == 1 && cache.stats().pools == 1);
+    }
+    LIBERAFX_CHECK(counting::liveBytes() - held < 1024 && cache.stats().pools == 1); // the room of the list stays
+    LIBERAFX_CHECK(cache.prepare(nullptr, options) == Result::InvalidArgument && !host::PreparedPools::of(nullptr));
 }
 
 void largePackage(const std::string &root)
@@ -213,10 +262,11 @@ void largePackage(const std::string &root)
     pool.reset();
 
     // A cache budget (the profile's preparedPoolMemoryMiB) caps what is prepared.
+    const auto pools = heldPools(bytes);
     auto cache = host::PreparedPlaybackCache{};
     cache.setLimits(0, 0, kLbMiB / 2);
     const auto before = counting::liveBytes();
-    LIBERAFX_CHECK(cache.prepare(bytes.data(), bytes.size(), SpawnableHostPoolOptions{}) == Result::Ok);
+    LIBERAFX_CHECK(cache.prepare(pools, SpawnableHostPoolOptions{}) == Result::Ok);
     const auto capped = counting::liveBytes() - before;
     const auto cacheStats = cache.stats();
     std::printf("Fireworks with a budget of half a MiB: %zu hosts, %lld bytes counted, %llu estimated\n", cacheStats.hosts,
@@ -227,13 +277,13 @@ void largePackage(const std::string &root)
     LIBERAFX_CHECK(capped < 4 * kLbMiB);
     auto playbacks = std::vector<host::PlaybackHost>(cacheStats.hosts + 1);
     for (auto index = std::size_t{}; index < cacheStats.hosts; ++index)
-        LIBERAFX_CHECK(cache.acquire(bytes.data(), bytes.size(), SpawnableHostPoolOptions{}, playbacks[index]) ==
+        LIBERAFX_CHECK(cache.acquire(pools, SpawnableHostPoolOptions{}, playbacks[index]) ==
                        Result::Ok);
-    LIBERAFX_CHECK(cache.acquire(bytes.data(), bytes.size(), SpawnableHostPoolOptions{}, playbacks.back()) ==
+    LIBERAFX_CHECK(cache.acquire(pools, SpawnableHostPoolOptions{}, playbacks.back()) ==
                    Result::NotReady);
     LIBERAFX_CHECK(cache.stats().exhausted == 1);
     // #647 a player asks for any host that fits: a full pool is no error, it plays on an ordinary one.
-    LIBERAFX_CHECK(cache.acquireCompatible(bytes.data(), bytes.size(), SpawnableHostPoolOptions{}.host, playbacks.back()) ==
+    LIBERAFX_CHECK(cache.acquireCompatible(pools, SpawnableHostPoolOptions{}.host, playbacks.back()) ==
                    Result::NotReady && !playbacks.back());
     LIBERAFX_CHECK(cache.stats().exhausted == 2);
 }
@@ -310,6 +360,7 @@ int main(int argc, char **argv)
     liberafx::prepared_pool_memory_tests::directSprite(argv[1]);
     liberafx::prepared_pool_memory_tests::largePackage(argv[1]);
     liberafx::prepared_pool_memory_tests::trim(argv[1]);
+    liberafx::prepared_pool_memory_tests::poolsOfTheEffect(argv[1]);
     liberafx::prepared_pool_memory_tests::survey(argv[1]);
     liberafx::prepared_pool_memory_tests::phaseChange(argv[1]);
     std::puts("Prepared pools stay within their memory bounds and allocate nothing once warm.");
