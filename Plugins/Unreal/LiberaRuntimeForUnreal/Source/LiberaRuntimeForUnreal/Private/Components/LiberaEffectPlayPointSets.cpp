@@ -53,18 +53,30 @@ template<class T> T* FindNamed(const FLiberaEffectPlay& owner, const FString& id
     return kept ? kept : LoadObject<T>(nullptr, *identity, nullptr, LOAD_NoWarn | LOAD_Quiet);
 }
 
+// What is bound to the identity: as the play began, or, where the play has nothing, what the component was given since (#581).
+const FLiberaSpawnableAssetBinding* FindBinding(const FLiberaEffectPlay& owner, const FString& identity)
+{
+    const FLiberaSpawnableAssetBinding* found = nullptr;
+    for (const auto* bindings : {&owner.AssetBindings, &AsConst(owner.Effect().AssetBindings)})
+        for (const auto& binding : *bindings)
+        {
+            if (binding.Identity != identity) continue;
+            if (binding.Asset) return &binding;
+            found = &binding;
+        }
+    return found;
+}
+
 UStaticMesh* FindPointSetMesh(const FLiberaEffectPlay& owner, const FString& identity)
 {
-    for (const auto& binding : owner.AssetBindings)
-        if (binding.Identity == identity) return Cast<UStaticMesh>(binding.Asset);
+    if (const auto* binding = FindBinding(owner, identity)) return Cast<UStaticMesh>(binding->Asset);
     return FindNamed<UStaticMesh>(owner, identity);
 }
 
 // #102 Point Texture: the texture an identity names (Asset Bindings, then the identity as an asset path).
 UTexture* FindPointSetTexture(const FLiberaEffectPlay& owner, const FString& identity)
 {
-    for (const auto& binding : owner.AssetBindings)
-        if (binding.Identity == identity) return Cast<UTexture>(binding.Asset);
+    if (const auto* binding = FindBinding(owner, identity)) return Cast<UTexture>(binding->Asset);
     return FindNamed<UTexture>(owner, identity);
 }
 
@@ -104,9 +116,8 @@ USkinnedMeshComponent* FindSkinnedComponent(const FLiberaEffectPlay& owner, cons
 {
     auto* actor = owner.GetOwner();
     if (!actor) return nullptr;
-    UObject* bound = nullptr;
-    for (const auto& binding : owner.AssetBindings)
-        if (binding.Identity == identity) bound = binding.Asset;
+    const auto* binding = FindBinding(owner, identity);
+    const UObject* bound = binding ? binding->Asset.Get() : nullptr;
     // Any skinned mesh component (Skeletal Mesh, Poseable Mesh) with the mesh, or the only one there is.
     TArray<USkinnedMeshComponent*> components;
     actor->GetComponents(components);
