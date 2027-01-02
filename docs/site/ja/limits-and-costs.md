@@ -44,6 +44,7 @@ LIBERA FX は、エフェクトにどれだけコストがかかっているか�
 | `group-memory` | 本当の制約 | 1 つの Spawnable Group のインスタンスが使うメモリは 4 MiB まで（既定。パーティクルは含みません）。メモリが残っていない Spawn は作られず、数えられます。エフェクトは続きます。 |
 | `vertex-animation-size` | 本当の制約 | テクスチャで動くモデル 1 つにつき、1024 テクセルの行が 8192 行、4096 フレーム、262144 頂点、1048576 三角形、65536 部品 |
 | `field-grid-cells` | 本当の制約 | 1 軸 64 セル、全体で 32768 セル |
+| `sdf-grid-cells` | 本当の制約 | 1 軸 256 セル、1 つの [SDF Field](fields.md#surfaces-sdf-field) の形状すべてで 262144 セル |
 | `fields-per-effect` | 本当の制約 | 256 Field |
 | `constraint-shapes` | 本当の制約 | Constraint 1 つにつき [Constraint Shape](constraints.md#constraint-shapes) 8 つ |
 | `fluid-memory-cap` | 本当の制約 | プラットフォームプロファイルの `fluidMemoryMiB`（[品質とプラットフォームの上限](scalability.md)） |

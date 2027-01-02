@@ -345,6 +345,12 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
             if (!ReferenceEquals(read, PointSets(effect))) pointSets[effect ?? Guid.Empty] = read;
             return lowered;
         });
+        // #513 SDF Shapes that are Point Sets.
+        EachFieldTable(graph, (own, effect) =>
+        {
+            if (Fields(effect) is { IsEmpty: false } fields) fieldTables[effect ?? Guid.Empty] = PointSetDistances.Resolve(fields, PointSets(effect), own);
+            return own;
+        });
         if (pointSets.Count != 0)
         {
             // The package lists the libraries of all of them.

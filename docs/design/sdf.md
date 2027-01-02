@@ -31,12 +31,15 @@ Force modes:
 
 - **Shapes** (0): analytic primitives in the Field's local space, evaluated without a texture. Up to
   32, combined in order: the first shape starts the distance, each next one folds in by its operation.
-- **Baked** (1): a distance grid from #110 (LFBK kind Sdf = 4, one channel, metres, cubic cells, at most 64
-  a side), baked from meshes or from the Shapes themselves in the editor or CLI.
+- **Baked** (1): a distance grid from #110 (LFBK kind Sdf = 4, one channel, metres, cubic cells), baked from meshes or
+  from the Shapes themselves in the editor or CLI, at most 64 cells a side.
+
+Only the card knows the difference. Below it a grid is one of the shapes, and a baked Field is a list of one. A Point Set
+is such a shape too, with a centre, a rotation and an operation ([shape-fields.md](shape-fields.md)).
 
 Primitives (size meaning): Sphere (x = radius), Box (xyz = half size), Capsule (x = radius, y = half length
 of the segment along local Y), Torus (x = major radius, y = minor radius, in the local XZ plane), Plane
-(the local XZ plane, normal +Y; size unused). Each has a centre and a rotation (Euler degrees XYZ in the
+(the local XZ plane, normal +Y; size unused), Grid (its own box; size unused). Each has a centre and a rotation (Euler degrees XYZ in the
 editor, a quaternion in the package).
 
 Operations: Union, Subtract (this shape cut out of the result), Intersect, and their smooth versions with a
@@ -53,27 +56,27 @@ like every other World Field. Scale is assumed uniform: distances scale by the m
 `WorldFieldKind.Sdf = 9` (`world_field::Kind::Sdf`). Its v11 tail after `selfOnly`:
 
 ```
-u8 source (0 shapes, 1 baked), u8 forceMode (0..3), f64 hover
-source 0: u32 count (1..32), per shape:
+u8 forceMode (0..3), f64 hover
+u32 count (1..32), per shape:
     u8 op (0 union, 1 subtract, 2 intersect, 3 smooth union, 4 smooth subtract, 5 smooth intersect),
-    u8 primitive (0 sphere, 1 box, 2 capsule, 3 torus, 4 plane),
+    u8 primitive (0 sphere, 1 box, 2 capsule, 3 torus, 4 plane, 5 grid),
     f64 smooth, f64 centre xyz, f64 rotation quaternion xyzw (unit), f64 size xyz
-source 1: u32 length, LFBK Sdf (1 channel, cubic cells, <= 64 a side)
+    grid only: u32 length, LFBK Sdf (1 channel, cubic cells, <= 256 an axis, <= 262144 in all shapes)
 ```
 
 Radius, Strength, Offset and Direction (Flow's direction, the v8 field) are the Field row's own.
 
 ## 4. GPU pack (WorldField shader module)
 
-Field words: `1` source, `3` radius, `4` shape count, `5` data offset, `6` force mode, `7` hover,
+Field words: `1` step of the normal (float), `3` radius, `4` shape count, `5` data offset, `6` force mode, `7` hover,
 `8..10` direction (world, unit), `11` distance scale (world metres per local metre), `17` time, `18` combine,
 `19` strength. Data: world-to-local rows 0..2 (12 floats), then
 
-- shapes: 16 floats each — op, primitive, smooth, 0, centre xyz, 0, quaternion xyzw, size xyz, 0;
-- baked: origin xyz, cell, dims xyz (as floats), 0, then one float per cell (x fastest).
+- shapes: 16 floats each: op, primitive, smooth, where its grid starts in the data, centre xyz, 0, quaternion xyzw, size xyz, 0;
+- grids, after all shapes: origin xyz, cell, dims xyz (as floats), 0, then one float per cell (x fastest).
 
-The normal is the central difference of the local distance (step 1e-3 local metres for shapes, half a cell for
-grids), taken to world by the transpose of the world-to-local rows and normalized; CPU and GPU use the same
+The normal is the central difference of the local distance (step 1e-3 local metres; with a grid, half of
+the smallest cell), taken to world by the transpose of the world-to-local rows and normalized; CPU and GPU use the same
 steps, so they match.
 
 ## 5. Readers
@@ -94,4 +97,6 @@ are named shortcuts and the motion helpers:
 - [x] Nodes SDF Field / SDF Shape, compiler (WorldFieldTable.Sdf.cs).
 - [x] Bake from shapes or an OBJ mesh (SdfBaker, MeshDistance; the file is read by `ObjFile`, the reader of the Point File card, [point-files.md](point-files.md)): editor Bake, MCP `libera_field_bake`, CLI `bake --sdf`.
 - [x] GPU Collide on an SDF Field (GpuSdfCollide lowers to World Field reads).
-- [ ] CPU Collide helper, engine acceptance on GPU, samples, user docs.
+- [x] CPU and GPU Collide Field, the question `collide_field` in each engine, user docs.
+- [x] A Point Set as a shape (#513, [shape-fields.md](shape-fields.md)).
+- [ ] Samples.

@@ -4300,18 +4300,21 @@ title: 標準ノード図鑑
 <span id="node-worldfieldsdfshape"></span>
 #### SDF Shape
 
-`WorldFieldSdfShape` — SDF Field の形状の 1 つです。球（サイズ X = 半径）、箱（サイズ = 半分の大きさ）、カプセル（X = 半径、Y = Y 方向の半分の長さ）、トーラス（X = 輪の半径、Y = 管の半径、Y 軸まわり）、平面（+Y を向く XZ 平面）。Previous で形状をつなぎ、それぞれが前の形状に「演算」で合わさります（最初の形状が表面の始まり）。スムーズ演算は「滑らか」メートルにわたってなめらかにつなぎます。
+`WorldFieldSdfShape` — SDF Field の形状の 1 つです。球（サイズ X = 半径）、箱（サイズ = 半分の大きさ）、カプセル（X = 半径、Y = Y 方向の半分の長さ）、トーラス（X = 輪の半径、Y = 管の半径、Y 軸まわり）、平面（+Y を向く XZ 平面）、Point Set（Attribute Graph で作った、動かない形：モデル・文字・曲線。「厚み」は、内側のない形に付く厚さ）。Previous で形状をつなぎ、それぞれが前の形状に「演算」で合わさります（最初の形状が表面の始まり）。スムーズ演算は「滑らか」メートルにわたってなめらかにつなぎます。
 
 - **入力:** Previous `previous`: `SdfShape`, 滑らか（m） `smooth`: `Float`, 中心 `center`: `FloatX3`, 回転（度） `rotation`: `FloatX3`, サイズ `size`: `FloatX3`
 - **出力:** 形状 `shape`: `SdfShape`
 - **使える場所:** World Field、Local Field
 - **設定と既定値:**
-  - 形状 `primitive` (`WorldFieldSdfPrimitive`): 球 (0) — 選択肢: 球 / 箱 / カプセル / トーラス / 平面
+  - 形状 `primitive` (`WorldFieldSdfPrimitive`): 球 (0) — 選択肢: 球 / 箱 / カプセル / トーラス / 平面 / Point Set
   - 演算 `operation` (`WorldFieldSdfOperation`): 和 (0) — 選択肢: 和 / 差 / 積 / スムーズ和 / スムーズ差 / スムーズ積
   - 滑らか（m） `smooth` (`float`): `0.25`
   - 中心 `center` (`vector3`): `[0, 0, 0]`
   - 回転（度） `rotation` (`vector3`): `[0, 0, 0]`
   - サイズ `size` (`vector3`): `[0.5, 0.5, 0.5]`
+  - Point Set `pointSet` (`string`): `""`
+  - セル数（0：自動） `cells` (`int`): `0`
+  - 厚み（m） `thickness` (`float`): `0.05`
 
 <span id="node-worldfieldsimulation"></span>
 #### Simulation Field

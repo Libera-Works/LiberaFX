@@ -141,8 +141,17 @@
       "title": "Field grid size",
       "value": "64 cells along an axis, 32768 cells in all",
       "behavior": "compileError",
-      "description": "Particle Fields, Simulation Fields, SDF Fields and fluid Fields use grids of at most 64 cells along an axis and 32768 cells in all, so a grid fits the per-frame upload and readback budget.",
+      "description": "Particle Fields, Simulation Fields and fluid Fields use grids of at most 64 cells along an axis and 32768 cells in all, so a grid fits the per-frame upload and readback budget.",
       "fix": "Make the cells larger or the box smaller."
+    },
+    {
+      "id": "sdf-grid-cells",
+      "class": "constraint",
+      "title": "Distance grids of an SDF Field",
+      "value": "256 cells along an axis, 262144 cells in all shapes of the Field",
+      "behavior": "compileError",
+      "description": "The distances of a Point Set or a baked model are in the package, and GPU particles get them with the other field data in every frame: 4 bytes a cell.",
+      "fix": "Lower Cells on the SDF Shapes, or set it to 0."
     },
     {
       "id": "fields-per-effect",

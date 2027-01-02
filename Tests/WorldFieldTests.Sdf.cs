@@ -66,7 +66,7 @@ internal static partial class WorldFieldTests
         var bakedNode = node with { Parameters = SdfBaker.BakedParameters(node, grid) };
         var playback = ReplaceNode(live, bakedNode);
         Require(!SdfBaker.IsStale(playback, bakedNode, null), "A fresh bake is not out of date.");
-        Require(WorldFieldTable.Extract(playback).Fields.Single(item => item.Name == "Surface").Sdf!.Source == WorldFieldSdfSource.Baked,
+        Require(WorldFieldTable.Extract(playback).Fields.Single(item => item.Name == "Surface").Sdf!.Shapes is [{ Primitive: WorldFieldSdfPrimitive.Grid, Grid: not null, Points: null }],
             "Bake turns the Source to Baked.");
         var cell = data.Header.BoxSize[0] / data.Header.Dims[0];
         var replayed = FieldSampler.Sample(playback, "Surface", 0, points, native);
@@ -77,7 +77,7 @@ internal static partial class WorldFieldTests
         var moved = cut with { Parameters = [.. cut.Parameters!.Where(item => item.Id != "size"), Parameter("size", "vector3", new[] { .6, .25, .5 })] };
         Require(SdfBaker.IsStale(ReplaceNode(playback, moved), bakedNode, null), "Editing a shape makes the bake out of date.");
         Require(WorldFieldTable.Extract(ReplaceNode(playback, bakedNode with { Parameters = SdfBaker.BakedParameters(bakedNode, null) }))
-            .Fields.Single(item => item.Name == "Surface").Sdf!.Source == WorldFieldSdfSource.Shapes, "Clearing the bake goes back to the shapes.");
+            .Fields.Single(item => item.Name == "Surface").Sdf!.Shapes.All(shape => shape.Grid is null), "Clearing the bake goes back to the shapes.");
         Expect(() => SdfBaker.BakeShapes([new WorldFieldSdfShape(WorldFieldSdfOperation.Union, WorldFieldSdfPrimitive.Plane, 0, (0, 0, 0), (0, 0, 0, 1), (0, 0, 0))],
             8, 1, new byte[32]), "A Plane has no edge");
 

@@ -92,5 +92,8 @@
   bakes the shapes or `bakeMesh` (OBJ, PLY, glTF, FBX; placed by `bakeMeshUp`, `bakeMeshFront`, `bakeMeshUnit`,
   `bakeMeshMirror`) into a distance grid and sets `source` = 1; GPU `collide("<sdf>:position", …)` also works on SDF
   Fields.
+- A Point Set can be a shape itself, without a bake: `WorldFieldSdfShape` with `primitive` = 5 and `pointSet` = its name (Procedural Model, Point File,
+  curve). `thickness` is for sheets and lines, `cells` = 0 chooses the grid. `center` and `rotation` stay live. A set that changes its shape while
+  playing, an engine mesh and external points are refused.
 - On a Point Set Output (Attribute graph) it freezes the set as built at 0 s into `frozenData` and sets `useFrozen`;
   the package then carries the points instead of the source. Curves and engine-fed sets cannot be frozen.

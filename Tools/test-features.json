@@ -3011,6 +3011,8 @@
         "Editor/Assets/Nodes/WorldFieldDerived.json",
         "Editor/Assets/Nodes/WorldFieldLineVelocity.json",
         "docs/design/line-velocity-field.md",
+        "Converter/Cpu/PointSetDistances.cs",
+        "docs/design/shape-fields.md",
         "Core/Source/Topology/LbLineVelocity.*",
         "Editor/Assets/Nodes/WorldFieldProcedural.json",
         "Editor/Assets/Nodes/WorldFieldPublishAttractor.json",
@@ -3022,6 +3024,7 @@
       "tests": {
         "dotnet": ["--world-fields"]
       },
+      "alsoAsks": ["collide_field"],
       "questions": {
         "world_field": {},
         "field_push": {},

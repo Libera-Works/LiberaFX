@@ -44,6 +44,7 @@ The editor's **Preview** pane lists every limit under **Statistics and limits â†
 | `group-memory` | real constraint | 4 MiB for the instances of a Spawnable Group by default, their particles not counted. A spawn that finds no memory left is left out and counted; the effect goes on. |
 | `vertex-animation-size` | real constraint | 8192 rows of 1024 texels, 4096 frames, 262144 vertices, 1048576 triangles and 65536 pieces per model that moves from a texture |
 | `field-grid-cells` | real constraint | 64 cells along an axis, 32768 in all |
+| `sdf-grid-cells` | real constraint | 256 cells along an axis, 262144 cells in all shapes of one [SDF Field](fields.md#surfaces-sdf-field) |
 | `fields-per-effect` | real constraint | 256 Fields |
 | `constraint-shapes` | real constraint | 8 [Constraint Shapes](constraints.md#constraint-shapes) per Constraint |
 | `fluid-memory-cap` | real constraint | `fluidMemoryMiB` of the platform profile ([Quality and platform limits](scalability.md)) |

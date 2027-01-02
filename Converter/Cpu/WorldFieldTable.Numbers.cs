@@ -60,7 +60,7 @@ public sealed partial record WorldFieldTable
             ("Memory", "it sets how much memory the Field takes, which is fixed when the effect starts."),
         ("WorldFieldSceneDepth", "thickness") => ("Program", "the programs on the GPU that read the depth are made with this number."),
         (SimulationKind, "bakeSeconds" or "bakeFps") or (SdfKind, "bakeResolution" or "bakeMeshUnit") or
-            ("FlowMapField", "bakeTime" or "bakeHeight" or "bakeResolution") => ("Bake", "it is a setting of the bake, which is done before the effect plays."),
+            (SdfShapeKind, "cells" or "thickness") or ("FlowMapField", "bakeTime" or "bakeHeight" or "bakeResolution") => ("Bake", "it is a setting of the bake, which is done before the effect plays."),
         _ => null
     };
 
