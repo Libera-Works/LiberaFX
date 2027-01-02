@@ -160,7 +160,7 @@
         "above = image.subtract(Density, `Cut out below`)",
         "cutEdge = image.divide(above, soft)",
         "drawn = image.saturate(cutEdge)",
-        "shown = image.alphaMask(color: color, mask: drawn)",
+        "shown = image.alphaMask(color: `color`, mask: drawn)",
         "output Color = shown",
         "output `Light steps` = stepped"
       ],
