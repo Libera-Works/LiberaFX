@@ -242,7 +242,7 @@ engine component of the effect shares it.
 
 - **Found by the bytes of the package.** `EffectPlans::get` compares all of them, so a package that was changed or loaded again with
   other bytes never gets the old plan.
-- **Any thread.** Packages load side by side. When two threads load the same one, both get the plan of the first. A text is read by
+- **Any thread.** Packages load side by side. A thread that asks for one that another is loading waits for it. A text is read by
   the first that asks for it, under the plan's lock.
 - **It goes with its last user.** The list of plans owns none of them. The asset of an effect holds the plan that it was
   played with, until its bytes change or it goes: the asset in Unreal and Unity (`libera_effect_plan_hold`), the package resource in
@@ -252,6 +252,18 @@ engine component of the effect shares it.
   the held plan, too; `packageReadings` counts the readings for the tests. The identity for the step debugger is made when one connects. Unity asks with the host and the scope (`libera_spawnable_host_render_description`, `libera_spawnable_host_gpu_payload`).
 - **`Prewarm` reads it all.** `EffectPlan::readAhead` (`libera_effect_plan_read_ahead`, any thread) reads what a start will ask for,
   and the asset holds it. Until 2026-12-27 `Prewarm` made the hosts only, so the first start after it read every text on the game thread.
+- **The asset reads it when it is loaded** (#589, 2027-01-02). In a game each engine calls `EffectPlans::readAtLoad` (`libera_effect_read_at_load`) where it loads
+  the asset of an effect: `PostLoad` in Unreal, `OnEnable` in Unity, in Godot the property `import_checked`, which comes last. One of the game's threads reads the
+  package, the Signals and properties, the CPU particles with the project's nodes, the draws and the GPU programs, and the asset holds them. So `Prewarm` is for hosts and for
+  what the engine makes, not for reading.
+  - Core holds the rule of the lifetime, so an engine never waits: the work has its own copy of the bytes (the one that the list of plans keeps) and knows its owner
+    weakly. An asset that goes before a thread came to it is not read.
+  - A start that comes while the package is read waits for the rest (`EffectPlans::get`). Before, both read it.
+  - Without a thread that takes the work it is done at the load. So also on a thread of Godot that loads resources: it is no thread that a game waits for.
+  - Unity's workers start for it before a game may have set `WorkerCount`. Until an effect plays, a new count starts them again.
+  - The editors do not read at load: they load every effect of a project, and few of them play.
+  - An effect with soft libraries has only its package read: what it plays is another package, known when they are bound.
+  - It takes memory for each effect that is loaded and does not play: the plan with a copy of the package's bytes. Not measured yet.
 - **A render configuration is parsed once** for its three readings (host, draws, GPU programs); the parsed tree goes when all three
   have had it. Before, a first start parsed it three to four times.
 - **Two readings of a package** (#652). A large package is mostly the data of its libraries, and most of its reading was the SHA-256 that

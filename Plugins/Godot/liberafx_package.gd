@@ -9,7 +9,12 @@ extends Resource
 		import_checked = false
 		plan = null
 ## #652: the import has checked package_bytes, so a play leaves out the check of every byte of its libraries. Set by the import, after the bytes.
-@export_storage var import_checked := false
+## #589: in a game this comes when Godot has loaded the package: a thread reads now what the first play will ask for, and this resource holds it.
+@export_storage var import_checked := false:
+	set(value):
+		import_checked = value
+		if value and not Engine.is_editor_hint() and ClassDB.class_exists("LiberaFxEffect"):
+			plan = ClassDB.class_call_static("LiberaFxEffect", "_read_at_load", package_bytes)
 @export var source_file: String = ""
 @export var auto_resolved_resources: Dictionary = {}
 @export var resource_overrides: Dictionary = {}

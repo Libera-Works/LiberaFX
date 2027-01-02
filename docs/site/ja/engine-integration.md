@@ -446,9 +446,12 @@ LIBERA FX が自分でスレッドを作ることはありません。
 
 | エンジン | ロード中の準備 | 準備前に設定する項目 |
 | --- | --- | --- |
-| Unity | シーンに設定済みのエフェクトは `Awake` で準備。動的に割り当てる場合は `Prewarm()` を呼びます。エフェクトの読み込みもここで済ませるので、最初の `Play()` はその分を待ちません。シェーダーは、読み込み画面で `LiberaFxPrewarm.Start` を使って先にコンパイルします（[方法](#first-show)）。 | `LiberaFxEffect` コンポーネントの `usePreparedHosts`、`preparedHostCapacity`、`preparationWorkers`。 |
-| Unreal | ゲームの読み込み中に、Libera Effect コンポーネントの `Prewarm` を呼びます。呼ばない場合、エフェクトの読み込みと、再生に使うメモリの作成は、最初に再生するときに行います。シェーダーの準備はしません（[くわしく](#first-show)）。 | `Libera Runtime\|Performance` の **Use Prepared Hosts**、**Prepared Host Capacity**、**Preparation Workers**。 |
+| Unity | シーンに設定済みのエフェクトは `Awake` で準備。動的に割り当てる場合は `Prewarm()` を呼びます。シェーダーは、読み込み画面で `LiberaFxPrewarm.Start` を使って先にコンパイルします（[方法](#first-show)）。 | `LiberaFxEffect` コンポーネントの `usePreparedHosts`、`preparedHostCapacity`、`preparationWorkers`。 |
+| Unreal | ゲームの読み込み中に、Libera Effect コンポーネントの `Prewarm` を呼びます。呼ばない場合、再生に使うメモリの作成は、最初に再生するときに行います。シェーダーの準備はしません（[くわしく](#first-show)）。 | `Libera Runtime\|Performance` の **Use Prepared Hosts**、**Prepared Host Capacity**、**Preparation Workers**。 |
 | Godot | シーンツリー内の `LiberaFxEffect` に **Package** を割り当てて `prewarm(capacity, workers)` を呼びます。 | `play()` より前に同時再生数を予約します。通常の処理は共有実行します。GPU パーティクルと、CPU のスプライト・モデルが使う compute シェーダーもここで作り、すべてのエフェクトで共有します。呼ばないと最初の `play()` で作るため、その間ゲームが待ちます。Direct3D 12 では、GPU を使うエフェクトについてゲームの読み込み中に呼んでください（[理由](#godot-first-gpu-play)）。 |
+
+エフェクトの読み込みは、準備しなくてかまいません。ゲームでは、エンジンがアセットをロードした時に、別のスレッドが読み込みます。
+エディターでは、最初に再生する時に読み込みます。
 
 ここでの容量は、パーティクル数ではなく**エフェクトの同時再生数**です。
 

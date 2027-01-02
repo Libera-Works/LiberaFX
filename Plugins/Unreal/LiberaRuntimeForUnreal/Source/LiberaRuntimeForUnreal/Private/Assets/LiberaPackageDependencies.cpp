@@ -2,6 +2,7 @@
 #include "LiberaEditorServices.h"
 #include "LiberaSpawnableAsset.h"
 #include "Misc/PackageName.h"
+#include "liberafx/engine/Host/LbEffectPlan.h"
 #include "liberafx/engine/Package/LbSpawnablePackage.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogLiberaDependencies, Log, All);
@@ -21,10 +22,13 @@ const TCHAR *LiberaDependencyCategory(uint8 category)
     }
 }
 
-bool LiberaLoadDependencyPackage(const ULiberaSpawnableAsset &asset, liberafx::SpawnablePackage &package)
+// The package as the plays read it, so that it is read once for all. Null: it is broken.
+std::shared_ptr<const liberafx::host::EffectPlan> LiberaDependencyPlan(const ULiberaSpawnableAsset &asset)
 {
     const auto bytes = asset.GetPackageBytes();
-    return !bytes.IsEmpty() && liberafx::loadSpawnablePackage(bytes.GetData(), bytes.Num(), package) == liberafx::Result::Ok;
+    auto plan = std::shared_ptr<const liberafx::host::EffectPlan>{};
+    if (!bytes.IsEmpty()) (void)liberafx::host::processEffectPlans().getImported(bytes.GetData(), static_cast<std::size_t>(bytes.Num()), plan);
+    return plan;
 }
 
 bool LiberaZeroId(const std::array<std::uint8_t, 16> &id)
@@ -58,8 +62,9 @@ FString LiberaMissingText(const ULiberaSpawnableAsset &asset, const FString &ide
 TArray<FString> LiberaCheckPackageDependencies(const ULiberaSpawnableAsset &asset)
 {
     TArray<FString> problems;
-    auto package = liberafx::SpawnablePackage{};
-    if (!LiberaLoadDependencyPackage(asset, package)) return problems;
+    const auto plan = LiberaDependencyPlan(asset);
+    if (!plan) return problems;
+    const auto &package = plan->package();
     TSet<FString> checked;
     // #217: the table's hard resources. An Unreal export names each by its object path; a display name means the
     // resource has no Unreal asset in this package. A path fallback (no id) that is not an object path is the
@@ -95,8 +100,9 @@ TArray<FString> LiberaCheckPackageDependencies(const ULiberaSpawnableAsset &asse
 TArray<FString> LiberaNamedObjects(const ULiberaSpawnableAsset &asset)
 {
     auto names = TArray<FString>{};
-    auto package = liberafx::SpawnablePackage{};
-    if (!LiberaLoadDependencyPackage(asset, package)) return names;
+    const auto plan = LiberaDependencyPlan(asset);
+    if (!plan) return names;
+    const auto &package = plan->package();
     for (const auto &item : package.dependencies)
         if (const auto name = FString(UTF8_TO_TCHAR(item.name.c_str())); item.kind == 2 && item.strength == 0 && FPackageName::IsValidObjectPath(name))
             names.AddUnique(name);
@@ -110,8 +116,9 @@ TArray<FString> LiberaNamedObjects(const ULiberaSpawnableAsset &asset)
 
 int32 LiberaReportPackageDependencies(const ULiberaSpawnableAsset &asset)
 {
-    auto package = liberafx::SpawnablePackage{};
-    if (!LiberaLoadDependencyPackage(asset, package)) return 0;
+    const auto plan = LiberaDependencyPlan(asset); // held here, so the check below does not read it again
+    if (!plan) return 0;
+    const auto &package = plan->package();
     TArray<FString> embedded, reads, publishes, libraries;
     auto resources = 0;
     for (const auto &item : package.dependencies)

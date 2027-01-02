@@ -1048,6 +1048,18 @@ void readOnce(const Bytes &bytes, const std::string &name)
     }
     require(libera_package_readings() == before + 1, "An effect must be read once, not " + std::to_string(libera_package_readings() - before) + " times.");
     libera_effect_plan_release(plan);
+
+    // The same held from the loading of an asset (#589): without threads it is read in the call.
+    auto loaded = LiberaEffectAtLoadHandle{};
+    check(libera_effect_read_at_load(bytes.data(), bytes.size(), "Loaded", 1, 1, 1, nullptr, nullptr, &loaded), "read at load");
+    require(libera_package_readings() == before + 2, "The asset was let go, so it is read for the next one.");
+    (void)Host(bytes);
+    check(libera_effect_plan_hold(bytes.data(), bytes.size(), &plan), "hold the plan of the loaded asset");
+    libera_effect_at_load_release(loaded);
+    libera_effect_plan_release(plan);
+    libera_effect_at_load_release(nullptr);
+    require(libera_package_readings() == before + 2, "A start reads nothing that was read when the asset was loaded.");
+    require(libera_effect_read_at_load(nullptr, 0, nullptr, 1, 1, 1, nullptr, nullptr, &loaded) == LIBERA_INVALID_ARGUMENT && !loaded, "There is nothing to read.");
 }
 
 void run(const std::filesystem::path &root)

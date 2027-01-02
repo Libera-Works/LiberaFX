@@ -1104,15 +1104,22 @@
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaEditorTests/Private/LiberaSharedSimulationTests.cpp",
         "Plugins/Godot/Tests/advance_failure_smoke.gd",
         "Plugins/Godot/Tests/package_smoke.gd",
+        "Plugins/Godot/Tests/read_at_load_smoke.gd",
         "Plugins/Godot/Tests/world_swap_control_smoke.gd",
         "Plugins/Godot/Tests/project.godot",
         "Plugins/Unity/Editor/Tests/Host/LiberaFxSpawnablePlayModeVerification.cs"
       ],
       "dependsOn": ["spawnable-package", "vfx-program"],
       "tests": {
-        "ctest": ["liberafx_spawnable_package_fixture_tests", "liberafx_spawnable_host_fixture_tests", "liberafx_nested_spawnable_fixture_tests"]
+        "ctest": ["liberafx_spawnable_package_fixture_tests", "liberafx_spawnable_host_fixture_tests", "liberafx_nested_spawnable_fixture_tests", "liberafx_plan_at_load_tests"]
       },
       "questions": {
+        "read_at_load": {
+          "godot": ["read_at_load_smoke"],
+          "unity": ["LiberaFx.Unity.Editor.LiberaGameApiVerification.Run"],
+          "unreal": ["Libera.Runtime.GameApi"],
+          "byHand": "it loads an asset as each engine does and waits for a thread of the engine; what a start finds then is asked of Core"
+        },
         "package_plays": {
           "godot": ["smoke", "package_smoke", "material_smoke"],
           "unity": ["LiberaFx.Unity.Editor.LiberaFxSpawnablePlayModeVerification.Run", "LiberaFx.Unity.Editor.LiberaFxSpawnableGpuIntegrationVerification.Run", "LiberaFx.Unity.Editor.LiberaGpuPlayModeVerification.Run", "LiberaFx.Unity.Editor.LiberaGpuVerification.Run"],

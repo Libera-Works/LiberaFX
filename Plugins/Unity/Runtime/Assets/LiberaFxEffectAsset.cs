@@ -84,6 +84,7 @@ namespace LiberaFx.Unity
         // and warns about unresolved engine assets, at import).
         private void OnEnable()
         {
+            if (!Application.isEditor) ReadAtLoad();
             if (Application.isEditor || !Debug.isDebugBuild || packageBytes == null || packageBytes.Length == 0) return;
             try
             {
@@ -159,6 +160,26 @@ namespace LiberaFx.Unity
             return played;
         }
 
+        [NonSerialized] private IntPtr atLoad;
+
+        /// <summary>#589: a worker reads now what the first Play will ask for, and this asset holds it. A game does it when Unity has loaded the asset.</summary>
+        internal unsafe void ReadAtLoad()
+        {
+            LetAtLoadGo();
+            if (packageBytes == null || packageBytes.Length == 0) return;
+            var threads = NativeThreads.Of(LiberaFxWorkerThreads.ForLoading);
+            fixed (byte* data = packageBytes, own = System.Text.Encoding.UTF8.GetBytes(name + "\0"))
+                // What cannot be read is left to the start, which says why.
+                if (LiberaNative.libera_effect_read_at_load(data, (ulong)packageBytes.LongLength, own, importChecked ? 1u : 0u,
+                        LiberaFxGraphics.DrawsNothing ? 0u : 1u, 1, null, &threads, out atLoad) != NativeResult.Ok) atLoad = IntPtr.Zero;
+        }
+
+        private void LetAtLoadGo()
+        {
+            if (atLoad != IntPtr.Zero) LiberaNative.libera_effect_at_load_release(atLoad);
+            atLoad = IntPtr.Zero;
+        }
+
         /// <summary>#394: what a start asks Core for, read while the game loads. Once for a held plan.</summary>
         internal void ReadPlanAhead(bool bound)
         {
@@ -200,6 +221,7 @@ namespace LiberaFx.Unity
         private void OnDisable()
         {
             LetGo();
+            LetAtLoadGo();
             ReleasePlan(0);
             ReleasePlan(1);
         }
@@ -208,6 +230,7 @@ namespace LiberaFx.Unity
         {
             ReleasePlan(0);
             ReleasePlan(1);
+            LetAtLoadGo();
             LetGo();
             packageBytes = bytes;
             importChecked = false;

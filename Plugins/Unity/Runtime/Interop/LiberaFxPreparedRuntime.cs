@@ -83,8 +83,8 @@ namespace LiberaFx
 
     internal unsafe partial struct NativeThreads
     {
-        internal static NativeThreads Workers() => new NativeThreads {
-            structSize = (uint)Marshal.SizeOf<NativeThreads>(), workerThreads = LiberaFxWorkerThreads.Handle };
+        internal static NativeThreads Workers() => Of(LiberaFxWorkerThreads.Handle);
+        internal static NativeThreads Of(ulong workers) => new NativeThreads { structSize = (uint)Marshal.SizeOf<NativeThreads>(), workerThreads = workers };
     }
 }
 
