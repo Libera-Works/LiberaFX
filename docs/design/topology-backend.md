@@ -74,6 +74,29 @@ How Core keeps that promise:
      closed surface (3 edges a corner on average); more edges are dropped. Event Spawn has no such birth number: the converter
      refuses it.
 
+- **Which particles can be neighbours (#524).** Spatial, Shortest Path and Propagation share one search, so Min Distance and Join Group
+  are settings of all three. The rule stands once in Core (`ribbon_topology::mayJoin`) and once in its twin for the kernels
+  (`LiberaTopologyMayJoin`, GpuTopology.lsl), and both the search and the links ask it. A particle that may not join takes no place among
+  the nearest ones. The group is a scalar attribute; two are of one group when the numbers are equal (-0 is 0). The kernels find it from
+  the constant `Reset`, which these rules do not use otherwise: packet slot, type from bit 16, `LIBERA_RIBBON_JOIN_*` from bit 18, 0 for no
+  groups. On compute for CPU particles the record's Seed carries the group, because these rules do not read the Seed.
+
+What a ribbon reads of its particles' own attributes (#494, #507, #524) goes one way:
+
+1. The author chooses an attribute by its name; the converter finds its place and refuses a name that the particle does not have.
+2. Only particles have such attributes. A Field, a Point Set or a point list is refused with a message that says why.
+3. Each number is one scalar: a width is one, a direction is three, a group is one.
+4. On the CPU Core reads the rows of the Custom channels from the host by slot (`cpuParticleReadMaterialCustom`); no plugin reads them.
+5. On the GPU the kernels read the word from the particle's row by packet slot (`LiberaRibbonParticleBits`, RibbonPointValues.lsl).
+6. The types of the GPU are Float, Int, UInt and Bool; the CPU has floats. A Bool is 1 or 0 on both.
+7. An attribute that nothing writes is 0 on both, and it is not stored.
+8. The values are those of the last step, also when the ribbon is drawn between two steps.
+9. The rule stands once in Core and once in the shared shader, never in a plugin.
+10. A ribbon that reads none has no buffer for them, and its package says nothing of them.
+
+They differ in when they are read: #494 and #507 change how a strip looks, so the values go with each point and mix between two particles.
+#524 decides which strips there are, so it reads the particles before any strip exists, and a group never mixes.
+
 Limits of "the same":
 
 - **Precision.** The neighbour rules (Spatial, Shortest Path, Propagation) compute their distances, the radius test,

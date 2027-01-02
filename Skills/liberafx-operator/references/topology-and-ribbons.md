@@ -23,6 +23,9 @@
   `TopologySurfaceEdges` / `TopologyCustom`, and `TopologyOutput`) and wire them through their `points` ports, top to
   bottom. The Topology Output's `name` is the ◆ name; pick it on a CPU/GPU Ribbon Renderer card or a Direct Ribbon
   Renderer card.
+- `TopologySpatial`, `TopologyShortestPath` and `TopologyPropagation` have `minDistance` (nearer particles are not joined; less than
+  `radius`), `group` (the name of a custom attribute with one number, "" for none) and `joinGroup` ("other": only particles of
+  different groups, "same": only those of one). The group needs a CPU or GPU Particle as the Source.
 - For a net on a shape take `TopologySurfaceEdges`, not `TopologySpatial`: it joins the points along the edges of the
   Point Set named in `pointSet` (empty when the Source is that Point Set). The shapes `EvenSphere` / `EvenHemisphere`
   (only U segments) have evenly spread points. With particles, spawn one per point (Point Set Count) and put Particle
