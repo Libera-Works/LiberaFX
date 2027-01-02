@@ -475,7 +475,7 @@ namespace LiberaFx
         internal float domainWidth, domainHeight, maximumStep, velocityDissipation, densityDissipation, sourceX, sourceY, sourceRadius;
         internal float sourceDensity, sourceVelocityX, sourceVelocityY, buoyancy, vorticity, gravity, initialWaterDepth, maximumWaterSpeed;
         internal float fuelBurnRate, ignitionTemperature, heatYield, coolingRate, sourceTemperature, colorR, colorG, colorB, colorA;
-        internal float exposureCompensation, fieldDepth;
+        internal float exposureCompensation, fieldDepth, sourceRing, drainX, drainY, drainRadius, drainStrength;
         internal uint forceCount;
         internal int pushedBy;
         internal uint stepOrder, inLoop;
@@ -938,7 +938,8 @@ namespace LiberaFx
         internal NativeFluid2DForceNode forces0, forces1, forces2, forces3, forces4, forces5, forces6, forces7;
         internal int pushedBy;
         internal uint stepOrder, inLoop;
-        internal float colorR, colorG, colorB, colorA, exposureCompensation, fieldDepth;
+        internal float colorR, colorG, colorB, colorA, exposureCompensation, fieldDepth, sourceRing, drainX, drainY, drainRadius;
+        internal float drainStrength;
     }
 
     [StructLayout(LayoutKind.Sequential, Pack = 8)]

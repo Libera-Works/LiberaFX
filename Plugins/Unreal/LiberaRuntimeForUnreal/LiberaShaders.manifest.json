@@ -332,8 +332,18 @@
           "slot": -1
         },
         {
+          "name": "Drain",
+          "engineName": "LiberaFluidDrain",
+          "slot": -1
+        },
+        {
           "name": "WorldFieldWordCount",
           "engineName": "LiberaFluidWorldFieldWordCount",
+          "slot": -1
+        },
+        {
+          "name": "SourceRing",
+          "engineName": "LiberaFluidSourceRing",
           "slot": -1
         }
       ]

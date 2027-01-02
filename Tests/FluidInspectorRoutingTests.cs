@@ -21,6 +21,7 @@ internal static class FluidInspectorRoutingTests
         Verify(GpuParticleEditorService.CreateFluid, "FluidSimulationModel", "FluidWidth", "FluidSourceEnabled");
         Verify(GpuParticleEditorService.CreateFluid3D, "Fluid3DSimulationModel", "Fluid3DWidth", "Fluid3DSourceEnabled");
         VerifyLight();
+        VerifyDrain();
         VerifySource(GpuParticleEditorService.CreateFluid, "Fluid", state => state with { Fluid2D = Converter.Gpu.Fluid2DPresets.Create(Converter.Gpu.Fluid2DModel.FreeSurface) with { SourceEnabled = true, SourceVelocityX = 5 } },
             state => state.Fluid2D!.SourceSetsSpeed);
         VerifySource(GpuParticleEditorService.CreateFluid3D, "Fluid3D", state => state with { Fluid3D = Converter.Gpu.Fluid3DPresets.Create(Converter.Gpu.Fluid3DModel.Water, 16) with { SourceVelocityX = 5 } },
@@ -55,6 +56,24 @@ internal static class FluidInspectorRoutingTests
         view = new FluidWorkspaceView();
         view.Open(graph, node.Id);
         Require(Find<StackPanel>(view, "NodeInspector").GetLogicalDescendants().OfType<TextBlock>().Any(text => text.Name == "FluidSourceTooFast"), prefix + ": water cannot be as fast as this source; the card says so.");
+    }
+
+    // #346: the place and the size of the drain are shown while there is one.
+    private static void VerifyDrain()
+    {
+        var graph = new GraphWorkspaceViewModel(new UndoRedoManager());
+        var node = GpuParticleEditorService.CreateFluid(graph, 80, 80);
+        HashSet<string?> Shown()
+        {
+            var view = new FluidWorkspaceView();
+            view.Open(graph, node.Id);
+            return Find<StackPanel>(view, "NodeInspector").GetLogicalDescendants().OfType<TextBox>().Select(box => box.Name).ToHashSet();
+        }
+        string[] place = ["FluidDrainX", "FluidDrainY", "FluidDrainRadius"];
+        var names = Shown();
+        Require(names.Contains("FluidSourceRing") && names.Contains("FluidDrainStrength") && !names.Overlaps(place), "A fluid without a drain shows only its strength.");
+        FluidEditing.Apply(graph, node.Id, [new() { Action = "fluid-settings", Fluid2D = GpuParticleEditorService.ReadState(node).Fluid2D! with { DrainStrength = 4 } }], requireValid: true);
+        Require(Shown().IsSupersetOf(place), "A fluid with a drain shows where it is.");
     }
 
     // #349: one choice while the fluid is not lit; then the shadow's colour and strength, the rest folded away.

@@ -159,6 +159,8 @@ public partial class FluidWorkspaceView
         Add("SourceX", settings.SourceX, (s, v) => s with { SourceX = (float)v });
         Add("SourceY", settings.SourceY, (s, v) => s with { SourceY = (float)v });
         Add("SourceRadius", settings.SourceRadius, (s, v) => s with { SourceRadius = (float)v });
+        Add("SourceRing", settings.SourceRing, (s, v) => s with { SourceRing = (float)v });
+        ((ParameterRow)NodeInspector.Children[^1]).ExplainedRow(text.Get("Fluid.SourceRingHint"));
         Add("SourceDensity", settings.SourceDensity, (s, v) => s with { SourceDensity = (float)v });
         AddSourceSpeedSwitch("Fluid", settings.SourceSetsSpeed, on => vm.Edit(new() { Action = "fluid-settings", Fluid2D = vm.State.Fluid2D! with { SourceSetsSpeed = on } }));
         if (settings.SourceSetsSpeed)
@@ -167,6 +169,14 @@ public partial class FluidWorkspaceView
             Add("SourceVelocityY", settings.SourceVelocityY, (s, v) => s with { SourceVelocityY = (float)v });
             if (settings.Model is Fluid2DModel.FreeSurface or Fluid2DModel.ShallowWater)
                 WarnOfFastSource(settings.SourceEnabled, settings.MaximumWaterSpeed ?? 4, settings.SourceVelocityX, settings.SourceVelocityY);
+        }
+        Add("DrainStrength", settings.DrainStrength, (s, v) => s with { DrainStrength = (float)v });
+        ((ParameterRow)NodeInspector.Children[^1]).ExplainedRow(text.Get("Fluid.DrainStrengthHint"));
+        if (settings.DrainStrength > 0)
+        {
+            Add("DrainX", settings.DrainX ?? .5f, (s, v) => s with { DrainX = (float)v });
+            Add("DrainY", settings.DrainY ?? .5f, (s, v) => s with { DrainY = (float)v });
+            Add("DrainRadius", settings.DrainRadius ?? .1f, (s, v) => s with { DrainRadius = (float)v });
         }
         if (settings.Model is Fluid2DModel.Smoke or Fluid2DModel.Combustion)
             Add("Buoyancy", settings.Buoyancy, (s, v) => s with { Buoyancy = (float)v });

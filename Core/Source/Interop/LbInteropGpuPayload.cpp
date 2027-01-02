@@ -749,6 +749,11 @@ LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_fluid2d_settings(
     full.colorA = s.colorA;
     full.exposureCompensation = s.exposureCompensation;
     full.fieldDepth = s.fieldDepth;
+    full.sourceRing = s.sourceRing;
+    full.drainX = s.drainX;
+    full.drainY = s.drainY;
+    full.drainRadius = s.drainRadius;
+    full.drainStrength = s.drainStrength;
     full.forceCount = s.forceCount;
     full.pushedBy = s.pushedBy;
     full.stepOrder = s.stepOrder;

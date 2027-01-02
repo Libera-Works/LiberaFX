@@ -396,7 +396,7 @@ public static class PackageBlocks
             new("fieldGrid", PackageFieldType.Row, 48) { Optional = true, Limit = 44 },
             new("texture", PackageFieldType.Name, 56) { Absent = "\"\"", Limit = 1024 },
         ]),
-        new("GpuFluid2DSettings", 144,
+        new("GpuFluid2DSettings", 164,
         [
             new("width", PackageFieldType.U32, 0),
             new("height", PackageFieldType.U32, 4),
@@ -433,6 +433,11 @@ public static class PackageBlocks
             new("colorA", PackageFieldType.F32, 132),
             new("exposureCompensation", PackageFieldType.F32, 136) { Absent = "0.0" },
             new("fieldDepth", PackageFieldType.F32, 140) { Absent = "0.0" },
+            new("sourceRing", PackageFieldType.F32, 144) { Absent = "0.0" },
+            new("drainX", PackageFieldType.F32, 148) { Absent = "0.5" },
+            new("drainY", PackageFieldType.F32, 152) { Absent = "0.5" },
+            new("drainRadius", PackageFieldType.F32, 156) { Absent = "0.10000000149011612" },
+            new("drainStrength", PackageFieldType.F32, 160) { Absent = "0.0" },
         ]) { Constants = [("version", "1")] },
         new("GpuFluidLook", 16,
         [

@@ -15,7 +15,7 @@ public sealed class GpuParticleMcpTools
 {
     // The features of a renderer (Editor/Assets/Engines/EngineFeatures.json) that decide about a GPU Particle.
     private const string PushedByHelp = "parameter pushedBy: the name of a Field that the fluid can see; its Force pushes the fluid at each cell. A wire into the pin pushedBy counts before the name. Several Fields go through a Composite Field.";
-    private const string SourceHelp = "sourceSetsSpeed true: what is inside the source moves at sourceVelocity (m/s), 0 holds it still. false: the source only pours, and the flow around it carries that away. The force kind SourcePush is an acceleration (x, y, z times strength, m/s2) inside the source, for a push without a set speed.";
+    private const string SourceHelp = "sourceSetsSpeed true: what is inside the source moves at sourceVelocity (m/s), 0 holds it still. false: the source only pours, and the flow around it carries that away. The force kind SourcePush is an acceleration (x, y, z times strength, m/s2) inside the source, for a push without a set speed. Fluid 2D only: sourceRing above 0 makes the source a ring of this radius in metres, sourceRadius to both sides of its line; drainStrength above 0 (per second) with drainX, drainY (0..1) and drainRadius (m) takes fluid away there and draws the flow in.";
     private static readonly string[] GpuFeatures = ["gpuParticles", "gpuSurfaceMaterials", "sceneDepth", "decals", "lights"];
     private static string Json(object value) => JsonSerializer.Serialize(value, GpuParticleEditorService.Json);
     private static async Task<string> OnUi(Func<string> action) =>

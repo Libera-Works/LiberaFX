@@ -250,8 +250,18 @@
           "slot": -1
         },
         {
+          "name": "Drain",
+          "engineName": "pc.Drain",
+          "slot": -1
+        },
+        {
           "name": "WorldFieldWordCount",
           "engineName": "pc.WorldFieldWordCount",
+          "slot": -1
+        },
+        {
+          "name": "SourceRing",
+          "engineName": "pc.SourceRing",
           "slot": -1
         }
       ]

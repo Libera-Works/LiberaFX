@@ -439,7 +439,12 @@
             {"name": "colorB", "type": "f32"},
             {"name": "colorA", "type": "f32"},
             {"name": "exposureCompensation", "type": "f32", "absent": 0},
-            {"name": "fieldDepth", "type": "f32", "absent": 0}
+            {"name": "fieldDepth", "type": "f32", "absent": 0},
+            {"name": "sourceRing", "type": "f32", "absent": 0},
+            {"name": "drainX", "type": "f32", "absent": 0.5},
+            {"name": "drainY", "type": "f32", "absent": 0.5},
+            {"name": "drainRadius", "type": "f32", "absent": 0.1},
+            {"name": "drainStrength", "type": "f32", "absent": 0}
           ]},
         {"name": "GpuFluidLook", "about": "How the plane of a Fluid 2D is drawn.",
           "fields": [

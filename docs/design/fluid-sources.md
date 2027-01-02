@@ -95,4 +95,21 @@ These are `Core/tests/Gpu/Fluid2DSourceTests.cpp` and `Fluid3DSourceTests.cpp`. 
 
 ## 8. Not in it
 
-Sources with other shapes, several sources in one fluid, a drain, and the fuller falloff in 2D.
+Several sources in one fluid, the fuller falloff in 2D, and the ring and the drain of section 9 in a Fluid 3D.
+
+## 9. A ring and a drain in 2D (#346)
+
+Ground smoke around a middle needs a source that is a ring, or the whole area, and something that draws it in.
+
+- **Ring**: one number, `sourceRing` in metres. The distance from the centre becomes the distance from the line: `|distance - ring|`. 0 is the circle, bit for
+  bit. The amount, the temperature, the speed and Push at the source all use this one weight. Side-view water pours in the middle of the line, as much as the
+  soft edge would give.
+- **Whole area**: no setting. `sourceRadius` goes up to 10000 m, and a radius much larger than the domain is the same everywhere.
+- **Drain**: `drainX`, `drainY`, `drainRadius`, `drainStrength` (1/s), with the falloff of the source. A force towards the middle cannot do this: it has no
+  curl, so the projection takes it out again. In smoke and fire the drain is a part of the divergence that the pressure solves: the flow runs together there
+  by `strength * weight`. The density is carried to the drain and ends there; nothing else has to take it away. The box is closed, so the rest of the box gives
+  way evenly by the same amount. In both waters the drain takes `1 - exp(-strength * weight * step)` of a cell, and gravity brings the rest.
+- Strength 0 is no drain, bit for bit.
+
+Tests: `Core/tests/Gpu/Fluid2DSourceTests.cpp` (the amount of a ring; the speed towards a drain against the exact one; water gets less) and
+`Tests/Engines/fluid_ring.py`.

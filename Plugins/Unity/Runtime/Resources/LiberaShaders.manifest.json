@@ -244,8 +244,18 @@
           "slot": -1
         },
         {
+          "name": "Drain",
+          "engineName": "_Drain",
+          "slot": -1
+        },
+        {
           "name": "WorldFieldWordCount",
           "engineName": "_WorldFieldWordCount",
+          "slot": -1
+        },
+        {
+          "name": "SourceRing",
+          "engineName": "_SourceRing",
           "slot": -1
         }
       ]

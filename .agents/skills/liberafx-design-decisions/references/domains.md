@@ -80,8 +80,11 @@ The general rules for domains (one job each, connected only through explicit dat
 - **The source of a fluid has a speed, in 2D as in 3D** (#565; coordinator, 2027-01-02, by recommendation: `docs/design/fluid-sources.md`). The switch **Sets the
   speed** off means that it only pours. A push is a force of its own, **Push at the source** (`SourcePush`), which acts inside the source while it is on. Old files
   are not converted.
+- **Fluid 2D has a ring as its source and a drain** (#346, 2027-01-02, by recommendation: `docs/design/fluid-sources.md` section 9). The ring is one number, 0 = circle;
+  the whole area is a large Source radius, not a mode. The drain is a part of the divergence, not a force, because the projection takes a force towards a
+  point out again. Strength 0 and ring 0 change no bit.
 - **The water of a fluid moves only as amounts through the sides of its cells** (#484, #498; coordinator, 2026-12-26, by recommendation: `docs/design/fluid-water.md`).
-  Nothing fills or empties a cell by itself; only a source adds water, and a source that never stops fills the box. There is no setting for sharpness.
+  Nothing fills or empties a cell by itself; only a source adds water, only a drain takes it, and a source that never stops fills the box. There is no setting for sharpness.
   A new kernel for water keeps the sum to the last bit on the CPU, and `FluidWaterAmount` checks it in the three engines.
 
 ## Moving shapes and cut loops (2026-12-24)

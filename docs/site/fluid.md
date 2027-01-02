@@ -221,6 +221,23 @@ A speed of 0 with **Sets the speed** on holds the flow still inside the source. 
 
 To push without setting a speed, turn **Sets the speed** off and add the force **Push at the source**. It is an acceleration (X, Y and, in 3D, Z times **Strength**, in m/s²) that acts only inside the source and only while the source is on. Set the speed for a calm foot or a jet; push for a ragged foot, as flames have it (the sample `FluidFire`).
 
+### Other shapes of the source
+
+These are for a Fluid 2D.
+
+* **A ring**: set **Source ring radius** to more than 0. The source then pours along a ring of this size, and **Source radius** is how far it reaches to both sides of the line. Use it for dust around a landing or smoke around a magic circle.
+* **The whole area**: make **Source radius** much larger than the domain and turn **Sets the speed** off. Every cell then gets almost the same amount.
+
+<a id="drain"></a>
+
+## The drain
+
+A drain takes fluid away at one place of a Fluid 2D, and the flow runs there from all sides. Set **Drain strength** to more than 0; **Drain X**, **Drain Y** and **Drain radius** then say where it is and how large.
+
+A ring as the source with a drain in its middle draws smoke inwards. Add a little **Curl Noise** to the forces so that the smoke does not run in straight lines. In water the drain lowers the level, and the water around it flows in.
+
+The strength is per second: 1 takes the amount in the middle of the drain once in a second. The flow towards it gets faster with the strength and with the radius.
+
 ## Forces
 
 ### Cell forces

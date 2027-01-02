@@ -126,6 +126,11 @@ auto settings2D(const BlockReader& in, const blocks::GpuFluid2DSettingsRecord& v
     settings.sourceTemperature = values.sourceTemperature;
     settings.exposureCompensation = values.exposureCompensation;
     settings.fieldDepth = values.fieldDepth;
+    settings.sourceRing = values.sourceRing;
+    settings.drainX = values.drainX;
+    settings.drainY = values.drainY;
+    settings.drainRadius = values.drainRadius;
+    settings.drainStrength = values.drainStrength;
     if (!forces(in, values.forces, where + ".forces", settings.forces, settings.forceCount)) return false;
     if (!gpu::validFluid2DSettings(settings)) return in.fail(where, "Fluid 2D settings are outside supported limits", Result::UnsupportedBinary);
     return true;

@@ -879,7 +879,7 @@ int main()
         inputs.fluid2Ds = &fluid;
         LIBERAFX_CHECK(libera_gpu_work_make(work, &inputs, &list) == LIBERA_OK && fluid.valid == 1 && fluid.recorded == 1 && fluid.substeps > 1);
         LIBERAFX_CHECK(state.started == 1 && state.time > 0 && list.resources[0].owner == 5 && list.resources[0].clear == 1);
-        LIBERAFX_CHECK(list.repeatCount == 1 && list.repeats[0].rounds == fluid.substeps && list.repeats[0].constantsStride == 608);
+        LIBERAFX_CHECK(list.repeatCount == 1 && list.repeats[0].rounds == fluid.substeps && list.repeats[0].constantsStride == 624);
         LIBERAFX_CHECK(list.readbackCount == 1 && list.readbacks[0].tag == 23);
         LIBERAFX_CHECK(list.dispatches[0].module == LIBERA_GPU_WORK_MODULE_FLUID2D && list.resources[7].external == 7 && list.resources[7].kind == 1);
         fluid.state = nullptr;

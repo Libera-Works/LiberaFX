@@ -1193,8 +1193,13 @@ struct GpuFluid2DSettingsRecord final
     float colorA;
     float exposureCompensation;
     float fieldDepth;
+    float sourceRing;
+    float drainX;
+    float drainY;
+    float drainRadius;
+    float drainStrength;
 };
-static_assert(sizeof(GpuFluid2DSettingsRecord) == 144 && alignof(GpuFluid2DSettingsRecord) == 4 && std::is_trivially_copyable_v<GpuFluid2DSettingsRecord>);
+static_assert(sizeof(GpuFluid2DSettingsRecord) == 164 && alignof(GpuFluid2DSettingsRecord) == 4 && std::is_trivially_copyable_v<GpuFluid2DSettingsRecord>);
 static_assert(offsetof(GpuFluid2DSettingsRecord, width) == 0);
 static_assert(offsetof(GpuFluid2DSettingsRecord, height) == 4);
 static_assert(offsetof(GpuFluid2DSettingsRecord, domainWidth) == 8);
@@ -1230,6 +1235,11 @@ static_assert(offsetof(GpuFluid2DSettingsRecord, colorB) == 128);
 static_assert(offsetof(GpuFluid2DSettingsRecord, colorA) == 132);
 static_assert(offsetof(GpuFluid2DSettingsRecord, exposureCompensation) == 136);
 static_assert(offsetof(GpuFluid2DSettingsRecord, fieldDepth) == 140);
+static_assert(offsetof(GpuFluid2DSettingsRecord, sourceRing) == 144);
+static_assert(offsetof(GpuFluid2DSettingsRecord, drainX) == 148);
+static_assert(offsetof(GpuFluid2DSettingsRecord, drainY) == 152);
+static_assert(offsetof(GpuFluid2DSettingsRecord, drainRadius) == 156);
+static_assert(offsetof(GpuFluid2DSettingsRecord, drainStrength) == 160);
 inline constexpr FieldInfo kLbGpuFluid2DSettingsFields[] = {
     {"width", FieldType::U32, false, 1u, 0u, 0u, 0u},
     {"height", FieldType::U32, false, 1u, 4u, 0u, 0u},
@@ -1266,6 +1276,11 @@ inline constexpr FieldInfo kLbGpuFluid2DSettingsFields[] = {
     {"colorA", FieldType::F32, false, 1u, 132u, 0u, 0u},
     {"exposureCompensation", FieldType::F32, false, 1u, 136u, 0u, 0u},
     {"fieldDepth", FieldType::F32, false, 1u, 140u, 0u, 0u},
+    {"sourceRing", FieldType::F32, false, 1u, 144u, 0u, 0u},
+    {"drainX", FieldType::F32, false, 1u, 148u, 0u, 0u},
+    {"drainY", FieldType::F32, false, 1u, 152u, 0u, 0u},
+    {"drainRadius", FieldType::F32, false, 1u, 156u, 0u, 0u},
+    {"drainStrength", FieldType::F32, false, 1u, 160u, 0u, 0u},
 };
 
 // How the plane of a Fluid 2D is drawn.
@@ -1746,7 +1761,7 @@ inline constexpr RecordInfo kLbGpuBlockRecords[] = {
     {"GpuPublishedValue", 4u, 0u, 1u, kLbGpuPublishedValueFields},
     {"GpuEventSpawn", 8u, 0u, 2u, kLbGpuEventSpawnFields},
     {"GpuFluid2D", 60u, 0u, 9u, kLbGpuFluid2DFields},
-    {"GpuFluid2DSettings", 144u, 0u, 35u, kLbGpuFluid2DSettingsFields},
+    {"GpuFluid2DSettings", 164u, 0u, 40u, kLbGpuFluid2DSettingsFields},
     {"GpuFluidLook", 16u, 4u, 2u, kLbGpuFluidLookFields},
     {"GpuFluid3D", 60u, 0u, 8u, kLbGpuFluid3DFields},
     {"GpuFieldSource", 24u, 4u, 3u, kLbGpuFieldSourceFields},

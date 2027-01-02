@@ -24,7 +24,7 @@ To add a feature, add it to `Tools/test-features.json` with its files, dependenc
 run `python Tools/Write-FeatureGraph.py`.
 
 What the engines are asked is a table in each feature: a question is written once and every engine plays it, or it says why not
-([engine-tests.md](engine-tests.md)). 269 questions to the engines about 87 features: 145 written once for all, 124 by hand with a reason, 0 still to be shared; 44 time(s) an engine is not asked yet.
+([engine-tests.md](engine-tests.md)). 270 questions to the engines about 87 features: 146 written once for all, 124 by hand with a reason, 0 still to be shared; 44 time(s) an engine is not asked yet.
 
 ```mermaid
 flowchart LR
@@ -1655,6 +1655,7 @@ Fields made from one CPU or GPU particle system (density, velocity, custom attri
 | `off_and_on` | the same test | the same test | the same test | [Tests/Engines/off_and_on.py](../../Tests/Engines/off_and_on.py) |
 | `fluid_2d_drawn` (smoke) | the same test | the same test | the same test | [Tests/Engines/fluid_2d_drawn.py](../../Tests/Engines/fluid_2d_drawn.py) |
 | `toon_fluid` | the same test | the same test | the same test | [Tests/Engines/toon_fluid.py](../../Tests/Engines/toon_fluid.py) |
+| `fluid_ring` | the same test | the same test | the same test | [Tests/Engines/fluid_ring.py](../../Tests/Engines/fluid_ring.py) |
 | `ribbon_repeats` | the same test | the same test | the same test | [Tests/Engines/ribbon_repeats.py](../../Tests/Engines/ribbon_repeats.py) |
 | `fluid_2d_consumers` | `fluid_2d_draw_consumers_smoke` | `LiberaFluid2DDrawConsumersVerification.Run`, `LiberaFluidDecalVerification.Run` | **not asked yet**: a material of the project that shows a fluid | by hand: models, metaballs and decals with a material of the project that shows the fluid |
 | `fluid_2d_place` | the same test | the same test | the same test | [Tests/Engines/fluid_2d_place.py](../../Tests/Engines/fluid_2d_place.py) |

@@ -52,6 +52,9 @@ public partial class FluidWorkspaceView
             source = plane.SourceEnabled
                 ? text.Get("Fluid.Flow.Source2D", Number(plane.SourceX), Number(plane.SourceY), Number(plane.SourceRadius), Number(plane.SourceDensity))
                 : text.Get("Fluid.Flow.SourceOff");
+            if (plane.SourceEnabled && plane.SourceRing > 0) source += "\n" + text.Get("Fluid.Flow.Ring", Number(plane.SourceRing));
+            if (plane.DrainStrength > 0)
+                source += "\n" + text.Get("Fluid.Flow.Drain", Number(plane.DrainX ?? .5f), Number(plane.DrainY ?? .5f), Number(plane.DrainRadius ?? .1f));
             forces = ForceText(plane.Forces?.Count ?? 0);
         }
         AddCard("Domain", "1. " + text.Get("Fluid.Flow.DomainTitle"), domain, prefix + "Width");
