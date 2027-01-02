@@ -273,14 +273,72 @@ void sampleSdf(const Binding &binding, const double p[3], Sample &result, double
     for (auto k = 0; k < 3; ++k) force[k] += push[k] * binding.strength * influence;
 }
 
-void packSdf(const Binding &binding, std::vector<std::uint32_t> &out, std::size_t base)
+static std::uint32_t bits(double value) noexcept
 {
-    auto bits = [](double value) {
-        const auto f = static_cast<float>(value);
-        std::uint32_t u;
-        std::memcpy(&u, &f, sizeof u);
-        return u;
+    const auto f = static_cast<float>(value);
+    std::uint32_t u;
+    std::memcpy(&u, &f, sizeof u);
+    return u;
+}
+
+static constexpr std::uint32_t kLbGridHeaderWords = 8;
+static std::uint32_t gridWords(const SdfShape &shape) noexcept
+{
+    return shape.grid ? kLbGridHeaderWords + static_cast<std::uint32_t>(shape.grid->header.cellsPerFrame()) : 0u;
+}
+
+static std::uint32_t mix(std::uint32_t key, std::uint32_t word) noexcept { return (key ^ word) * 16777619u; } // FNV-1a by words
+
+std::uint32_t sdfGridKey(const bake::Data &grid) noexcept
+{
+    const auto &h = grid.header;
+    auto key = 2166136261u;
+    for (auto axis = 0; axis < 3; ++axis) key = mix(mix(mix(key, bits(h.boxMin[axis])), bits(h.boxSize[axis])), static_cast<std::uint32_t>(h.dims[axis]));
+    for (const auto value : grid.values) key = mix(key, bits(value));
+    return key;
+}
+
+std::uint32_t packSdfGrids(const std::vector<Binding> *bindings, std::size_t fixed, std::vector<std::uint32_t> &out)
+{
+    auto words = 0u, key = 2166136261u;
+    const auto each = [&](auto &&visit) {
+        if (!bindings) return;
+        for (const auto &binding : *bindings)
+            if (binding.kind == Kind::Sdf)
+                for (const auto &shape : binding.sdfShapes)
+                    if (shape.grid) visit(shape);
     };
+    each([&](const SdfShape &shape) { words += gridWords(shape); key = mix(mix(key, gridWords(shape)), shape.gridKey); });
+    if (words == 0)
+    {
+        out.assign(fixed, 0u);
+        return 0;
+    }
+    words += 2;
+    const auto at = static_cast<std::uint32_t>(fixed);
+    if (out.size() >= fixed + words && out[0] == at && out[fixed] == words && out[fixed + 1] == key)
+    {
+        out.resize(fixed + words);
+        std::fill_n(out.begin(), fixed, 0u);
+        out[0] = at;
+        return at + 2;
+    }
+    out.assign(fixed, 0u);
+    out.reserve(fixed + words);
+    out[0] = at;
+    out.insert(out.end(), {words, key});
+    each([&](const SdfShape &shape) {
+        const auto &h = shape.grid->header;
+        out.insert(out.end(), {bits(h.boxMin[0]), bits(h.boxMin[1]), bits(h.boxMin[2]), bits(h.boxSize[0] / h.dims[0]),
+            bits(h.dims[0]), bits(h.dims[1]), bits(h.dims[2]), 0u});
+        const auto *values = shape.grid->frame(0);
+        for (std::uint64_t i = 0; i < h.cellsPerFrame(); ++i) out.push_back(bits(values[i]));
+    });
+    return at + 2;
+}
+
+void packSdf(const Binding &binding, std::vector<std::uint32_t> &out, std::size_t base, std::uint32_t &grid)
+{
     out[base + 1] = bits(binding.sdfStep);
     out[base + 6] = static_cast<std::uint32_t>(binding.sdfForce);
     out[base + 7] = bits(binding.hover);
@@ -289,23 +347,14 @@ void packSdf(const Binding &binding, std::vector<std::uint32_t> &out, std::size_
     out[base + 5] = static_cast<std::uint32_t>(out.size());
     for (const auto value : binding.sdfWorldToLocal) out.push_back(bits(value));
     out[base + 4] = static_cast<std::uint32_t>(binding.sdfShapes.size());
-    const auto shapes = out.size();
+    // The fourth word of a shape says where its grid is (packSdfGrids).
     for (const auto &shape : binding.sdfShapes)
-        out.insert(out.end(), {bits(static_cast<int>(shape.op)), bits(static_cast<int>(shape.primitive)), bits(shape.smooth), 0u,
+    {
+        out.insert(out.end(), {bits(static_cast<int>(shape.op)), bits(static_cast<int>(shape.primitive)), bits(shape.smooth), shape.grid ? grid : 0u,
             bits(shape.center[0]), bits(shape.center[1]), bits(shape.center[2]), 0u,
             bits(shape.rotation[0]), bits(shape.rotation[1]), bits(shape.rotation[2]), bits(shape.rotation[3]),
             bits(shape.size[0]), bits(shape.size[1]), bits(shape.size[2]), 0u});
-    // The grids after all shapes; the fourth word of a shape says where its own is.
-    for (std::size_t index = 0; index < binding.sdfShapes.size(); ++index)
-    {
-        const auto &grid = binding.sdfShapes[index].grid;
-        if (!grid) continue;
-        out[shapes + index * 16 + 3] = static_cast<std::uint32_t>(out.size());
-        const auto &h = grid->header;
-        out.insert(out.end(), {bits(h.boxMin[0]), bits(h.boxMin[1]), bits(h.boxMin[2]), bits(h.boxSize[0] / h.dims[0]),
-            bits(h.dims[0]), bits(h.dims[1]), bits(h.dims[2]), 0u});
-        const auto *values = grid->frame(0);
-        for (std::uint64_t i = 0; i < h.cellsPerFrame(); ++i) out.push_back(bits(values[i]));
+        grid += gridWords(shape);
     }
 }
 } // namespace liberafx::world_field::detail

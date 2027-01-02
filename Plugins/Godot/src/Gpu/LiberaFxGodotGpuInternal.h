@@ -267,6 +267,7 @@ struct EmitterResources {
         swap(worldFieldUpload, other.worldFieldUpload);
         swap(worldFieldFrame, other.worldFieldFrame);
         swap(worldFieldCapacity, other.worldFieldCapacity);
+        swap(worldFieldSent, other.worldFieldSent);
         swap(fieldMappingData, other.fieldMappingData);
         swap(particles, other.particles);
         swap(poolPlace, other.poolPlace);
@@ -344,6 +345,7 @@ struct EmitterResources {
     // worldFieldWords: the whole block; worldFieldUpload: the words of it that worldFieldBytes holds (#455).
     std::uint32_t worldFieldWords = 0, worldFieldUpload = 0, worldFieldCapacity = 0;
     std::uint64_t worldFieldFrame = 0; // fluidGridFrame of the words
+    SentStillWords worldFieldSent;
     godot::RID particles;
     // #250 fixed-step render interpolation (EmitterConfig::renderBlend): the particles copied just before the last step
     // of an advance (valid once copied) and the particles every draw-side kernel reads: their mix with the last step by

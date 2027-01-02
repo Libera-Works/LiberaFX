@@ -91,6 +91,7 @@ struct SdfShape final
     std::array<double, 4> rotation{0, 0, 0, 1}; // unit quaternion xyzw, local shape -> field
     std::array<double, 3> size{0.5, 0.5, 0.5};
     std::shared_ptr<const bake::Data> grid; // Grid: a one-channel LFBK Sdf with cubic cells
+    std::uint32_t gridKey = 0;              // sdfGridKey of it
 };
 inline constexpr std::size_t kLbMaxSdfShapes = 32;
 // Of one grid along an axis, and of all grids of a Field.
@@ -621,7 +622,7 @@ void unpackColor(std::uint32_t packed, double rgba[4]) noexcept;
 // W6-1: a consumer's bindings as one flat array of 32-bit words for the GPU
 // (WorldField shader module). All positions are world space; floats are stored
 // as their bits. Layout (word offsets):
-//   0 kLbPackMagic, 1 field count N, 2..13 effect-to-world rows 0..2,
+//   0 the words that never change (0 = none; world_field_pack::stillWords), 1 field count N, 2..13 effect-to-world rows 0..2,
 //   14..25 world-to-effect rows 0..2, 26 Point Set block (point_set::kLbGpuBlockWord), 27 first GPU-written word
 //   (#140, 0 = none), 28..30 the effect's offset into the Field space (O - F, #144 stage 5), 31 the fluid grids that
 //   the engine copies on the GPU (#455, 0 = none; LbWorldFieldPack.h),
@@ -651,8 +652,8 @@ void unpackColor(std::uint32_t packed, double rgba[4]) noexcept;
 //   — strength already scaled by time, radius already grown); externals 24 floats (center.xyz, type,
 //   axis0.xyz, extent.x, axis1.xyz, extent.y, axis2.xyz, extent.z,
 //   velocity.xyz, strength, channels.xyzw); capture 2 words per point (rank or kLbNotCaptured, time).
-inline constexpr std::uint32_t kLbPackMagic = 0x3146574Cu; // "LWF1"
 inline constexpr std::uint32_t kLbPackHeaderWords = 32, kLbPackFieldWords = 24, kLbPackAttractorWords = 24, kLbPackShapeWords = 24;
+// out: give the words of the last call again; those that never change stay where they are.
 void pack(const View &view, std::vector<std::uint32_t> &out);
 
 // #292: the parts of a Sample its reader uses. sample() may leave the others at any value; the parts asked for and

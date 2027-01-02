@@ -1,6 +1,7 @@
 #include "../../Source/Fields/LbWorldField.h"
 #include "../../Source/Fields/LbWorldFieldSdf.h"
 #include "../TestCheck.h"
+#include "liberafx/engine/Fields/LbWorldFieldPack.h"
 #include <cmath>
 #include <cstdio>
 #include <cstring>
@@ -164,16 +165,16 @@ int main()
         LIBERAFX_CHECK(near(s.distance, 0.5, 0.02) && near(s.direction[0], 1, 0.01));
         s = b.at(5, 0, 0); // outside the box: the edge value plus the gap
         LIBERAFX_CHECK(near(s.distance, 4, 0.05));
-        // GPU pack: words 1 the normal's step, 4 shape count, 5 data offset; data = 12 matrix floats, the shape, origin, cell, dims, cells.
+        // GPU pack: words 1 the normal's step, 4 shape count, 5 data offset; data = 12 matrix floats, the shape. The grid stands before it.
         std::vector<std::uint32_t> words;
         wf::pack(*b.view, words);
         const auto base = wf::kLbPackHeaderWords;
         LIBERAFX_CHECK(words[base] == 9 && asFloat(words[base + 1]) == 0.0625f && words[base + 4] == 1);
         const auto data0 = words[base + 5];
-        const auto grid0 = data0 + 12 + 16;
+        const auto grid0 = base + wf::kLbPackFieldWords + 2;
         LIBERAFX_CHECK(asFloat(words[data0]) == 1 && asFloat(words[data0 + 13]) == 5 && words[data0 + 15] == grid0);
         LIBERAFX_CHECK(asFloat(words[grid0]) == -2 && asFloat(words[grid0 + 3]) == 0.125f && asFloat(words[grid0 + 4]) == 32 &&
-               words.size() == grid0 + 8 + 32 * 32 * 32);
+               data0 == grid0 + 8 + 32 * 32 * 32 && words.size() == data0 + 12 + 16);
         // #513 a grid is a shape: it moves and turns as one, and a formula cuts it. The ball of the grid stands at x = 3 now.
         cells.center = {3, 0, 0};
         cells.rotation = {0, 0, std::sqrt(0.5), std::sqrt(0.5)};
@@ -187,7 +188,29 @@ int main()
         LIBERAFX_CHECK(near(two.at(-4.5, 0, 0).distance, 0.5, 0.02) && near(two.at(4.5, 0, 0).distance, 0.5, 0.02));
         wf::pack(*two.view, words);
         const auto shapes = words[base + 5] + 12;
-        LIBERAFX_CHECK(words[shapes + 3] == shapes + 32 && words[shapes + 16 + 3] == shapes + 32 + 8 + 32 * 32 * 32);
+        LIBERAFX_CHECK(words[shapes + 3] == grid0 && words[shapes + 16 + 3] == grid0 + 8 + 32 * 32 * 32);
+        // What never changes is sent once: it keeps its place and its key while the shapes move and another Field grows, and is not written again.
+        namespace pack = liberafx::world_field_pack;
+        const auto still = pack::stillWords(words.data(), words.size());
+        LIBERAFX_CHECK(still.at == base + wf::kLbPackFieldWords && still.count == 2 + 2 * (8 + 32 * 32 * 32) && !(still == pack::StillWords{}));
+        cells.center = {7, 0, 0};
+        Bound moved({sdf({cells, second})});
+        auto fresh = std::vector<std::uint32_t>{};
+        wf::pack(*moved.view, fresh);
+        words[grid0 + 8] ^= 1u; // a mark: the next call leaves it
+        wf::pack(*moved.view, words);
+        LIBERAFX_CHECK(pack::stillWords(words.data(), words.size()) == still && words[grid0 + 8] == (fresh[grid0 + 8] ^ 1u));
+        words[grid0 + 8] ^= 1u;
+        LIBERAFX_CHECK(words == fresh);
+        // Another content, or a Field more before it: all is sent again. The key is made when a package is read.
+        cells.gridKey = wf::detail::sdfGridKey(*data) + 1;
+        wf::pack(*Bound({sdf({cells, second})}).view, words);
+        LIBERAFX_CHECK(!(pack::stillWords(words.data(), words.size()) == still));
+        auto other = *data;
+        other.values[5] += 1;
+        LIBERAFX_CHECK(wf::detail::sdfGridKey(other) != wf::detail::sdfGridKey(*data));
+        wf::pack(*Bound({sdf({shape(P::Sphere, 0, 0, 0, 1)})}).view, words);
+        LIBERAFX_CHECK(words[0] == 0 && pack::stillWords(words.data(), words.size()) == pack::StillWords{});
     }
     // GPU pack of shapes: 16 floats each after the matrix.
     {

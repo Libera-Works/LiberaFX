@@ -73,7 +73,8 @@ Field words: `1` step of the normal (float), `3` radius, `4` shape count, `5` da
 `19` strength. Data: world-to-local rows 0..2 (12 floats), then
 
 - shapes: 16 floats each: op, primitive, smooth, where its grid starts in the data, centre xyz, 0, quaternion xyzw, size xyz, 0;
-- grids, after all shapes: origin xyz, cell, dims xyz (as floats), 0, then one float per cell (x fastest).
+- grids, for all SDF Fields together straight behind the field rows (word 0 of the block: `world_field_pack::stillWords`, sent once):
+  origin xyz, cell, dims xyz (as floats), 0, then one float per cell (x fastest).
 
 The normal is the central difference of the local distance (step 1e-3 local metres; with a grid, half of
 the smallest cell), taken to world by the transpose of the world-to-local rows and normalized; CPU and GPU use the same

@@ -41,14 +41,20 @@ void removeFluidGrid(godot::RenderingDevice& device, FluidField& field);
 // Render thread: uploads a reader's words (the first `upload` of `count`) and copies the grids that they read behind them.
 // The buffer holds world_field_pack::blockWords. late: the reader is a fluid in a loop, which takes
 // the grids of the frame before.
+// sent: of this reader; the words that never change go only once to a buffer (world_field_pack::stillWords, #513).
+struct SentStillWords {
+    godot::RID buffer;
+    liberafx::world_field_pack::StillWords words;
+};
 auto uploadWorldFieldWords(godot::RenderingDevice& device, const godot::RID& buffer, godot::PackedByteArray& words, std::uint32_t count,
-    std::uint32_t upload, std::uint64_t frame, bool late) -> bool;
+    std::uint32_t upload, std::uint64_t frame, bool late, SentStillWords& sent) -> bool;
 
 // The packed World Fields that push a fluid (world-layers.md §4.6, #191). Render thread. No buffer until the first frame that has words;
 // it has that size then, and grows geometrically. No frame is dropped.
 struct FluidWorldFields {
     godot::RID buffer;
     std::uint32_t capacity = 0; // words
+    SentStillWords sent;
 
     // The words of this frame, with the grids that they read behind them; blockWords: of both.
     auto upload(godot::RenderingDevice& device, godot::PackedByteArray& words, std::uint64_t frame, bool late, std::uint32_t& blockWords) -> bool;

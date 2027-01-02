@@ -1,4 +1,5 @@
 #include "LbCpuParticlesInternal.h"
+#include "../Fields/LbWorldFieldSdf.h"
 #include <algorithm>
 #include <mutex>
 #include <unordered_map>
@@ -294,6 +295,7 @@ static auto readFieldKind(Reader& reader, world_field::Definition& field, std::u
                     return false;
             cells += header.cellsPerFrame();
             if (cells > static_cast<std::uint64_t>(world_field::kLbMaxSdfCells)) return false;
+            shape.gridKey = world_field::detail::sdfGridKey(*data);
             shape.grid = std::move(data);
         }
     }

@@ -69,6 +69,7 @@ namespace LiberaFx.Unity
         ComputeBuffer mappingBuffer;
         // World Fields this program reads (W6-1/W8): the host's packed bindings, grown on demand.
         ComputeBuffer worldFieldData;
+        LiberaStillWords worldFieldSent;
         int worldFieldWordCount; // words of this frame's World Field data and its fluid grids (0: there is none)
         readonly LiberaFluidGridReader fluidGrids = new LiberaFluidGridReader(false); // #455
         // The sprite's procedural pixel program reads _Rows; a plain material binds this one
@@ -381,7 +382,7 @@ namespace LiberaFx.Unity
                 worldFieldData = new ComputeBuffer(size, 4);
                 upload = count;
             }
-            worldFieldData.SetData(words, 0, 0, upload);
+            worldFieldSent.Send(worldFieldData, words, count, upload);
         }
 
         static uint[] frameWords = new uint[1024];

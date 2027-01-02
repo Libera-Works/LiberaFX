@@ -60,11 +60,17 @@ Why not at load: an effect that starts must not wait, and the grid would be the 
 | Package | 4 bytes a cell: 128 KB for a shape with the cells chosen for it, 1 MB at the most. The shape itself is not in the package when nothing draws it or is born on it |
 | Load | the bytes are checked and read. Nothing is computed |
 | A CPU read | 8 values for the distance, 48 more for the normal, as for the baked grid of before. Nothing for a Field that nothing reads |
-| A GPU read | the same. The cells are part of the field data, which goes to the GPU **in every frame** in which a GPU program reads Fields. That is why the cells chosen are 128 KB and not more |
+| A GPU read | the same |
+| To the GPU | once. The cells stand in the field data straight behind the rows of the Fields, a place that does not move, and with a key of their content. Only the rest goes to the GPU in every frame, about 200 bytes for a shape |
 | An effect without this shape | nothing: no byte, no test |
 | The converter | once for each shape, kept for the next conversion by its content |
 
-Open, to measure in a quiet window: the upload of 128 KB and of 1 MB each frame. If it shows, cells that do not change should stay on the GPU; that helps the baked grids of before too.
+| Engine | The cells that do not change |
+| --- | --- |
+| Godot, Unity | the buffer of a reader lives on, so the cells are sent when it is new, or when their place or key is another |
+| Unreal | the buffer of a reader is new in every frame. One buffer for each content keeps the cells, shared by all effects that have it, and they are copied on the GPU |
+
+The baked grids of before gain from it too. Open, to measure in a quiet window: the copy in memory on the CPU (the words of a frame are gathered with the cells, 128 KB), and Unreal's copy on the GPU.
 
 ## One kind of grid in Core
 
@@ -78,7 +84,7 @@ list of one. The source byte is gone from the package, and word 1 of the GPU row
 | `libera_point_set_table_read` | the points and primitives of one set of a table, without an effect |
 | `LbWorldFieldSdf.cpp`, `WorldField.lsl` | the grid as a shape |
 
-No plugin gets code for it.
+The plugins know one thing of it: `world_field_pack::stillWords`, the words that they send only once.
 
 ## Not in this part
 
@@ -89,5 +95,5 @@ No plugin gets code for it.
 ## Tests
 
 `Tests/WorldFieldTests.PointSets.cs` (`--world-fields`): a box model against the formula of a box; two boxes that overlap; an open sheet, a line and a set that reads another; the cells of a long shape; union with a ball; a wired *Centre*; what is refused, and with
-which words; a particle that bounces; the same bytes twice. `WorldFieldSdfTests.cpp`: a grid as a shape, turned, moved and combined, and the GPU words. `PointSetTests.cpp`: one set of a
+which words; a particle that bounces; the same bytes twice. `WorldFieldSdfTests.cpp`: a grid as a shape, turned, moved and combined, the GPU words, and that the cells are not written again. `PointSetTests.cpp`: one set of a
 table. One scene more in the question `collide_field`, for all engines: a particle on a crate.

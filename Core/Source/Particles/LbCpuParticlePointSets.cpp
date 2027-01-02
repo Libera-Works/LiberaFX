@@ -1175,7 +1175,6 @@ void CpuParticleWorld::Impl::rebuildGpuData()
     if (gpuFieldData.empty())
     {
         gpuFieldData.assign(world_field::kLbPackHeaderWords, 0u);
-        gpuFieldData[0] = world_field::kLbPackMagic;
         auto bits = [](float value) { std::uint32_t word; std::memcpy(&word, &value, 4); return word; };
         for (auto row = 0; row < 3; ++row)
         {

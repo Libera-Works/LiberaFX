@@ -815,7 +815,7 @@ R"LFX(    if (cells == 0u) return sum;
 
 // SDF Field (#111, docs/design/sdf.md; world_field::detail in LbWorldFieldSdf.cpp): the signed distance in the
 // Field's local space. data: world-to-local rows (12 floats), then 16 floats a shape (op, primitive, smooth, the word of its
-// grid, centre, 0, quaternion, size, 0), then the grids (origin, cell, dims as floats, 0, then one float a cell).
+// grid, centre, 0, quaternion, size, 0). A grid: origin, cell, dims as floats, 0, then one float a cell.
 float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
 {
     if (primitive == 0u) return length(p) - size.x;
@@ -3143,7 +3143,7 @@ R"LFX(    if (cells == 0u) return sum;
 
 // SDF Field (#111, docs/design/sdf.md; world_field::detail in LbWorldFieldSdf.cpp): the signed distance in the
 // Field's local space. data: world-to-local rows (12 floats), then 16 floats a shape (op, primitive, smooth, the word of its
-// grid, centre, 0, quaternion, size, 0), then the grids (origin, cell, dims as floats, 0, then one float a cell).
+// grid, centre, 0, quaternion, size, 0). A grid: origin, cell, dims as floats, 0, then one float a cell.
 float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
 {
     if (primitive == 0u) return length(p) - size.x;
@@ -5471,7 +5471,7 @@ R"LFX(    if (cells == 0u) return sum;
 
 // SDF Field (#111, docs/design/sdf.md; world_field::detail in LbWorldFieldSdf.cpp): the signed distance in the
 // Field's local space. data: world-to-local rows (12 floats), then 16 floats a shape (op, primitive, smooth, the word of its
-// grid, centre, 0, quaternion, size, 0), then the grids (origin, cell, dims as floats, 0, then one float a cell).
+// grid, centre, 0, quaternion, size, 0). A grid: origin, cell, dims as floats, 0, then one float a cell.
 float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
 {
     if (primitive == 0u) return length(p) - size.x;
@@ -7799,7 +7799,7 @@ R"LFX(    if (cells == 0u) return sum;
 
 // SDF Field (#111, docs/design/sdf.md; world_field::detail in LbWorldFieldSdf.cpp): the signed distance in the
 // Field's local space. data: world-to-local rows (12 floats), then 16 floats a shape (op, primitive, smooth, the word of its
-// grid, centre, 0, quaternion, size, 0), then the grids (origin, cell, dims as floats, 0, then one float a cell).
+// grid, centre, 0, quaternion, size, 0). A grid: origin, cell, dims as floats, 0, then one float a cell.
 float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
 {
     if (primitive == 0u) return length(p) - size.x;
@@ -10127,7 +10127,7 @@ R"LFX(    if (cells == 0u) return sum;
 
 // SDF Field (#111, docs/design/sdf.md; world_field::detail in LbWorldFieldSdf.cpp): the signed distance in the
 // Field's local space. data: world-to-local rows (12 floats), then 16 floats a shape (op, primitive, smooth, the word of its
-// grid, centre, 0, quaternion, size, 0), then the grids (origin, cell, dims as floats, 0, then one float a cell).
+// grid, centre, 0, quaternion, size, 0). A grid: origin, cell, dims as floats, 0, then one float a cell.
 float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
 {
     if (primitive == 0u) return length(p) - size.x;
@@ -12455,7 +12455,7 @@ R"LFX(    if (cells == 0u) return sum;
 
 // SDF Field (#111, docs/design/sdf.md; world_field::detail in LbWorldFieldSdf.cpp): the signed distance in the
 // Field's local space. data: world-to-local rows (12 floats), then 16 floats a shape (op, primitive, smooth, the word of its
-// grid, centre, 0, quaternion, size, 0), then the grids (origin, cell, dims as floats, 0, then one float a cell).
+// grid, centre, 0, quaternion, size, 0). A grid: origin, cell, dims as floats, 0, then one float a cell.
 float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
 {
     if (primitive == 0u) return length(p) - size.x;
@@ -14783,7 +14783,7 @@ R"LFX(    if (cells == 0u) return sum;
 
 // SDF Field (#111, docs/design/sdf.md; world_field::detail in LbWorldFieldSdf.cpp): the signed distance in the
 // Field's local space. data: world-to-local rows (12 floats), then 16 floats a shape (op, primitive, smooth, the word of its
-// grid, centre, 0, quaternion, size, 0), then the grids (origin, cell, dims as floats, 0, then one float a cell).
+// grid, centre, 0, quaternion, size, 0). A grid: origin, cell, dims as floats, 0, then one float a cell.
 float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
 {
     if (primitive == 0u) return length(p) - size.x;
@@ -17111,7 +17111,7 @@ R"LFX(    if (cells == 0u) return sum;
 
 // SDF Field (#111, docs/design/sdf.md; world_field::detail in LbWorldFieldSdf.cpp): the signed distance in the
 // Field's local space. data: world-to-local rows (12 floats), then 16 floats a shape (op, primitive, smooth, the word of its
-// grid, centre, 0, quaternion, size, 0), then the grids (origin, cell, dims as floats, 0, then one float a cell).
+// grid, centre, 0, quaternion, size, 0). A grid: origin, cell, dims as floats, 0, then one float a cell.
 float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
 {
     if (primitive == 0u) return length(p) - size.x;
@@ -19439,7 +19439,7 @@ R"LFX(    if (cells == 0u) return sum;
 
 // SDF Field (#111, docs/design/sdf.md; world_field::detail in LbWorldFieldSdf.cpp): the signed distance in the
 // Field's local space. data: world-to-local rows (12 floats), then 16 floats a shape (op, primitive, smooth, the word of its
-// grid, centre, 0, quaternion, size, 0), then the grids (origin, cell, dims as floats, 0, then one float a cell).
+// grid, centre, 0, quaternion, size, 0). A grid: origin, cell, dims as floats, 0, then one float a cell.
 float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
 {
     if (primitive == 0u) return length(p) - size.x;
@@ -21767,7 +21767,7 @@ R"LFX(    if (cells == 0u) return sum;
 
 // SDF Field (#111, docs/design/sdf.md; world_field::detail in LbWorldFieldSdf.cpp): the signed distance in the
 // Field's local space. data: world-to-local rows (12 floats), then 16 floats a shape (op, primitive, smooth, the word of its
-// grid, centre, 0, quaternion, size, 0), then the grids (origin, cell, dims as floats, 0, then one float a cell).
+// grid, centre, 0, quaternion, size, 0). A grid: origin, cell, dims as floats, 0, then one float a cell.
 float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
 {
     if (primitive == 0u) return length(p) - size.x;
@@ -24095,7 +24095,7 @@ R"LFX(    if (cells == 0u) return sum;
 
 // SDF Field (#111, docs/design/sdf.md; world_field::detail in LbWorldFieldSdf.cpp): the signed distance in the
 // Field's local space. data: world-to-local rows (12 floats), then 16 floats a shape (op, primitive, smooth, the word of its
-// grid, centre, 0, quaternion, size, 0), then the grids (origin, cell, dims as floats, 0, then one float a cell).
+// grid, centre, 0, quaternion, size, 0). A grid: origin, cell, dims as floats, 0, then one float a cell.
 float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
 {
     if (primitive == 0u) return length(p) - size.x;
@@ -26423,7 +26423,7 @@ R"LFX(    if (cells == 0u) return sum;
 
 // SDF Field (#111, docs/design/sdf.md; world_field::detail in LbWorldFieldSdf.cpp): the signed distance in the
 // Field's local space. data: world-to-local rows (12 floats), then 16 floats a shape (op, primitive, smooth, the word of its
-// grid, centre, 0, quaternion, size, 0), then the grids (origin, cell, dims as floats, 0, then one float a cell).
+// grid, centre, 0, quaternion, size, 0). A grid: origin, cell, dims as floats, 0, then one float a cell.
 float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
 {
     if (primitive == 0u) return length(p) - size.x;
@@ -28751,7 +28751,7 @@ R"LFX(    if (cells == 0u) return sum;
 
 // SDF Field (#111, docs/design/sdf.md; world_field::detail in LbWorldFieldSdf.cpp): the signed distance in the
 // Field's local space. data: world-to-local rows (12 floats), then 16 floats a shape (op, primitive, smooth, the word of its
-// grid, centre, 0, quaternion, size, 0), then the grids (origin, cell, dims as floats, 0, then one float a cell).
+// grid, centre, 0, quaternion, size, 0). A grid: origin, cell, dims as floats, 0, then one float a cell.
 float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
 {
     if (primitive == 0u) return length(p) - size.x;
@@ -31079,7 +31079,7 @@ R"LFX(    if (cells == 0u) return sum;
 
 // SDF Field (#111, docs/design/sdf.md; world_field::detail in LbWorldFieldSdf.cpp): the signed distance in the
 // Field's local space. data: world-to-local rows (12 floats), then 16 floats a shape (op, primitive, smooth, the word of its
-// grid, centre, 0, quaternion, size, 0), then the grids (origin, cell, dims as floats, 0, then one float a cell).
+// grid, centre, 0, quaternion, size, 0). A grid: origin, cell, dims as floats, 0, then one float a cell.
 float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
 {
     if (primitive == 0u) return length(p) - size.x;
@@ -33407,7 +33407,7 @@ R"LFX(    if (cells == 0u) return sum;
 
 // SDF Field (#111, docs/design/sdf.md; world_field::detail in LbWorldFieldSdf.cpp): the signed distance in the
 // Field's local space. data: world-to-local rows (12 floats), then 16 floats a shape (op, primitive, smooth, the word of its
-// grid, centre, 0, quaternion, size, 0), then the grids (origin, cell, dims as floats, 0, then one float a cell).
+// grid, centre, 0, quaternion, size, 0). A grid: origin, cell, dims as floats, 0, then one float a cell.
 float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
 {
     if (primitive == 0u) return length(p) - size.x;
@@ -35735,7 +35735,7 @@ R"LFX(    if (cells == 0u) return sum;
 
 // SDF Field (#111, docs/design/sdf.md; world_field::detail in LbWorldFieldSdf.cpp): the signed distance in the
 // Field's local space. data: world-to-local rows (12 floats), then 16 floats a shape (op, primitive, smooth, the word of its
-// grid, centre, 0, quaternion, size, 0), then the grids (origin, cell, dims as floats, 0, then one float a cell).
+// grid, centre, 0, quaternion, size, 0). A grid: origin, cell, dims as floats, 0, then one float a cell.
 float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
 {
     if (primitive == 0u) return length(p) - size.x;
@@ -38063,7 +38063,7 @@ R"LFX(    if (cells == 0u) return sum;
 
 // SDF Field (#111, docs/design/sdf.md; world_field::detail in LbWorldFieldSdf.cpp): the signed distance in the
 // Field's local space. data: world-to-local rows (12 floats), then 16 floats a shape (op, primitive, smooth, the word of its
-// grid, centre, 0, quaternion, size, 0), then the grids (origin, cell, dims as floats, 0, then one float a cell).
+// grid, centre, 0, quaternion, size, 0). A grid: origin, cell, dims as floats, 0, then one float a cell.
 float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
 {
     if (primitive == 0u) return length(p) - size.x;

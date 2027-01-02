@@ -649,10 +649,8 @@ using namespace world_field_detail;
 
 void pack(const View &view, std::vector<std::uint32_t> &out)
 {
-    out.clear();
     const auto count = view.bindings ? view.bindings->size() : 0;
-    out.resize(kLbPackHeaderWords + kLbPackFieldWords * count);
-    out[0] = kLbPackMagic;
+    auto still = detail::packSdfGrids(view.bindings, kLbPackHeaderWords + kLbPackFieldWords * count, out);
     out[1] = static_cast<std::uint32_t>(count);
     for (auto i = 0; i < 12; ++i)
     {
@@ -782,7 +780,7 @@ void pack(const View &view, std::vector<std::uint32_t> &out)
             out[base + 15] = bits(binding.falloff);
         }
         else if (binding.kind == Kind::CollectFluids || binding.kind == Kind::Gather) detail::packFluids(binding, out, base, grids);
-        else if (binding.kind == Kind::Sdf) detail::packSdf(binding, out, base);
+        else if (binding.kind == Kind::Sdf) detail::packSdf(binding, out, base, still);
         else if (binding.kind == Kind::CollectExternal) detail::packExternals(binding, out, base);
     }
     detail::packFluidGrids(grids, out);

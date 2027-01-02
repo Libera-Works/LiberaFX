@@ -2990,6 +2990,7 @@
         "Plugins/Godot/src/Fields/LiberaFxGodotFieldNodes.cpp",
         "Plugins/Unity/Runtime/Fields/LiberaFxFieldSource.cs",
         "Plugins/Unity/Runtime/Fields/LiberaFxFieldReceiver.cs",
+        "Plugins/Unity/Runtime/Gpu/LiberaStillWords.cs",
         "Plugins/Unity/Runtime/Gpu/LiberaGpuParticleRuntime.Fields.cs",
         "Tests/WorldFieldTests*.cs",
         "Tests/FieldSampler.cs",

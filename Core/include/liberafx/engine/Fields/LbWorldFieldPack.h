@@ -72,6 +72,22 @@ inline void hideFields(std::uint32_t *words, std::size_t count) noexcept
     if (words && count >= kLbHeaderWords) words[1] = 0;
 }
 
+// #513: words of a block that stay the same as long as the effect plays: the distances of an SDF Field. They stand before all words
+// whose number can change, so their place stays too. Send them once to a buffer, and again only when still(...) says something else.
+// Word 0: 0, or where they begin: their number, a key of their content, then the grids.
+struct StillWords final
+{
+    std::uint32_t at = 0, count = 0, key = 0; // count 0: there are none
+    bool operator==(const StillWords &other) const noexcept { return at == other.at && count == other.count && key == other.key; }
+};
+
+inline StillWords stillWords(const std::uint32_t *words, std::size_t count) noexcept
+{
+    if (!words || count < kLbHeaderWords || words[0] < kLbHeaderWords || words[0] >= count - 1) return {};
+    const std::size_t at = words[0];
+    return words[at] >= 2 && words[at] <= count - at ? StillWords{words[0], words[at], words[at + 1]} : StillWords{};
+}
+
 // #455: the grids of fluids in a block. Their cells never cross the CPU: the block lists the grids that it reads, and behind
 // its last word the engine keeps a place for each (blockWords). Once the fluids of the frame have stepped, and before the
 // words go to the GPU, the engine calls placeFluidGrid with the placement that the grid was made with, and then copies the

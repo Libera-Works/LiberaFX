@@ -19,6 +19,7 @@ namespace LiberaFx.Unity
         private readonly Texture sourceMap;
         private bool askedForWhole;
         private ComputeBuffer worldFieldData;
+        private LiberaStillWords worldFieldSent;
         private int worldFieldWords;
         private readonly LiberaFluidGridReader fluidGrids;
         private Matrix4x4 effectToWorld = Matrix4x4.identity, domainToEffect = Matrix4x4.identity;
@@ -219,7 +220,7 @@ namespace LiberaFx.Unity
                 worldFieldData?.Release();
                 worldFieldData = new ComputeBuffer(Math.Max(1024, block), 4);
             }
-            if (count > 0) worldFieldData.SetData(words, 0, 0, count);
+            if (count > 0) worldFieldSent.Send(worldFieldData, words, count, count);
             worldFieldWords = block;
         }
 
