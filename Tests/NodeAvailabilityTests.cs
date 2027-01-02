@@ -155,7 +155,7 @@ internal static class NodeAvailabilityTests
             "Emitter Context belongs to Emission graphs.");
         Require(Offers(NodePlace.Effect, "OwnerMatrix") && Offers(NodePlace.Spawnable, "OwnerMatrix"),
             "Owner Matrix is usable in the effect root and in a Spawnable.");
-        Require(Offers(NodePlace.Field, "Add") && !Offers(NodePlace.Field, "Delay") && !Offers(NodePlace.Field, "CpuParticleAge") && Offers(NodePlace.GpuRender, "Add"),
+        Require(Offers(NodePlace.Field, "Add") && Offers(NodePlace.Field, "RandomInt") && !Offers(NodePlace.Field, "Delay") && !Offers(NodePlace.Field, "CpuParticleAge") && Offers(NodePlace.GpuRender, "Add"),
             "World Field menus offer Field nodes and the nodes that give their numbers.");
         // #202: Collect Libera Particles is also Local (this effect's own sources); the other collects stay World.
         Require(Offers(NodePlace.LocalField, "WorldFieldProcedural") && Offers(NodePlace.LocalField, "WorldFieldCollectParticles") &&

@@ -214,7 +214,7 @@ internal static class SystemSeedTests
 
     internal static NodeParameterSnapshot[] Own(SystemSeedSource? source) => source is not { } own ? []
         : [new(SystemSeedSetting.ParameterId, SystemSeedSetting.RandomParameterType, JsonSerializer.SerializeToElement((int)own))];
-    private static GraphNodeDefinition Definition(string name) => GraphNodeDefinition.All.Single(item => item.TypeName == name);
+    internal static GraphNodeDefinition Definition(string name) => GraphNodeDefinition.All.Single(item => item.TypeName == name);
     internal static GraphNodeSnapshot Node(string name, params NodeParameterSnapshot[] parameters)
     {
         var definition = Definition(name);

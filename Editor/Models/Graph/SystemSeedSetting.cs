@@ -29,8 +29,10 @@ public static class SystemSeedSetting
     /// <summary>Of a Random node.</summary>
     public static SystemSeedSource OfRandom(GraphNodeSnapshot random) => Of(random.Parameters, SystemSeedSource.Shared);
 
-    /// <summary>Whether a Random node at this place can have a source of its own. A particle's other graphs get the number as an attribute.</summary>
-    public static bool RandomWorksAt(NodePlace place) => place is NodePlace.Effect or NodePlace.Spawnable or NodePlace.Emission || NodePlaces.IsCpuStage(place) || NodePlaces.IsGpuStage(place);
+    /// <summary>Whether a Random node at this place can have a source of its own. A particle's other graphs get the number as an attribute; the
+    /// nodes that give the numbers of a Field run in the graph around it (LocalFieldLowering).</summary>
+    public static bool RandomWorksAt(NodePlace place) => place is NodePlace.Effect or NodePlace.Spawnable or NodePlace.Emission || NodePlaces.IsFieldGraph(place) ||
+        NodePlaces.IsCpuStage(place) || NodePlaces.IsGpuStage(place);
 
     public static SystemSeedSource Of(IReadOnlyList<NodeParameterSnapshot>? parameters, SystemSeedSource last = SystemSeedSource.TrulyRandom)
     {

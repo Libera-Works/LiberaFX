@@ -14,7 +14,7 @@ public sealed class SeedMcpTools
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
 
     [McpServerTool(Name = "libera_seed", Destructive = false, OpenWorld = false)]
-    [Description("Read or set where the active effect's random numbers start (effect root only, undoable). from: 'fixed' (default; seed gives another look), 'shared' (the next seed of the running game) or 'trulyRandom'. Omit both to read; seed alone sets 'fixed'. In the help: a seed for one particle or one placed effect.")]
+    [Description("Read or set where the active effect's random numbers start (effect root only, undoable). from: 'fixed' (default; seed gives another look), 'shared' (the next seed of the running game) or 'trulyRandom'. Omit both to read; seed alone sets 'fixed'. A Particle, a Spawnable Group, an Effect node and a Random node have a choice of their own: parameter seedFrom.")]
     [McpToolHelp("Read or set where the active effect's random numbers start from (effect root only, undoable). from 'fixed' (default, seed 0; Use Seed in the editor): every play looks the same, another seed gives another look. 'shared': each play takes the next seed of the running game, so the game can repeat its looks; for effects that should vary. 'trulyRandom': another look at every play. A placed effect can set its own seed instead. CPU and GPU particles draw the same numbers. One CPU or GPU Particle can differ with its own parameter seedFrom (0 the effect's seed, 1 always the same, 2 truly random at every play). Omit both to read; seed alone sets 'fixed'.")]
     public static async Task<string> Seed(ActiveGraphProvider graphs,
         [Description("'fixed', 'shared' or 'trulyRandom'; omit to keep.")] string? from = null,

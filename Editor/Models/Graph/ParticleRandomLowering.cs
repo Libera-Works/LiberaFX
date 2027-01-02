@@ -32,7 +32,7 @@ public static class ParticleRandomLowering
     public static bool IsRandom(GraphNodeKind kind) => Kinds.Contains(kind.Value);
 
     /// <summary>Whether a Random node at <paramref name="place"/> takes the particle's seed when its Seed is unconnected.</summary>
-    public static bool UsesParticleSeed(NodePlace place) => place is NodePlace.CpuSpawn or NodePlace.CpuUpdate or NodePlace.CpuRender or NodePlace.GpuRender ||
+    public static bool UsesParticleSeed(NodePlace place) => place is NodePlace.CpuSpawn or NodePlace.CpuUpdate or NodePlace.CpuRender or NodePlace.GpuRender or NodePlace.CustomTopology ||
         NodePlaces.IsGpuStage(place);
 
     /// <summary>Whether it takes any seed there: the particle's, or in the preview's Motion graph (#187) the copy's.</summary>
@@ -62,7 +62,7 @@ public static class ParticleRandomLowering
     {
         // #416: where a source of its own works, a lowering before this one has taken it away.
         if (graph.Nodes.FirstOrDefault(node => IsRandom(node.Kind) && SystemSeedSetting.OfRandom(node) != SystemSeedSource.Effect) is { } chose)
-            throw NodeAvailability.NodeError($"'{chose.Name}': Random from works in the Effect Graph, a Spawnable Group, an Emission, and the Spawn and Update of a Particle. " +
+            throw NodeAvailability.NodeError($"'{chose.Name}': Random from works in the Effect Graph, a Spawnable Group, an Emission, a Field graph, and the Spawn and Update of a Particle. " +
                 "Make the number there and pass it on as an attribute of the particle.", chose.Id, []);
         var randoms = graph.Nodes.Where(node => IsRandom(node.Kind) &&
             !graph.Connections.Any(edge => edge.TargetNodeId == node.Id && edge.TargetPortId == "seed")).ToArray();

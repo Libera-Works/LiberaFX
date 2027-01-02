@@ -2420,6 +2420,7 @@ This reference covers 496 built-in authoring definitions. Some typed variants ar
   - Min `min` (`float`): `0`
   - Max `max` (`float`): `1`
   - Node Seed (integer 0..65535) `nodeSeed` (`float`): `0`
+  - Random from `seedFrom` (`RandomSeedSource`): As what it is in (0) — Options: As what it is in / Always the same / Shared (game) / Truly Random
 
 <span id="node-randominsphere"></span>
 #### Random In Sphere
@@ -2433,6 +2434,7 @@ This reference covers 496 built-in authoring definitions. Some typed variants ar
   - Seed (integer 0..4294967295) `seed` (`float`): `0`
   - Sample Index (integer 0..4294967295) `sampleIndex` (`float`): `0`
   - Node Seed (integer 0..65535) `nodeSeed` (`float`): `0`
+  - Random from `seedFrom` (`RandomSeedSource`): As what it is in (0) — Options: As what it is in / Always the same / Shared (game) / Truly Random
 
 <span id="node-randomint"></span>
 #### Random Integer (Scalar)
@@ -2448,6 +2450,7 @@ This reference covers 496 built-in authoring definitions. Some typed variants ar
   - Min (inclusive integer) `min` (`float`): `0`
   - Max (inclusive integer) `max` (`float`): `10`
   - Node Seed (integer 0..65535) `nodeSeed` (`float`): `0`
+  - Random from `seedFrom` (`RandomSeedSource`): As what it is in (0) — Options: As what it is in / Always the same / Shared (game) / Truly Random
 
 <span id="node-randomunitsphere"></span>
 #### Random Unit Sphere
@@ -2461,6 +2464,7 @@ This reference covers 496 built-in authoring definitions. Some typed variants ar
   - Seed (integer 0..4294967295) `seed` (`float`): `0`
   - Sample Index (integer 0..4294967295) `sampleIndex` (`float`): `0`
   - Node Seed (integer 0..65535) `nodeSeed` (`float`): `0`
+  - Random from `seedFrom` (`RandomSeedSource`): As what it is in (0) — Options: As what it is in / Always the same / Shared (game) / Truly Random
 
 <span id="node-randomvector3"></span>
 #### Random Vector3
@@ -2476,6 +2480,7 @@ This reference covers 496 built-in authoring definitions. Some typed variants ar
   - Min XYZ `min` (`vector3`): `[0, 0, 0]`
   - Max XYZ `max` (`vector3`): `[1, 1, 1]`
   - Node Seed (integer 0..65535) `nodeSeed` (`float`): `0`
+  - Random from `seedFrom` (`RandomSeedSource`): As what it is in (0) — Options: As what it is in / Always the same / Shared (game) / Truly Random
 
 ### Curve nodes {#family-0}
 
@@ -2517,6 +2522,8 @@ This reference covers 496 built-in authoring definitions. Some typed variants ar
 - **Usable in:** Effect Graph, Spawnable Group
 - **Settings and defaults:**
   - Instance Matrix binding `instanceMatrixBinding` (`SpawnInputMode`): Capture at spawn (0) — Options: Capture at spawn / Live
+  - Random from `seedFrom` (`SystemSeedSource`): Effect (0) — Options: Effect / Always the same (its Seed) / Truly Random
+  - Seed `seed` (`float`): `0`
 
 ### Group boundary {#family-5}
 

@@ -14,6 +14,7 @@ internal static class RandomSeedTests
     {
         Places();
         Package();
+        Fields();
         Play();
         Console.WriteLine("Random from of Random nodes passed.");
     }
@@ -45,6 +46,13 @@ internal static class RandomSeedTests
         Require(RandomSeedLowering.Lower(new GraphSnapshot([SystemSeedTests.System(SystemSeedSource.Effect, place: SystemSeedSource.Fixed)], [])) is { Nodes.Count: 1, Connections.Count: 0 }, "Always the same takes nothing of the play.");
         var plain = new GraphSnapshot([SystemSeedTests.System(SystemSeedSource.TrulyRandom)], []);
         Require(ReferenceEquals(RandomSeedLowering.Lower(plain), plain), "An effect without such a node stays as it is.");
+        // A Custom Topology is compiled as a Render Graph: each point has its particle's Seed, and the editor says so.
+        var topology = Definition("TopologyCustom").Kind;
+        var drawn = Node("RandomFloat");
+        var rule = RenderGraphSchema.CreateDefault(topology);
+        var compiled = RenderGraphCompilation.Lower(Node("TopologyCustom") with { ChildGraph = rule with { Nodes = [.. rule.Nodes, drawn] } });
+        Require(compiled.Graph.Connections.Any(edge => edge.TargetNodeId == drawn.Id && edge.TargetPortId == "seed") && ParticleRandomLowering.UsesParticleSeed(NodePlace.CustomTopology),
+            "A Random node of a Custom Topology has the particle's Seed.");
         // Where a graph gets its numbers from another one, the node says so.
         try
         {
@@ -86,6 +94,21 @@ internal static class RandomSeedTests
             Parameters = ParticleRandomLowering.IsRandom(node.Kind) ? [.. node.Parameters!, .. Own(own)] : node.Parameters,
             ChildGraph = node.ChildGraph is { } child ? child with { Nodes = [.. child.Nodes.Select(inner => With(inner, own))] } : null
         };
+    }
+
+    // The noise of a Field has another pattern at every play: a Random Int of the Field graph on its Seed.
+    public static void Fields()
+    {
+        foreach (var (layer, name) in new[] { (GraphLayers.FieldKind, "World Field"), (GraphLayers.LocalFieldKind, "Local Field") })
+        {
+            var number = Node("RandomInt", [Number("max", 1000), Number("nodeSeed", 0), .. Own(SystemSeedSource.Shared)]);
+            var noise = Node("WorldFieldProcedural", new NodeParameterSnapshot("fieldName", "string", JsonSerializer.SerializeToElement("Noise"))) with { Name = "Noise" };
+            var graph = new GraphSnapshot([new(Guid.NewGuid(), layer, name, 0, 0, "Float", GraphPortCategory.Parameter,
+                ChildGraph: new([number, noise], [new(number.Id, noise.Id, "seed", "value")]))], []);
+            var lowered = SystemSeedLowering.Lower(LocalFieldLowering.Hoist(graph), out _).Nodes.SingleOrDefault(node => node.Id == number.Id);
+            Require(lowered is not null && Value(lowered) == 3 * Unit, $"{name}: the Random node runs in the Effect Graph, from the game's number.");
+            Require(SpawnableGroupPackage.Compile(graph).TakesSharedSeed, $"{name}: the play takes a number from the shared source.");
+        }
     }
 
     // The place of every particle comes from the Random node in Spawn; how many there are follows the seed of the play.
