@@ -78,6 +78,9 @@ struct CopyRule {
     std::uint32_t seed = 0;
     float scale[2]{1, 1};               // not negative
     float rotationFrom[3]{}, rotationTo[3]{}; // degrees
+    // The user columns that get the number of the copy and the place of its point as the mesh was built, or -1. They hide a
+    // column of the input with that number. Points that move have no place to write.
+    std::int32_t copyColumn = -1, centerColumn = -1;
 };
 
 enum class SweepPath : std::uint32_t {
@@ -168,6 +171,15 @@ struct Step {
     CopyRule copies{};
     SweepRule sweep{};
     MeshRule mesh{};
+    // A Modifier whose values differ from vertex to vertex (docs/design/values-from-attributes.md): bit v: modifier.values[v] does, and
+    // the columns of its input that decide it: bit 0 to 15 a user column, then kLbRowUv0, kLbRowUv1 and kLbRowColor. 0: none.
+    std::uint32_t varies = 0, rowColumns = 0;
+};
+inline constexpr std::uint32_t kLbRowUv0 = 16, kLbRowUv1 = 17, kLbRowColor = 18, kLbRowColumns = 19;
+// The different rows that the columns of Step::rowColumns have: `columns` * 4 floats a row, the lowest bit first.
+struct Rows {
+    const float* values = nullptr;
+    std::uint32_t count = 0, columns = 0;
 };
 static_assert(std::is_trivially_copyable<Step>::value, "steps are compared and copied as bytes");
 
@@ -294,7 +306,14 @@ public:
     // four floats a vertex of a user column (null: the result does not have it).
     const std::uint32_t* sections() const noexcept;
     const float* userColumn(std::uint32_t column) const noexcept;
+    // All of them, for a Point Set made from view().
+    auto userColumns() const -> std::vector<std::vector<float>>;
     Statistics statistics() const noexcept;
+    // A step with `varies`: its rows, in an order that never changes (none for a step that is off or not used), and 16 values of its
+    // modifier for each row, of which those of `varies` count. The next evaluate uses them; until they are set, and where the count
+    // is another one, the step has one value for all. Takes no memory after the first time.
+    Rows rows(std::uint32_t step) const noexcept;
+    Result setRowValues(std::uint32_t step, const float* values, std::uint32_t count) noexcept;
 
 private:
     std::unique_ptr<InstanceData> data_;

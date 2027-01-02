@@ -396,9 +396,10 @@ public sealed record PointSetTable(IReadOnlyList<PointSetDefinition> Sets)
         var derived = WorldFieldTable.DerivedTopologies(root, derivedNumbers);
         // #193: the ◆ topologies Constraint Solvers link with are built by hidden Topology Points sets too.
         var constraints = CpuParticleCompilation.ConstraintTopologies(root);
+        var copies = GeometryCopyAttributes.Read(root);
         if (GraphLayers.Find(root, GraphLayer.Attribute)?.ChildGraph is not { } graph)
         {
-            if (derived.Count == 0 && constraints.Count == 0 && WorldFieldTable.DerivedCurves(root, derivedNumbers).Count == 0) return Empty;
+            if (copies.Count == 0 && derived.Count == 0 && constraints.Count == 0 && WorldFieldTable.DerivedCurves(root, derivedNumbers).Count == 0) return Empty;
             graph = new GraphSnapshot([], []);
         }
         graph = ShapeCards.Expand(graph); // #192: a shape card is a source and its output in one
@@ -415,7 +416,7 @@ public sealed record PointSetTable(IReadOnlyList<PointSetDefinition> Sets)
             sets.Add(new PointSetDefinition(hiddenName, []) { Topology = hiddenTopology, TopologyBranch = branch });
         var ruleStarts = new List<(int Start, GraphNodeSnapshot? Rule, PointSetSortOrder? Sort, float Merge)>();
         // #107: the user columns every Point Attributes card declares, numbered once for the scope.
-        var columns = new List<PointAttributeColumns.Column>();
+        var columns = new List<PointAttributeColumns.Column>(copies);
         var reads = new Lazy<IReadOnlySet<string>>(() => Services.PointSets.PointSetLibraryColumns.Reads(root));
         foreach (var output in graph.Nodes.Where(node => node.Kind.Value == OutputKind))
         {
@@ -459,6 +460,7 @@ public sealed record PointSetTable(IReadOnlyList<PointSetDefinition> Sets)
             {
                 if (bakedSource.Curve(model, name) is { } lines)
                 {
+                    Declare(lines.Parts?.Attributes ?? []);
                     sets.Add(new PointSetDefinition(name, []) { Tags = tags, Curve = lines, Weighting = weighting });
                     continue;
                 }
@@ -588,6 +590,7 @@ public sealed record PointSetTable(IReadOnlyList<PointSetDefinition> Sets)
             if (incoming[model.Id].Any())
                 throw new InvalidDataException($"Point Set '{name}': connected Procedural Model parameters are not supported yet; set them in its Flow.");
             if (GeometryPointSetBinding.ReadsPointSets(model)) reading.Add((sets.Count, model));
+            model = GeometryCopyAttributes.Bind(model, copies.Count == 0 ? [] : columns);
             var recipe = ProceduralResourceSchema.ReadEffective(model);
             sets.Add(new PointSetDefinition(name, ProceduralDefinitionWriter.EncodeModel(recipe, model, incoming))
             {

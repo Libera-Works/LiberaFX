@@ -38,8 +38,8 @@ SCENES |= {name: Scene(f'procedural/{name}.lfxp', view=View(5, (4, 3, -6), (0, .
            .step(5, seconds=.02, rendered=True).picture('waiting').spline(tuple((place, (0, 0, 0)) for place in ((-1, 0, 0), (0, 0, 1), (1, 0, 0))), closed=False)
            .step(5, seconds=.02, rendered=True).picture('there') for name in ALONG}
 SCENES |= {name: Scene(f'procedural/{name}.lfxp', view=View(6, (4, 3, -6), (0, .8, 0), UP, size=300), also=LIMITED if name == 'SplineBeam' else ())
-           .fact('vertices', f'procedural/{name}.vertices.txt') for name in ('SweepShapes', 'FilledPlate', 'SplineBeam')}
-for name in ('SweepShapes', 'FilledPlate'):
+           .fact('vertices', f'procedural/{name}.vertices.txt') for name in ('SweepShapes', 'FilledPlate', 'FilledWord', 'SplineBeam')}
+for name in ('SweepShapes', 'FilledPlate', 'FilledWord'):
     SCENES[name].step(1, seconds=.02, rendered=True).picture('end')
 SCENES['SplineBeam'].spline(tuple(((x, y + .5, 0), before, after) for (x, y, _), before, after in KNOTS), closed=False).step(5, seconds=.02, rendered=True)
 SCENES['SplineBeam'].spline(KNOTS, closed=False).step(5, seconds=.02, rendered=True).picture('end')

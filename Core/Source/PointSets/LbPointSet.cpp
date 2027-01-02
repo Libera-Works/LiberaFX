@@ -116,6 +116,7 @@ auto PointSet::configure(const LiberaProceduralModelView& view, bool lines) noex
         colors_.reset();
         user_.reset();
         strips_.reset();
+        parts_.reset();
         chains_.reset();
         merged_.reset();
         ++revision_;
@@ -173,6 +174,7 @@ void PointSet::reuse() noexcept {
     colors_.reset();
     user_.reset();
     strips_.reset();
+    parts_.reset();
     chains_.reset();
     merged_.reset();
     pose_.reset();

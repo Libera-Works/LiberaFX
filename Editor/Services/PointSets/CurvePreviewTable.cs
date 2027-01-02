@@ -1,5 +1,6 @@
 using System.Runtime.InteropServices;
 using LiberaFx.Converter.Cpu;
+using LiberaFx.Models.Graph;
 using LiberaFx.Services.Preview;
 
 namespace LiberaFx.Services.PointSets;
@@ -118,8 +119,32 @@ public sealed class CurvePreviewTable : IPointSetSheetSource
 
     // Catmull-Rom curves have no handles, so their knots hide Arrive and Leave.
     public IReadOnlyList<PointSetColumn> ColumnsFor(PointSetDomain domain) => domain == PointSetDomain.Primitive ? SegmentColumns
-        : Bezier ? [PositionColumn, ArriveColumn, LeaveColumn, UpColumn, RollColumn, ScaleColumn, UColumn]
-        : [PositionColumn, UpColumn, RollColumn, ScaleColumn, UColumn];
+        : Bezier ? [PositionColumn, ArriveColumn, LeaveColumn, UpColumn, RollColumn, ScaleColumn, UColumn, .. PartColumns]
+        : [PositionColumn, UpColumn, RollColumn, ScaleColumn, UColumn, .. PartColumns];
+
+    // #539 the attributes of the parts, as Letter of a Text: shown, not edited. Offset PartOffset - k: column k.
+    private const int PartOffset = -20;
+    private IEnumerable<PointSetColumn> PartColumns => (Curve.Parts?.Columns ?? []).Select((column, index) =>
+        new PointSetColumn(column.Name, column.Width, PartOffset - index, new PointAttributeColumns.Column(column.Name, column.Width).Type));
+
+    private int PartOf(int knot)
+    {
+        var strip = 0;
+        foreach (var (knots, _) in Strips(Curve))
+        {
+            if (knot < knots) break;
+            knot -= knots;
+            strip++;
+        }
+        var part = 0;
+        foreach (var strips in Curve.Parts!.Strips)
+        {
+            if (strip < strips) break;
+            strip -= strips;
+            part++;
+        }
+        return part;
+    }
 
     public bool IsEditable(PointSetDomain domain, PointSetColumn column) => !Several && domain == PointSetDomain.Point && column.Offset >= 0;
 
@@ -132,6 +157,12 @@ public sealed class CurvePreviewTable : IPointSetSheetSource
         }
         if (column.Offset == -10) return [KnotSample(row)[13]];
         var values = new double[column.Width];
+        if (column.Offset <= PartOffset)
+        {
+            var (part, own) = (PartOf(row), Curve.Parts!.Columns[PartOffset - column.Offset]);
+            for (var lane = 0; lane < column.Width; lane++) values[lane] = own.At(part, lane, Curve.Knots[row * 16], Curve.Knots[row * 16 + 1]);
+            return values;
+        }
         for (var lane = 0; lane < column.Width; lane++) values[lane] = Curve.Knots[row * 16 + column.Offset + lane];
         return values;
     }

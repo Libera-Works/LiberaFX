@@ -137,10 +137,12 @@ static void runSurface(const NodeRun& n, const std::uint8_t* selected, std::vect
     const auto inputCount = topology.vertexCount;
     if (m.kind == LIBERA_MOD_INFLATE)
     {
+        const auto varied = n.run.rowValues != nullptr && has(n.run.step.varies, 0);
         for (auto i = 0u; i < inputCount; ++i)
         {
+            const auto distance = varied ? n.run.rowValues[std::size_t{n.mesh.rowOf[i]} * 16] : m.values[0];
             out[i] = selected == nullptr || selected[i] != 0 ?
-                positions[i] + sums.normalSums[topology.welds[i]] * m.values[0] : positions[i];
+                positions[i] + sums.normalSums[topology.welds[i]] * distance : positions[i];
         }
         return;
     }
@@ -159,6 +161,17 @@ static void runSurface(const NodeRun& n, const std::uint8_t* selected, std::vect
             *side++ = out[corner];
         }
     }
+}
+
+// The modifier with the values of this row (Step::varies).
+static auto modifierOf(const NodeRun& n, std::uint32_t row) -> LiberaProceduralModelModifier
+{
+    auto out = n.run.step.modifier;
+    for (auto value = 0u; value < 16; ++value)
+    {
+        out.values[value] = has(n.run.step.varies, value) ? n.run.rowValues[std::size_t{row} * 16 + value] : out.values[value];
+    }
+    return out;
 }
 
 static void runModifier(const NodeRun& n, std::vector<model::Vec3>& out)
@@ -202,7 +215,26 @@ static void runModifier(const NodeRun& n, std::vector<model::Vec3>& out)
             }
         }
     }
-    model::deformPositions(m, positions, n.input.uvs->data(), selected, inputCount, bounds, center, n.run.time, out.data());
+    if (n.run.rowValues == nullptr)
+    {
+        model::deformPositions(m, positions, n.input.uvs->data(), selected, inputCount, bounds, center, n.run.time, out.data());
+        return;
+    }
+    // The vertices of a letter stand together, so its values are taken, and its angles worked out, once for all of them.
+    for (auto first = 0u; first < inputCount;)
+    {
+        const auto row = n.mesh.rowOf[first];
+        auto end = first + 1;
+        while (end < inputCount && n.mesh.rowOf[end] == row)
+        {
+            ++end;
+        }
+        const auto own = modifierOf(n, row);
+        const auto custom = (m.flags & LIBERA_MOD_CUSTOM_PIVOT) != 0;
+        model::deformPositions(own, positions + first, n.input.uvs->data() + first, selected != nullptr ? selected + first : nullptr, end - first,
+            bounds, custom ? model::Vec3{own.values[12], own.values[13], own.values[14]} : center, n.run.time, out.data() + first);
+        first = end;
+    }
 }
 
 // scratch.sums.normalSums = one normal a place of the mesh: the middle of the normals its vertices have.
@@ -347,6 +379,12 @@ static auto joinColumns(const NodeRun& n, bool onTriangles, std::vector<std::uin
     });
 }
 
+static auto turnedByRow(const NodeRun& n, std::uint32_t row) -> bool
+{
+    const auto m = modifierOf(n, row);
+    return m.values[6] * m.values[7] * m.values[8] < 0;
+}
+
 static auto runFlips(const NodeRun& n, std::vector<std::uint8_t>& out, const std::uint8_t* before) -> bool
 {
     if (n.node.mapping == Mapping::Joined)
@@ -357,14 +395,15 @@ static auto runFlips(const NodeRun& n, std::vector<std::uint8_t>& out, const std
     const auto& m = n.run.step.modifier;
     const auto isModifier = n.run.step.operation == Operation::Modifier;
     const auto negative = m.values[6] * m.values[7] * m.values[8] < 0;
-    const auto turns = isModifier && n.node.mapping == Mapping::Same && (m.kind == LIBERA_MOD_MIRROR || negative);
+    const auto varied = n.run.rowValues != nullptr && (n.run.step.varies & 7u << 6) != 0;
+    const auto turns = isModifier && n.node.mapping == Mapping::Same && (m.kind == LIBERA_MOD_MIRROR || negative || varied);
     const auto turnsCopies = isModifier && m.kind == LIBERA_MOD_ARRAY && negative;
     const auto* selected = turns ? selectPoints(n) : nullptr;
     const auto* corners = n.input.topology->indices.data();
     const auto inputCount = triangleCount(n.input);
     return writeColumn(out, before, [&](std::uint32_t t)
     {
-        const auto turned = (turns && (selected == nullptr ||
+        const auto turned = (turns && (!varied || turnedByRow(n, n.mesh.rowOf[corners[t * 3]])) && (selected == nullptr ||
             (selected[corners[t * 3]] & selected[corners[t * 3 + 1]] & selected[corners[t * 3 + 2]]) != 0)) ||
             (turnsCopies && (t / inputCount & 1u) != 0);
         return (flips != nullptr && flips[sourceTriangle(n, t)] != 0) != turned;

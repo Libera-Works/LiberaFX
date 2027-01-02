@@ -3260,6 +3260,8 @@ namespace LiberaFx
         internal const int LIBERA_FILL_NOT_FINITE = 2;
         internal const int LIBERA_FILL_TOO_MANY = 3;
         internal const int LIBERA_FILL_NO_SURFACE = 4;
+        internal const int LIBERA_FILL_STRIP_CLOSED = 1;
+        internal const int LIBERA_FILL_STRIP_PART = 2;
 
         // liberafx/renderer/DrawBatches.h
         internal const int LIBERA_DRAW_BATCH_MEMBER_DREW = 1;
@@ -4768,7 +4770,7 @@ namespace LiberaFx
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern NativeResult libera_point_set_curve_preview(float* knots, uint count, uint type, uint closed, float* samples, uint capacity, out uint outFloats);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
-        internal static extern NativeResult libera_point_set_fill_preview(float* knots, uint count, uint* stripKnots, byte* stripClosed, uint strips, uint* setStrips, uint* setTypes, uint sets, uint everyInnerLine, float precision, float distance, uint* outResult);
+        internal static extern NativeResult libera_point_set_fill_preview(float* knots, uint count, uint* stripKnots, byte* stripFlags, uint strips, uint* setStrips, uint* setTypes, uint sets, uint everyInnerLine, float precision, float distance, uint* outResult);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern NativeResult libera_point_set_attributes_preview(byte* rule, uint ruleBytes, float* vertices, uint count, float* colors);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]

@@ -128,7 +128,7 @@ public static class GraphPolymorphism
             DynamicPinSchema.Effective(SequenceSchema.Effective(GameIoSchema.Effective(
                 RenderNodeSchema.Effective(definition, node.Parameters), node.Parameters), node.Parameters),
                 node.Parameters),
-            node.ChildGraph), node.ChildGraph);
+            node.ChildGraph, node.Parameters), node.ChildGraph);
 
     /// <summary>As <see cref="Resolve(GraphSnapshot)"/> gives it for a graph of this node alone.</summary>
     public static GraphNodeDefinition ResolveAlone(GraphNodeSnapshot node)

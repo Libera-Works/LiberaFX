@@ -66,12 +66,12 @@ static_assert(static_cast<std::uint32_t>(liberafx::geometry_plan::FillProblem::N
     static_cast<std::uint32_t>(liberafx::geometry_plan::FillProblem::NoSurface) == LIBERA_FILL_NO_SURFACE, "the same numbers in C");
 
 LiberaResult LIBERA_INTEROP_CALL libera_point_set_fill_preview(
-    const float* knots, uint32_t count, const uint32_t* stripKnots, const uint8_t* stripClosed, uint32_t strips,
+    const float* knots, uint32_t count, const uint32_t* stripKnots, const uint8_t* stripFlags, uint32_t strips,
     const uint32_t* setStrips, const uint32_t* setTypes, uint32_t sets, uint32_t everyInnerLine, float precision, float distance,
     uint32_t* outResult)
 {
     using namespace liberafx;
-    if (!knots || !stripKnots || !stripClosed || !setStrips || !setTypes || !outResult || sets == 0 || sets > geometry_plan::kLbMaxGeometryPointSets)
+    if (!knots || !stripKnots || !stripFlags || !setStrips || !setTypes || !outResult || sets == 0 || sets > geometry_plan::kLbMaxGeometryPointSets)
     {
         return LIBERA_INVALID_ARGUMENT;
     }
@@ -94,8 +94,24 @@ LiberaResult LIBERA_INTEROP_CALL libera_point_set_fill_preview(
             }
             auto parsed = std::vector<point_set::CurveKnot>(static_cast<std::size_t>(own));
             std::memcpy(parsed.data(), knots + std::size_t{firstKnot} * (sizeof(point_set::CurveKnot) / sizeof(float)), parsed.size() * sizeof(point_set::CurveKnot));
-            const auto status = lines[set].configureCurves(parsed.data(), stripKnots + firstStrip, stripClosed + firstStrip, setStrips[set],
+            auto closed = std::vector<std::uint8_t>{};
+            auto parts = point_set::CurveParts{};
+            for (auto strip = 0u; strip < setStrips[set]; ++strip)
+            {
+                const auto flags = stripFlags[firstStrip + strip];
+                closed.push_back(flags & LIBERA_FILL_STRIP_CLOSED);
+                if ((flags & LIBERA_FILL_STRIP_PART) != 0)
+                {
+                    parts.first.push_back(strip);
+                }
+            }
+            auto status = lines[set].configureCurves(parsed.data(), stripKnots + firstStrip, closed.data(), setStrips[set],
                 static_cast<point_set::CurveType>(setTypes[set]));
+            if (status == Result::Ok && !parts.first.empty())
+            {
+                parts.first.push_back(setStrips[set]);
+                status = lines[set].setCurveParts(std::move(parts));
+            }
             if (status != Result::Ok)
             {
                 return toLiberaResult(status);

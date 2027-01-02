@@ -25,6 +25,8 @@
   `pointSet4` in that order (an empty one ends the list), each a Procedural Spline or a Text with `points` `curves`; an
   Engine Spline is refused. `holes` `byDirection` (an inner line that runs the other way is a hole) or `everyInnerLine`;
   `precision` in metres; `innerPoints` with `distance` for a surface that bends. A `GeometrySolidify` after it gives thickness.
+  Letters of a Text are filled one by one: UV1 is the place in the letter, and the faces carry `Letter`, `Line`, `LetterPlace`
+  and `LetterCenter`. For particles from the faces make the model a Point Set and emit from its `surface`.
 - A model that moves by itself (#351: a flag, a breaking box): add a **Vertex Animation** node, wire it to the Model
   input of a CPU Model Renderer or a Direct Draw and call `libera_vertex_animation` (nodeId, file). It reads an
   animated .glb (parts, bones, morph targets) and plays by itself; `start: random` gives each particle its own beat.

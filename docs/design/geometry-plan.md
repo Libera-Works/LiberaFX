@@ -80,6 +80,11 @@ pivot is on the point.
 - The pivot of the result is the pivot of the points' mesh. With given points it is the pivot of the copied mesh.
 - Groups of the copied mesh come along. Groups of the points do not.
 - To copy to a part of a mesh, put a Keep before it.
+- **Attributes.** Every vertex of a copy can have `Copy`, the number of its point from 0 on, and `CopyCenter`, the place of the
+  point as the mesh was built. A later card that moves the copies does not change `CopyCenter`, as with `LetterCenter`. They
+  take two user columns (`copyColumn`, `centerColumn`) and 16 bytes a vertex each, and only when something in the effect
+  reads them. The attributes of the copied mesh come along, so a word that is copied keeps its `Letter`; of two Copy to Points
+  after one another the last one gives the number. Points that move have no `CopyCenter`.
 
 **The number of points is fixed when the plan is created.** For given points the step says it (`count`), and any other number
 is refused (`Points`). Given points are of two kinds:
@@ -183,7 +188,7 @@ anything is built.
   are those of every plan.
 - **Drawn** with one material. The slot numbers are kept for later.
 - **Fill** (#651): the mesh can also be the surface inside the lines of one or more sets (`MeshRule::fill`, a bit for each slot; [design](fill.md)). `fillCurves`
-  makes it, `describeMesh` counts it, and the rest is the same step.
+  makes it, `describeMesh` counts it, and the rest is the same step. Parts of a curve set, as letters, are filled one by one and give their attributes as named columns.
 
 **A Point Set from such a plan.** A Procedural Model of the Attribute Graph can read other sets of its scope. The table has it as
 kind 15: how many sets, its own name, the index and the name of the set of each slot, then the packet. The runtime orders these sets, refuses a circle, and builds
@@ -210,7 +215,7 @@ A package carries the steps as an LFGP packet: 32-bit little-endian words, at mo
 | + Group | the 18 words of `GroupRule` |
 | + Sweep | the 150 words of `SweepRule`. A curve from outside is not in the packet, and `closed` is 0 there. `strips` is not in it: the runtime finds it with the set |
 | + Point Set | the 12 words of `MeshRule`: the slot, then six zeros, because its counts are known when the set is there. Then five words that are 0 but for a [Fill](fill.md): a bit for each slot with lines (the slot before is 0), every inner line, flip, precision, distance |
-| + Copy to Points | the 15 words of `CopyRule`. Given points are not in the packet |
+| + Copy to Points | the 17 words of `CopyRule`; the last two are -1 when nothing reads the attributes. Given points are not in the packet |
 
 The order of the fields is in two places: `GeometryPlanWriter.cs` writes it and `GeometryPlanPacket.cpp` reads it. The
 generator for the GPU particle record (#291) cannot hold it, because that one describes fixed rows of 16 bytes and a
@@ -223,6 +228,10 @@ of steps, the inputs, the groups, and every number. Then it fills the list of st
 A `ProceduralModel` in the render configuration has the packet as its `definition`. Its `inputs` are only the connected
 ones. Each names the `step` it belongs to (a modifier marked as animated) and the `block` of four numbers it writes. The
 Point Set table has the packet after a length.
+
+Values of a modifier that come from attributes ([values from attributes](values-from-attributes.md)) follow the packet in the
+`definition` of a model: the words magic `LFGV`, version 1, number of blocks from outside and number of rules, then for each
+rule its step, its bytes and the rule (LFPA). Input rows after the last step give the blocks from outside. A Point Set has no rules.
 
 **A package from before this packet** holds its models as `PFX1` with kind 0. Core does not read them: reading the package
 gives `UnsupportedBinary`, and for a drawn model the message "this procedural model is from an older converter: export the

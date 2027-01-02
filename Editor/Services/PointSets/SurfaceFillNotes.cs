@@ -67,8 +67,21 @@ internal static class SurfaceFillNotes
         var strips = sets.SelectMany(set => set).ToArray();
         var result = new uint[5];
         var status = CoreLibrary.Function<Preview>("libera_point_set_fill_preview")([.. curves.SelectMany(curve => curve.Knots)], (uint)curves.Sum(curve => curve.KnotCount), [.. strips.Select(strip => (uint)strip.Knots)],
-            [.. strips.Select(strip => strip.Closed ? (byte)1 : (byte)0)], (uint)strips.Length,
+            [.. curves.SelectMany(Flags)], (uint)strips.Length,
             [.. sets.Select(set => (uint)set.Count)], [.. curves.Select(curve => (uint)curve.Type)], (uint)curves.Count, fill.EveryInnerLine ? 1u : 0u, fill.Precision, fill.RuleDistance, result);
         return status == 0 ? result : throw new InvalidDataException($"The lines cannot be filled (result {status}).");
+
+        // A byte for each strip: 1 closed, 2 a part begins with it (LIBERA_FILL_STRIP_*).
+        static IEnumerable<byte> Flags(ProceduralCurve curve)
+        {
+            var starts = new HashSet<int>();
+            var first = 0;
+            foreach (var strips in curve.Parts?.Strips ?? [])
+            {
+                starts.Add(first);
+                first += strips;
+            }
+            return (curve.Strips ?? [(curve.KnotCount, curve.Closed)]).Select((strip, index) => (byte)((strip.Closed ? 1 : 0) | (starts.Contains(index) ? 2 : 0)));
+        }
     }
 }

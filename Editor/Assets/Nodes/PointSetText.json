@@ -55,6 +55,22 @@
       "hidden": true
     },
     {
+      "id": "pairs",
+      "name": "Pairs",
+      "displayNameKey": "Text.Pairs",
+      "type": "bool",
+      "defaultValue": false,
+      "hidden": true
+    },
+    {
+      "id": "vertical",
+      "name": "Vertical",
+      "displayNameKey": "Text.Vertical",
+      "type": "bool",
+      "defaultValue": false,
+      "hidden": true
+    },
+    {
       "id": "curves",
       "name": "Letters",
       "displayNameKey": "Text.Curves",

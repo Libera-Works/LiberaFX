@@ -41,6 +41,20 @@
   - Holes follow the direction of the lines by default, as in a font; *Every inner line* is the other choice, and a card says quietly when an inner line makes no hole (*why:* letters need the first, and nobody who draws two circles thinks of their direction).
   - The card takes up to 4 Point Sets, each choice showing when the one above is set; the plan takes a list (*why:* a Procedural Spline is one line in a set. A card that joins lines into one set is the more general part and can follow).
   - Lines that the game moves are refused (*why:* the number of triangles could change).
+- **Letters as faces and solids** (#539; decided by recommendation, 2027-01-02; `docs/design/letters-as-shapes.md`):
+  - The chain is Text (Curves), Fill, Solidify; no node or setting of its own (*why:* one way to make letters).
+  - Neighbouring curves of a set can be a part with values for the whole part; a Fill fills each part alone and hands the values on (*why:* letters that overlap must not cut each other, and the next source with parts touches only its own card).
+  - UV0 is the place in the whole text, UV1 the place in the letter. Only attributes that something reads go into the package.
+- **Values from attributes on the pins of geometry cards** (#539; user, 2027-01-02; `docs/design/values-from-attributes.md`): a Read Point Attribute without a Location reads the vertex itself, so the
+  cards that exist can move each letter, and every other attribute works the same way. No *Move Parts* card, and no particle for each letter (*why:* the letter is already an attribute; a second card for it is one too many).
+  - The converter cuts the calculation where the attribute comes in. The cut part runs once for each different row of the attributes, not for each vertex; a model that reads none is as before.
+  - Cards that make new points refuse such a value with their name.
+- **Copy to Points gives `Copy` and `CopyCenter`** (#539; coordinator for the user, 2027-01-02; `docs/design/geometry-plan.md`): the number of the copy and the place of its point, as attributes of the scope, so pins of geometry
+  cards and particles that are born on the model read them alike. Written only when something reads them. *Why the point and not the middle of the box:* the copy is scaled and turned about its pivot, which is on the point; the author chose that place.
+- **Pairs, joined letters and vertical writing in a Text** (#540; decided by recommendation, 2027-01-02; `docs/design/text-layout.md`): laid out once in the editor with HarfBuzzSharp, which the editor already ships; the card keeps a place for each letter.
+  - *Pairs* is on for a new text and off for a saved one (*why:* no point of a saved text moves). *Vertical* is off. Joined scripts need no switch.
+  - One shape that a reader sees is one `Letter`, counted in reading order; letters that only touch stay one each, and ornamental ligatures are not used (*why:* a text is here to move letter by letter).
+  - In a vertical line Latin words and half-width numbers are turned, full-width ones stand. Nothing guesses which numbers should stand side by side.
 - **Solidify: Smooth below** (#651; coordinator, 2027-01-02): 30 degrees by default, for every mesh; the corners are chosen when the model is built (*why:* a round plate had a side of flat facets, and the index list must not change while playing).
 - **Twist has a Speed** (#192; user, 2026-12-20): degrees per second, 0 by default, a pin like the Speed of Wave. It adds the same turn at every place, so the twist travels along the axis and never gets tighter (*why:* a band whose edge-on places run along it, without turning the whole effect).
 - **Geometry graphs of a Procedural Model: the order** (#192; user, 2026-12-20; `docs/design/procedural-nodes.md` §8, P6): Merge and Copy to Points first, then Sweep, then Point Compute (*why:* the first two work with every shape of today, so they give the most new looks for the least work).

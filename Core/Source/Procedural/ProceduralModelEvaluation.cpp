@@ -81,7 +81,24 @@ auto placeTransform(Vec3 point, Vec3 up, Vec3 degrees, float scale, Vec3 pivot) 
     return out;
 }
 
-static auto deformPoint(const LiberaProceduralModelModifier& m, Vec3 p, float u,
+// The angles of a Transform, worked out once for all its points.
+struct Turn {
+    Vec3 sine, cosine;
+};
+
+static auto turnOf(const LiberaProceduralModelModifier& m) -> Turn
+{
+    auto out = Turn{};
+    for (auto axis = 0u; m.kind == LIBERA_MOD_TRANSFORM && axis < 3; ++axis)
+    {
+        const auto angle = m.values[3 + axis] * kLbDegrees;
+        out.sine[axis] = liberafx::math::deterministic::sin(angle);
+        out.cosine[axis] = liberafx::math::deterministic::cos(angle);
+    }
+    return out;
+}
+
+static auto deformPoint(const LiberaProceduralModelModifier& m, const Turn& turn, Vec3 p, float u,
     const Bounds& bounds, Vec3 pivot, double time) -> Vec3
 {
     auto relative = p - pivot;
@@ -91,8 +108,8 @@ static auto deformPoint(const LiberaProceduralModelModifier& m, Vec3 p, float u,
     case LIBERA_MOD_TWIST:
     {
         // Speed turns every place alike, so the twist travels along the axis and is never wound up tighter.
-        const auto turn = static_cast<float>(std::fmod(time * m.values[1], 360.0));
-        return pivot + rotateAxis(relative, m.axis, m.values[0] * kLbDegrees * relative[m.axis] / extent + turn * kLbDegrees);
+        const auto turned = static_cast<float>(std::fmod(time * m.values[1], 360.0));
+        return pivot + rotateAxis(relative, m.axis, m.values[0] * kLbDegrees * relative[m.axis] / extent + turned * kLbDegrees);
     }
     case LIBERA_MOD_BEND:
     {
@@ -152,8 +169,11 @@ static auto deformPoint(const LiberaProceduralModelModifier& m, Vec3 p, float u,
     }
     case LIBERA_MOD_TRANSFORM:
         relative = {relative.x * m.values[6], relative.y * m.values[7], relative.z * m.values[8]};
-        return pivot + rotateEuler(relative, {m.values[3], m.values[4], m.values[5]}) +
-            Vec3{m.values[0], m.values[1], m.values[2]};
+        for (auto axis = 0u; axis < 3; ++axis)
+        {
+            relative = rotateAxis(relative, axis, turn.sine[axis], turn.cosine[axis]);
+        }
+        return pivot + relative + Vec3{m.values[0], m.values[1], m.values[2]};
     case LIBERA_MOD_MIRROR:
         p[m.axis] = 2 * pivot[m.axis] - p[m.axis];
         return p;
@@ -167,10 +187,11 @@ void deformPositions(const LiberaProceduralModelModifier& modifier, const Vec3* 
 {
     const auto m = modifier; // a copy cannot overlap `out`
     const auto extent = bounds;
+    const auto turn = turnOf(m);
     for (auto i = 0u; i < count; ++i)
     {
         out[i] = selected == nullptr || selected[i] != 0 ?
-            deformPoint(m, positions[i], uvs[i][0], extent, pivot, time) : positions[i];
+            deformPoint(m, turn, positions[i], uvs[i][0], extent, pivot, time) : positions[i];
     }
 }
 

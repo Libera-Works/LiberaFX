@@ -3179,7 +3179,7 @@ This reference covers 497 built-in authoring definitions. Some typed variants ar
 <span id="node-pointsetreadattribute"></span>
 #### Read Point Attribute
 
-`PointSetReadAttribute` — Reads one of your own attributes of a Point Set at a Location, by name. Declare the attribute on a Point Attributes card (its Render Output's Point attributes, for example Size:Float), then type the same name here and pick its type. On a triangle the value is blended from the corners. A Point Set whose card does not declare the attribute reads 0. Of a shared name's attributes, Velocity, Rotation and Radius are converted from the game's axes and units, any other name arrives as sent; its Normal is on Read Point Attributes.
+`PointSetReadAttribute` — Reads one of your own attributes of a Point Set at a Location, by name. Declare the attribute on a Point Attributes card (its Render Output's Point attributes, for example Size:Float), then type the same name here and pick its type. On a triangle the value is blended from the corners. A Point Set whose card does not declare the attribute reads 0. Of a shared name's attributes, Velocity, Rotation and Radius are converted from the game's axes and units, any other name arrives as sent; its Normal is on Read Point Attributes. Without a Location it reads the vertex itself, for a value that goes to a pin of a Procedural Model: so each letter of a word can turn about its own middle.
 
 - **Inputs:** Location `location`: `Location`
 - **Outputs:** Value `value`: `FloatX4`

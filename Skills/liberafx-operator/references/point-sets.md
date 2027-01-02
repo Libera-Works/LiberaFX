@@ -56,9 +56,10 @@
 - Words of particles (#116): a **Text** node (`PointSetText`) as the Point Set's source in the Attribute Graph; start
   from `CpuTextBurst`. Set `text`, `font` (a family name, a font file, "" = the editor's Inter), `secondFont` (for the
   letters that the first one lacks) and `weight` like any parameter: the card takes the letters from the font at once,
-  and never needs it again. `points` outline|fill|both, `spacing` in metres (at most 65,536 points), `size`,
-  `letterSpacing`, `lineSpacing`, `align`. `points` = curves gives the outlines as closed curves, several in one set
-  and without attributes: connect Particle ID to `curve` of Sample Curve or Follow Curve. Read Point Attribute gives
+  and never needs it again. `pairs` true lets AV stand closer (false when you add the node; set it for a new text); `vertical` true writes
+  lines that go down and from right to left: Latin words are turned, full-width letters stand. `points` outline|fill|both, `spacing` in metres (at most 65,536 points), `size`,
+  `letterSpacing`, `lineSpacing`, `align`. `points` = curves gives the outlines as closed curves, several in one set,
+  with the attributes below except `Outline` and `Along`: connect Particle ID to `curve` of Sample Curve or Follow Curve. Read Point Attribute gives
   `Letter`, `Line`, `Outline`, `Along` (Float), `LetterPlace` (Float2), `LetterCenter` (Float3): Letter × 0.2 s as a
   delay = letter by letter; Position − LetterCenter = out of the letter. Do not claim that a font may be used: say
   that the user checks its licence.

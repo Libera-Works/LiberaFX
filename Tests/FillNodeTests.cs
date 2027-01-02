@@ -41,14 +41,30 @@ internal static class FillNodeTests
         return gpu with { Nodes = [.. gpu.Nodes.Select(node => node.Id == made.Id ? made : node), lines] };
     }
 
+    /// <summary>#539 A word with thickness, from the curves of a Text: the engines draw it.</summary>
+    internal static GraphSnapshot Letters(out GraphNodeSnapshot model)
+    {
+        var plate = Plate(out var made);
+        var word = Node(TextPointSource.TextKind, "Word", Value("points", "string", "curves"), Value("size", "float", 1.2));
+        made = model = made with
+        {
+            Name = "Letters", ChildGraph = made.ChildGraph! with
+            {
+                Nodes = [.. made.ChildGraph.Nodes.Select(node => node.Kind.Value != ProceduralGeometryGraph.FillKind ? node : node with { Name = "Faces", Parameters = [Value("pointSet", "string", "Word")] })]
+            }
+        };
+        var lines = GraphLayers.Find(ModelInPlanTests.Effect(made, ("Word", word)), GraphLayer.Attribute)!;
+        return plate with { Nodes = [.. plate.Nodes.Select(node => node.Id == made.Id ? made : node.Kind == lines.Kind ? lines : node)] };
+    }
+
     /// <summary>The plate and the samples that use Solidify, each with hard sides and with the smooth ones: a file a mesh, "v" and "t" lines.</summary>
     internal static void WriteMeshes(string directory)
     {
         Directory.CreateDirectory(directory);
-        foreach (var name in (string[])["Plate", "DirectVine", "HitSlash", "MagicCircle"])
+        foreach (var name in (string[])["Plate", "Letters", "DirectVine", "HitSlash", "MagicCircle"])
             foreach (var degrees in (int[])[0, 30])
             {
-                var graph = name == "Plate" ? Plate(out _) : BundledSamples.Open(name);
+                var graph = name == "Plate" ? Plate(out _) : name == "Letters" ? Letters(out _) : BundledSamples.Open(name);
                 GraphNodeSnapshot Set(GraphNodeSnapshot node) => node.Kind.Value != "GeometrySolidify"
                     ? node with { ChildGraph = node.ChildGraph is { } child ? child with { Nodes = [.. child.Nodes.Select(Set)] } : null }
                     : node with { Parameters = [.. (node.Parameters ?? []).Where(value => value.Id != "smoothBelow"), Value("smoothBelow", "int", degrees)] };

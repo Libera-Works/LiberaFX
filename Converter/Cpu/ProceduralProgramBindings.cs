@@ -149,6 +149,12 @@ internal static class ProceduralProgramBindings
                         result.Add(new { input.Id, Step = step, Block = block, input.Width, input.SourceNodeId, input.SourceComponent, input.Defaults });
                 }
             }
+            // After the last step: what the rules of its cards read from outside (GeometryRules).
+            for (var block = 0; block < (GeometryRules.Of(node.Parameters)?.OuterBlocks ?? 0); block++)
+            {
+                var input = active[GeometryRules.OuterPort(block)];
+                result.Add(new { input.Id, Step = rows.Count + block / 4, Block = block % 4, input.Width, input.SourceNodeId, input.SourceComponent, input.Defaults });
+            }
         }
         else
         {

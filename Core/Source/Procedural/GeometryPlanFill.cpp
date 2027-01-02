@@ -29,6 +29,13 @@ struct Lines {
     std::vector<Spot> points;
     std::vector<std::uint32_t> first{0};
     Spot normals; // the sum of the Normals at the knots
+    // What is filled by itself: the lines from `line` to that of the next part. set null: lines that belong to no part.
+    struct Part {
+        std::uint32_t line = 0;
+        const PointSet* set = nullptr;
+        std::uint32_t number = 0;
+    };
+    std::vector<Part> parts;
 };
 
 struct Plane {
@@ -111,9 +118,14 @@ static auto normalAt(const PointSet& set, std::uint32_t knot) -> Spot
 
 static auto readLines(const PointSet& set, const MeshRule& rule, Lines& lines, FillNotes& notes) -> FillProblem
 {
-    auto knot = 0u;
+    const auto* parts = set.curveParts();
+    auto knot = 0u, part = 0u;
     for (auto strip = 0u; strip < set.stripCount(); ++strip)
     {
+        if (parts != nullptr && strip == parts->first[part])
+        {
+            lines.parts.push_back({static_cast<std::uint32_t>(lines.first.size()) - 1, &set, part++});
+        }
         const auto knots = set.curveKnots(strip);
         for (auto i = 0u; i < knots; ++i)
         {
@@ -222,7 +234,22 @@ static auto planeOf(const Spot& front, const Spot& origin) -> Plane
     return out;
 }
 
-static auto vertexOf(const Spot& place, const Spot& front, double u, double v) -> LiberaProceduralModelVertex
+struct Box {
+    surface_fill::Point low, high;
+    void add(const surface_fill::Point& place)
+    {
+        low = {std::min(low.x, place.x), std::min(low.y, place.y)};
+        high = {std::max(high.x, place.x), std::max(high.y, place.y)};
+    }
+    auto uv(const surface_fill::Point& place) const -> surface_fill::Point
+    {
+        const auto wide = high.x - low.x, tall = high.y - low.y;
+        return {wide > 0 ? (place.x - low.x) / wide : 0, tall > 0 ? (high.y - place.y) / tall : 0};
+    }
+};
+
+// uv in the box round everything, own in the box of its part.
+static auto vertexOf(const Spot& place, const Spot& front, const surface_fill::Point& uv, const surface_fill::Point& own) -> LiberaProceduralModelVertex
 {
     auto out = LiberaProceduralModelVertex{};
     const double position[]{place.x, place.y, place.z}, normal[]{front.x, front.y, front.z};
@@ -231,9 +258,39 @@ static auto vertexOf(const Spot& place, const Spot& front, double u, double v) -
         out.position[lane] = static_cast<float>(position[lane]);
         out.normal[lane] = static_cast<float>(normal[lane]);
     }
-    out.uv[0] = out.uv2[0] = static_cast<float>(u);
-    out.uv[1] = out.uv2[1] = static_cast<float>(v);
+    out.uv[0] = static_cast<float>(uv.x);
+    out.uv[1] = static_cast<float>(uv.y);
+    out.uv2[0] = static_cast<float>(own.x);
+    out.uv2[1] = static_cast<float>(own.y);
     std::fill_n(out.color, 4, 1.0f);
+    return out;
+}
+
+// The named columns of the parts, for the vertices of each: last[i] is the vertex after those of part i. Others read 0.
+static auto columnsOf(const Lines& lines, const std::vector<LiberaProceduralModelVertex>& vertices, const std::vector<std::uint32_t>& last)
+    -> std::vector<std::vector<float>>
+{
+    auto out = std::vector<std::vector<float>>{};
+    auto vertex = 0u;
+    for (auto i = std::size_t{}; i < lines.parts.size(); ++i)
+    {
+        const auto& part = lines.parts[i];
+        if (part.set != nullptr)
+        {
+            for (const auto& column : part.set->curveParts()->columns)
+            {
+                out.resize(std::max<std::size_t>(out.size(), column.column + 1));
+                auto& values = out[column.column];
+                values.resize(vertices.size() * 4);
+                for (auto v = vertex; v < last[i]; ++v)
+                {
+                    const auto value = column.at(part.number, vertices[v].position[0], vertices[v].position[1]);
+                    std::copy(value.begin(), value.end(), values.begin() + std::size_t{v} * 4);
+                }
+            }
+        }
+        vertex = last[i];
+    }
     return out;
 }
 
@@ -247,57 +304,85 @@ static auto makeMesh(const Lines& lines, const MeshRule& rule, PointSet& mesh, F
     const auto plane = planeOf(frontOf(across, lines, rule.flip != 0), lines.points.front());
     auto places = std::vector<surface_fill::Point>{};
     places.reserve(lines.points.size());
-    auto low = surface_fill::Point{}, high = low;
+    auto whole = Box{};
     auto below = 0.0, above = 0.0;
     for (const auto& point : lines.points)
     {
         const auto from = point - plane.origin;
         const auto place = surface_fill::Point{dot(from, plane.right), dot(from, plane.up)};
         places.push_back(place);
-        low = {std::min(low.x, place.x), std::min(low.y, place.y)};
-        high = {std::max(high.x, place.x), std::max(high.y, place.y)};
+        whole.add(place);
         below = std::min(below, dot(from, plane.front));
         above = std::max(above, dot(from, plane.front));
     }
-    const auto wide = high.x - low.x, tall = high.y - low.y;
-    const auto flat = above - below <= 1.e-6 * std::max(wide, tall); // then the points stay exactly where they are
+    const auto size = std::max(whole.high.x - whole.low.x, whole.high.y - whole.low.y);
+    const auto flat = above - below <= 1.e-6 * size; // then the points stay exactly where they are
     const auto depth = flat ? 0.0 : (below + above) / 2;
 
     auto filler = surface_fill::Filler{};
-    const auto outcome = filler.fill(places.data(), lines.first.data(), static_cast<std::uint32_t>(lines.first.size() - 1), rule.distance,
-        rule.everyInnerLine != 0 ? surface_fill::Holes::EveryInnerLine : surface_fill::Holes::ByDirection);
-    if (outcome != surface_fill::Outcome::Ok)
+    auto vertices = std::vector<LiberaProceduralModelVertex>{};
+    auto indices = std::vector<std::uint32_t>{};
+    auto last = std::vector<std::uint32_t>{};
+    vertices.reserve(lines.points.size());
+    for (auto i = std::size_t{}; i < lines.parts.size(); ++i)
     {
-        return outcome == surface_fill::Outcome::NotFinite ? FillProblem::NotFinite : FillProblem::TooMany;
+        const auto line = lines.parts[i].line;
+        const auto end = i + 1 < lines.parts.size() ? lines.parts[i + 1].line : static_cast<std::uint32_t>(lines.first.size()) - 1;
+        const auto start = lines.first[line];
+        auto first = std::vector<std::uint32_t>(lines.first.begin() + line, lines.first.begin() + end + 1);
+        for (auto& point : first)
+        {
+            point -= start;
+        }
+        const auto outcome = filler.fill(places.data() + start, first.data(), end - line, rule.distance,
+            rule.everyInnerLine != 0 ? surface_fill::Holes::EveryInnerLine : surface_fill::Holes::ByDirection);
+        if (outcome != surface_fill::Outcome::Ok)
+        {
+            return outcome == surface_fill::Outcome::NotFinite ? FillProblem::NotFinite : FillProblem::TooMany;
+        }
+        notes.hiddenLines += filler.hiddenLines();
+        if (vertices.size() + filler.vertices().size() > surface_fill::kLbMaxPoints)
+        {
+            return FillProblem::TooMany;
+        }
+        auto own = Box{};
+        if (first.back() > 0)
+        {
+            own = {places[start], places[start]};
+        }
+        for (auto point = start; point < lines.first[end]; ++point)
+        {
+            own.add(places[point]);
+        }
+        const auto before = static_cast<std::uint32_t>(vertices.size());
+        for (const auto& vertex : filler.vertices())
+        {
+            const auto exact = flat && vertex.source != surface_fill::kLbNoSource;
+            const auto place = exact ? lines.points[start + vertex.source] :
+                plane.origin + plane.right * vertex.place.x + plane.up * vertex.place.y + plane.front * depth;
+            vertices.push_back(vertexOf(place, plane.front, whole.uv(vertex.place), own.uv(vertex.place)));
+        }
+        for (const auto& triangle : filler.triangles())
+        {
+            // right x up points away from the front, so the corners go the other way round.
+            indices.insert(indices.end(), {before + triangle.corners[0], before + triangle.corners[2], before + triangle.corners[1]});
+        }
+        last.push_back(static_cast<std::uint32_t>(vertices.size()));
     }
-    if (filler.triangles().empty())
+    if (indices.empty())
     {
         return FillProblem::NoSurface;
-    }
-    notes.hiddenLines = filler.hiddenLines();
-    auto vertices = std::vector<LiberaProceduralModelVertex>{};
-    vertices.reserve(filler.vertices().size());
-    for (const auto& vertex : filler.vertices())
-    {
-        const auto exact = flat && vertex.source != surface_fill::kLbNoSource;
-        const auto place = exact ? lines.points[vertex.source] :
-            plane.origin + plane.right * vertex.place.x + plane.up * vertex.place.y + plane.front * depth;
-        vertices.push_back(vertexOf(place, plane.front, wide > 0 ? (vertex.place.x - low.x) / wide : 0,
-            tall > 0 ? (high.y - vertex.place.y) / tall : 0));
-    }
-    auto indices = std::vector<std::uint32_t>{};
-    indices.reserve(filler.triangles().size() * 3);
-    for (const auto& triangle : filler.triangles())
-    {
-        // right x up points away from the front, so the corners go the other way round.
-        indices.insert(indices.end(), {triangle.corners[0], triangle.corners[2], triangle.corners[1]});
     }
     auto view = LiberaProceduralModelView{};
     view.vertices = vertices.data();
     view.vertexCount = static_cast<std::uint32_t>(vertices.size());
     view.indices = indices.data();
     view.indexCount = static_cast<std::uint32_t>(indices.size());
-    const auto made = mesh.configure(view);
+    auto made = mesh.configure(view);
+    if (auto columns = columnsOf(lines, vertices, last); made == Result::Ok && !columns.empty())
+    {
+        made = mesh.setUserColumns(std::move(columns));
+    }
     return made == Result::Ok ? FillProblem::None : made == Result::NonFinite ? FillProblem::NotFinite : FillProblem::TooMany;
 }
 
@@ -306,7 +391,8 @@ auto fillBytes(const MeshRule& rule) -> std::uint64_t
     // A point has 18 floats; a triangle its corners and its area.
     // Its sets are held here and by the plan.
     return rule.fill == 0 ? 0 : sizeof(Filled) + 1024 + 2 * kLbMaxGeometryPointSets * sizeof(PointSet) + std::uint64_t{rule.points} * 18 * sizeof(float) +
-        std::uint64_t{rule.triangles} * (3 * sizeof(std::uint32_t) + sizeof(double));
+        std::uint64_t{rule.triangles} * (3 * sizeof(std::uint32_t) + sizeof(double)) +
+        std::uint64_t{rule.columns} * (sizeof(std::vector<float>) + 4 * sizeof(float) * rule.points);
 }
 
 static auto sameSettings(const MeshRule& a, const MeshRule& b) -> bool
@@ -321,7 +407,7 @@ static auto liveFills = std::vector<std::weak_ptr<const Filled>>{};
 auto sameLines(const std::vector<PointSet>& held, const PointSet* const* sets, std::uint32_t count) -> bool
 {
     return std::equal(held.begin(), held.end(), sets, sets + count,
-        [](const PointSet& a, const PointSet* b) { return a.geometry() == b->geometry(); });
+        [](const PointSet& a, const PointSet* b) { return a.geometry() == b->geometry() && a.curveParts() == b->curveParts(); });
 }
 
 static auto findFill(const PointSet* const* sets, std::uint32_t count, const MeshRule& rule) -> std::shared_ptr<const Filled>
@@ -362,10 +448,19 @@ Result fillCurves(const PointSet* const* sets, std::uint32_t count, const MeshRu
             auto made = std::make_shared<Filled>();
             made->rule = rule;
             auto read = Lines{};
-            for (auto i = 0u; i < count && notes.problem == FillProblem::None; ++i)
+            made->lines.reserve(count);
+            for (auto i = 0u; i < count; ++i)
             {
                 made->lines.push_back(*sets[i]);
-                notes.problem = readLines(*sets[i], rule, read, notes);
+            }
+            // Lines without parts are one surface together, so they come first.
+            read.parts.push_back({});
+            for (const auto parted : {false, true})
+            {
+                for (auto i = 0u; i < count && notes.problem == FillProblem::None; ++i)
+                {
+                    notes.problem = (made->lines[i].curveParts() != nullptr) == parted ? readLines(made->lines[i], rule, read, notes) : notes.problem;
+                }
             }
             notes.problem = notes.problem == FillProblem::None ? makeMesh(read, rule, made->mesh, notes) : notes.problem;
             if (notes.problem != FillProblem::None)

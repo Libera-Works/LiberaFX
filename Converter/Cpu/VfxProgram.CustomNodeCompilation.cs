@@ -180,7 +180,7 @@ public sealed partial class VfxProgram
         var enumSelectCode = new List<VfxEnumSelectInstruction>();
         var effective = nodes.ToDictionary(node => node.Id, node =>
         {
-            var definition = SpawnableGroupSchema.Effective(definitions[node.Kind], node.ChildGraph);
+            var definition = SpawnableGroupSchema.Effective(definitions[node.Kind], node.ChildGraph, node.Parameters);
             if (node.Kind == GraphNodeKind.SpawnableGroup)
             {
                 var inputs = node.ChildGraph!.Nodes.Where(child => SpawnableGroupSchema.IsInput(child.Kind)).ToArray();

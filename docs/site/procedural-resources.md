@@ -280,6 +280,35 @@ The lines come from Point Sets of the Attribute Graph: a **Procedural Spline**, 
 * The lines stand still. An Engine Spline, which the game can move, cannot be filled.
 * One Fill takes 4 Point Sets. For more lines use the Curves of a Text, or a second Fill and a Merge.
 
+### Letters with a face and thickness {#solid-letters}
+
+1. In the Attribute Graph add a [Text](point-sets.md#text), set **Points** to **Curves**, and wire it into a Point Set Output with the name `Word`.
+2. Add a Procedural Model that starts with a **Fill**, and choose `Word` in **Lines**. Leave **Holes** at **By direction**: the holes of A, B and 8 are right.
+3. Add **Solidify** for thickness, and any modifier after it.
+
+* **Each letter is filled alone.** Letters that overlap stay two surfaces.
+* **UV0** is the place in the whole word, **UV1** the place in the letter: use UV1 for a picture on each letter.
+* **Particles from the faces:** put the model into the Attribute Graph with a Point Set Output of its own, and choose it in **Emit from Shape** with **Surface**. **Read Point Attribute** gives each
+  particle its `Letter`, `Line`, `LetterPlace` and `LetterCenter`, so [One by One](one-by-one.md) can let the letters start one after the other.
+
+#### Each letter turns in after the one before {#letters-in-turn}
+
+1. Add **Geometry Transform** after Solidify. Turn on **Use custom modifier center**, and show **Rotate Y** and **Center X** as pins of the model.
+2. Beside the model add two **Read Point Attribute** cards and leave their **Location** empty: the name `Letter`, and `LetterCenter` with the type Float3. Name the second card `Middle`.
+3. Write two formulas on the pins of the model:
+
+   | Pin | Formula |
+   | --- | --- |
+   | Rotate Y | `(1 - clamp((time() - Letter * 0.1) / 0.4, 0, 1)) * 90` |
+   | Center X | `breakVector3(Middle).x` |
+
+Without a Location, Read Point Attribute reads **the vertex itself**. Each letter then has values of its own.
+
+* It works with every attribute that reaches the card: those of a [Point Attributes](point-sets.md) card too, such as the brightness of a picture. **Read Point Attributes** gives UV0, UV1 and Color in the same way.
+* Transform, Twist, Bend, Taper, Wave, Swirl, Noise, Round and Inflate take such values. Cards that make new points, as Solidify, do not, and the message names the card.
+* **Copies** work in the same way. After **Copy to Points** read `Copy`, the number of the copy from 0 on, and `CopyCenter` (Float3), the place it stands on: `Copy * 0.1` in place of `Letter * 0.1`. Particles that are born on the model can read both too.
+* The cost goes with the number of **different** values: 26 letters are 26 calculations, however many vertices they have. An attribute that differs at every vertex costs one for each vertex.
+
 ## Turn a profile around an axis {#revolve}
 
 **Revolve** turns a line, the profile, around the up axis and makes one skin from it: a

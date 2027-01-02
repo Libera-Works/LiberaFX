@@ -10,6 +10,9 @@ public sealed record GeometryCopies(bool Align, uint Seed, float ScaleFrom, floa
     public string? PointSet { get; init; }
     /// <summary>Its index in the table of the scope, once the compiler has bound it (GeometryPointSetBinding).</summary>
     public int PointSetIndex { get; init; } = -1;
+    /// <summary>The columns of the scope that get the number of each copy and the place it stands on, when something reads them, or -1 (GeometryCopyAttributes).</summary>
+    public int CopyColumn { get; init; } = -1;
+    public int CenterColumn { get; init; } = -1;
 }
 
 /// <summary>A Point Set that a node reads, with its index in the table of the scope once the compiler has bound it, or -1.</summary>
@@ -58,7 +61,7 @@ public static class ProceduralGeometryGraph
     /// <summary>The steps of a plan: kLbMaxGeometrySteps in LbGeometryPlan.h.</summary>
     public const int MaximumNodes = 64;
     public const string ShapeKind = "GeometryShape", MergeKind = "GeometryMerge", CopyKind = "GeometryCopyToPoints", SweepKind = "GeometrySweep", RevolveKind = "GeometryRevolve", MeshKind = "GeometryPointSet", FillKind = "GeometryFill";
-    internal const string PointsPort = "points", PointsFrom = "pointsFrom", PointSet = "pointSet", PointSetIndex = "set", FromPointSet = "pointSet", Path = "path", Follows = "follows", PathCurves = "pathCurves", PathCorners = "pathCorners";
+    internal const string PointsPort = "points", PointsFrom = "pointsFrom", PointSet = "pointSet", PointSetIndex = "set", FromPointSet = "pointSet", Path = "path", Follows = "follows", PathCurves = "pathCurves", PathCorners = "pathCorners", CopyColumn = "copyColumn", CenterColumn = "centerColumn";
     /// <summary>#651: the choices of a Fill that show one after another, as the inputs of a Merge, each with its hidden index. Only this card counts them; the plan takes a list.</summary>
     internal static readonly string[] MoreLines = ["pointSet2", "pointSet3", "pointSet4"], MoreLinesIndex = ["set2", "set3", "set4"];
     /// <summary>The Point Sets one model can read: kLbMaxGeometryPointSets in LbGeometryPlan.h.</summary>
@@ -437,7 +440,9 @@ public static class ProceduralGeometryGraph
             values.Number("scaleTo"), values.Vector("rotationFrom"), values.Vector("rotationTo"))
         {
             PointSet = ReadsPointSet(values.Node) ? values.Text(PointSet).Trim() : null,
-            PointSetIndex = (int)values.Number(PointSetIndex)
+            PointSetIndex = (int)values.Number(PointSetIndex),
+            CopyColumn = (int)values.Number(CopyColumn),
+            CenterColumn = (int)values.Number(CenterColumn)
         };
         if (copies.ScaleFrom < 0 || copies.ScaleTo < 0) throw new InvalidDataException($"'{values.Node.Name}' needs scales that are not negative.");
         return copies;
