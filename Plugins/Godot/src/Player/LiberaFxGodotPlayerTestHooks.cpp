@@ -3,6 +3,7 @@
 #include "../Gpu/LiberaFxGodotRaster.h"
 #include <godot_cpp/classes/rendering_device.hpp>
 #include "LiberaFxGodotPlayer.h"
+#include "LiberaFxGodotPreparedDraws.h"
 #include "LiberaFxGodotGpuDetail.h"
 #include "LiberaFxGodotGpuBatch.h"
 #include "LiberaFxGodotGpuWorldBatch.h"
@@ -140,6 +141,14 @@ Dictionary LiberaFxEffect::_test_gpu_batch_memory()
     out["bytes"] = static_cast<std::int64_t>(totals.bytes);
     out["used_bytes"] = static_cast<std::int64_t>(totals.usedBytes);
     out["allocations"] = static_cast<std::int64_t>(totals.allocations);
+    return out;
+}
+
+Dictionary LiberaFxEffect::_test_prepared_draws()
+{
+    auto out = Dictionary{};
+    out["read"] = static_cast<std::int64_t>(PreparedDraws::read());
+    out["alive"] = static_cast<std::int64_t>(PreparedDraws::alive());
     return out;
 }
 

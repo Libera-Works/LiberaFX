@@ -539,6 +539,11 @@ struct GpuScopeConfig {
     std::vector<GeneratedGpuDrawTexture> drawBindings;
     std::vector<gpu_payload::NodePackUse> nodePacks; // #326
 };
+// The scopes of an effect, 0 the effect, 1 + i its templates[i]: as they are read, without the project's models and materials, which every
+// play looks up: a copy of them would not follow a game that changes them.
+struct GpuScopes final {
+    std::vector<GpuScopeConfig> items;
+};
 // featureLevel: godot_adapter::featureLevel of the package.
 // scope: 0 the effect, 1 + i its templates[i]. Core reads it once for all plays of the effect (#394).
 auto readGpuScope(const host::EffectPlan& plan, std::size_t scope, std::uint32_t featureLevel, const Textures& textures,

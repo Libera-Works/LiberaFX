@@ -58,6 +58,8 @@ add_library(liberafx_godot SHARED
     src/Player/LiberaFxGodotViewPlace.cpp
     src/Player/LiberaFxGodotViewPlaceLayout.cpp
     src/Player/LiberaFxGodotPlayerBindings.cpp
+    src/Player/LiberaFxGodotPlayerDraws.cpp
+    src/Player/LiberaFxGodotPreparedDraws.cpp
     src/Player/LiberaFxGodotPlayerPointSets.cpp
     src/Player/LiberaFxGodotPlayerPointSetCurves.cpp
     src/Player/LiberaFxGodotPlayerBoneSlots.cpp

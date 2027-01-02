@@ -57,6 +57,7 @@
 #include <vector>
 
 namespace liberafx::godot_adapter {
+struct PreparedDraws;
 #ifdef LIBERAFX_GODOT_TEST_HOOKS
 // #257: where a frame's time goes with many players (ms, summed since the last _test_span_times): every player's own
 // frame inputs (process: camera, owner, quality, point poses), its queueing into the shared world (queue), the shared
@@ -202,6 +203,7 @@ public:
     std::shared_ptr<const liberafx::host::EffectPlan> plan;
     std::shared_ptr<liberafx::host::PreparedPools> pools; // what prewarm prepared
     std::shared_ptr<KeptResources> kept = std::make_shared<KeptResources>();
+    std::shared_ptr<const PreparedDraws> draws; // what the last play read of its draws
 
 protected:
     static void _bind_methods() {}
@@ -403,6 +405,7 @@ public:
     void _test_preview_clip() { startClipPreview(); } // as in the editor
     // #268: compute shaders compiled and reused through the SPIR-V cache since the process started (compiles, hits).
     Dictionary _test_shader_cache();
+    Dictionary _test_prepared_draws();
     // #274: GPU particle simulation since the last call (any player): compute lists, dispatches and uploads; reading resets.
     Dictionary _test_gpu_dispatch_counts();
     // #274: the systems of one template step in one pool (true, the default) or each on its own (any player).
@@ -829,6 +832,10 @@ private:
     void chooseSeed(const PackedByteArray& packageBytes, bool inGame);
     int startBytes(const PackedByteArray& packageBytes);
     void holdPlan(const std::shared_ptr<const liberafx::host::EffectPlan>& plan) const;
+    // LiberaFxGodotPlayerDraws.cpp: the renderers of a play, from what its package holds (PreparedDraws) where that is as it was. viewLayers:
+    // of the Render Views that it draws into.
+    Result prepareDraws(const std::shared_ptr<const liberafx::host::EffectPlan>& plan, SpawnableHost& host, Playback& candidate, std::uint32_t& viewLayers);
+    bool hasOwnBindings() const; // a mesh, texture or material that the package did not bring
     // The plan of a package that is to play; own: the bytes it was asked for. #652: the bytes of an imported resource are read without the check of
     // every byte of their libraries, which the import has made; bytes from elsewhere have it. problem: what a refusal has to say, or empty.
     Result readPlan(const PackedByteArray& own, const PlayedPackage& played, std::shared_ptr<const liberafx::host::EffectPlan>& plan, std::string& problem) const;

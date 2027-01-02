@@ -242,15 +242,11 @@ Godot) by a plain reference, and not to the plays. The rule is the same in the t
 | a Procedural Model, a Procedural Texture, the program of a Procedural Material: constant ones, which all plays share | one that changes with time or with a value: it is its play's own |
 | the model and the texture of a Vertex Animation | a texture of the project that shows a picture of the effect, and a material that reads one: it may be of somebody else |
 | in Unreal, a material with the values of a renderer | the material of a component that has its own assets: they may be of a level |
-| in Unity, what is read about the draws (`LiberaFxPreparedDraws`: the scopes with the assets in them) and the quad of the sprites | the draws of a component that has its own bindings, of a transferred package, and of a package with bound Point Set libraries |
+| what is read about the draws (next section), and in Unity the quad of the sprites | the draws of a play that has its own assets or a transferred package |
 
 The pools of prepared playbacks (`host::PreparedPools`) belong to the asset in the same way, beside its `EffectPlan` (#135): no count and no time
 limit, only `preparedPoolMemoryMiB`. They outlive a level, and go when Play ends in the editor (Unreal: `EndPlayMapDelegate`, Unity: `Application.quitting`; in Godot the game is a
 process of its own). The worlds of a process share them: statistics count all, and a trim frees idle hosts only. The questions are `prepared_pool` and, for a level that goes, `Libera.Runtime.AssetKeepsWhatIsShared`.
-
-In Unity what was read about the draws also goes when Play ends and when the project imports anything, as it was read from the project's
-shaders, meshes and textures. A start compares the asset's bindings with those that were read (`LiberaFxDrawInputs`), since a game can
-change a material there in place. An effect that plays keeps what it started with.
 
 It goes with the asset, and when the asset gets another package. Unity does not tell an asset that it is imported again, deleted or
 unloaded with its bundle (`AssetBundle.Unload(true)`), so the plugin looks itself: at one asset in a frame, and at all when an effect is read. The asset keeps what was built for the axes and units of its last
@@ -260,6 +256,29 @@ what another one built hold nothing themselves.
 Core's `EffectPlan` is not the owner, though the asset holds that too: the last one to let a plan go can be a worker thread, and the
 objects of an engine must go on its game thread. The question to the engines is `asset_keeps` (`Tools/test-features.json`): play, take it
 away, play again (nothing is built), another package, an unloaded asset (nothing is left).
+
+### The draws of an effect are read once (#135)
+
+Core reads the render configuration and the GPU block of each scope once for an `EffectPlan` (#394). An engine turns them into its own
+draws, with the project's assets in them. That is read once too, and the loaded effect asset holds it beside the plan. The comparison
+below is of engine objects, so each engine has its own; the rules are these for all of them:
+
+- **Constant.** Nothing changes it after the reading. What belongs to one play (buffers, nodes, material copies with values) is made from it at each start.
+- **Read again** when a start finds another Feature Level, other render target slots, other shaders of the project, or another asset in the
+  effect's bindings. A game can change an asset in place, so the shader of a material and the surfaces of a mesh are compared as well. Only
+  object identities and counts are compared, not contents.
+- **A play reads its own**, and leaves what is held alone, when its component or node has assets of its own (they may be of a level) or when it plays a
+  transferred package.
+- **It goes** with the asset, with its package, and when Play ends in the editor. An effect that plays keeps what it started with.
+- **The editor** changes assets in place: there the draws are read at each start, or let go at each import.
+
+| Engine | What is held | Its own additions |
+| --- | --- | --- |
+| Unity | `LiberaFxPreparedDraws` of `LiberaFxEffectAsset`, compared by `LiberaFxDrawInputs` | read again for other axes or units; any import lets all of it go; a package with bound Point Set libraries has other bytes at each start and reads its own |
+| Godot | `PreparedDraws` of `LiberaFxHeldPlan` (the package resource), compared by `DrawInputs` | read again for another View Place, as the Render View is in the draws; the models and materials of GPU particles are looked up at each start, because their prepared copies follow the state of the project's material |
+| Unreal | nothing yet: `FLiberaSpawnableRenderState::Prepare` makes its `FDefinition`s at each start | |
+
+It belongs to the question `asset_keeps` (Godot: `draws_kept_smoke`).
 
 ## GPU
 

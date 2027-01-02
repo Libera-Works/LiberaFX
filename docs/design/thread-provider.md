@@ -567,6 +567,10 @@ compiled 6 compute shaders before and compiles none now. Unity (#272) used to cl
 editor each clone compiled on its own (#253). Now every procedural texture dispatches the one shipped ComputeShader and
 binds its buffer, output and inputs right before each dispatch; `Dispatch` takes them as they are at that moment.
 
+`force_sync` is a wait only in a project with `rendering/driver/threads/thread_model` = Separate, which Godot 4.8 calls experimental. With the
+default, Safe, there is no render thread: `call_on_render_thread` runs the task at once on the main thread. In a project with Separate an effect with GPU
+particles waits at its start, and again in every frame in which it steps (`PackageGpuRenderer::advance`).
+
 **Between starts of the game (#311, as built).** `sharedCompute` keeps the driver's binary of each program in
 `user://libera_fx/compute_shaders` (`src/Gpu/LiberaFxGodotComputeFiles.*`), because on Direct3D 12 the step from SPIR-V
 to that binary is most of the first GPU play. Godot has no call for this: `shader_create_from_spirv` translates each time,

@@ -57,7 +57,7 @@ auto PackageRenderRenderer::showsFluid(const CpuParticleDraw& draw) -> bool
 auto PackageRenderRenderer::create(const host::EffectPlan& plan,
     const MeshBindings& meshBindings, const TextureBindings& textureBindings,
     const MaterialBindings& materialBindings,
-    std::unique_ptr<PackageRenderRenderer>& out, godot::String& error, PackageGpuRenderer* gpu) -> Result
+    std::unique_ptr<PackageRenderRenderer>& out, godot::String& error, PackageGpuRenderer* gpu, std::shared_ptr<const Draws>* kept) -> Result
 {
     if (out) {
         return Result::Busy;
@@ -82,7 +82,9 @@ auto PackageRenderRenderer::create(const host::EffectPlan& plan,
     if (withoutPicture()) // #390: the scopes come and go with the effect's events, each without a draw
     {
         candidate->procedural_->prepareNothing(package);
-        for (const auto& item : package.templates) candidate->templates_.emplace_back().containerId = item.containerId;
+        auto nothing = std::make_shared<Draws>();
+        for (const auto& item : package.templates) nothing->templates.emplace_back().containerId = item.containerId;
+        candidate->draws_ = std::move(nothing);
         out = std::move(candidate);
         return Result::Ok;
     }
@@ -91,35 +93,44 @@ auto PackageRenderRenderer::create(const host::EffectPlan& plan,
     {
         return proceduralResult;
     }
-    auto rootMissing = MissingRenderers{candidate->missingRenderers_};
+    if (kept && *kept)
+    {
+        candidate->draws_ = *kept;
+        out = std::move(candidate);
+        return Result::Ok;
+    }
+    const auto draws = std::make_shared<Draws>();
+    auto rootMissing = MissingRenderers{draws->missingRenderers};
     const auto level = featureLevel(package); // #391
     auto result = readDraws(plan, 0, level, meshBindings,
-        textureBindings, materialBindings, candidate->rootDraws_,
-        candidate->rootCpuParticles_, gpu ? &gpu->drawBindings({}) : nullptr, candidate->rootRenderView_, candidate->unmerged_, rootMissing, error); // #128
+        textureBindings, materialBindings, draws->root,
+        draws->rootCpuParticles, gpu ? &gpu->drawBindings({}) : nullptr, draws->rootRenderView, draws->unmerged, rootMissing, error); // #128
     if (result != Result::Ok) {
         return result;
     }
-    leaveOut(candidate->rootDraws_, {});
-    leaveOut(candidate->rootCpuParticles_, {});
-    candidate->rootMissingRenderers_ = rootMissing.draws;
-    candidate->templates_.reserve(package.templates.size());
+    leaveOut(draws->root, {});
+    leaveOut(draws->rootCpuParticles, {});
+    draws->rootMissingRenderers = rootMissing.draws;
+    draws->templates.reserve(package.templates.size());
     auto scope = std::size_t{};
     for (const auto& item : package.templates) {
         auto definition = TemplateDraws{};
         definition.containerId = item.containerId;
         auto view = godot::String{};
-        auto missing = MissingRenderers{candidate->missingRenderers_};
+        auto missing = MissingRenderers{draws->missingRenderers};
         result = readDraws(plan, ++scope, level, meshBindings, textureBindings,
             materialBindings, definition.draws, definition.cpuParticles,
-            gpu ? &gpu->drawBindings(item.containerId) : nullptr, view, candidate->unmerged_, missing, error);
+            gpu ? &gpu->drawBindings(item.containerId) : nullptr, view, draws->unmerged, missing, error);
         if (result != Result::Ok) {
             return result;
         }
         leaveOut(definition.draws, item.containerId);
         leaveOut(definition.cpuParticles, item.containerId);
         definition.missingRenderers = missing.draws;
-        candidate->templates_.push_back(std::move(definition));
+        draws->templates.push_back(std::move(definition));
     }
+    candidate->draws_ = draws;
+    if (kept) *kept = draws;
     out = std::move(candidate);
     return Result::Ok;
 }
@@ -131,12 +142,12 @@ PackageRenderRenderer::~PackageRenderRenderer()
 
 void PackageRenderRenderer::reportMissingRenderers(SpawnableHost& host, const godot::String& effect) const
 {
-    if (missingRenderers_.is_empty()) return;
-    if (rootMissingRenderers_ != 0)
-        static_cast<void>(host.addEngineCount(StatisticsCounter::RendererMissing, rootMissingRenderers_));
+    if (draws_->missingRenderers.is_empty()) return;
+    if (draws_->rootMissingRenderers != 0)
+        static_cast<void>(host.addEngineCount(StatisticsCounter::RendererMissing, draws_->rootMissingRenderers));
     // Main thread, one run of the game. No Godot type: a static one would be freed after the engine has gone.
     static auto warned = std::unordered_set<std::string>{};
-    for (const auto& name : missingRenderers_)
+    for (const auto& name : draws_->missingRenderers)
     {
         if (!warned.insert(name.utf8().get_data()).second) continue;
         godot::UtilityFunctions::push_warning("LIBERA FX: Effect '", effect, "': no renderer '", name,
@@ -152,9 +163,9 @@ auto PackageRenderRenderer::attach(godot::Node& owner, const CoordinateBasis& co
     if (converted != Result::Ok) return converted;
     coordinateFrame_ = frame;
     coordinates_ = coordinates;
-    auto anyChildDraws = std::any_of(templates_.begin(), templates_.end(),
+    auto anyChildDraws = std::any_of(draws_->templates.begin(), draws_->templates.end(),
         [](const auto& item) { return !item.draws.empty() || !item.cpuParticles.empty(); });
-    if (rootDraws_.empty() && rootCpuParticles_.empty() && !anyChildDraws && !procedural_->hasResources()) {
+    if (draws_->root.empty() && draws_->rootCpuParticles.empty() && !anyChildDraws && !procedural_->hasResources()) {
         return Result::Ok;
     }
     root_ = memnew(LiberaRenderScopeNode);
@@ -175,7 +186,7 @@ auto PackageRenderRenderer::attach(godot::Node& owner, const CoordinateBasis& co
     {
         return proceduralResult;
     }
-    for (const auto& draw : rootDraws_) {
+    for (const auto& draw : draws_->root) {
         auto renderable = RenderInstance{};
         auto result = makeRenderable(*root_, draw, renderable);
         if (result != Result::Ok) {
@@ -183,7 +194,7 @@ auto PackageRenderRenderer::attach(godot::Node& owner, const CoordinateBasis& co
         }
         rootRenderables_.push_back(std::move(renderable));
     }
-    for (const auto& draw : rootCpuParticles_) {
+    for (const auto& draw : draws_->rootCpuParticles) {
         auto renderable = CpuParticleRenderInstance{};
         auto result = makeCpuRenderable(*root_, draw, renderable);
         if (result != Result::Ok) {
@@ -236,24 +247,24 @@ auto PackageRenderRenderer::updateValues(SpawnableHost& host, double effectTime)
             return result;
         }
     }
-    if (!rootCpuParticles_.empty())
+    if (!draws_->rootCpuParticles.empty())
     {
         if (!root_)
         {
             return Result::InvalidBinary;
         }
-        result = updateCpuParticles(host, {}, rootCpuParticles_, rootCpuRenderables_, *root_);
+        result = updateCpuParticles(host, {}, draws_->rootCpuParticles, rootCpuRenderables_, *root_);
         if (result != Result::Ok)
         {
             return result;
         }
     }
-    if (!rootDraws_.empty()) {
+    if (!draws_->root.empty()) {
         if (rootHasRibbonTime_ && effectTime < rootLastRibbonTime_)
         {
             rootRibbonHistory_.reset();
         }
-        result = updateScope(host, rootDraws_, rootRenderables_, nullptr, effectTime,
+        result = updateScope(host, draws_->root, rootRenderables_, nullptr, effectTime,
             rootRibbonHistory_, rootRibbonHidden_, rootVisibleBeforeRibbonFailure_);
         if (result != Result::Ok) {
             return result;
@@ -556,7 +567,7 @@ auto PackageRenderRenderer::updateInput(SpawnableHost& host, const Input& input,
 
 auto PackageRenderRenderer::missingRenderers(const std::uint8_t containerId[16]) const -> std::uint32_t
 {
-    const auto* definition = missingRenderers_.is_empty() ? nullptr : findTemplate(containerId);
+    const auto* definition = draws_->missingRenderers.is_empty() ? nullptr : findTemplate(containerId);
     return definition ? definition->missingRenderers : 0;
 }
 
@@ -641,9 +652,9 @@ auto PackageRenderRenderer::handleEvent(const SpawnableHostEvent& event, Package
 auto PackageRenderRenderer::findTemplate(const std::uint8_t containerId[16]) const
     -> const TemplateDraws*
 {
-    auto found = std::find_if(templates_.begin(), templates_.end(),
+    auto found = std::find_if(draws_->templates.begin(), draws_->templates.end(),
         [containerId](const auto& item) { return sameId(item.containerId, containerId); });
-    return found == templates_.end() ? nullptr : &*found;
+    return found == draws_->templates.end() ? nullptr : &*found;
 }
 
 auto PackageRenderRenderer::findChild(const std::uint8_t* containerId,

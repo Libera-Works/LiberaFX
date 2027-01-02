@@ -80,9 +80,12 @@ using MaterialBindings = std::unordered_map<std::string, godot::Ref<godot::Mater
 // CPU package renderer. Engine assets are supplied explicitly by the Godot caller.
 class PackageRenderRenderer final {
 public:
+    struct Draws;
+    // kept: what an earlier play of the effect has read (PreparedDraws); null in it: it is read here, and given back.
     static auto create(const host::EffectPlan& plan, const MeshBindings& meshBindings,
                        const TextureBindings& textureBindings, const MaterialBindings& materialBindings,
-                       std::unique_ptr<PackageRenderRenderer>& out, godot::String& error, PackageGpuRenderer* gpu = nullptr) -> Result;
+                       std::unique_ptr<PackageRenderRenderer>& out, godot::String& error, PackageGpuRenderer* gpu = nullptr,
+                       std::shared_ptr<const Draws>* kept = nullptr) -> Result;
     ~PackageRenderRenderer();
 
     // `host` has the graphics memory of the effect; `error`: what does not fit, with `effectName`.
@@ -94,9 +97,9 @@ public:
     auto updateValues(SpawnableHost& host, double effectTime) -> Result;
     auto renderStats() const -> godot::Dictionary;
     // #300: why renderers of this effect keep a material per effect (Core's draw::Draw::unmerged of every scope).
-    auto unmerged() const -> const godot::PackedStringArray& { return unmerged_; }
+    auto unmerged() const -> const godot::PackedStringArray& { return draws_->unmerged; }
     // #302: the project renderers this effect names and nobody registered.
-    auto missingRenderers() const -> const godot::PackedStringArray& { return missingRenderers_; }
+    auto missingRenderers() const -> const godot::PackedStringArray& { return draws_->missingRenderers; }
     auto missingRenderers(const std::uint8_t containerId[16]) const -> std::uint32_t; // the draws left out in one instance of this group
     // Once when a play starts: counts the root's draws that were left out and warns once per renderer name and run.
     void reportMissingRenderers(SpawnableHost& host, const godot::String& effect) const;
@@ -326,6 +329,17 @@ private:
         std::vector<Draw> draws;
         std::vector<CpuParticleDraw> cpuParticles;
     };
+public:
+    // What is read of the CPU draws of an effect before it plays. Nothing changes it afterwards, so the plays of an effect share one.
+    struct Draws final {
+        godot::PackedStringArray unmerged, missingRenderers; // #300, #302: of all scopes
+        std::uint32_t rootMissingRenderers = 0;
+        std::vector<Draw> root;
+        std::vector<CpuParticleDraw> rootCpuParticles;
+        std::vector<TemplateDraws> templates;
+        godot::String rootRenderView = "Game";
+    };
+private:
     struct VisualScope final {
         VisualScope() = default;
         VisualScope(const VisualScope&) = delete;
@@ -517,7 +531,7 @@ private:
     auto currentRibbonCamera() const -> godot::Camera3D*;
 public:
     // #128: the root scope's Render View (the post process values go to the camera that draws it).
-    auto rootRenderView() const -> const godot::String& { return rootRenderView_; }
+    auto rootRenderView() const -> const godot::String& { return draws_->rootRenderView; }
 private:
     void synchronizeScope(godot::Node3D& scope, std::vector<RenderInstance>& renderables,
                           bool enabled, bool exiting = false);
@@ -536,12 +550,7 @@ private:
 
     MeshBindings meshBindings_;
     TextureBindings textureBindings_;
-    godot::PackedStringArray unmerged_;
-    godot::PackedStringArray missingRenderers_; // #302
-    std::uint32_t rootMissingRenderers_ = 0;
-    std::vector<Draw> rootDraws_;
-    std::vector<CpuParticleDraw> rootCpuParticles_;
-    std::vector<TemplateDraws> templates_;
+    std::shared_ptr<const Draws> draws_; // create sets it
     LiberaRenderScopeNode* root_ = nullptr;
     godot::Transform3D coordinateFrame_;
     std::vector<RenderInstance> rootRenderables_;
@@ -565,7 +574,6 @@ private:
     // at the sort anchor, both computed in double through effectOrigin_.
     auto placeEffectDraw(const CoordinateBasis& coordinates, const godot::Transform3D& effectDraw,
         godot::Transform3D& world, draw_order::Placement& placement) const -> Result;
-    godot::String rootRenderView_ = "Game";
     // The scope owner's frame for package bounds (bounds.md), refreshed with the sort anchor.
     CoordinateBasis coordinates_ = CoordinateBasis::godot();
     bounds::Owner owner_;

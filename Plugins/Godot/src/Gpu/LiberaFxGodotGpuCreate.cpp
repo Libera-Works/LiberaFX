@@ -13,7 +13,8 @@ namespace liberafx::godot_adapter {
 
 auto PackageGpuRenderer::create(const host::EffectPlan& plan, SpawnableHost& host, const Textures& textureBindings,
     std::unique_ptr<PackageGpuRenderer>& out, godot::String& error, const ModelResolver& resolveModel,
-    const SpriteMaterialResolver& resolveSpriteMaterial, const std::string& effectName) -> Result
+    const SpriteMaterialResolver& resolveSpriteMaterial, const std::string& effectName,
+    std::shared_ptr<const GpuScopes>* kept) -> Result
 {
     const auto& package = plan.package();
     auto unreadParameters = godot::PackedStringArray{}; // #300
@@ -113,10 +114,20 @@ auto PackageGpuRenderer::create(const host::EffectPlan& plan, SpawnableHost& hos
     auto impl = std::make_shared<Impl>();
     impl->host = &host;
     impl->effectName = effectName;
-    auto root = GpuScopeConfig{};
     const auto level = featureLevel(package); // #391
-    auto result = readGpuScope(plan, 0, level,
-        textureBindings, root, error);
+    auto result = Result::Ok;
+    auto scopes = kept ? *kept : nullptr;
+    if (!scopes)
+    {
+        const auto read = std::make_shared<GpuScopes>();
+        read->items.resize(1 + package.templates.size());
+        for (auto index = std::size_t{}; result == Result::Ok && index < read->items.size(); ++index)
+            result = readGpuScope(plan, index, level, textureBindings, read->items[index], error);
+        if (result != Result::Ok) return result;
+        scopes = read;
+        if (kept) *kept = scopes;
+    }
+    auto root = scopes->items[0];
     const auto addPacks = [&](const std::vector<gpu_payload::NodePackUse>& packs) {
         for (const auto& pack : packs)
             if (std::none_of(impl->nodePacks.begin(), impl->nodePacks.end(), [&](const auto& item) { return item.id == pack.id; }))
@@ -127,7 +138,7 @@ auto PackageGpuRenderer::create(const host::EffectPlan& plan, SpawnableHost& hos
     auto& rootVolumes = root.volumes;
     auto& rootEmitters = root.emitters;
     impl->drawBindings = std::move(root.drawBindings);
-    if (result == Result::Ok) result = resolveModels(rootEmitters);
+    result = resolveModels(rootEmitters);
     if (result != Result::Ok) {
         return result;
     }
@@ -145,14 +156,13 @@ auto PackageGpuRenderer::create(const host::EffectPlan& plan, SpawnableHost& hos
     for (const auto& entry : package.templates) {
         auto definition = EmitterTemplate{};
         definition.containerId = entry.containerId;
-        auto scope = GpuScopeConfig{};
-        result = readGpuScope(plan, ++scopeIndex, level, textureBindings, scope, error);
+        auto scope = scopes->items[++scopeIndex];
         addPacks(scope.nodePacks);
         definition.emitters = std::move(scope.emitters);
         definition.fluids = std::move(scope.fluids);
         definition.volumes = std::move(scope.volumes);
         definition.drawBindings = std::move(scope.drawBindings);
-        if (result == Result::Ok) result = resolveModels(definition.emitters);
+        result = resolveModels(definition.emitters);
         if (result != Result::Ok) {
             return result;
         }
