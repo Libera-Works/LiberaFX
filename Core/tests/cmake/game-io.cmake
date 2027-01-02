@@ -32,6 +32,13 @@ if(LIBERAFX_BUILD_INTEROP)
     add_test(NAME liberafx_instance_game_io_tests COMMAND liberafx_instance_game_io_tests)
     set_tests_properties(liberafx_instance_game_io_tests PROPERTIES SKIP_RETURN_CODE 77)
 endif()
+# The second object that gets a host from the pool tells the game what a new host tells.
+if(LIBERAFX_RUNTIME_FIXTURE_ROOT)
+    add_executable(liberafx_pooled_play_tests tests/Host/PooledPlayTests.cpp)
+    target_link_libraries(liberafx_pooled_play_tests PRIVATE liberafx_runtime)
+    add_test(NAME liberafx_pooled_play_tests COMMAND liberafx_pooled_play_tests "${LIBERAFX_RUNTIME_FIXTURE_ROOT}/gameio"
+        "${LIBERAFX_RUNTIME_FIXTURE_ROOT}/globals" "${LIBERAFX_RUNTIME_FIXTURE_ROOT}/effect-node" "${LIBERAFX_RUNTIME_FIXTURE_ROOT}/lifecycle")
+endif()
 if(LIBERAFX_RUNTIME_FIXTURE_ROOT)
     add_test(NAME liberafx_deliveries_fixture_tests COMMAND liberafx_deliveries_tests
         "${LIBERAFX_RUNTIME_FIXTURE_ROOT}/gameio" "${LIBERAFX_RUNTIME_FIXTURE_ROOT}/globals")

@@ -199,35 +199,47 @@ void badValueRoutesAreRefused()
     LIBERAFX_CHECK(refused([](auto& route) { route.signalNodeId = id(3); })); // not a Signal that leaves the group
 }
 
+// A group's pool with one number (node 1) and one Signal (node 2) that leaves the group with that number.
+struct SignalPool final {
+    // The code reads these three as long as it lives.
+    CustomNodeDescriptor pass{};
+    std::vector<std::uint8_t> bytes;
+    std::array<CustomNodeBinding, 2> bindings{};
+    Program code;
+    std::unique_ptr<GeneratorPool> pool; // goes before the code
+
+    explicit SignalPool(bool origins)
+    {
+        pass.typeId[15] = 77;
+        pass.abiVersion = 1;
+        pass.execution = CustomExecution::Signal;
+        pass.branchCount = 1;
+        pass.function = [](CustomNodeInvocation& call) noexcept {
+            call.selectedBranch = 0;
+            return Result::Ok;
+        };
+        auto simple = binary(2);
+        constant(simple, 0, id(1), 0);
+        signal(simple, 1, id(2), id(77));
+        bytes = runtime_test_fixture::promoteSimpleProgram(simple, &pass, 1);
+        LIBERAFX_CHECK(Program::load(bytes.data(), bytes.size(), &pass, 1, bindings.data(), bindings.size(), code) == Result::Ok);
+        LIBERAFX_CHECK(GeneratorPool::create(code, id(42).data(), 4, 65536, 4, pool) == Result::Ok);
+        LIBERAFX_CHECK(pool->configureLifecycle({}) == Result::Ok);
+        LIBERAFX_CHECK(pool->setSignalOutputs(id(2).data(), 1) == Result::Ok);
+        auto carried = GeneratorSignalValue{};
+        carried.signalNodeId[15] = 2;
+        carried.sourceNodeId[15] = 1;
+        carried.width = 1;
+        LIBERAFX_CHECK(pool->setSignalValues(&carried, 1, 0) == Result::InvalidArgument);
+        LIBERAFX_CHECK(pool->setSignalValues(&carried, 1, 1, origins) == Result::Ok);
+    }
+};
+
 // A queued Signal keeps the value it was fired with, also when the queue closes up behind an instance that is stopped.
 void queuedSignalKeepsItsValue()
 {
-    auto pass = CustomNodeDescriptor{};
-    pass.typeId[15] = 77;
-    pass.abiVersion = 1;
-    pass.execution = CustomExecution::Signal;
-    pass.branchCount = 1;
-    pass.function = [](CustomNodeInvocation& call) noexcept {
-        call.selectedBranch = 0;
-        return Result::Ok;
-    };
-    auto simple = binary(2);
-    constant(simple, 0, id(1), 0);
-    signal(simple, 1, id(2), id(77));
-    const auto bytes = runtime_test_fixture::promoteSimpleProgram(simple, &pass, 1);
-    auto bindings = std::array<CustomNodeBinding, 2>{};
-    auto code = Program{};
-    LIBERAFX_CHECK(Program::load(bytes.data(), bytes.size(), &pass, 1, bindings.data(), bindings.size(), code) == Result::Ok);
-    auto pool = std::unique_ptr<GeneratorPool>{};
-    LIBERAFX_CHECK(GeneratorPool::create(code, id(42).data(), 4, 65536, 4, pool) == Result::Ok);
-    LIBERAFX_CHECK(pool->configureLifecycle({}) == Result::Ok);
-    LIBERAFX_CHECK(pool->setSignalOutputs(id(2).data(), 1) == Result::Ok);
-    auto carried = GeneratorSignalValue{};
-    carried.signalNodeId[15] = 2;
-    carried.sourceNodeId[15] = 1;
-    carried.width = 1;
-    LIBERAFX_CHECK(pool->setSignalValues(&carried, 1, 0) == Result::InvalidArgument);
-    LIBERAFX_CHECK(pool->setSignalValues(&carried, 1, 1) == Result::Ok);
+    auto made = SignalPool(false);
+    auto& pool = made.pool;
     GeneratorInstanceId instances[2]{};
     auto live = GeneratorCapture{};
     live.nodeId[15] = 1;
@@ -245,6 +257,49 @@ void queuedSignalKeepsItsValue()
     LIBERAFX_CHECK(pool->popSignalEvent(event, &value) && event.instanceId == instances[1] && value == 20);
     LIBERAFX_CHECK(!pool->popSignalEvent(event, &value));
 }
+
+// A pool that was given back plays like a new one: the same ids, seeds, events and counts, whatever the play before left.
+void reusedPoolIsLikeANewOne()
+{
+    const auto play = [](GeneratorPool& pool) {
+        auto record = std::vector<double>{};
+        for (auto spawn = 0; spawn < 5; ++spawn) {
+            auto instance = GeneratorInstanceId{};
+            LIBERAFX_CHECK(pool.spawn(spawn, nullptr, 0, instance) == Result::Ok);
+            LIBERAFX_CHECK(!instance || pool.start(instance) == Result::Ok);
+            record.push_back(static_cast<double>(instance));
+        }
+        LIBERAFX_CHECK(pool.enqueueSpawnTagged(5, nullptr, 0, 3) == Result::Ok);
+        LIBERAFX_CHECK(pool.dispatchSignalOwned(id(2).data(), 4, 100, 0) == Result::Ok);
+        record.insert(record.end(), {static_cast<double>(pool.pendingEventCount()), static_cast<double>(pool.pendingSignalEventCount()),
+            static_cast<double>(pool.activeCount()), static_cast<double>(pool.leftOut(false)), static_cast<double>(pool.leftOut(true)),
+            static_cast<double>(pool.hasPendingWork()), static_cast<double>(pool.hasDeferredSignals())});
+        auto event = GeneratorEvent{};
+        while (pool.popEvent(event)) record.insert(record.end(), {static_cast<double>(event.kind), static_cast<double>(event.instanceId),
+            event.startTime, static_cast<double>(event.seed)});
+        auto sent = GeneratorSignalEvent{};
+        double lanes[2]{};
+        while (pool.popSignalEvent(sent, lanes)) record.insert(record.end(), {static_cast<double>(sent.instanceId), sent.time,
+            static_cast<double>(sent.sender), lanes[0], lanes[1]});
+        return record;
+    };
+    auto fresh = SignalPool(true), used = SignalPool(true);
+    LIBERAFX_CHECK(fresh.pool->leaveOutPastLimits() == Result::Ok && used.pool->leaveOutPastLimits() == Result::Ok);
+    const auto wanted = play(*fresh.pool);
+    for (auto round = 0; round < 3; ++round) {
+        LIBERAFX_CHECK(play(*used.pool) == wanted);
+        // What a play can leave: a sender, an origin, a value, waiting spawns and events, one that ends.
+        used.pool->setSignalSender(7);
+        used.pool->setSignalOrigin(5);
+        auto left = GeneratorCapture{};
+        left.nodeId[15] = 1;
+        left.value = 30;
+        LIBERAFX_CHECK(used.pool->setLive(2, &left, 1) == Result::Ok);
+        LIBERAFX_CHECK(used.pool->dispatchSignalOwned(id(2).data(), 4, 100, 0) == Result::Ok);
+        LIBERAFX_CHECK(used.pool->closeSignals(1) == Result::Ok && used.pool->stop(3) == Result::Ok);
+        LIBERAFX_CHECK(used.pool->resetForPoolReuse() == Result::Ok);
+    }
+}
 } // namespace
 
 int main()
@@ -252,6 +307,7 @@ int main()
     youngestInstanceGivesItsValue();
     badValueRoutesAreRefused();
     queuedSignalKeepsItsValue();
+    reusedPoolIsLikeANewOne();
     valueArrivesWithTheSignal();
     spawnBelongsToTheInstance();
     signalGoesOnInside();
