@@ -653,7 +653,10 @@ scrolling texture, for example): each keeps its own time (#300). In Godot and Un
 other effect to batch with draws on its own (a batch of one costs more than the
 plain draw); a new effect draws on its own for its first frame and joins a batch
 from the next. With only one effect in the world, batching does no work at all.
-Other renderers (CPU path, models, ribbons,
+The models of CPU particles do the same in Unreal and Unity, when they have the
+same mesh and the same material in every slot. Blended models with a Sort stay
+on their own, and so do Procedural Models.
+Other renderers (CPU path, models in Godot, ribbons,
 decals, GPU particles) still submit per effect: Unreal one instanced mesh per
 draw batch per component, Unity one submission per renderer per component, Godot
 one MultiMesh per renderer per player. Godot's Compatibility renderer has no

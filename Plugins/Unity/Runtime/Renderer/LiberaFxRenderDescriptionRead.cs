@@ -161,6 +161,7 @@ namespace LiberaFx.Unity
                                 LiberaFxMaterialParameters.Marked(prepared.model.materials)) ==
                             LiberaFxCpuModelExpansion.RowChannelUsed)
                             reasons.Add("Model " + draw.nodeId + ": " + LiberaFxCpuModelExpansion.RowChannelUsed + ": one draw for every particle");
+                        prepared.mayShareBatch = description.DrawMayShareBatch(index, gpuParticles ? 1u : 0u) != 0;
                         particles.Add(prepared);
                         break;
                     case LiberaNative.LIBERA_DRAW_DECAL: particles.Add(ResolveCpuDecal(description, draw, own)); break;

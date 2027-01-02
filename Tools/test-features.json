@@ -4479,6 +4479,8 @@
         "Editor/Assets/Nodes/CpuParticleModelDraw.json",
         "Editor/Assets/Nodes/GpuParticleModelRenderer.json",
         "Plugins/Unity/Runtime/Renderer/Model/LiberaFxCpuModelRenderer.Gpu.cs",
+        "Plugins/Unity/Runtime/Renderer/Model/LiberaFxCpuModelCopies.cs",
+        "Plugins/Unity/Editor/Tests/Renderer/Model/LiberaModelBatchingVerification.cs",
         "Plugins/Unity/Runtime/Renderer/Model/LiberaFxCpuModelExpansion.cs",
         "Plugins/Unity/Runtime/Resources/LiberaCpuModelExpand.compute",
         "Plugins/Unity/Editor/Tests/Renderer/Model/LiberaCpuModelGpuVerification.cs",
@@ -4512,7 +4514,7 @@
           "open": {"godot": "an effect in a scene that was saved and loaded again"}
         },
         "cpu_models_on_gpu": {
-          "unity": ["LiberaFx.Unity.Editor.LiberaCpuModelGpuVerification.Run"],
+          "unity": ["LiberaFx.Unity.Editor.LiberaCpuModelGpuVerification.Run", "LiberaFx.Unity.Editor.LiberaModelBatchingVerification.Run"],
           "unreal": ["Libera.Editor.ModelDraw.CpuModelRoutes", "Libera.Runtime.ModelBatching"],
           "byHand": "it counts the work and reads the buffers of each engine; the picture is the same",
           "open": {"godot": "CPU models through the GPU against the CPU way"}

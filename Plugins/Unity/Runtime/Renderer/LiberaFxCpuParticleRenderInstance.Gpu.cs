@@ -66,44 +66,18 @@ namespace LiberaFx.Unity
             }
             var customSlots = renderGraph.CustomSlotCount;
             // #265: in the shared simulation's completion the draw joins its batch instead of drawing alone.
-            if (batchMember?.refused != true && BatchesOnGpu(procedural, extraCount))
+            if (BatchesOnGpu(procedural, extraCount))
             {
-                var member = batchMember ??= new LiberaFxCpuSpriteBatches.Member();
-                member.sprites = gpuSprites;
-                member.material = spriteMaterial.material;
-                member.prepared = definition.spriteMaterial;
-                member.quad = quad;
-                member.owner = parent;
-                member.layer = parent.gameObject.layer;
-                member.sort = definition.sort;
-                member.statistics = statistics;
-                member.particles = renderParticles;
-                member.count = total;
-                member.custom = renderCustom;
-                member.customSlots = customSlots;
+                var member = batchMember ??= new LiberaFxCpuSpriteBatches.Member
+                {
+                    sprites = gpuSprites, material = spriteMaterial.material, prepared = definition.spriteMaterial, quad = quad,
+                    procedural = procedural, fragment = procedural ? spriteMaterial.procedural : null // the flush works the key out
+                };
                 member.materialValues = materialValues;
-                member.procedural = procedural;
-                if (!member.registered) LiberaFxCpuSpriteBatches.Begins(member);
-                member.view = view;
-                member.drawMatrix = drawMatrix;
-                member.effectToWorld = effectToWorld;
-                Array.Copy(gpuProjection, member.projection, 4);
-                member.drawScale = definition.drawScale;
-                member.tier = tier;
-                member.scope = scope;
-                member.time = time;
-                member.camera = cam ? cam.transform.position : Vector3.zero;
-                member.viewGroup = viewGroup;
-                member.viewCamera = viewGroup >= 0 ? cam : null;
-                member.measure = measure;
-                member.positions = positions;
-                member.estimate = estimate;
+                member.SetFrame(definition, parent, statistics, renderParticles, total, renderCustom, customSlots, cam, view, gpuProjection,
+                    drawMatrix, effectToWorld, tier, scope, time, viewGroup, positions, estimate);
                 if (procedural && LiberaFxCpuSpriteBatches.Diagnostics) member.materialDescription = spriteMaterial.procedural.FragmentDescription();
-                member.fragment = procedural ? spriteMaterial.procedural : null; // the flush works the key out
-                // A member alone in its key at the last build (or new) draws itself and only enrols.
-                member.drew = member.alone;
-                LiberaFxCpuSpriteBatches.Submit(member);
-                if (!member.drew)
+                if (LiberaFxCpuSpriteBatches.Submit(member))
                 {
                     submission.enabled = false; // the batch draws it
                     drawnOnGpu = true;
@@ -114,7 +88,7 @@ namespace LiberaFx.Unity
             ReserveMaterial(procedural ? total * parts : 1, procedural);
             gpuSprites.Draw(renderParticles, total, renderCustom, customSlots, view, time, gpuProjection,
                 drawMatrix, definition.drawScale, tier, scope, effectToWorld);
-            if (measure) gpuSprites.Measure(total, positions, effectToWorld);
+            gpuSprites.Measure(total, positions, effectToWorld);
             drawnOnGpu = true;
             if (procedural)
             {
@@ -140,19 +114,7 @@ namespace LiberaFx.Unity
             // Bounds (bounds.md): Fixed and Camera boxes come from the package (the submission resolves them); Auto is this
             // frame's position box grown by the reach; else (a Position that is not the particle position, or the reach not
             // known yet) the scene-wide box.
-            Bounds bounds;
-            if (measure && positions.valid != 0 && gpuSprites.ReachMargin(estimate, out var margin))
-            {
-                var low = new Vector3((float)(positions.min[0] - margin), (float)(positions.min[1] - margin), (float)(positions.min[2] - margin));
-                var high = new Vector3((float)(positions.max[0] + margin), (float)(positions.max[1] + margin), (float)(positions.max[2] + margin));
-                bounds = new Bounds();
-                bounds.SetMinMax(low, high);
-            }
-            else
-            {
-                var extent = 1.0e5f * LiberaFxDrawSort.UnitsPerMetre(effectToWorld);
-                bounds = new Bounds(Vector3.zero, 2 * new Vector3(extent, extent, extent));
-            }
+            var bounds = gpuSprites.DrawBounds(positions, estimate, effectToWorld);
             submission.layer = parent.gameObject.layer;
             submission.effectToWorld = effectToWorld;
             submission.SetProceduralInstances(instanceCount, bounds);

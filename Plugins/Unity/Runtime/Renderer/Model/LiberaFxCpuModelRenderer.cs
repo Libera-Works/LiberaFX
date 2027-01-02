@@ -7,7 +7,8 @@ namespace LiberaFx.Unity
     // A CPU Model Renderer: the bound model drawn at every live particle, placed by the Render Graph
     // (position, xAxis, yAxis, zAxis, scale). Its color is the per-instance custom data _LiberaCustomData
     // (float4), for materials to use (for example texture colour times custom data), as on every engine.
-    // One submission per particle and material slot; opaque submissions of equal data share instanced draws.
+    // On the GPU chain one Mesh holds all copies (LiberaFxCpuModelRenderer.Gpu.cs); else there is one submission per particle and
+    // material slot, and opaque submissions of equal data share instanced draws.
     // A Direct Draw model card may draw a Procedural Model instead of the model asset (with the card's Engine
     // Material, or else the procedural shader and its Procedural Material), and binds generated textures
     // (Fluid 2D outputs) to its Engine Material.
@@ -118,8 +119,7 @@ namespace LiberaFx.Unity
         }
         public IReadOnlyList<LiberaFxRenderSubmission> Submissions => liveSubmissions;
         // #285: the camera group these submissions show to (-1 = every camera).
-        internal int ViewGroup { set { viewGroup = value; foreach (var item in liveSubmissions) item.viewGroup = value; } }
-        private int viewGroup = -1;
+        internal int ViewGroup { private get; set; } = -1;
 
         // #303: a camera's copy draws the particles this one read just before; null: it reads them itself.
         internal LiberaFxCpuModelRenderer ParticleSource { private get; set; }
@@ -163,7 +163,8 @@ namespace LiberaFx.Unity
                 UpdateOnGpu(host, containerId, instanceId, total, effectToWorld, meshToEffect, drawMatrix);
                 return;
             }
-            if (movement == null) ReleaseGpuSubmissions();
+            LiberaFxCpuSpriteBatches.Leave(batchMember);
+            if (movement == null) copies?.Hide();
             if (total > 0)
             {
                 var customStride = renderGraph.CustomSlotCount;
@@ -220,7 +221,7 @@ namespace LiberaFx.Unity
                     if (readsParameters) submissions[slot].worldBounds.Expand(2 * parameterRows.Reach(rank)); // #375
                     submissions[slot].effectToWorld = effectToWorld;
                     submissions[slot].enabled = true;
-                    submissions[slot].viewGroup = viewGroup;
+                    submissions[slot].viewGroup = ViewGroup;
                     liveSubmissions.Add(submissions[slot]);
                 }
             }
@@ -242,42 +243,49 @@ namespace LiberaFx.Unity
         private Vector4 ColorAt(int row) => new Vector4(ToFloat(renderOutputs[row + colorSlot]), ToFloat(renderOutputs[row + colorSlot + 1]),
             ToFloat(renderOutputs[row + colorSlot + 2]), ToFloat(renderOutputs[row + colorSlot + 3]));
 
-        // The submissions of the index-th particle, created with the model's static textures and parameters.
+        // The submissions of the index-th particle.
         private LiberaFxRenderSubmission[] Acquire(int index)
         {
             while (pool.Count <= index)
             {
-                var slots = materials.Length;
-                var submissions = new LiberaFxRenderSubmission[slots];
-                var slotStates = new LiberaFxDrawPropertyState[slots];
-                for (var slot = 0; slot < slots; ++slot)
-                {
-                    var state = new LiberaFxDrawPropertyState(7 + model.inputs.Length + model.textures.Length + generatedTextures.Length);
-                    foreach (var texture in model.textures)
-                        if (texture.slot == slot) state.SetTexture(Shader.PropertyToID(texture.name), texture.texture);
-                    for (var i = 0; i < generatedTextures.Length; ++i)
-                        if (definition.generatedTextures[i].slot == slot)
-                            state.SetTexture(Shader.PropertyToID(definition.generatedTextures[i].name), generatedTextures[i]);
-                    for (var input = 0; input < model.inputs.Length; ++input)
-                    {
-                        var parameter = model.inputs[input].materialParameter;
-                        if (parameter == null || parameter.slot != slot) continue;
-                        var lanes = model.inputs[input].defaults ?? Array.Empty<double>();
-                        var id = Shader.PropertyToID(model.materialParameterPropertyNames[input]);
-                        if (parameter.kind == "scalar") state.SetFloat(id, lanes.Length > 0 ? ToFloat(lanes[0]) : 0);
-                        else state.SetVector(id, new Vector4(Lane(lanes, 0), Lane(lanes, 1), Lane(lanes, 2), Lane(lanes, 3)));
-                    }
-                    if (onEngineModel) state.SetFloat(EngineModelId, LiberaFxProceduralResource.EngineModel(mesh));
-                    var submission = new LiberaFxRenderSubmission(state, statistics)
-                        { owner = parent, useMeshRendererLighting = true, castShadows = definition.castShadows, sort = definition.sort };
-                    submission.Configure(mesh, materials[slot], slot, parent.gameObject.layer, statistics);
-                    submissions[slot] = submission;
-                    slotStates[slot] = state;
-                }
+                var submissions = new LiberaFxRenderSubmission[materials.Length];
+                var slotStates = new LiberaFxDrawPropertyState[materials.Length];
+                for (var slot = 0; slot < materials.Length; ++slot) (submissions[slot], slotStates[slot]) = MakeSubmission(slot, mesh);
                 pool.Add(submissions);
                 states.Add(slotStates);
             }
             return pool[index];
+        }
+
+        // A submission of drawn (the model, or a Mesh with copies of it) with the slot's material and the model's static textures and parameters.
+        internal (LiberaFxRenderSubmission submission, LiberaFxDrawPropertyState state) MakeSubmission(int slot, Mesh drawn)
+        {
+            var state = new LiberaFxDrawPropertyState(7 + model.inputs.Length + model.textures.Length + generatedTextures.Length);
+            foreach (var texture in model.textures)
+                if (texture.slot == slot) state.SetTexture(Shader.PropertyToID(texture.name), texture.texture);
+            for (var i = 0; i < generatedTextures.Length; ++i)
+                if (definition.generatedTextures[i].slot == slot)
+                    state.SetTexture(Shader.PropertyToID(definition.generatedTextures[i].name), generatedTextures[i]);
+            for (var input = 0; input < model.inputs.Length; ++input)
+            {
+                var parameter = model.inputs[input].materialParameter;
+                if (parameter == null || parameter.slot != slot) continue;
+                var id = Shader.PropertyToID(model.materialParameterPropertyNames[input]);
+                var value = DefaultInput(input);
+                if (parameter.kind == "scalar") state.SetFloat(id, value.x);
+                else state.SetVector(id, value);
+            }
+            if (onEngineModel) state.SetFloat(EngineModelId, LiberaFxProceduralResource.EngineModel(mesh));
+            var submission = new LiberaFxRenderSubmission(state, statistics)
+                { owner = parent, useMeshRendererLighting = true, castShadows = definition.castShadows, sort = definition.sort, expandedFrom = mesh };
+            submission.Configure(drawn, materials[slot], slot, parent.gameObject.layer, statistics);
+            return (submission, state);
+        }
+
+        private Vector4 DefaultInput(int input)
+        {
+            var lanes = model.inputs[input].defaults ?? Array.Empty<double>();
+            return new Vector4(Lane(lanes, 0), Lane(lanes, 1), Lane(lanes, 2), Lane(lanes, 3));
         }
 
         // Graph-driven material inputs (the card's Material pin wired to graph values): this instance's
@@ -328,6 +336,8 @@ namespace LiberaFx.Unity
             liveSubmissions.Clear();
             parameterRows?.Dispose();
             parameterRows = null;
+            LiberaFxCpuSpriteBatches.Leave(batchMember);
+            batchMember = null;
             DisposeGpuRoute();
             renderGraph?.Dispose();
             LiberaFxSharedMaterials.Release(ownedMaterial);

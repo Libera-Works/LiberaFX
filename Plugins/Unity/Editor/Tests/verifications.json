@@ -52,6 +52,16 @@
       "timeoutSeconds": 600,
       "$comment": "#265: CPU sprites of the shared simulation on the GPU sprite chain draw in batches; the batched picture equals each effect drawn alone (play mode, time stopped), batches return when switched on again."
     },
+    "LiberaFx.Unity.Editor.LiberaModelBatchingVerification.Run": {
+      "group": true,
+      "loop": true,
+      "env": {
+        "LIBERAFX_MODEL_BATCHING_FIXTURES": "{fixtures}"
+      },
+      "draws": true,
+      "timeoutSeconds": 600,
+      "$comment": "#332: the models of CPU particles of eight effects share one draw for each material; the picture equals each effect drawn alone (play mode, time stopped); blended models sorted by depth stay alone."
+    },
     "LiberaFx.Unity.Editor.LiberaDrawBatchingVerification.Timing": {
       "manual": true,
       "env": {

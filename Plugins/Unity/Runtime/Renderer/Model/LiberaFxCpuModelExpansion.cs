@@ -209,7 +209,8 @@ namespace LiberaFx.Unity
         {
             if (count <= capacity && Mesh) return;
             var next = Mathf.NextPowerOfTwo(Math.Max(16, count));
-            if ((long)next * vertexCount > int.MaxValue || (long)next * totalIndices > int.MaxValue)
+            // In bytes, of the largest of its buffers: a batch can ask for very many copies (#332).
+            if ((long)next * vertexCount * Math.Max(28, extraStride) > int.MaxValue || (long)next * totalIndices * 4 > int.MaxValue)
                 throw new NotSupportedException("The expanded CPU model would exceed the Mesh size limits.");
             ReleaseMesh();
             capacity = next;
