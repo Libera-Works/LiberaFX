@@ -60,6 +60,7 @@ namespace LiberaFx.Unity.Editor
                 Time.captureDeltaTime = Step;
                 target = new RenderTexture(Size, Size, 24, RenderTextureFormat.ARGBFloat, RenderTextureReadWrite.Linear);
                 camera = new GameObject("Camera") { tag = "MainCamera" }.AddComponent<Camera>();
+                camera.gameObject.AddComponent(Find("UniversalAdditionalCameraData")); // without it URP never sets the matrices of its motion vectors
                 camera.targetTexture = target;
                 camera.clearFlags = CameraClearFlags.SolidColor;
                 camera.backgroundColor = Color.black;
@@ -139,8 +140,9 @@ namespace LiberaFx.Unity.Editor
                     case Warm:
                         var rising = Read("rising");
                         // The cube is the ruler: without a vector of its own nothing here is proven.
-                        Require(rising[Columns - 1].covered > 400 && rising[Columns - 1].value.y > .6f && Mathf.Abs(rising[Columns - 1].value.x - .5f) < .01f,
-                            "Unity's cube has a motion vector: " + rising[Columns - 1].value);
+                        var risen = .5f + 128 * Step / (Columns * Pitch); // the part of the picture that the cube rises in a frame, as the shader shows it
+                        Require(rising[Columns - 1].covered > 400 && Same(rising[Columns - 1].value, new Vector2(.5f, risen), .01f),
+                            "Unity's cube has the motion vector of its movement: " + rising[Columns - 1].value.ToString("F4") + " instead of (0.5, " + risen + ")");
                         All(rising, "rising");
                         Check(LiberaModelVelocity.Alive == Solid, "the opaque and masked draws have memory, the translucent ones not: " + LiberaModelVelocity.Alive);
                         break;

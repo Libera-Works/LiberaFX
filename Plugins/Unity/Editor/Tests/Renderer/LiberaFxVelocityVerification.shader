@@ -24,7 +24,7 @@ Shader "Hidden/LiberaFx/Verification/Velocity"
 #if !UNITY_REVERSED_Z
                 depth = 1.0 - depth;
 #endif
-                return float4(saturate(0.5 + velocity * 128.0), depth > 0.0 ? 1.0 : 0.0, 1.0);
+                return float4(0.5 + velocity * 128.0, depth > 0.0 ? 1.0 : 0.0, 1.0);
             }
             ENDHLSL
         }
