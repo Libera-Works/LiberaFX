@@ -29,6 +29,27 @@ auto fluidGrids() -> liberafx::gpu::FluidGridShare<RID>&
 }
 } // namespace
 
+auto fluidStepSeconds(const SpawnableHost& host, const std::array<std::uint8_t, 16>& containerId, GeneratorInstanceId instanceId, int fixedStep,
+    double elapsed, double delta, double& startTime) -> double
+{
+    auto stepped = delta;
+    if (instanceId != 0)
+    {
+        auto scope = SpawnableScope{};
+        scope.kind = SpawnableScopeKind::Instance;
+        std::copy(containerId.begin(), containerId.end(), scope.containerId);
+        scope.instanceId = instanceId;
+        if (const auto pause = host.scopePause(scope); pause.can)
+        {
+            startTime = pause.start;
+            auto ran = GpuStep{};
+            if (fixedStep >= 0) return host.gpuStep(scope, static_cast<std::uint32_t>(fixedStep), ran) == Result::Ok && ran.runs ? ran.delta : 0;
+            stepped = pause.stood < delta ? delta - pause.stood : 0;
+        }
+    }
+    return std::min(stepped, std::max(0.0, elapsed - startTime));
+}
+
 auto fluidGridFrame() -> std::uint64_t
 {
     return Engine::get_singleton()->get_process_frames();

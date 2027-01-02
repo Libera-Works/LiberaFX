@@ -2510,9 +2510,9 @@ This reference covers 500 built-in authoring definitions. Some typed variants ar
 <span id="node-spawnablegroup"></span>
 #### Spawnable Group
 
-`SpawnableGroup` — Double-click to edit the spawned instance. Then fires immediately on Spawn; Destroy fires only on natural expiry, not manual stop.
+`SpawnableGroup` — Double-click to edit the spawned instance. Then fires immediately on Spawn; Destroy fires only on natural expiry, not manual stop. While Paused is on, its instances stand still: their time stops, nothing of them is computed, and they stay drawn as they were.
 
-- **Inputs:** Spawn `spawn`: `Signal`, Instance Matrix `instanceMatrix`: `Matrix`
+- **Inputs:** Spawn `spawn`: `Signal`, Instance Matrix `instanceMatrix`: `Matrix`, Paused `paused`: `Bool`
 - **Outputs:** Then (immediate) `then`: `Signal`, Destroy (natural) `destroy`: `Signal`
 - **Usable in:** Effect Graph, Spawnable Group
 - **Settings and defaults:**

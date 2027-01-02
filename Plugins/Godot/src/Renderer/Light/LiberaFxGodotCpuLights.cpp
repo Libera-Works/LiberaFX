@@ -41,8 +41,11 @@ auto PackageRenderRenderer::updateCpuLights(SpawnableHost& host, const Spawnable
         buildCpuDraw(scope, draw, renderable, true); // marks it off (quality/LOD)
         renderable.lights->hide();
         showCpuLights(renderable, node, false, false);
+        renderable.picture = 0;
         return Result::Ok;
     }
+    if (renderable.rests(stillPicture_)) return Result::Ok; // #515
+    renderable.picture = stillPicture_;
     auto view = std::array<double, 16>{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
     auto projection = defaultHostProjection();
     auto seen = draw::RendererFrameView{};

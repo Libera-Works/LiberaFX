@@ -89,6 +89,9 @@ public static class SpawnableGroupSchema
         return port;
     }
 
+    /// <summary>#515 (docs/design/effect-node.md): while the Bool on this pin is true, the instances of the group stand still.</summary>
+    public const string PausedPortId = "paused";
+
     /// <param name="parameters">Those of the node. Only a model that the converter gave inputs of its own needs them (GeometryRules).</param>
     public static GraphNodeDefinition Effective(GraphNodeDefinition definition, GraphSnapshot? child, IReadOnlyList<NodeParameterSnapshot>? parameters = null)
     {

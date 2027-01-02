@@ -390,6 +390,9 @@ struct EmitterResources {
 struct EmitterFrame {
     // #135: false = the emitter was not in view for 2 frames: present skips its Render Graph and instance writes.
     bool buildRender = true;
+    // #515: its scope stands still, and what was built for the picture (ScopePause) is what is drawn: nothing is recorded.
+    bool rests = false;
+    std::uint64_t picture = 0;
     // #231 (quality-lod.md §8.1): set to Stop and off at the host's tier: not simulated; cleared once when it stops.
     bool qualityStopped = false;
     bool clear = false; // since this round: its particles go

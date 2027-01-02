@@ -86,6 +86,7 @@ flowchart LR
     morph_colors["Morph Colours"]
     constraints["Particle Constraints"]
     scalability["Scalability and Quality"]
+    paused_groups["Paused of a Spawnable Group"]
     instance_matrix["Instance Matrix (per-instance anchor)"]
     effect_budget["Budget and significance"]
     game_tags["Game tags"]
@@ -271,6 +272,9 @@ flowchart LR
   scalability --> runtime_host
   scalability --> cpu_particles
   scalability --> gpu_particles
+  paused_groups --> spawnable_package
+  paused_groups --> spread_births
+  paused_groups --> effect_node
   instance_matrix --> runtime_host
   instance_matrix --> scalability
   effect_budget --> scalability
@@ -687,7 +691,7 @@ Matrix nodes, coordinate bases, Owner Matrix / Spawn Input Matrix lowering and w
 Compiles a Spawnable Group (nested spawnables, sequences, scoped CPU programs) into the binary .lfxp package and reads it natively.
 
 - Depends on: `vfx-program`, `format-versions`
-- Used by: `bake`, `converted-packages`, `dependency-graph`, `effect-node`, `engine-resources`, `gpu-particles`, `host-point-sets`, `import-assets`, `live-preview`, `past-assets`, `project-renderers`, `runtime-host`, `shared-libraries`
+- Used by: `bake`, `converted-packages`, `dependency-graph`, `effect-node`, `engine-resources`, `gpu-particles`, `host-point-sets`, `import-assets`, `live-preview`, `past-assets`, `paused-groups`, `project-renderers`, `runtime-host`, `shared-libraries`
 - Files: `Converter/Cpu/PackageGpuContainers.cs`, `Converter/Cpu/SpawnableGroupPackage.cs`, `Converter/Cpu/SpawnableGroupPackageBinary.cs`, `Editor/Models/Graph/SpawnableGroupSchema.cs`, `Editor/Models/Graph/SequenceSchema.cs`, `Core/Source/Package/LbSpawnablePackage.cpp`, `Core/include/liberafx/engine/Package/LbSpawnablePackage.h`, `Tests/SpawnableGroupTests.cs`, `Tests/SpawnableHierarchyTests.cs`, `Tests/SpawnablePackageBinaryTests.cs`, `Tests/SequenceNodeTests.cs`, `Tests/ContainingSpawnableInspectorTests.cs`, `Tests/RootLifecycleInspectorTests.cs`, `Editor/ViewModels/Panels/NodePropertiesPaneViewModel.Lifecycle.cs`, `Tests/LifecycleNodePresentationTests.cs`, `Tests/SpawnableAdapterFixtureTests.cs`, `Core/tests/Package/SpawnablePackageTests.cpp`, `Core/tests/Host/NestedSpawnableTests.cpp`, `Editor/Assets/Nodes/Spawn*.json`, `Editor/Assets/Nodes/Sequence.json`, `Editor/Assets/Nodes/Source.json`
 
 | Layer | Kind | Tests |
@@ -961,7 +965,7 @@ Opens files of earlier versions: one step for each version on the raw JSON, run 
 #180: another .lfxproj played inside this effect as a linked Spawnable Group copy (Game I/O pins, Matrix, end when idle, update/lock, cycle refusal).
 
 - Depends on: `spawnable-package`, `graph-groups`
-- Used by: `dependency-graph`, `many-renderers`
+- Used by: `dependency-graph`, `many-renderers`, `paused-groups`
 - Files: `Tests/WaitForSignalTests.cs`, `Editor/Models/Graph/EffectNodeSchema.cs`, `Editor/Models/Graph/EffectPlaceLowering.cs`, `Editor/Models/Graph/EmissionEnds.cs`, `Editor/Models/Graph/IdleEndHints.cs`, `Editor/Services/Assets/EffectNodeAssets.cs`, `Editor/Services/Assets/EffectNodeAssets.Expand.cs`, `Editor/Services/Mcp/EffectNodeMcpTools.cs`, `Editor/ViewModels/Graph/GraphWorkspaceViewModel.Effects.cs`, `Editor/ViewModels/Panels/NodePropertiesPaneViewModel.Effect.cs`, `Tests/ManyGroupsFixture.cs`, `Tests/EffectNodeTests.cs`, `Tests/EffectNodeEndTests.cs`, `Tests/EffectNodePlayTests.cs`, `Tests/EffectNodeLateTests.cs`, `Editor/Models/Graph/EffectAgeHints.cs`, `Tests/InnerOnDestroyTests.cs`, `Tests/InnerParticleSignalTests.cs`, `Tests/RootDelayTests.cs`, `Tests/PlacedPicturesFixture.cs`, `Tests/ScopeDrawsFixture.cs`, `Tests/ScopeLifeFixture.cs`, `Tests/ScopeFixtureTests.cs`, `docs/design/effect-node.md`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaEditorTests/Private/LiberaScopeTestScene.h`, `Core/tests/cmake/effect-node.cmake`, `Core/tests/Package/ScopeDrawsTests.cpp`, `Core/tests/Package/ScopeLifeTests.cpp`, `Core/tests/Package/OwnerDrawMatrixTests.cpp`
 - Translations: `Effect.*`
 
@@ -1328,7 +1332,7 @@ Play runs Core's start step: the t = 0 burst is born at Play on CPU and GPU in e
 #437 (docs/design/spread-births.md): the births of an Emitter Rate in one step are spread along the way of the Emitter Matrix, each with its own matrix in Spawn and its own age; those of an emitter that stands still differ in their age, if two or more fall in the step (#624); bursts, the first step and teleports are not. On by default, with a switch on the CPU and GPU Particle cards. Core works out the way once; the GPU reads it from FieldMappings rows 15-22.
 
 - Depends on: `spawn-timing`, `fixed-step-engines`
-- Used by: `shared-engine-tests`
+- Used by: `paused-groups`, `shared-engine-tests`
 - Files: `Core/Source/Particles/LbBirthSpread.h`, `Core/Source/Particles/LbBirthSpread.cpp`, `Core/Source/Particles/LbCpuParticleBirths.cpp`, `Core/Source/Host/LbSpawnableHostBirthSpread.cpp`, `Editor/Models/Graph/BirthSpreadSetting.cs`, `Converter/Cpu/BirthSpreadLowering.cs`, `Converter/Cpu/EmissionTimingLowering.cs`, `Editor/Models/Graph/BurstTiming.cs`, `Tests/EmissionTimingTests.cs`, `Tests/SpreadBirthsFixtures.cs`, `Tests/SpreadBirthsFixtures.LifeSteps.cs`, `Tests/SpreadBirthsFixtures.Standing.cs`, `Tests/SpreadBirthsFixtures.Stopped.cs`, `Core/tests/cmake/spread-births.cmake`, `Core/tests/Particles/SpreadBirthsTests.cpp`
 
 | Layer | Kind | Tests |
@@ -1437,6 +1441,19 @@ Quality tiers, quality branches and authored scalability applied by the compiler
 | `lod_saves_work` | `lod_view_smoke` | `LiberaLodViewVerification.Run` | `Libera.Runtime.LodViews`, `Libera.Runtime.LodFadeMaterial` | by hand: it counts the work and reads the buffers of each engine; the picture is the same |
 
 Also asks: `preview_copies`, `authored_phases` (smoke), `frame_snapshots` (smoke)
+
+#### Paused of a Spawnable Group (`paused-groups`)
+
+#515 (docs/design/effect-node.md): the Bool pin Paused of Spawnable Groups and Effect nodes. The package names the value (header flag 4194304); Core holds the instances and all that they own, moves their start on with the clock, makes up no births, and tells the engines which picture still holds (ScopePause).
+
+- Depends on: `spawnable-package`, `spread-births`, `effect-node`
+- Used by: nothing
+- Files: `Core/Source/Host/LbPausedGroups.h`, `Core/Source/Host/LbSpawnableHostPause.cpp`, `Core/tests/Host/PausedGroupTests.cpp`, `Tests/PausedGroupTests.cs`, `Tests/SpreadBirthsFixtures.Paused.cs`, `Core/tests/cmake/paused-groups.cmake`
+
+| Layer | Kind | Tests |
+| --- | --- | --- |
+| Logic | .NET | `--paused-groups` (smoke) |
+| Native | ctest | `liberafx_paused_group_tests` (smoke) |
 
 #### Instance Matrix (per-instance anchor) (`instance-matrix`)
 

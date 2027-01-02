@@ -191,10 +191,13 @@ auto PackageRenderRenderer::updateCpuParticles(SpawnableHost& host, const Spawna
                     buildCpuDraw(scope, draw, renderable, true); // marks it off (quality/LOD)
                     renderable.activeCount = 0;
                     showCpuDecals(renderable, node, false, false);
+                    renderable.picture = 0;
                     continue;
                 }
             }
             // #171 engine decals: no batch instance; each particle places its own decal (LiberaFxGodotCpuDecals.cpp).
+            if (renderable.rests(stillPicture_)) continue; // #515
+            renderable.picture = stillPicture_;
             const auto result = updateCpuDecals(host, scope, draw, renderable, node);
             if (result != Result::Ok) return result;
             continue;
@@ -217,8 +220,11 @@ auto PackageRenderRenderer::updateCpuParticles(SpawnableHost& host, const Spawna
                         if (variant && variant->instance.isValid())
                             godot::RenderingServer::get_singleton()->instance_set_layer_mask(variant->instance.get(), 0u);
                 }
+                renderable.picture = 0;
                 continue;
             }
+            if (renderable.rests(stillPicture_)) continue; // #515
+            renderable.picture = stillPicture_;
             // The fused surface: its own draw transform, Render View and mesh (LiberaFxGodotCpuMetaball.cpp). #285 a
             // surface whose Render Graph reads the camera is built once per camera that draws it, one whose material
             // reads LOD Fade once per value its cameras see; each shows to its group's cameras.
@@ -431,7 +437,17 @@ auto PackageRenderRenderer::updateCpuParticleDraw(SpawnableHost& host, const Spa
         renderable.batchMember->visible = !off;
         cpu_sprite_batches::touch(*renderable.batchMember);
     }
-    if (renderable.skipped) return Result::Ok;
+    if (renderable.skipped)
+    {
+        renderable.picture = 0;
+        return Result::Ok;
+    }
+    // #515: its scope stands still and so does its place: what was written last is what is drawn.
+    if (renderable.rests(stillPicture_) && renderable.pictureAt == instanceTransform &&
+        renderable.pictureShift == placement.shift) return Result::Ok;
+    renderable.picture = stillPicture_;
+    renderable.pictureAt = instanceTransform;
+    renderable.pictureShift = placement.shift;
     if (draw.model && (draw.proceduralModel.empty() || draw.engineMaterialOnProcedural()))
     {
         const auto inputs = updateCpuModelInputs(host, scope, draw, renderable);

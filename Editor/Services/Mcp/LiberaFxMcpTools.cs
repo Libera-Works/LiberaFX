@@ -288,6 +288,7 @@ public sealed partial class LiberaFxMcpTools
                     template.Inputs,
                     template.CapturedInputs,
                     template.LiveInputs,
+                    template.PausedBy,
                     template.Outputs,
                     template.SignalInputs,
                     template.SignalOutputs,

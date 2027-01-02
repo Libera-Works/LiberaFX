@@ -163,7 +163,7 @@ public sealed partial class GraphWorkspaceViewModel
         {
             var valid = changed.ChildGraph!.Nodes.Where(node =>
                     SpawnableGroupSchema.IsInput(node.Kind) || SpawnableGroupSchema.IsSignalInput(node.Kind))
-                .Select(node => SpawnableGroupSchema.PortId(node.Id)).Append("spawn").ToHashSet(StringComparer.Ordinal);
+                .Select(node => SpawnableGroupSchema.PortId(node.Id)).Append("spawn").Append(SpawnableGroupSchema.PausedPortId).ToHashSet(StringComparer.Ordinal);
             // #262: the built-in Instance Matrix pin (absent on an Effect node's copy, which uses its Matrix pin).
             if (EffectNodeSchema.MatrixInput(changed.ChildGraph) is null) valid.Add(InstanceMatrixLowering.PortId);
             connections = root.Connections.Where(edge => edge.TargetNodeId != changed.Id ||

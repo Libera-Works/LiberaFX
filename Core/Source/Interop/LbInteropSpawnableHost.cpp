@@ -802,6 +802,22 @@ LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_scope_clock(
   });
 }
 
+LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_scope_pause(
+    LiberaSpawnableHostHandle host, uint32_t scopeKind,
+    const uint8_t containerId[16], LiberaGeneratorInstance instance, LiberaScopePause* outPause) {
+  auto scope = liberafx::SpawnableScope{};
+  if (!outPause || !readSpawnableScope(scopeKind, containerId, instance, scope))
+    return LIBERA_INVALID_ARGUMENT;
+  *outPause = {};
+  return guardedSpawnable(host, [&]() -> LiberaResult {
+    const auto native = findSpawnableHost(host);
+    if (!native) return LIBERA_INVALID_HANDLE;
+    const auto pause = native->scopePause(scope);
+    *outPause = {pause.start, pause.picture, pause.can ? 1u : 0u, 0u};
+    return LIBERA_OK;
+  });
+}
+
 LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_notify_end_request(
     LiberaSpawnableHostHandle host, uint32_t scopeKind,
     const uint8_t containerId[16], LiberaGeneratorInstance instance,

@@ -71,6 +71,7 @@ public:
     // Its own material instance; a Procedural Material's program is bound to it every update (FLiberaProceduralScope).
     UMaterialInstanceDynamic* Material() const { return materialInstance_.Get(); }
     bool UsesParticles() const { return definition_.native.particles; }
+    uint64 Picture = 0; // #515: ScopePause::picture that the strip was built from, or 0
     liberafx::EffectFinishState Finish; // #290: what Finish State in its Render Graph reads at the next Update
     // #88: where the last update built the topology (tests and diagnostics).
     const liberafx::ribbon_adapter::TopologyStatus& TopologyStatus() const { return geometry_.topologyStatus(); }

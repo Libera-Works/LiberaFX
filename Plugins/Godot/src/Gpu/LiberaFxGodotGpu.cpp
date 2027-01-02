@@ -500,6 +500,16 @@ auto PackageGpuRenderer::bindProceduralMaterials(ProceduralPackageRenderer& proc
     }
     return Result::Ok;
 }
+
+// #515: ScopePause::picture of the emitter's scope.
+static auto pictureOf(const SpawnableHost& host, const gpu_detail::Emitter& emitter) -> std::uint64_t
+{
+    if (emitter.instanceId == 0) return 0;
+    auto scope = SpawnableScope{SpawnableScopeKind::Instance, {}, emitter.instanceId};
+    std::copy(emitter.containerId.begin(), emitter.containerId.end(), scope.containerId);
+    return host.scopePause(scope).picture;
+}
+
 auto PackageGpuRenderer::advance(SpawnableHost& host, double elapsed, double delta,
     godot::String& error, std::uint32_t round, int fixedStep) -> Result
 {
@@ -543,8 +553,8 @@ auto PackageGpuRenderer::advance(SpawnableHost& host, double elapsed, double del
     const auto lastStep = std::max(impl_->fluids ? impl_->fluids->lastStep() : 0u, impl_->volumes ? impl_->volumes->lastStep() : 0u);
     for (auto step = 0u; stepFluids && step <= lastStep; ++step)
     {
-        auto result = impl_->fluids ? impl_->fluids->advance(host, elapsed, delta, step, error) : Result::Ok;
-        if (result == Result::Ok && impl_->volumes) result = impl_->volumes->advance(host, elapsed, delta, step, error);
+        auto result = impl_->fluids ? impl_->fluids->advance(host, elapsed, delta, step, fixedStep, error) : Result::Ok;
+        if (result == Result::Ok && impl_->volumes) result = impl_->volumes->advance(host, elapsed, delta, step, fixedStep, error);
         if (result != Result::Ok) return result;
     }
     if (impl_->emitters.empty()) {
@@ -557,6 +567,14 @@ auto PackageGpuRenderer::advance(SpawnableHost& host, double elapsed, double del
     // #250: the draws of the advance's last step are the ones shown; nothing is made for those of an earlier step.
     const auto drawnStep = fixedStep < 0 || static_cast<std::uint32_t>(fixedStep) + 1 == fixedInfo.stepsLastAdvance;
     if (drawnStep) impl_->decideVisibility(root, host.displayHidden()); // #135: which emitters build render data this frame; #233 Hidden builds none
+    for (auto& emitter : impl_->emitters) // #515
+    {
+        emitter.rests = false;
+        if (!drawnStep) continue;
+        const auto picture = pictureOf(host, emitter);
+        emitter.rests = picture != 0 && picture == emitter.picture;
+        emitter.picture = emitter.buildRender ? picture : 0;
+    }
     for (auto& emitter : impl_->emitters)
     {
         const auto presented = publishParticles(emitter, host, error);
@@ -575,6 +593,7 @@ auto PackageGpuRenderer::advance(SpawnableHost& host, double elapsed, double del
         {
             if (impl_->putOff[index] != putOff) continue;
             auto& emitter = impl_->emitters[index];
+            if (emitter.rests) continue; // #515
             // #250: what the draw-side kernels read: the last two steps mixed, or the last step.
             if (drawnStep && emitter.borrows == 0 && !recordRenderBlend(device, impl_->blendPrograms, emitter, emitter.blend))
                 return fail(error, "Could not mix the GPU particles between their last two steps", Result::NotReady);
@@ -784,7 +803,7 @@ auto PackageGpuRenderer::finishAdvanceOnRenderThread(double elapsed, String& err
     for (auto& emitter : impl_->emitters)
     {
         if (emitter.qualityStopped) continue; // #231
-        if (!recordTopologies(device, impl_->topologyPipelines, emitter.capacity, static_cast<float>(elapsed),
+        if (!emitter.rests && !recordTopologies(device, impl_->topologyPipelines, emitter.capacity, static_cast<float>(elapsed),
                 topologyRenderFrame(emitter), emitter.topologyDraws, emitter.particleResources().topologies,
                 emitter.renderBlend ? TopologyStage::Step : TopologyStage::All)) // #277
         {

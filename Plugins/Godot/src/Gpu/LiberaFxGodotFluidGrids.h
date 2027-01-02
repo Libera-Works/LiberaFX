@@ -61,6 +61,11 @@ struct FluidWorldFields {
     void release(godot::RenderingDevice& device);
 };
 
+// #515: the seconds that a fluid of this scope simulates in a step of its effect. A Paused pin holds the scope: none of them while it
+// stands still, and startTime moves on with it. fixedStep: of the last advance, or -1 without steps.
+auto fluidStepSeconds(const SpawnableHost& host, const std::array<std::uint8_t, 16>& containerId, GeneratorInstanceId instanceId, int fixedStep,
+    double elapsed, double delta, double& startTime) -> double;
+
 // Column-major domain -> effect (as the fluids pass it to their kernels) to row-major.
 template <typename T>
 auto rowMajor(const std::array<T, 16>& columns) -> std::array<double, 16>

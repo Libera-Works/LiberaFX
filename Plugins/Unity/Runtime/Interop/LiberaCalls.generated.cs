@@ -236,6 +236,14 @@ namespace LiberaFx.Unity
                 return LiberaNative.libera_spawnable_host_scope_clock(Host, scopeKind, containerIdAt, instance, out clock);
         }
 
+        internal NativeResult ScopePause(uint scopeKind, byte[] containerId, ulong instance, out NativeScopePause pause)
+        {
+            pause = default;
+            if (containerId != null && containerId.Length != 16) return NativeResult.InvalidArgument;
+            fixed (byte* containerIdAt = containerId)
+                return LiberaNative.libera_spawnable_host_scope_pause(Host, scopeKind, containerIdAt, instance, out pause);
+        }
+
         internal NativeResult NotifyEndRequest(uint scopeKind, byte[] containerId, ulong instance, byte[] userSignalNodeId)
         {
             if (containerId != null && containerId.Length != 16 || userSignalNodeId != null && userSignalNodeId.Length != 16) return NativeResult.InvalidArgument;

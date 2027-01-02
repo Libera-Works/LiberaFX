@@ -156,6 +156,7 @@ private:
         godot::Ref<godot::QuadMesh> quad;
         std::unordered_map<std::int32_t, godot::Ref<godot::ShaderMaterial>> shaderMaterials;
         OwnedRenderingRid instance;
+        std::uint64_t picture = 0; // #515: ScopePause::picture that the strip was built from, or 0
     };
     struct CpuParticleDraw final {
         std::vector<std::uint32_t> materialCustomSlots;
@@ -241,6 +242,11 @@ private:
         godot::Basis boundsBasis;
         godot::Transform3D drawWorld;
         bool hasDrawWorld = false;
+        std::uint64_t picture = 0;       // #515: ScopePause::picture that its instances were written for, or 0,
+        godot::Transform3D pictureAt;    // and where they stood then: the positions are relative to it
+        godot::Vector3 pictureShift;
+        // Nothing of it has to be written again.
+        [[nodiscard]] bool rests(std::uint64_t still) const noexcept { return still != 0 && still == picture; }
         // The instance transform of the last update: the draw basis at the sort anchor; the positions written
         // then are shifted by sortShift into it (draw_order::place).
         godot::Transform3D placed;
@@ -375,6 +381,7 @@ private:
     };
 
     PackageGpuRenderer* gpu_ = nullptr;
+    std::uint64_t stillPicture_ = 0; // #515: ScopePause::picture of the scope that is updated now
     std::unique_ptr<ProceduralPackageRenderer> procedural_;
     PackageRenderRenderer(const MeshBindings& meshBindings,
                           const TextureBindings& textureBindings);

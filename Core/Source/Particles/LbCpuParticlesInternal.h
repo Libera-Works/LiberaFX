@@ -945,6 +945,7 @@ struct CpuParticleProgram::Impl final {
 // What one play of a world changes, as cpu_particle_detail::SystemRun.
 struct CpuParticleWorldRun {
     bool budgetStopped = false; // #233: every system stopped by the effect world's budget
+    bool emitterRestedAlone = false; // #515: noteEmitterRest, until the next advance
     // #128: binds that left sources out (LbStatistics.h FieldTruncations / ParticleFieldTruncations).
     std::uint64_t fieldTruncations = 0, particleFieldTruncations = 0;
 };

@@ -88,6 +88,12 @@ struct SpawnablePackageTemplate final {
     bool fieldsAtMatrix = false;
     // #416: every instance of the template has this seed. Unset: each its own, from its slot and the play it belongs to.
     std::optional<std::uint32_t> seed;
+    // #515: the Bool of the owner that holds the instances of the template still. Unset: nothing does.
+    struct Pause final {
+        std::array<std::uint8_t, 16> nodeId{};
+        std::uint8_t component = 0;
+    };
+    std::optional<Pause> pausedBy;
     // #262: the index in inputs of the Instance Matrix's row 0, kLbNoInstanceMatrix without one.
     std::uint16_t instanceMatrixInput = kLbNoInstanceMatrix;
     std::vector<SpawnablePackageInput> inputs;
@@ -249,6 +255,9 @@ inline constexpr std::uint32_t kLbPackageHeaderSystemTrulyRandom = 1048576u;
 // #391: no data: a row is off at a Feature Level, so a runtime that does not know the levels refuses the package
 // (docs/design/target-renderers.md §12). The levels are in the render configurations.
 inline constexpr std::uint32_t kLbPackageHeaderFeatureLevels = 2097152u;
+// #515: the groups that their owner can pause, after the system seeds: u32 count (1 or more), then in ascending order the
+// template's index (u32), the owner's node that gives the Bool and its component (u8, 0..3).
+inline constexpr std::uint32_t kLbPackageHeaderPauses = 4194304u;
 // Every header flag this build reads; a package with another one is refused.
 inline constexpr std::uint32_t kLbPackageHeaderKnown = kLbPackageHeaderAssetId | kLbPackageHeaderFixedStep |
     kLbPackageHeaderTemplateEndWhenIdle | kLbPackageHeaderTemplateBodies | kLbPackageHeaderDependencies |
@@ -256,7 +265,8 @@ inline constexpr std::uint32_t kLbPackageHeaderKnown = kLbPackageHeaderAssetId |
     kLbPackageHeaderRootGpuLifetime | kLbPackageHeaderGlobalGameIo | kLbPackageHeaderTemplateLife |
     kLbPackageHeaderRootLife | kLbPackageHeaderValueRoutes | kLbPackageHeaderGroupNames | kLbPackageHeaderSeedShared |
     kLbPackageHeaderSeedTrulyRandom | kLbPackageHeaderTakesShared | kLbPackageHeaderWarmup |
-    kLbPackageHeaderSystemSeeds | kLbPackageHeaderSystemTrulyRandom | kLbPackageHeaderFeatureLevels;
+    kLbPackageHeaderSystemSeeds | kLbPackageHeaderSystemTrulyRandom | kLbPackageHeaderFeatureLevels |
+    kLbPackageHeaderPauses;
 
 // #416: where an effect's seed comes from when its placement gives none.
 enum class SeedSource : std::uint8_t { Fixed = 0, Shared = 1, TrulyRandom = 2 };

@@ -38,7 +38,8 @@ auto SpawnableHost::Impl::nextChildDeferredTime(double &out) -> Result {
       if (result != Result::Ok) {
         return result;
       }
-      if (pending) {
+      // #515: what waits in a scope that stands still does not cut the frame, but a Delay of 0 seconds after a Signal is due.
+      if (pending && !(due > rootScope.age && isHeld(instance))) {
         out = std::min(out, due);
       }
     }

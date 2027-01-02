@@ -13,6 +13,11 @@ void SpawnableHost::Impl::clearFixedSteps() noexcept {
   fixedSteps.clear();
   fixedStepValues.clear();
   stepFieldCount = stepFieldWords = 0;
+  if (!pauses) return;
+  for (auto &entry : pauses->entries) { // #515
+    entry.steps.clear();
+    entry.recorded = entry.standing;
+  }
 }
 
 void SpawnableHost::Impl::recordStepFields(std::uint32_t step) {
@@ -43,6 +48,7 @@ void SpawnableHost::Impl::recordStepFields(std::uint32_t step) {
 void SpawnableHost::Impl::recordFixedStep(double delta) {
   const auto step = fixedStepsLast++;
   fixedSteps.push_back({rootScope.age, delta, wayShare, fixedStepValues.size()});
+  if (pauses) recordPauses(step);
   if (fixedStepWatches.empty()) return;
   auto record = FixedStepValue{};
   record.step = step;
@@ -68,7 +74,18 @@ void SpawnableHost::Impl::recordFixedStep(double delta) {
 auto SpawnableHost::gpuStep(const SpawnableScope &scope, std::uint32_t step, GpuStep &out) const -> Result {
   out = {};
   if (step >= impl_->fixedSteps.size()) return Result::InvalidArgument;
-  const auto &ran = impl_->fixedSteps[step];
+  auto ran = impl_->fixedSteps[step];
+  auto stood = false;
+  if (const auto *const pause = impl_->pauseOf(scope); pause && step < pause->steps.size()) { // #515
+    // As the scope stands now: the time it stood since this step counts as passed before it, so that its age then is right.
+    const auto &then = pause->steps[step];
+    ran.time = ticks::secondsFromTicks(ticks::ticksFromGridSeconds(ran.time) + (pause->standing - then.standing));
+    if (then.moved != 0) {
+      const auto length = ticks::ticksFromGridSeconds(ran.delta);
+      stood = length != 0 && length <= then.moved;
+      ran.delta = ticks::secondsFromTicks(length - std::min(length, then.moved));
+    }
+  }
   out.time = ran.time;
   out.wayShare = ran.wayShare;
   out.fluids = !impl_->warmSteps || (step + 1 == impl_->fixedSteps.size() && !impl_->warmupGoesOn);
@@ -79,7 +96,7 @@ auto SpawnableHost::gpuStep(const SpawnableScope &scope, std::uint32_t step, Gpu
     // One that is over emits nothing; its particles live on.
     start = instance ? instance->start : -std::numeric_limits<double>::infinity();
   }
-  if (ran.time < start) return Result::Ok;
+  if (ran.time < start || stood) return Result::Ok;
   out.runs = true;
   out.delta = std::min(ran.delta, ran.time - start);
   auto window = host::EmissionWindow{};
@@ -125,8 +142,12 @@ void SpawnableHost::Impl::captureRenderPrevious() noexcept {
   if (cpuParticles) (void)cpuParticles->captureRenderPrevious();
   for (auto &state : templates) {
     if (!state) continue;
-    for (auto &instance : state->instances)
+    for (auto &instance : state->instances) {
+      if (auto *const pause = pauses ? pauses->find(instance.scopeTag) : nullptr) { // #515: once, then both are the same
+        if (!std::exchange(pause->changed, false)) continue;
+      }
       if (instance.cpuParticles) (void)instance.cpuParticles->captureRenderPrevious();
+    }
   }
 }
 

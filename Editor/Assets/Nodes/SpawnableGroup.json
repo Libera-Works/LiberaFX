@@ -14,7 +14,8 @@
   "places": { "effect": "usable", "spawnable": "usable" },
   "inputPorts": [
     { "id": "spawn", "name": "Spawn", "portType": "Signal", "category": "Signal" },
-    { "id": "instanceMatrix", "name": "Instance Matrix", "displayNameKey": "Editor.Port.InstanceMatrix", "portType": "Matrix", "category": "Parameter" }
+    { "id": "instanceMatrix", "name": "Instance Matrix", "displayNameKey": "Editor.Port.InstanceMatrix", "portType": "Matrix", "category": "Parameter" },
+    { "id": "paused", "name": "Paused", "displayNameKey": "Editor.Port.Paused", "portType": "Bool", "category": "Parameter" }
   ],
   "outputPorts": [
     { "id": "then", "name": "Then", "hint": "immediate", "portType": "Signal", "category": "Signal" },

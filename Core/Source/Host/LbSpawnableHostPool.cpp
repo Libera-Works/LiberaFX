@@ -124,6 +124,7 @@ void SpawnableHost::Impl::restartPlay() noexcept
     pendingForceEvents.clear();
     scheduledRoutes.clear();
     warmupSignals.clear(); // #630
+    if (pauses) pauses->clear(); // #515
     clearFixedSteps();
 }
 

@@ -28,6 +28,7 @@ void SpawnableHost::Impl::recordGpuBirths(std::uint32_t step) noexcept {
     std::uint64_t instance;
     std::uint32_t step;
     const std::uint8_t *container; // null: the root
+    bool rested = false;           // #515: it stood still, and its emitters are elsewhere now
   };
   const auto record = [](void *pointer, Instance &instance) noexcept -> Result {
     auto &scope = *static_cast<Scope *>(pointer);
@@ -56,7 +57,7 @@ void SpawnableHost::Impl::recordGpuBirths(std::uint32_t step) noexcept {
         }
         auto births = birth_spread::Births{};
         auto previous = birth_spread::Matrix{};
-        if (track.advance(current, total, whole, scope.host->ownerJumped, births, previous))
+        if (track.advance(current, total, whole, scope.host->ownerJumped || scope.rested, births, previous))
           scope.host->gpuBirthRows.push_back({system.node, scope.instance, scope.step,
               birth_spread::pack(birth_spread::makeWay(previous, current), births)});
       }
@@ -73,6 +74,8 @@ void SpawnableHost::Impl::recordGpuBirths(std::uint32_t step) noexcept {
     if (state->gpuBirths.empty()) continue;
     for (auto &instance : state->instances) {
       auto scope = Scope{this, &state->gpuBirths, &instance.gpuBirths, instance.id, step, state->data->containerId.data()};
+      // While it is held nothing of it moves and nothing is born, so its tracks stay as they are.
+      if (auto *const pause = pauses ? pauses->find(instance.scopeTag) : nullptr) scope.rested = std::exchange(pause->birthsJumped, false);
       (void)state->pool->withInstance(instance.id, record, &scope);
     }
   }

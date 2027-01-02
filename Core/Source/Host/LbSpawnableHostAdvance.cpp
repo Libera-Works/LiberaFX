@@ -79,6 +79,12 @@ auto SpawnableHost::Impl::advanceFrames(double at) -> Result {
   // Every cut evaluates every instance, so with many of them the cuts are fewer, but never less than 128.
   constexpr auto kLbFrameCutsAlways = std::size_t{128}, kLbMaxFrameCuts = std::size_t{1024}, kLbFrameCutWork = std::size_t{65536};
   for (auto round = std::size_t{}; !host.rootScope.finished; ++round) {
+    if (host.pauses) { // #515
+      result = host.updatePauses(round == 0);
+      if (result != Result::Ok) {
+        break;
+      }
+    }
     auto nextDue = std::numeric_limits<double>::infinity();
     result = host.nextScheduledTime(nextDue);
     if (result != Result::Ok) {
@@ -89,7 +95,7 @@ auto SpawnableHost::Impl::advanceFrames(double at) -> Result {
     for (const auto &state : host.templates) {
       running += state->instances.size();
       for (const auto &instance : state->instances) {
-        if (!std::isfinite(instance.life)) {
+        if (!std::isfinite(instance.life) || host.isHeld(instance)) {
           continue;
         }
         const auto expiry = instance.lifeEnd();
@@ -112,6 +118,7 @@ auto SpawnableHost::Impl::advanceFrames(double at) -> Result {
     if (next <= host.rootScope.age) {
       break;
     }
+    if (host.pauses) host.standStill(next); // #515
     if (host.ownerWay) host.ownerWay->place(next); // #437
     result = host.advanceFrameBoundary(next);
     if (result != Result::Ok || next >= at) {
@@ -365,10 +372,12 @@ auto SpawnableHost::advanceFrameImpl(double at, double delta, bool effectWorld, 
   const auto still = impl_->timeScale == 0 || noTime;
   if (std::exchange(impl_->resumed, false) || still) impl_->noteStillOwner();
   if (impl_->ownerJumped) impl_->wayShare = 0;
+  if (impl_->pauses) impl_->beginPictures(); // #515
   const auto result = [&] {
     auto ownerWay = Impl::OwnerWay{*impl_};
     return fixed ? advanceFixedImpl(at, delta, effectWorld, allSteps) : advanceStepImpl(at, delta, effectWorld);
   }();
+  if (impl_->pauses) impl_->endPictures();
   impl_->endCpuGroupFrame();
   if (!fixed && result == Result::Ok && !impl_->warmingUp && !impl_->keepSteps) impl_->recordGpuBirths(0);
   // A jump of the owner counts for the steps of one advance; without a step it waits for the next.
@@ -629,9 +638,11 @@ auto SpawnableHost::advanceStepImpl(double at, double delta, bool effectWorld) -
       if (result == Result::Ok) result = host.rootInstance->refreshTimeContext();
       if (result != Result::Ok) return result;
       struct RealRefresh { double effect, delta, real, age, realDelta; };
+      if (host.pauses) host.standStillInRealTime(host.realElapsed); // #515
       for (auto& state : host.templates) for (auto& instance : state->instances) {
-        if (instance.frozen) continue;
-        auto context = RealRefresh{at, delta, host.realElapsed, std::max(0.0, ticks::elapsedSeconds(host.realElapsed, instance.realStart)), host.realFrameDelta};
+        if (instance.frozen || host.isHeld(instance)) continue;
+        const auto now = host.timesOf(instance, at);
+        auto context = RealRefresh{now.effectTime, delta, now.realEffectTime, now.realInstanceAge, host.realFrameDelta};
         result = state->pool->withInstance(instance.id, [](void* pointer, Instance& value) noexcept -> Result {
           const auto& clock = *static_cast<RealRefresh*>(pointer);
           const auto status = value.setTimeContext(clock.effect, clock.delta, clock.real, clock.age, clock.realDelta);
@@ -699,6 +710,7 @@ auto SpawnableHost::setHostQualityImpl(const HostQualitySnapshot &snapshot)
     return Result::Ok;
   }
   impl_->qualityPublished = false; // until every instance has it
+  if (impl_->pauses) impl_->pauses->noteChanges(); // #515: a Render Graph reads it
   auto result = impl_->rootInstance->setHostQuality(next);
   if (result != Result::Ok) {
     return result;

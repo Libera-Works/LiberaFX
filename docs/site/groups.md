@@ -135,6 +135,19 @@ When the pin is not connected, the node's **Default** is used. **Life Time** is 
 
 **Spawn Input (Signal)** adds a Signal pin. An event on it is sent to *every* instance that is running at that moment. Spawn still creates a new instance.
 
+### Pause a group: Paused
+
+Every Spawnable Group and every Effect node has a **Paused** pin (Bool). While it is on, the instances of the group stand still, as an effect does that the game pauses: nothing in them moves, nothing is born, and what was drawn stays drawn. Use it to save time for a part that has finished its movement and only stands there, or to hold a part until something happens.
+
+* Connect a Bool: an **Input Property** of the game, or a comparison, for example **Time** > 2. When the pin is not connected, nothing is paused and nothing is paid for it.
+* The whole time of an instance stands still: **Instance Age**, **Effect Age**, **Life Time**, **Delay**, particles, Fields and the groups inside. After the pause everything goes on where it was. No particles are made up for the time of the pause.
+* What was drawn stays as it was, also when the camera moves: a sprite that turns to the camera may keep its direction until the pause is over.
+* A paused instance does not follow its owner or its **Matrix**. After the pause it goes to its new place at once.
+* The value comes from the parent. What stands still cannot end its own pause.
+* An instance that starts while **Paused** is on starts, and then stands still.
+* A Signal to a paused instance is heard at once, but its particles are born after the pause.
+* A paused instance is not idle: an effect with **End automatically when idle** waits for it. When the parent ends, **Paused** no longer holds, and the group plays to its end.
+
 ### Where an instance is: Instance Matrix
 
 Every Spawnable Group has an **Instance Matrix** pin. It says where each instance is: the engines measure the instance's level of detail distance from it, sort its renderers at it and centre its bounds there ([Quality and LOD](quality-lod.md), [Draw order](draw-order.md)). It moves nothing by itself.
@@ -199,7 +212,7 @@ An Effect node is a reference: this project saves the file's path, its asset id 
 * An effect that reads **External Points** or **Shared Points** is the exception. These points are places in the game's world, so the effect counts from the origin of the effect around it, and only what reads its owner's matrix follows the node.
 * The [post process values](engine-integration.md#post-process-values) of the other effect become pins of the node, like its other Output Properties. Connect them to Output Properties of this effect to change the screen.
 * An effect with a Field, Topology or Attribute graph cannot be made unique, because an ordinary Spawnable Group cannot hold those graphs.
-* This effect's graph cannot pause the other effect. When the game pauses this effect, both stand still. To pause one part alone, play that part from the game as an effect of its own.
+* To pause the other effect alone, use the node's [**Paused** pin](#pause-a-group-paused). When the game pauses this effect, both stand still.
 * **Owner Discontinuity** in the other effect tells of a jump of this effect's owner, also when **Matrix** is wired.
 * Effect nodes that play the same file at the same revision store its programs once in the package. Each one is still its own instance, with its own inputs and Matrix. An Effect node you Make Unique stores its own copy ([Limits and costs](limits-and-costs.md#effect-nodes)).
 * The other effect's engine assets (models, materials, textures) come with it when this effect is exported.

@@ -97,7 +97,17 @@ int main()
     // #391: the flag of the Feature Levels has no data; the next bit is still unknown.
     const auto featureLevels = withFlags(liberafx::kLbPackageHeaderFeatureLevels);
     require(liberafx::loadSpawnablePackage(featureLevels.data(), featureLevels.size(), package) == liberafx::Result::Ok);
-    const auto unknown = withFlags(liberafx::kLbPackageHeaderFeatureLevels << 1);
+    // #515: groups that can be paused, without the rows that name them, and in a package that has no group.
+    auto pauses = withFlags(liberafx::kLbPackageHeaderPauses);
+    require(liberafx::loadSpawnablePackage(pauses.data(), pauses.size(), package) == liberafx::Result::InvalidBinary);
+    pauses.resize(pauses.size() + 4 + 21);
+    put(pauses.data() + 8, pauses.size(), 8);
+    for (const auto count : {0u, 1u})
+    {
+        put(pauses.data() + pauses.size() - 25, count, 4);
+        require(liberafx::loadSpawnablePackage(pauses.data(), pauses.size(), package) == liberafx::Result::InvalidBinary);
+    }
+    const auto unknown = withFlags(liberafx::kLbPackageHeaderPauses << 1);
     require(liberafx::loadSpawnablePackage(unknown.data(), unknown.size(), package) != liberafx::Result::Ok);
     auto otherPackage = bytes;
     put(otherPackage.data() + 16, 2, 4);

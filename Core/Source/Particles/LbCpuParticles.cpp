@@ -446,6 +446,8 @@ void CpuParticleWorld::useEmitterJump(const bool* jumped, const double* wayShare
     impl_->hostStep = step;
 }
 
+void CpuParticleWorld::noteEmitterRest() noexcept { impl_->emitterRestedAlone = true; }
+
 void CpuParticleWorld::rehearse(bool on) noexcept
 {
     for (const auto& system : impl_->systems) system->rehearsal = on;
@@ -801,6 +803,7 @@ auto CpuParticleWorld::advance(Instance& root, double time, bool emitting, const
     const auto tier = quality.availability == HostQualityAvailability::Known
         ? std::min<std::uint32_t>(static_cast<std::uint32_t>(quality.tier), 4u) : 2u;
     if (!impl_->pointSets->movingShapes.empty()) impl_->pointSets->moveShapes(root, time);
+    const auto restedAlone = std::exchange(impl_->emitterRestedAlone, false); // #515
     for (auto& system : impl_->systems)
     {
         if (impl_->budgetStopped || ((system->stoppedTiers >> tier) & 1u))
@@ -817,7 +820,8 @@ auto CpuParticleWorld::advance(Instance& root, double time, bool emitting, const
         system->realTime = root.realEffectTime();
         system->ownerRealAge = root.realInstanceAge();
         system->realDelta = root.realFrameDelta();
-        auto result = system->tick(root, time, emitting, impl_->emitterJumped && *impl_->emitterJumped, impl_->wayShare ? *impl_->wayShare : 1.0,
+        auto result = system->tick(root, time, emitting, restedAlone || (impl_->emitterJumped && *impl_->emitterJumped),
+            restedAlone ? 0.0 : impl_->wayShare ? *impl_->wayShare : 1.0,
             impl_->hostStep ? *impl_->hostStep : 0, quality);
         if (result != Result::Ok)
         {

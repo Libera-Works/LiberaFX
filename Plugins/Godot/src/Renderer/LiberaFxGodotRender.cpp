@@ -306,6 +306,9 @@ auto PackageRenderRenderer::updateValues(SpawnableHost& host, double effectTime)
         drawAnchor_ = scopeAnchor(host, child.containerId.data(), child.instanceId, sortAnchor_); // #262
         owner_ = rootOwner; // #262: a Fixed box sits at the instance's anchor (the owner's rotation and scale)
         owner_.transform.origin = drawAnchor_;
+        const auto pause = host.scopePause(scope); // #515
+        if (pause.can) child.startTime = pause.start;
+        stillPicture_ = pause.picture;
         result = updateCpuParticles(host, scope, definition->cpuParticles,
             child.cpuRenderables, *child.node);
         if (result != Result::Ok)
@@ -324,6 +327,7 @@ auto PackageRenderRenderer::updateValues(SpawnableHost& host, double effectTime)
         result = updateScope(host, definition->draws, child.renderables, &child,
             localTime, child.ribbonHistory, child.ribbonHidden,
             child.visibleBeforeRibbonFailure);
+        stillPicture_ = 0;
         if (result != Result::Ok) {
             return result;
         }

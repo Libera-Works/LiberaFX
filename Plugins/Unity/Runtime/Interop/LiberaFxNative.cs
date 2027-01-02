@@ -114,6 +114,13 @@ namespace LiberaFx.Unity
                     return clock;
                 }
 
+                // #515: canPause 0: a Paused pin never holds the scope, or the scope is over.
+                internal NativeScopePause ScopePause(byte[] containerId, ulong instance)
+                {
+                    NativeInstance.Check(Core.ScopePause(containerId == null ? 0u : 1u, containerId, containerId == null ? 0 : instance, out var pause));
+                    return pause;
+                }
+
                 public NativeResult SetHostQuality(HostQualitySnapshot snapshot)
                 {
                     var result = Core.SetQuality((byte)snapshot.Availability, (byte)snapshot.Tier, (byte)snapshot.Source, snapshot.FrameSerial);

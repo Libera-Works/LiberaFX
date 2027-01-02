@@ -247,6 +247,14 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_force_
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_scope_clock(
     LiberaSpawnableHostHandle host, uint32_t scopeKind, const uint8_t containerId[16],
     LiberaGeneratorInstance instance, LiberaScopeClock* outClock);
+/* #515: a scope that a Paused pin can hold. canPause 0: it is never held (a scope that cannot at its start never can, so an engine
+   asks the others once), and the others are 0. start: its start in effect time, which moves on while the scope stands still, so
+   effect time - start is always its own time. picture: 0 when what it draws may be another picture in every frame. Another number:
+   the scope stands still, and its picture is that of every other frame with this number in this play; what an engine made of it
+   once stays, except for another camera. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_scope_pause(
+    LiberaSpawnableHostHandle host, uint32_t scopeKind, const uint8_t containerId[16],
+    LiberaGeneratorInstance instance, LiberaScopePause* outPause);
 /* Notification only: each call dispatches one arrival to userSignalNodeId.
    No Finish, fixed phase mode, Lifetime change, or implicit Destroy. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_notify_end_request(

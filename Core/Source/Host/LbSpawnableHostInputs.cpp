@@ -58,6 +58,7 @@ auto SpawnableHost::setNodeParameters(const host::ParameterDeltaUpdate *updates,
   {
     return Result::InvalidArgument;
   }
+  if (impl_->pauses) impl_->pauses->noteChanges(); // #515
   auto operation = OwnerOperation(impl_->operationActive);
   using TemplateState = Impl::TemplateState;
   struct StagedOverrides final
@@ -662,6 +663,7 @@ auto SpawnableHost::setInstanceProperty(const SpawnableDebugTarget &target,
         static_cast<std::uint8_t>(width == 16 ? lane % 4 : lane);
     captures[lane].value = values[lane];
   }
+  if (auto *const pause = host.pauseOf(target.scope)) host.pauses->noteChange(pause->scopeTag); // #515
   return state->pool->setLive(target.scope.instanceId, captures.data(), width);
 }
 

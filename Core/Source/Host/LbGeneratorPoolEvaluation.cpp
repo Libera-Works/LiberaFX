@@ -949,8 +949,8 @@ auto GeneratorPool::ownerDestroy(GeneratorInstanceId id,
 auto GeneratorPool::runAfterEnd(GeneratorInstanceId id, const std::uint8_t nodeId[16], const InstanceFrame &now,
                               std::size_t instructionBudget) noexcept -> Result
 {
-    const auto time = now.effectTime;
-    if (!std::isfinite(time) || !instructionBudget || instructionBudget > 10000)
+    const auto time = now.time;
+    if (!std::isfinite(time) || !std::isfinite(now.effectTime) || !instructionBudget || instructionBudget > 10000)
     {
         return Result::InvalidArgument;
     }
@@ -976,7 +976,7 @@ auto GeneratorPool::runAfterEnd(GeneratorInstanceId id, const std::uint8_t nodeI
     auto result = nodeId ? slot->instance->bindSignal(nodeId, signal) : Result::Ok;
     if (result == Result::Ok)
     {
-        result = slot->instance->setTimeContext(time, now.frameDelta, now.realEffectTime, now.realInstanceAge, now.realFrameDelta);
+        result = slot->instance->setTimeContext(now.effectTime, now.frameDelta, now.realEffectTime, now.realInstanceAge, now.realFrameDelta);
     }
     if (result == Result::Ok)
     {

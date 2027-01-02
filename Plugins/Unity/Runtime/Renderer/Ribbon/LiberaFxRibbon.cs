@@ -217,7 +217,11 @@ namespace LiberaFx.Unity
             ownedMaterial = createdMaterial;
         }
 
-        internal void Update(NativeInstance.NativeSpawnableHostBase host, bool root, byte[] container,
+        // #515: the picture of its scope that the strip was built from (LiberaScopePause), or 0.
+        internal ulong Picture { get; set; }
+
+        /// <summary>False: no camera has seen the last strip, and this one waits until one does.</summary>
+        internal bool Update(NativeInstance.NativeSpawnableHostBase host, bool root, byte[] container,
             ulong instance, double time, LiberaFxDrawVisibility visibility = null, ulong visibilityKey = 0)
         {
             ForgetPostponed();
@@ -271,9 +275,10 @@ namespace LiberaFx.Unity
             {
                 MoveUnseen(effectToWorld);
                 Postpone(host, root, container, instance);
-                return;
+                return false;
             }
             Show(views, effectToWorld);
+            return BuildsMesh;
         }
 
         /// <summary>The strip that the adapter has built in this slot, for the cameras that draw it.</summary>

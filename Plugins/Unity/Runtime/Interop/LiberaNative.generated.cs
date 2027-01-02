@@ -159,6 +159,14 @@ namespace LiberaFx
     }
 
     [StructLayout(LayoutKind.Sequential, Pack = 8)]
+    internal unsafe partial struct NativeScopePause
+    {
+        internal double start;
+        internal ulong picture;
+        internal uint canPause, reserved;
+    }
+
+    [StructLayout(LayoutKind.Sequential, Pack = 8)]
     internal unsafe partial struct NativeValue
     {
         internal double x, y, z, w;
@@ -3726,6 +3734,8 @@ namespace LiberaFx
         internal static extern NativeResult libera_spawnable_host_force_terminate(ulong host, uint scopeKind, byte* containerId, ulong instance);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern NativeResult libera_spawnable_host_scope_clock(ulong host, uint scopeKind, byte* containerId, ulong instance, out NativeScopeClock outClock);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern NativeResult libera_spawnable_host_scope_pause(ulong host, uint scopeKind, byte* containerId, ulong instance, out NativeScopePause outPause);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern NativeResult libera_spawnable_host_notify_end_request(ulong host, uint scopeKind, byte* containerId, ulong instance, byte* userSignalNodeId);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]

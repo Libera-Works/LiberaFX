@@ -162,6 +162,9 @@ auto SpawnableHost::Impl::childrenKeep(const ScopeRecord &scope) noexcept -> boo
       }
     }
   }
+  if (pauses && holdsWithin(scope)) { // #515: it has not come to its end
+    return true;
+  }
   return std::any_of(scheduledRoutes.begin(), scheduledRoutes.end(),
                      [&](const auto &route) { return isWithin(route.ownerTag, scope); });
 }
