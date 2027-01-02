@@ -131,10 +131,9 @@ void recordSurfacePublish(RenderingDevice& device, std::int64_t list, const RID&
     device.compute_list_dispatch(list, (maxTriangles + 63u) / 64u, 1, 1);
 }
 
-auto GpuMetaballPipelines::create(RenderingDevice& device, String& error) -> Result
+auto GpuMetaballPipelines::create(RenderingDevice& device, std::uint32_t kernels, String& error) -> Result
 {
-    if (ready()) return Result::Ok;
-    if (const auto made = surface.create(device, gpu_work::Module::Metaball, error); made != Result::Ok) return made;
+    if (const auto made = surface.create(device, gpu_work::Module::Metaball, error, kernels); made != Result::Ok) return made;
     if (const auto made = compile(device, kLbGpuSurfacePublishSource, "GPU metaball publish", publishShader, publishPipeline, error); made != Result::Ok)
         return made;
     return Result::Ok;

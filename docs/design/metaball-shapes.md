@@ -71,6 +71,7 @@ The SDF Field of the CPU keeps its templates: they work in double and on two poi
 
 - Balls: nothing changes. The same row, the same kernels ReduceBounds and Splat, the same rows of eight points on the CPU. Shapes have two kernels of their own,
   ReduceShapeBounds and SplatShapes, which take the place of those two in the work list. The number of dispatches stays seven.
+  An effect of balls does not compile the two of the shapes at its load, and the other way round (`effectPrograms` in Core says it to every engine).
 - Shapes: fourteen floats more for each particle, and for each point a distance function instead of a sum of squares. The kernel visits the box around the turned
   shape, so a long thin capsule at 45 degrees visits many points that it does not reach.
 

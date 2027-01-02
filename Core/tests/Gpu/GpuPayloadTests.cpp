@@ -688,21 +688,13 @@ void rendererRules()
     rejects(withPrograms(R"("renderer":"builtin:sprite")", R"("renderer":"builtin:model")"), "needs output xAxis");
     {
         // #489: a metaball is a ball, or it has the fourteen floats of a shape: all of them, in their order.
-        const auto balls = std::string(R"([{"id":"position","offset":0,"width":3},{"id":"radius","offset":3,"width":1},{"id":"weight","offset":4,"width":1},{"id":"color","offset":5,"width":4})");
-        const auto shape = std::string(R"(,{"id":"shape","offset":9,"width":1},{"id":"size","offset":10,"width":3},{"id":"melt","offset":13,"width":1},)"
-            R"({"id":"xAxis","offset":14,"width":3},{"id":"yAxis","offset":17,"width":3},{"id":"zAxis","offset":20,"width":3})");
-        const auto metaball = [&](const std::string& outputs, std::uint32_t stride) {
-            auto out = withPrograms(R"("renderer":"builtin:sprite")", R"("renderer":"builtin:metaball","metaball":{"isoLevel":0.5,"voxelSize":0.1,"maxGridResolution":48})");
-            out.programs = replace(out.programs, R"("frameBlend":true)", R"("frameBlend":false)");
-            out.programs = replace(out.programs, std::string(R"("stride":16,"outputs":)") + spriteOutputs, R"("stride":)" + std::to_string(stride) + R"(,"outputs":)" + outputs + "]");
-            out.programs = replace(out.programs, base64(renderPacket()), base64(renderPacket(0, stride)));
-            return out;
-        };
+        const auto& balls = metaballOutputs;
+        const auto& shape = metaballShapeOutputs;
         auto payload = ScopePayload{};
-        require(read(metaball(balls, 9), payload) == Result::Ok && payload.programs[0].renderers[0].renderGraph.slots[4] == -1);
-        require(read(metaball(balls + shape, 23), payload) == Result::Ok && payload.programs[0].renderers[0].renderGraph.slots[4] == 9);
-        rejects(metaball(balls + replace(shape, R"(,{"id":"melt","offset":13,"width":1})", ""), 23), "all of the outputs");
-        rejects(metaball(balls + replace(replace(shape, R"("xAxis","offset":14)", R"("xAxis","offset":17)"), R"("yAxis","offset":17)", R"("yAxis","offset":14)"), 23), "follow each other");
+        require(read(metaballScope(balls, 9), payload) == Result::Ok && payload.programs[0].renderers[0].renderGraph.slots[4] == -1);
+        require(read(metaballScope(balls + shape, 23), payload) == Result::Ok && payload.programs[0].renderers[0].renderGraph.slots[4] == 9);
+        rejects(metaballScope(balls + replace(shape, R"(,{"id":"melt","offset":13,"width":1})", ""), 23), "all of the outputs");
+        rejects(metaballScope(balls + replace(replace(shape, R"("xAxis","offset":14)", R"("xAxis","offset":17)"), R"("yAxis","offset":17)", R"("yAxis","offset":14)"), 23), "follow each other");
     }
     rejects(withPrograms(R"("flowId":"render")", R"("flowId":"spawn")"), "RenderSprite");
     rejects(withPrograms(R"("group":1,"order":3)", R"("group":2,"order":3)"), "Sort Group");
