@@ -39,7 +39,7 @@ What each one is good for, and what its settings do to the picture, is in [Topol
 
 | Rule | What it draws |
 | --- | --- |
-| **Trail** | Each particle leaves a line of its recent positions (**Points per trail**, 2–4096, over **Length (seconds)**), thinner and fainter toward the tail. **Length (distance, 0 off)** also caps how long the line may be: whichever limit is reached first wins, and the tail is cut smoothly between two points. When a particle dies, its trail shrinks away. |
+| **Trail** | Each particle leaves a line of its recent positions (**Points per trail**, 2–4096, over **Length (seconds)**), thinner and fainter toward the tail. **Length (distance, 0 off)** also caps how long the line may be: whichever limit is reached first wins, and the tail is cut smoothly between two points. When a particle dies, its trail shrinks away. An effect or a group that ends with its last CPU particle is drawn on until the trail is gone; its Signals, **Destroy (natural)** too, come as without a trail. |
 | **Chain** | The live particles joined in the order they were born. **Break longer than** splits it where neighbours are far apart. On a Point Set it is one line through every strip and every Point Source; use Point Order to draw them apart. |
 | **Radial** | A line from **Center** (a position in effect space; with a Field Source, an offset from the Field's center) to each particle. |
 | **Spatial** | Joins particles that are close: each links to its nearest neighbours (**Neighbours per particle**, 1–64) within **Neighbour radius**. |

@@ -562,6 +562,9 @@ static auto readPackage(const std::uint8_t* bytes, std::size_t byteCount, Spawna
                 }) || package.globals.empty())
                 return Result::InvalidBinary;
         }
+        const auto readTrail = [&](double& seconds) { // #654
+            return reader.readF64(seconds) && std::isfinite(seconds) && seconds > 0;
+        };
         // #369: what the life of a template's instances needs, present only with its header flag.
         if (headerFlags & kLbPackageHeaderTemplateLife)
         {
@@ -589,6 +592,8 @@ static auto readPackage(const std::uint8_t* bytes, std::size_t byteCount, Spawna
                         return Result::InvalidBinary;
                     item.onDestroyNodeId = id;
                 }
+                if ((fields & kLbTemplateLifeTrail) && !readTrail(item.trailSeconds))
+                    return Result::InvalidBinary;
             }
             if (!any)
                 return Result::InvalidBinary;
@@ -600,6 +605,8 @@ static auto readPackage(const std::uint8_t* bytes, std::size_t byteCount, Spawna
                 return Result::InvalidBinary;
             package.rootLifeNodeId = id;
         }
+        if ((headerFlags & kLbPackageHeaderRootTrail) && !readTrail(package.rootTrailSeconds))
+            return Result::InvalidBinary;
         // #369: values that go from the instances up into their parent scope.
         if (headerFlags & kLbPackageHeaderValueRoutes)
         {

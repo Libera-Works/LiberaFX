@@ -17,6 +17,7 @@ internal static class InstanceLimitTests
         Waiting(library);
         Baking(library);
         Names(library);
+        Trails(library);
         Console.WriteLine("Instance limits passed.");
     }
 
@@ -40,6 +41,22 @@ internal static class InstanceLimitTests
         for (var step = 0; step <= 150; step++) all.Advance(step);
         Require(all.Spawned[inner.Id] == 1000 && all.Counter(9) == 0 && all.Counter(10) == 0 && all.Finished,
             $"10 x 10 x 10 with the default limits: {all.Spawned[inner.Id]} instances, {all.Counter(9)} and {all.Counter(10)} left out.");
+    }
+
+    // #654: 4 groups a step, each there for 6 steps and its Trail for 60 more. 24 run at once; with their Trails the limit is full, and no spawn is lost.
+    private static void Trails(string library)
+    {
+        var go = FinishFixtures.Node("InputSignal", FinishFixtures.Parameter("name", "string", "Go"));
+        var hit = Group("hit", FinishFixtures.Node("LifeTime", FinishFixtures.Parameter("seconds", "float", .1)));
+        var package = SpawnableGroupPackage.Compile(new([go, hit], [new(go.Id, hit.Id, "spawn", "then")]) { AutoDestroyWhenIdle = false });
+        using var host = new Host(package with { Templates = [.. package.Templates.Select(item => item with { TrailSeconds = 1 })] }, library, Limit);
+        for (var step = 0; step < 100; step++)
+        {
+            host.Advance(step);
+            for (var index = 0; index < 4; index++) host.Fire(go.Id);
+        }
+        host.Advance(100);
+        Require(host.Spawned[hit.Id] == 400 && host.Counter(9) == 0, $"400 groups with a Trail and a limit of {Limit}: {host.Spawned[hit.Id]} instances, {host.Counter(9)} left out.");
     }
 
     // A Signal at every step whose Delay lasts 4 s: 240 wait at once, in the effect and in a group.

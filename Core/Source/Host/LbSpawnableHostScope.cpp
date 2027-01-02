@@ -255,7 +255,7 @@ auto SpawnableHost::Impl::advanceScope(const ScopeRef &scope, double at) -> Resu
   auto result = Result::Ok;
   auto step = cpuStep(scope, at, frameDelta);
   step.prepare = true;
-  if (scope.state && scope.instance->frozen && scope.world && scope.world->hasSentSignals()) {
+  if (scope.state && scope.instance->frozen && scope.instance->trailEnd < 0 && scope.world && scope.world->hasSentSignals()) {
     // #402: its Life Time is over, but its particles still send: its graph runs on, as for any late Signal
     // (runInstanceSignal). Handed to the graph as it was at the end, they would carry the time of that end.
     result = scope.state->pool->runAfterEnd(scope.instance->id, nullptr, timesOf(*scope.instance, at), options.instructionBudget);
