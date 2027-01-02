@@ -37,7 +37,8 @@
       "name": "Name",
       "displayNameKey": "Variable.Parameter.Name",
       "type": "string",
-      "defaultValue": "Variable"
+      "defaultValue": "Variable",
+      "gives": "variable"
     },
     {
       "id": "type",

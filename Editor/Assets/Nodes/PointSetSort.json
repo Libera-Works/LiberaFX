@@ -126,7 +126,7 @@
       "type": "string",
       "defaultValue": "UV0",
       "editor": {
-        "kind": "choices",
+        "kind": "pointAttribute",
         "choices": [
           {
             "value": "Position",
@@ -249,7 +249,7 @@
       "type": "string",
       "defaultValue": "UV0",
       "editor": {
-        "kind": "choices",
+        "kind": "pointAttribute",
         "choices": [
           {
             "value": "Position",

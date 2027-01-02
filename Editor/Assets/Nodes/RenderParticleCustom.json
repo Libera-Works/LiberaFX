@@ -13,7 +13,7 @@
   "parameters": [
     { "id": "slot", "name": "Slot", "displayNameKey": "RenderGraph.Parameter.Slot", "type": "int", "defaultValue": 0, "hidden": true },
     { "id": "attribute", "name": "Attribute", "displayNameKey": "RenderGraph.Parameter.Attribute", "type": "string", "defaultValue": "",
-      "editor": { "kind": "choices", "choices": [{ "value": "", "name": "Choose an attribute", "displayNameKey": "RenderGraph.Attribute.None" }] } },
+      "editor": { "kind": "attribute" } },
     { "id": "type", "name": "Type", "type": "string", "defaultValue": "Float", "hidden": true }
   ]
 }

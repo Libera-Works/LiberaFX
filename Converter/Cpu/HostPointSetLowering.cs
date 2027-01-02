@@ -26,8 +26,7 @@ internal static class HostPointSetLowering
 
     /// <summary>Whether a host graph of <paramref name="root"/> names the Point Set, so that the CPU needs its points.</summary>
     public static bool Names(GraphSnapshot root, string name) => HostGraphs(root).Any(graph => graph.Nodes.Any(node => IsAuthored(node) &&
-        node.Parameters?.Any(parameter => parameter.Id is "pointSet" or "fitTo" &&
-            parameter.Value is { ValueKind: JsonValueKind.String } value && value.GetString()?.Trim() == name) == true));
+        NamedThings.Taken(node, NamedThings.PointSet).Contains(name, StringComparer.Ordinal)));
 
     /// <summary>The effect with its host graphs lowered, and the table that knows which columns they read.</summary>
     public static (GraphSnapshot Graph, PointSetTable Table) Lower(GraphSnapshot root, PointSetTable table)

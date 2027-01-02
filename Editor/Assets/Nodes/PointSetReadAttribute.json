@@ -36,7 +36,8 @@
       "name": "Attribute",
       "displayNameKey": "PointSet.AttributeName",
       "type": "string",
-      "defaultValue": ""
+      "defaultValue": "",
+      "editor": { "kind": "pointAttribute", "typed": true }
     },
     {
       "id": "type",

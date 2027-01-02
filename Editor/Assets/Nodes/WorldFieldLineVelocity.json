@@ -34,6 +34,7 @@
       "name": "Field name",
       "type": "string",
       "defaultValue": "LineVelocity",
+      "gives": "field",
       "displayNameKey": "Field.Param.Name"
     },
     {
@@ -41,6 +42,7 @@
       "name": "Topology",
       "type": "string",
       "defaultValue": "",
+      "editor": { "kind": "topology", "typed": true },
       "displayNameKey": "PointSet.Topology"
     },
     {

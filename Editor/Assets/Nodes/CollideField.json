@@ -81,7 +81,8 @@
       "name": "Field",
       "displayNameKey": "Collide.Field",
       "type": "string",
-      "defaultValue": ""
+      "defaultValue": "",
+      "editor": { "kind": "field" }
     },
     {
       "id": "position",

@@ -235,7 +235,7 @@ internal static class InputHeightPictures
     {
         var shown = kind.Parameters.Where(item => !item.Hidden && !item.Advanced && item.EnabledWhen is null).ToArray();
         return shown.Length > 12 ? 0 : (shown.Any(item => item.Type == "float") ? 1 : 0) + (shown.Any(item => item.Type == "vector3") ? 1 : 0) + (shown.Any(item => item.Type == "bool") ? 1 : 0) +
-            (shown.Any(item => item.Type.StartsWith("enum", StringComparison.Ordinal) || item.Editor?.Kind == "choices") ? 1 : 0);
+            (shown.Any(item => item.Type.StartsWith("enum", StringComparison.Ordinal) || item.Editor?.Control == "choices") ? 1 : 0);
     }
 
     // The part of the window, with what is behind it. Every pixel of the screen becomes zoom x zoom.

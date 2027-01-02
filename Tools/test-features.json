@@ -6396,6 +6396,7 @@
       "paths": [
         "Editor/Models/Graph/NodePlaces.cs",
         "Editor/Models/Graph/NodeRoles.cs",
+        "Editor/Models/Graph/NamedThings.cs",
         "Editor/Models/Graph/OuterNames.cs",
         "Editor/Models/Graph/NodeAvailability.cs",
         "Editor/ViewModels/Graph/GraphWorkspaceViewModel.Availability.cs",

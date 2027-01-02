@@ -19,7 +19,7 @@
   ],
   "parameters": [
     {"id": "pointSet", "name": "Point Set", "displayNameKey": "PointSet.PointSet", "type": "string", "defaultValue": "",
-      "editor": {"kind": "choices", "choices": [{"value": "", "name": "(none)", "displayNameKey": "PointSet.None"}]}},
+      "editor": { "kind": "pointSet" }},
     {"id": "set", "name": "Set index", "type": "float", "whole": true, "defaultValue": -1, "hidden": true}
   ]
 }

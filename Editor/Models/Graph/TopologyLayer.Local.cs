@@ -100,8 +100,8 @@ public static partial class TopologyLayer
                 if (RibbonRendererSchema.Is(node.Kind)) Check(node.Name, Text(node, DrawParameter), scope);
                 else if (node.Kind.Value == "PointSetTopology") Check(node.Name, Text(node, "topology"), tree);
                 else if (Converter.Cpu.WorldFieldTable.ReadsLines(node.Kind.Value) && Converter.Cpu.WorldFieldTable.LineSource(node) == 1) Check(node.Name, Text(node, "topology"), scope);
-                else if (node.Kind.Value == "CpuParticleConstraintSolver")
-                    foreach (var id in new[] { "stretchTopology", "bendTopology" }) Check(node.Name, Text(node, id), tree);
+                else if (ParticleConnect.IsSolver(node.Kind))
+                    foreach (var name in NamedThings.Taken(node, NamedThings.Topology)) Check(node.Name, name, tree);
                 if (node.Kind == SourceKind && (container == GraphLayers.LocalTopologyKind || container == GraphLayers.TopologyKind) &&
                     fieldOwners.TryGetValue(Text(node, SourceParameter), out var fieldOwner) && !scope.SelfAndAncestors().Any(item => item.Id == fieldOwner.Id))
                     throw new InvalidDataException(

@@ -52,16 +52,7 @@
       "displayNameKey": "PointSet.PointSet",
       "type": "string",
       "defaultValue": "",
-      "editor": {
-        "kind": "choices",
-        "choices": [
-          {
-            "value": "",
-            "name": "(none)",
-            "displayNameKey": "PointSet.None"
-          }
-        ]
-      }
+      "editor": { "kind": "pointSet" }
     },
     {
       "id": "domain",
@@ -141,16 +132,7 @@
       "displayNameKey": "PointSet.FitTo",
       "type": "string",
       "defaultValue": "",
-      "editor": {
-        "kind": "choices",
-        "choices": [
-          {
-            "value": "",
-            "name": "(none)",
-            "displayNameKey": "PointSet.None"
-          }
-        ]
-      },
+      "editor": { "kind": "pointSet" },
       "enabledWhen": {
         "parameter": "indexMode",
         "equals": "fit"

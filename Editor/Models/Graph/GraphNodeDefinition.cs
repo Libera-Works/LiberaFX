@@ -601,7 +601,10 @@ public sealed record GraphNodeDefinition(
                     config.Choices.Select(choice => choice.Value).Distinct(StringComparer.Ordinal).Count() != config.Choices.Count ||
                     !config.Choices.Any(choice => choice.Value == parameter.DefaultValue.GetString())))
                     throw new InvalidDataException("String choices require distinct labelled values and a matching default.");
-                editor = new NodeParameterEditorDefinition(config.Kind, config.Minimum, config.Maximum, config.Step, config.Choices);
+                var namesThing = NodeRoles.Things.Contains(config.Kind);
+                if (namesThing && parameter.Type != "string") throw new InvalidDataException($"The name of a thing is a string, not '{parameter.Type}'.");
+                if (config.Typed && !namesThing) throw new InvalidDataException($"Only the name of a thing can be \"typed\": {string.Join(", ", NodeRoles.Things)}.");
+                editor = new NodeParameterEditorDefinition(config.Kind, config.Minimum, config.Maximum, config.Step, config.Choices) { Typed = config.Typed };
             }
             parameters.Add(new NodeParameterDefinition(parameter.Id!, parameter.Name, parameter.Type,
                 parameter.DefaultValue.Clone())
@@ -939,6 +942,7 @@ public sealed record GraphNodeDefinition(
         public double? Minimum { get; set; }
         public double? Maximum { get; set; }
         public double? Step { get; set; }
+        public bool Typed { get; set; }
     }
 }
 

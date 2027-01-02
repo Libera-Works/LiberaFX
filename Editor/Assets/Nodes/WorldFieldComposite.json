@@ -51,6 +51,7 @@
       "name": "Field name",
       "type": "string",
       "defaultValue": "Composite",
+      "gives": "field",
       "displayNameKey": "Field.Param.Name"
     },
     {

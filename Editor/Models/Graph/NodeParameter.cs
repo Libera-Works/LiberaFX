@@ -1,11 +1,20 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using LiberaFx.Services.Gpu;
 
 namespace LiberaFx.Models.Graph;
 
 public sealed record NodeParameterChoice(string Value, string Name, string? DisplayNameKey = null);
 public sealed record NodeParameterEditorDefinition(string Kind, double? Minimum, double? Maximum, double? Step,
-    IReadOnlyList<NodeParameterChoice>? Choices = null);
+    IReadOnlyList<NodeParameterChoice>? Choices = null)
+{
+    /// <summary>The name of a thing (<see cref="NamedThings"/>) is typed here and not picked from the list of those names.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool Typed { get; init; }
+    /// <summary>The control: the kind itself, or for the name of a thing a list. Null: what every value of that type has.</summary>
+    [JsonIgnore]
+    public string? Control => !NodeRoles.Things.Contains(Kind) ? Kind : Typed ? null : "choices";
+}
 /// <summary>Enables a parameter while another one equals <see cref="Expected"/> (or, with <see cref="Negate"/>, differs from it).
 /// An array <see cref="Expected"/> lists several values: equal to any of them (or, negated, to none).</summary>
 public sealed record NodeParameterCondition(string Parameter, JsonElement Expected, bool Negate = false)
@@ -28,6 +37,9 @@ public sealed record NodeParameterDefinition(string Id, string Name, string Type
     /// <summary>The value is the name of a thing that this card makes (node JSON "gives", NodeRoles.Things). Null: it is no such name.</summary>
     public string? Gives { get; init; }
     public NodeParameterEditorDefinition? Editor { get; init; }
+    /// <summary>The thing whose name this value takes (<see cref="NamedThings"/>), or null.</summary>
+    [JsonIgnore]
+    public string? Names => Editor is { } editor && NodeRoles.Things.Contains(editor.Kind) ? editor.Kind : null;
     public NodeParameterCondition? EnabledWhen { get; init; }
 }
 public sealed record NodeParameterSnapshot(string Id, string Type, JsonElement Value);

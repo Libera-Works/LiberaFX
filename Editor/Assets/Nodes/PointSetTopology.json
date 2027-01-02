@@ -27,7 +27,8 @@
       "name": "Topology",
       "displayNameKey": "PointSet.Topology",
       "type": "string",
-      "defaultValue": ""
+      "defaultValue": "",
+      "editor": { "kind": "topology", "typed": true }
     }
   ]
 }

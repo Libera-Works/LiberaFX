@@ -38,6 +38,7 @@
       "name": "Field name",
       "type": "string",
       "defaultValue": "Noise",
+      "gives": "field",
       "displayNameKey": "Field.Param.Name"
     },
     {

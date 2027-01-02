@@ -22,7 +22,7 @@
   ],
   "parameters": [
     { "id": "pointSet", "name": "Shape", "displayNameKey": "PointSet.EmitShape", "type": "string", "defaultValue": "",
-      "editor": { "kind": "choices", "choices": [ { "value": "", "name": "(none)", "displayNameKey": "PointSet.None" } ] } },
+      "editor": { "kind": "pointSet" } },
     { "id": "pick", "name": "Pick", "displayNameKey": "PointSet.Domain", "type": "string", "defaultValue": "surface",
       "editor": { "kind": "choices", "choices": [
         { "value": "points", "name": "Points", "displayNameKey": "PointSet.Pick.Points" },

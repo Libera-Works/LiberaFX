@@ -102,9 +102,26 @@ internal static class NodeAvailabilityTests
             Refused("The node has no input 'matrx'. Did you mean matrix?", "", ", \"passes\": [\"matrx\"]");
             Refused("The node has no value 'folow'.", "\"space\": \"effect\", \"spaceWhen\": { \"parameter\": \"folow\", \"equals\": true },");
             Refused("Only a renderer \"draws\".", "\"draws\": \"sprite\",");
+            Require(Load("", "", " }, { \"id\": \"set\", \"name\": \"Set\", \"type\": \"string\", \"defaultValue\": \"\", \"editor\": { \"kind\": \"pointSet\" }") == "" &&
+                _loaded!.Parameters[1] is { Names: "pointSet", Editor: { Control: "choices", Typed: false } }, "The name of a thing is not a list.");
+            Require(Load("", "", " }, { \"id\": \"set\", \"name\": \"Set\", \"type\": \"string\", \"defaultValue\": \"\", \"editor\": { \"kind\": \"field\", \"typed\": true }") == "" &&
+                _loaded!.Parameters[1] is { Names: "field", Editor.Control: null }, "A typed name is not a text.");
+            Refused("The name of a thing is a string, not 'bool'.", "", "", ", \"editor\": { \"kind\": \"pointSet\" }");
+            Refused("Only the name of a thing can be \"typed\": pointSet, field, topology, attribute, pointAttribute, variable, system, event.", "", "", ", \"editor\": { \"kind\": \"radio\", \"typed\": true }");
             Refused("Only a standard node can be \"internal\" or a \"sink\".", "\"internal\": true,");
         }
         finally { Directory.Delete(folder, true); }
+
+        // Which cards read a Point Set or a Field follows from what their values name, and from where they stand.
+        static string Kinds(Func<GraphNodeKind, bool> question) => string.Join(" ", GraphNodeDefinition.Core.Where(item => question(item.Kind)).Select(item => item.Kind.Value).Order(StringComparer.Ordinal));
+        Require(Kinds(NamedThings.ReadsPointSet) == "BurstPerEvent EmitFromShape EventOfParticle PointSet PointSetCount PointSetCurveFollow PointSetCurveSample PointSetInfo PointSetRead PointSetReadAttribute PointSetSample",
+            $"Read a Point Set: {Kinds(NamedThings.ReadsPointSet)}");
+        Require(Kinds(NamedThings.ReadsField) == "CollideField CpuParticleWorldField", $"Read a Field: {Kinds(NamedThings.ReadsField)}");
+        static string Gives(string thing) => Kinds(kind => NamedThings.Gives(kind, thing));
+        Require(Gives(NamedThings.Field) == "WorldFieldCarry WorldFieldCollectExternal WorldFieldCollectFields WorldFieldCollectFluids WorldFieldCollectParticles WorldFieldComposite WorldFieldDerived WorldFieldGather " +
+            "WorldFieldLineVelocity WorldFieldProcedural WorldFieldPublishAttractor WorldFieldSceneDepth WorldFieldSdf WorldFieldSimulation", $"Give a Field: {Gives(NamedThings.Field)}");
+        Require($"{Gives(NamedThings.PointSet)} {Gives(NamedThings.Topology)} {Gives(NamedThings.Variable)} {Gives(NamedThings.Event)}" == "PointSetOutput TopologyOutput Variable CpuParticleEmitEvent",
+            "A card does not say that it gives a name.");
     }
     private static GraphNodeDefinition? _loaded;
 

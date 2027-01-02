@@ -23,7 +23,8 @@ public sealed record NodeRoles(string? Draws = null, string? Collects = null, st
     public static readonly IReadOnlyList<string> Drawings = ["sprite", "model", "decal", "light", "metaball", "ribbon", "radialBlur"];
     public static readonly IReadOnlyList<string> Collections = ["particles", "fluids", "fields", "game"];
     /// <summary>What a value can name. A value that gives the name has "gives"; one that takes it has the same word as the kind of its editor.</summary>
-    public static readonly IReadOnlyList<string> Things = ["pointSet", "field", "topology", "attribute", "pointAttribute", "variable", "system", "event"];
+    public static readonly IReadOnlyList<string> Things = 
+        [NamedThings.PointSet, NamedThings.Field, NamedThings.Topology, NamedThings.Attribute, NamedThings.PointAttribute, NamedThings.Variable, NamedThings.ParticleSystem, NamedThings.Event];
     internal static readonly IReadOnlyList<string> OutputSpaces = ["world", "emitter"];
 
     internal static NodeRoles Of(GraphNodeDefinition.NodeFile node, NodeParameterCondition? birthsWhen, NodeParameterCondition? spaceWhen,

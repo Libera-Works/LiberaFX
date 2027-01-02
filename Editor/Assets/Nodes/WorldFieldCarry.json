@@ -47,6 +47,7 @@
       "name": "Field name",
       "type": "string",
       "defaultValue": "Carried",
+      "gives": "field",
       "displayNameKey": "Field.Param.Name"
     },
     {

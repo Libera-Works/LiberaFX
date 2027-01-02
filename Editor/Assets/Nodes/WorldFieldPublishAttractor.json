@@ -39,6 +39,7 @@
       "name": "Field name",
       "type": "string",
       "defaultValue": "Pull",
+      "gives": "field",
       "displayNameKey": "Field.Param.Name"
     },
     {

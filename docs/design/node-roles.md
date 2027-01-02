@@ -16,22 +16,23 @@ Places in the code: brought up to `bfbe5704ef` on 2027-01-02; the search itself 
 
 ## 1. Words for a value: whose name is it?
 
-`"kind"` of the value's editor. Today `choices`, `slider`, `pictures`, `multiline` and `font` exist. An empty cell under "today" means: offered as a list already.
+**Done (step 4a).** `"editor": { "kind": "pointSet" }` at a value: it takes the name of a Point Set, and the editor offers the names of the document. Nobody lists choices there, and the text for "none" comes with the kind. `"typed": true` beside it: the name is typed in a text field, and no list
+is offered. Code asks `NamedThings` (`Taken`, `Given`, `Renamed`, `ReadsPointSet`, `ReadsField`) and does not compare cards or the ids of their values. The other kinds (`choices`, `slider`, `pictures`, `multiline`, `font`, `radio`, and those of an Inspector extension) are controls only.
 
-| `kind` | Nodes and values | Not a list today (plain text or a view of its own; look before changing) |
+| `kind` | Nodes and values | Typed (`"typed": true`), as before; a list would be better for most of them, and is a change that a user sees |
 | --- | --- | --- |
 | `pointSet` | `pointSet` of Point Set, Point Set Sample, Info, Count, Curve Sample, Curve Follow, Emit from Shape, Burst per Event, Event of Particle, Topology Surface Edges, Geometry Copy to Points, Sweep, Revolve, Point Set, Image Distance to Lines; `fitTo` of Point Set Sample | `pointSet` of World Field Derived |
 | `field` | `field` of Collide Field and Point Set Constrain; `pushedBy` of Fluid 2D and 3D | `field` of the particle's World Field |
 | `topology` | `topology` of both Ribbon renderers; `stretchTopology` and `bendTopology` of Constraint Solver and Point Set Constrain | `topology` of Point Set Topology, World Field Derived, World Field Line Velocity |
 | `attribute` | `attribute` of Read Attribute, Set Attribute, Render Particle Custom | `attribute` of World Field Gather |
-| `pointAttribute` | – | `attribute` of Point Set Read Attribute, Sort, Weight; `stripAttribute` of Sort |
+| `pointAttribute` | `attribute` of Point Set Sort and Weight, `stripAttribute` of Sort: the file lists the columns that they can read | `attribute` of Point Set Read Attribute |
 | `variable` | `name` of Read Variable and Set Variable | |
 | `system` | `system` of Point Set Events | `system` of Point Set Particles, World Field Derived, World Field Gather |
 | `event` | `eventName` of Point Set Events | |
 
 **The value that gives a name** is the other side: `name` of Point Set Output, Topology Output and Variable, `fieldName` of the 14 World Field cards, `eventName` of Emit Event. It gets `"gives": "pointSet"` and so on, so that renaming can find both sides.
 
-| Goes | File |
+| Went | File |
 | --- | --- |
 | `IsPointSetChoice`, `IsFieldChoice`, `IsTopologyChoice`, `IsAttributeChoice`, `IsVariableChoice`, `IsEventSourceChoice`, `IsEventNameChoice` | `NodeParameterEditorViewModel.cs:140-215` |
 | `ContainsPointSets`: has a value of the kind `pointSet`, an input `Location`, or a value of the kind `topology` in a Constraint Solver | `GraphLayers.cs:60` |
@@ -61,7 +62,7 @@ Everything in "Goes" keeps its question and loses its names: `node.Kind.Value is
 | --- | --- | --- |
 | is a Field card | an output `Field` and the place `field`. World Field Scene Depth has no output and is the one exception | `WorldFieldTable.Kinds.cs:52`, 14 names |
 | may stand in a Local Field | an output `Field` and the places `field` and `localField` | `WorldFieldTable.Local.cs:20`, 9 names. The three fluid cards lack the place `field`, so they stay apart as today |
-| reads a Point Set without naming it | an input `Location` (Point Set Read, Read Attribute, Curve Follow, Particle Stage Output) | part of `ContainsPointSets` |
+| reads a Point Set without naming it | an input `Location` and an output with a value (Point Set Read, Read Attribute). Particle Stage Output only stores one | part of `ContainsPointSets` |
 | is replaced by its content | it has `content`. Cards that C# goes on lowering (Color Ramp, Select) stay in the list | `PackageParameterDelta.cs:158`, `HostReadOutputLowering.cs:67`, the calls in `GraphPolymorphism.cs:309` |
 | is read by the host and not by the VM | container, renderer or `"from": "engine"`, or a made resource | `HostReadOutputLowering.cs:60-65` and `PackageParameterDelta.cs:247`, which ask the same and have two lists |
 | is a material, or a made texture | the type of the output, `Material` or `ProceduralTexture` | `RendererNeeds.cs:164`, `ReferencedResource.cs:93` |

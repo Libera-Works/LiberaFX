@@ -49,9 +49,8 @@ public sealed partial record WorldFieldTable
     public const int MaxSimulationCells = 32768;
     public const int MaxFluids = 8; // world_field::kMaxFluidsPerField
 
-    public static bool IsFieldKind(string kind) => kind is "WorldFieldCollectParticles" or "WorldFieldPublishAttractor" or
-        "WorldFieldCollectFields" or "WorldFieldSceneDepth" or "WorldFieldCollectExternal" or "WorldFieldCollectFluids" or CompositeKind or CarryKind or ProceduralKind or
-        DerivedKind or LineVelocityKind or SimulationKind or SdfKind or GatherKind;
+    /// <summary>A card that gives a Field its name.</summary>
+    public static bool IsFieldKind(string kind) => NamedThings.Gives(new(kind), NamedThings.Field);
 
     /// <summary>The nodes that read this effect's own lines through an internal tag.</summary>
     public static bool ReadsLines(string kind) => kind is DerivedKind or LineVelocityKind;

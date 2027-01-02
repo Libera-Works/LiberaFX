@@ -41,6 +41,7 @@
       "name": "Field name",
       "type": "string",
       "defaultValue": "Surface",
+      "gives": "field",
       "displayNameKey": "Field.Param.Name"
     },
     {

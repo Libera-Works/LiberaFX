@@ -31,6 +31,7 @@
       "name": "Field name",
       "type": "string",
       "defaultValue": "Crowd",
+      "gives": "field",
       "displayNameKey": "Field.Param.Name"
     },
     {
@@ -38,6 +39,7 @@
       "name": "Particle system",
       "type": "string",
       "defaultValue": "",
+      "editor": { "kind": "system", "typed": true },
       "displayNameKey": "Field.Param.GatherSystem"
     },
     {
@@ -52,6 +54,7 @@
       "name": "Attribute",
       "type": "string",
       "defaultValue": "",
+      "editor": { "kind": "attribute", "typed": true },
       "displayNameKey": "Field.Param.GatherAttribute",
       "enabledWhen": {
         "parameter": "channel",

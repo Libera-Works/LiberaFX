@@ -62,6 +62,9 @@ internal static class VariableTests
         Require(NameOf(first) == "Variable" && NameOf(second) == "Variable 2", "Each new card has a name of its own.");
         var choices = read.InlineParameters.Single(item => item.Id == "name").StringChoices.Select(choice => choice.Value).ToArray();
         Require(choices.SequenceEqual(["", "Variable", "Variable 2"]), "A Read offers the variables of its graph: " + string.Join(", ", choices));
+        var help = LiberaFx.Services.Settings.LocalizationService.Shared.Get("Variable.Help.Pick");
+        Require(read.InlineParameters.Single(item => item.Id == "name") is { } picked && picked.Description == help && picked.NameTip.EndsWith(help, StringComparison.Ordinal) && picked.HelpText.Contains(help, StringComparison.Ordinal),
+            "The help that the file of a node gives a value is in its tooltip.");
         // The card of the Read stays when the new name of a variable is undone, and its list follows.
         var (offered, told) = (read.InlineParameters.Single(item => item.Id == "name"), 0);
         Edit(second, "name", "Speed");

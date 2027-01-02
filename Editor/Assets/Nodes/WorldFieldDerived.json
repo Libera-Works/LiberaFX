@@ -33,6 +33,7 @@
       "name": "Field name",
       "type": "string",
       "defaultValue": "Lines",
+      "gives": "field",
       "displayNameKey": "Field.Param.Name"
     },
     {
@@ -47,6 +48,7 @@
       "name": "CPU Particle system",
       "type": "string",
       "defaultValue": "",
+      "editor": { "kind": "system", "typed": true },
       "displayNameKey": "PointSet.ParticleSystem",
       "enabledWhen": {
         "parameter": "source",
@@ -58,6 +60,7 @@
       "name": "Topology",
       "type": "string",
       "defaultValue": "",
+      "editor": { "kind": "topology", "typed": true },
       "displayNameKey": "PointSet.Topology",
       "enabledWhen": {
         "parameter": "source",
@@ -69,6 +72,7 @@
       "name": "Curve Point Set",
       "type": "string",
       "defaultValue": "",
+      "editor": { "kind": "pointSet", "typed": true },
       "displayNameKey": "Field.Param.CurvePointSet",
       "enabledWhen": {
         "parameter": "source",

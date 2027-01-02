@@ -40,6 +40,7 @@
       "name": "Field name",
       "type": "string",
       "defaultValue": "Wind",
+      "gives": "field",
       "displayNameKey": "Field.Param.Name"
     },
     {

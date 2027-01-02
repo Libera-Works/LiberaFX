@@ -31,6 +31,7 @@
       "name": "Field name",
       "type": "string",
       "defaultValue": "Fluid",
+      "gives": "field",
       "displayNameKey": "Field.Param.Name"
     },
     {

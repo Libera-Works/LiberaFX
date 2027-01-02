@@ -27,7 +27,8 @@
       "name": "Particle system",
       "displayNameKey": "PointSet.ParticleSystem",
       "type": "string",
-      "defaultValue": ""
+      "defaultValue": "",
+      "editor": { "kind": "system", "typed": true }
     }
   ]
 }

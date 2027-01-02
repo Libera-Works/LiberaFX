@@ -58,16 +58,7 @@
       "descriptionKey": "Variable.Help.Pick",
       "type": "string",
       "defaultValue": "",
-      "editor": {
-        "kind": "choices",
-        "choices": [
-          {
-            "value": "",
-            "name": "(choose a variable)",
-            "displayNameKey": "Variable.Choice.None"
-          }
-        ]
-      }
+      "editor": { "kind": "variable" }
     },
     {
       "id": "type",

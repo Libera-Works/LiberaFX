@@ -40,7 +40,7 @@
       "type": "string",
       "defaultValue": "Color",
       "editor": {
-        "kind": "choices",
+        "kind": "pointAttribute",
         "choices": [
           {
             "value": "Position",

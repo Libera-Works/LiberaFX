@@ -27,7 +27,8 @@
       "name": "Point Set name",
       "displayNameKey": "PointSet.Name",
       "type": "string",
-      "defaultValue": "Mesh"
+      "defaultValue": "Mesh",
+      "gives": "pointSet"
     },
     {
       "id": "mergeDistance",

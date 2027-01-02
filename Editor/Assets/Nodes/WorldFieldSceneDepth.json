@@ -19,6 +19,7 @@
       "name": "Field name",
       "type": "string",
       "defaultValue": "Scene",
+      "gives": "field",
       "displayNameKey": "Field.Param.Name"
     },
     {
