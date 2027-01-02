@@ -87,7 +87,7 @@ bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 // instance, drawn into a render target slot's per-view texture. The quad's uv has a top-left origin (u along
 // Right, v against Up), as the engine sprite quads. The slot's depth test discards fragments behind the scene.
 // The shade function (LiberaRenderTargetSpriteShade) comes from the backend's snippet: the engine's procedural
-// material evaluator, or the instance colour when the renderer has no procedural program.
+// material evaluator. Every such sprite has a Procedural Material; the host draws nothing until its program is there.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
 layout(set=0,binding=0,std430) readonly buffer InstancesBlock { vec4 _Instances[]; };
 layout(set=0,binding=1,std430) readonly buffer CustomBlock { vec4 _Custom[]; };
@@ -244,9 +244,9 @@ vec2 LiberaMathSplit(float x)
         value = value * 8388608.0;
         bias = -23;
     }
-    uint word = asuint(value);
 )LFX"
-R"LFX(    int exponent = int(word >> 23u) - 127 + bias;
+R"LFX(    uint word = asuint(value);
+    int exponent = int(word >> 23u) - 127 + bias;
     float mantissa = asfloat((word & 0x007fffffu) | 0x3f800000u);
     if (mantissa > 1.41421356)
     {
@@ -515,10 +515,10 @@ float LiberaFormulaSub(float x, float y) { return x - y; }
 
 float LiberaFormulaMul(float x, float y) { return x * y; }
 
-float LiberaFormulaDiv(float x, float y) { return x / y; }
-
 )LFX"
-R"LFX(float LiberaFormulaAbs(float x) { return abs(x); }
+R"LFX(float LiberaFormulaDiv(float x, float y) { return x / y; }
+
+float LiberaFormulaAbs(float x) { return abs(x); }
 float LiberaGpuAbs(float x)
 {
     return LiberaFinite(x) ? LiberaFormulaAbs(x) : 0.0;
@@ -834,9 +834,9 @@ vec2 LiberaDistortionRing(vec2 quadUv, float ringRadius, float ringWidth)
     float r = length(p);
     float width = max(ringWidth, 0.0001);
     float bump = 1.0 - smoothstep(0.0, width, abs(r - ringRadius));
-    float edge = 1.0 - smoothstep(1.0 - 0.5 * width, 1.0, r);
 )LFX"
-R"LFX(    return r > 0.000001 ? p * (bump * edge / r) : vec2(0.0, 0.0);
+R"LFX(    float edge = 1.0 - smoothstep(1.0 - 0.5 * width, 1.0, r);
+    return r > 0.000001 ? p * (bump * edge / r) : vec2(0.0, 0.0);
 }
 
 // The UV offset (fraction of the view's width and height, signed) of one fragment of a distortion quad,
@@ -1089,12 +1089,12 @@ float LiberaNoiseOctaves(vec2 p, vec2 period, uint seed, uint octaves, float gai
             at = at * 2.0;
             size = size * 2.0;
         }
-        at = at + vec2(17.375, 9.125);
+)LFX"
+R"LFX(        at = at + vec2(17.375, 9.125);
     }
     return sum / sqrt(squares);
 }
-)LFX"
-R"LFX(
+
 // A noise at uv, 0 to 1 in x. The Worley kinds and borders also give the cell's value in y and its point in UV in zw;
 // the others repeat x. scale is whole and 1 or more; Simplex raises an odd scale to the next even one.
 vec4 LiberaNoise(vec2 uv, uint kind, vec2 scale, uint seed, uint metric, uint octaves, float gain, vec3 shape)
@@ -1322,11 +1322,11 @@ vec4 LiberaSphereTiles(vec2 uv, float parts, uint seed)
     {
         float both = 0.309016994 * place.x + 0.618033989 * place.y;
         weights = vec3(both - 0.951056516 * place.z, both + 0.951056516 * place.z, 0.618033989 * place.x - place.y);
-        pointsUp = weights.x < 0.0;
+)LFX"
+R"LFX(        pointsUp = weights.x < 0.0;
         first = second;
         second = third;
-)LFX"
-R"LFX(        third = vec3(0.894427191, -0.447213595, 0.0);
+        third = vec3(0.894427191, -0.447213595, 0.0);
         if (pointsUp)
         {
             weights = vec3(0.5 * place.x + place.y + 0.363271264 * place.z, 0.809016994 * place.x - 0.618033989 * place.y - 0.587785252 * place.z,
@@ -1502,7 +1502,7 @@ struct ParticleMaterialValues
     vec4 spriteTime;
     // The scene around the pixel (soft-particles.md), in metres: x how far the scene's depth lies behind the pixel
     // along the view axis, y the pixel's distance from the camera. 65504 (far) where unknown: nothing fades.
-    // z is 1 where the material sees U from 0 to 1 in every repeat: a ribbon with Tile or Tile (World).
+    // z is -1 where the material sees U from 0 to 1 in every repeat: a ribbon with Tile or Tile (World).
     vec4 view;
     // The draw's LOD transition in this view (quality-lod.md 8.2.9), as engines store it: 1 - fade, 1 - progress,
     // direction. Zero (nothing set) reads fully shown.
@@ -1570,11 +1570,11 @@ float ParticleMaterialLane(ParticleMaterialValues particle, uint channel, uint k
     return LIBERA_PARTICLE_CUSTOM_READ(particle,channel-8u,kind);
 }
 // The texture of a material's slot (#356). One place calls it, so the shader holds each texture once.
-vec4 PixelTexture(uint slot, vec2 uv, vec4 slope)
+)LFX"
+R"LFX(vec4 PixelTexture(uint slot, vec2 uv, vec4 slope)
 {
     if(slot==0u) return textureGrad(_Texture_0,uv,slope.xy,slope.zw);
-)LFX"
-R"LFX(    if(slot==1u) return textureGrad(_Texture_1,uv,slope.xy,slope.zw);
+    if(slot==1u) return textureGrad(_Texture_1,uv,slope.xy,slope.zw);
     if(slot==2u) return textureGrad(_Texture_2,uv,slope.xy,slope.zw);
     if(slot==3u) return textureGrad(_Texture_3,uv,slope.xy,slope.zw);
     if(slot==4u) return textureGrad(_Texture_4,uv,slope.xy,slope.zw);
@@ -1814,11 +1814,11 @@ vec4 PixelCurve(vec4 a, uint table, uint firstConstant)
 {
     vec4 range = PixelRow(table);
     vec4 levels = PixelRow(table + 1u);
-    vec4 result = vec4(0.0, 0.0, 0.0, 0.0);
+)LFX"
+R"LFX(    vec4 result = vec4(0.0, 0.0, 0.0, 0.0);
     float value = 0.0;
     float previous = 0.0;
-)LFX"
-R"LFX(    for (uint lane = 0u; lane < 4u; ++lane)
+    for (uint lane = 0u; lane < 4u; ++lane)
     {
         float position = PixelLane(a, lane);
         // A pattern has one number in all lanes: read its levels once.
@@ -2077,11 +2077,11 @@ vec4 PixelImage(uint op, uint variant, uint table, uint firstConstant, vec4 a, v
         vec4 lanes = PixelRow(firstConstant + table);
         v = PixelRow(firstConstant + table + 1u);
         v = vec4(lanes.x < 0.0 ? v.x : PixelLane(a, uint(max(lanes.x, 0.0))), lanes.y < 0.0 ? v.y : PixelLane(b, uint(max(lanes.y, 0.0))),
-            lanes.z < 0.0 ? v.z : PixelLane(c, uint(max(lanes.z, 0.0))), lanes.w < 0.0 ? v.w : PixelLane(d, uint(max(lanes.w, 0.0))));
+)LFX"
+R"LFX(            lanes.z < 0.0 ? v.z : PixelLane(c, uint(max(lanes.z, 0.0))), lanes.w < 0.0 ? v.w : PixelLane(d, uint(max(lanes.w, 0.0))));
         break;
     }
-)LFX"
-R"LFX(    case LIBERA_STEP_PARTICLE:
+    case LIBERA_STEP_PARTICLE:
     {
         if (variant == 0u) v = particle.standard;
         else if (variant == 1u) v = particle.color;
@@ -2282,13 +2282,13 @@ SpriteVaryings SpriteVertexMain(uint vertexId)
     return o;
 }
 
-vec4 SpritePixelMain(SpriteVaryings varyings)
+)LFX"
+R"LFX(vec4 SpritePixelMain(SpriteVaryings varyings)
 {
     if (varyings.valid != 1u) ;
     if ((pc.Info.w & 1u) != 0u)
     {
-)LFX"
-R"LFX(        // The slot sits in the world: a fragment behind the scene depth is discarded.
+        // The slot sits in the world: a fragment behind the scene depth is discarded.
         vec4 map = pc.DepthMap;
         float sceneDepth = textureLod(_SceneDepth,varyings.position.xy * map.xy + map.zw,float(0)).x;
         if ((varyings.position.z - sceneDepth) * pc.Options.z < 0.0) ;
@@ -2325,8 +2325,6 @@ void main()
 // particle values texture (6 texels per particle).
 vec4 LiberaRenderTargetSpriteShade(SpriteVaryings varyings)
 {
-    uvec4 program = pc.ProgramInfo;
-    if (program.x == 0u) return varyings.color;
     ParticleMaterialValues particle;
     particle.index = float(varyings.index);
     particle.color = varyings.color;
@@ -2451,7 +2449,7 @@ bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 // instance, drawn into a render target slot's per-view texture. The quad's uv has a top-left origin (u along
 // Right, v against Up), as the engine sprite quads. The slot's depth test discards fragments behind the scene.
 // The shade function (LiberaRenderTargetSpriteShade) comes from the backend's snippet: the engine's procedural
-// material evaluator, or the instance colour when the renderer has no procedural program.
+// material evaluator. Every such sprite has a Procedural Material; the host draws nothing until its program is there.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
 layout(set=0,binding=0,std430) readonly buffer InstancesBlock { vec4 _Instances[]; };
 layout(set=0,binding=1,std430) readonly buffer CustomBlock { vec4 _Custom[]; };
@@ -2608,9 +2606,9 @@ vec2 LiberaMathSplit(float x)
         value = value * 8388608.0;
         bias = -23;
     }
-    uint word = asuint(value);
 )LFX"
-R"LFX(    int exponent = int(word >> 23u) - 127 + bias;
+R"LFX(    uint word = asuint(value);
+    int exponent = int(word >> 23u) - 127 + bias;
     float mantissa = asfloat((word & 0x007fffffu) | 0x3f800000u);
     if (mantissa > 1.41421356)
     {
@@ -2879,10 +2877,10 @@ float LiberaFormulaSub(float x, float y) { return x - y; }
 
 float LiberaFormulaMul(float x, float y) { return x * y; }
 
-float LiberaFormulaDiv(float x, float y) { return x / y; }
-
 )LFX"
-R"LFX(float LiberaFormulaAbs(float x) { return abs(x); }
+R"LFX(float LiberaFormulaDiv(float x, float y) { return x / y; }
+
+float LiberaFormulaAbs(float x) { return abs(x); }
 float LiberaGpuAbs(float x)
 {
     return LiberaFinite(x) ? LiberaFormulaAbs(x) : 0.0;
@@ -3198,9 +3196,9 @@ vec2 LiberaDistortionRing(vec2 quadUv, float ringRadius, float ringWidth)
     float r = length(p);
     float width = max(ringWidth, 0.0001);
     float bump = 1.0 - smoothstep(0.0, width, abs(r - ringRadius));
-    float edge = 1.0 - smoothstep(1.0 - 0.5 * width, 1.0, r);
 )LFX"
-R"LFX(    return r > 0.000001 ? p * (bump * edge / r) : vec2(0.0, 0.0);
+R"LFX(    float edge = 1.0 - smoothstep(1.0 - 0.5 * width, 1.0, r);
+    return r > 0.000001 ? p * (bump * edge / r) : vec2(0.0, 0.0);
 }
 
 // The UV offset (fraction of the view's width and height, signed) of one fragment of a distortion quad,
@@ -3453,12 +3451,12 @@ float LiberaNoiseOctaves(vec2 p, vec2 period, uint seed, uint octaves, float gai
             at = at * 2.0;
             size = size * 2.0;
         }
-        at = at + vec2(17.375, 9.125);
+)LFX"
+R"LFX(        at = at + vec2(17.375, 9.125);
     }
     return sum / sqrt(squares);
 }
-)LFX"
-R"LFX(
+
 // A noise at uv, 0 to 1 in x. The Worley kinds and borders also give the cell's value in y and its point in UV in zw;
 // the others repeat x. scale is whole and 1 or more; Simplex raises an odd scale to the next even one.
 vec4 LiberaNoise(vec2 uv, uint kind, vec2 scale, uint seed, uint metric, uint octaves, float gain, vec3 shape)
@@ -3686,11 +3684,11 @@ vec4 LiberaSphereTiles(vec2 uv, float parts, uint seed)
     {
         float both = 0.309016994 * place.x + 0.618033989 * place.y;
         weights = vec3(both - 0.951056516 * place.z, both + 0.951056516 * place.z, 0.618033989 * place.x - place.y);
-        pointsUp = weights.x < 0.0;
+)LFX"
+R"LFX(        pointsUp = weights.x < 0.0;
         first = second;
         second = third;
-)LFX"
-R"LFX(        third = vec3(0.894427191, -0.447213595, 0.0);
+        third = vec3(0.894427191, -0.447213595, 0.0);
         if (pointsUp)
         {
             weights = vec3(0.5 * place.x + place.y + 0.363271264 * place.z, 0.809016994 * place.x - 0.618033989 * place.y - 0.587785252 * place.z,
@@ -3866,7 +3864,7 @@ struct ParticleMaterialValues
     vec4 spriteTime;
     // The scene around the pixel (soft-particles.md), in metres: x how far the scene's depth lies behind the pixel
     // along the view axis, y the pixel's distance from the camera. 65504 (far) where unknown: nothing fades.
-    // z is 1 where the material sees U from 0 to 1 in every repeat: a ribbon with Tile or Tile (World).
+    // z is -1 where the material sees U from 0 to 1 in every repeat: a ribbon with Tile or Tile (World).
     vec4 view;
     // The draw's LOD transition in this view (quality-lod.md 8.2.9), as engines store it: 1 - fade, 1 - progress,
     // direction. Zero (nothing set) reads fully shown.
@@ -3934,11 +3932,11 @@ float ParticleMaterialLane(ParticleMaterialValues particle, uint channel, uint k
     return LIBERA_PARTICLE_CUSTOM_READ(particle,channel-8u,kind);
 }
 // The texture of a material's slot (#356). One place calls it, so the shader holds each texture once.
-vec4 PixelTexture(uint slot, vec2 uv, vec4 slope)
+)LFX"
+R"LFX(vec4 PixelTexture(uint slot, vec2 uv, vec4 slope)
 {
     if(slot==0u) return textureGrad(_Texture_0,uv,slope.xy,slope.zw);
-)LFX"
-R"LFX(    if(slot==1u) return textureGrad(_Texture_1,uv,slope.xy,slope.zw);
+    if(slot==1u) return textureGrad(_Texture_1,uv,slope.xy,slope.zw);
     if(slot==2u) return textureGrad(_Texture_2,uv,slope.xy,slope.zw);
     if(slot==3u) return textureGrad(_Texture_3,uv,slope.xy,slope.zw);
     if(slot==4u) return textureGrad(_Texture_4,uv,slope.xy,slope.zw);
@@ -4178,11 +4176,11 @@ vec4 PixelCurve(vec4 a, uint table, uint firstConstant)
 {
     vec4 range = PixelRow(table);
     vec4 levels = PixelRow(table + 1u);
-    vec4 result = vec4(0.0, 0.0, 0.0, 0.0);
+)LFX"
+R"LFX(    vec4 result = vec4(0.0, 0.0, 0.0, 0.0);
     float value = 0.0;
     float previous = 0.0;
-)LFX"
-R"LFX(    for (uint lane = 0u; lane < 4u; ++lane)
+    for (uint lane = 0u; lane < 4u; ++lane)
     {
         float position = PixelLane(a, lane);
         // A pattern has one number in all lanes: read its levels once.
@@ -4441,11 +4439,11 @@ vec4 PixelImage(uint op, uint variant, uint table, uint firstConstant, vec4 a, v
         vec4 lanes = PixelRow(firstConstant + table);
         v = PixelRow(firstConstant + table + 1u);
         v = vec4(lanes.x < 0.0 ? v.x : PixelLane(a, uint(max(lanes.x, 0.0))), lanes.y < 0.0 ? v.y : PixelLane(b, uint(max(lanes.y, 0.0))),
-            lanes.z < 0.0 ? v.z : PixelLane(c, uint(max(lanes.z, 0.0))), lanes.w < 0.0 ? v.w : PixelLane(d, uint(max(lanes.w, 0.0))));
+)LFX"
+R"LFX(            lanes.z < 0.0 ? v.z : PixelLane(c, uint(max(lanes.z, 0.0))), lanes.w < 0.0 ? v.w : PixelLane(d, uint(max(lanes.w, 0.0))));
         break;
     }
-)LFX"
-R"LFX(    case LIBERA_STEP_PARTICLE:
+    case LIBERA_STEP_PARTICLE:
     {
         if (variant == 0u) v = particle.standard;
         else if (variant == 1u) v = particle.color;
@@ -4646,13 +4644,13 @@ SpriteVaryings SpriteVertexMain(uint vertexId)
     return o;
 }
 
-vec4 SpritePixelMain(SpriteVaryings varyings)
+)LFX"
+R"LFX(vec4 SpritePixelMain(SpriteVaryings varyings)
 {
     if (varyings.valid != 1u) discard;
     if ((pc.Info.w & 1u) != 0u)
     {
-)LFX"
-R"LFX(        // The slot sits in the world: a fragment behind the scene depth is discarded.
+        // The slot sits in the world: a fragment behind the scene depth is discarded.
         vec4 map = pc.DepthMap;
         float sceneDepth = textureLod(_SceneDepth,varyings.position.xy * map.xy + map.zw,float(0)).x;
         if ((varyings.position.z - sceneDepth) * pc.Options.z < 0.0) discard;
@@ -4691,8 +4689,6 @@ void main()
 // particle values texture (6 texels per particle).
 vec4 LiberaRenderTargetSpriteShade(SpriteVaryings varyings)
 {
-    uvec4 program = pc.ProgramInfo;
-    if (program.x == 0u) return varyings.color;
     ParticleMaterialValues particle;
     particle.index = float(varyings.index);
     particle.color = varyings.color;

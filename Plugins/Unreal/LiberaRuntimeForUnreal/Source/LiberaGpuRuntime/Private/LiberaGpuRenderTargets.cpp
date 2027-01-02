@@ -150,7 +150,7 @@ FRDGTextureRef AddLiberaRenderTargetSlotPasses(FRDGBuilder& Graph, const FSceneV
             continue;
         }
         const auto* sprites = item.Sprites;
-        if (!sprites) continue;
+        if (!sprites || !Resolve(sprites->Material.Program, nullptr)) continue; // the program's texture is not there yet
         draw.Sprites = sprites;
         if (sprites->Gpu)
         {
@@ -214,7 +214,7 @@ FRDGTextureRef AddLiberaRenderTargetSlotPasses(FRDGBuilder& Graph, const FSceneV
         parameters->LiberaRenderTargetSpriteInstances = Graph.CreateSRV(draw.Instances);
         parameters->LiberaRenderTargetSpriteCustom = Graph.CreateSRV(draw.Custom);
         parameters->LiberaRenderTargetSpriteSceneDepth = kLbSceneDepth;
-        parameters->LiberaRenderTargetSpriteProgram = Resolve(material.Program, white);
+        parameters->LiberaRenderTargetSpriteProgram = Resolve(material.Program, nullptr);
         for (auto slot = 0; slot < LIBERA_PIXEL_MAX_TEXTURES; ++slot)
             parameters->LiberaRenderTargetSpriteTexture[slot] = Resolve(material.Textures[slot], white);
         auto* values = Resolve(material.Values, nullptr);
@@ -225,10 +225,9 @@ FRDGTextureRef AddLiberaRenderTargetSlotPasses(FRDGBuilder& Graph, const FSceneV
         parameters->LiberaRenderTargetSpriteViewProjection = viewProjection;
         const auto origin = FVector3f(draw.Origin + preViewTranslation);
         parameters->LiberaRenderTargetSpriteOrigin = FVector4f(origin.X, origin.Y, origin.Z, 0);
-        const auto program = material.Program ? material.Count : 0u;
         parameters->LiberaRenderTargetSpriteInfo = FUintVector4(draw.Count, draw.CustomStride, draw.Capacity,
-            (Slot.bDepthTest ? 1u : 0u) | (values && program ? 2u : 0u));
-        parameters->LiberaRenderTargetSpriteProgramInfo = FUintVector4(program, static_cast<uint32>(material.Result),
+            (Slot.bDepthTest ? 1u : 0u) | (values ? 2u : 0u));
+        parameters->LiberaRenderTargetSpriteProgramInfo = FUintVector4(material.Count, static_cast<uint32>(material.Result),
             material.Extra ? material.ExtraCount : 0u, material.Extra ? material.ExtraWidth : 0u);
         // Unreal's device z is reversed: a larger value is nearer, so a fragment is visible when z >= scene z.
         parameters->LiberaRenderTargetSpriteOptions = FVector4f(material.Time, material.Emission, 1.0f, material.Surface);

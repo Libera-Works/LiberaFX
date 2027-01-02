@@ -7,7 +7,6 @@
 float4 LiberaRenderTargetSpriteShade(SpriteVaryings varyings)
 {
     uint4 program = LiberaRenderTargetSpriteProgramInfo;
-    if (program.x == 0u) return varyings.color;
     ParticleMaterialValues particle;
     particle.index = float(varyings.index);
     particle.color = varyings.color;

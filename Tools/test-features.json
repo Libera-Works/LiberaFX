@@ -5383,6 +5383,7 @@
         "cast_shadows": {},
         "shade_on_effects": {},
         "shared_engine_material": {},
+        "metaball_lit": {},
         "fog": {},
         "material_on_model": {
           "godot": ["engine_model_smoke"],

@@ -47,8 +47,8 @@ struct FLiberaRenderTargetGpuInstances
     passes are then added when they are flushed (#336, LiberaGpuStages.h). */
 using FLiberaRenderTargetGpuSource = TFunction<bool(FRDGBuilder&, const FSceneView&, FLiberaRenderTargetGpuInstances&, FLiberaGpuStages*)>;
 
-/** A sprite renderer's material for a render target draw: a Procedural Material program (Count > 0) evaluated by the
-    Procedural module's interpreter, or none (Count 0: the instance colour, as the default sprite's white texture). */
+/** A sprite renderer's material for a render target draw: a Procedural Material program, evaluated by the
+    Procedural module's interpreter. The sprites are not drawn while there is no Program. */
 struct FLiberaRenderTargetMaterial
 {
     FTextureReferenceRHIRef Program;

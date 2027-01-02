@@ -24,7 +24,7 @@ To add a feature, add it to `Tools/test-features.json` with its files, dependenc
 run `python Tools/Write-FeatureGraph.py`.
 
 What the engines are asked is a table in each feature: a question is written once and every engine plays it, or it says why not
-([engine-tests.md](engine-tests.md)). 272 questions to the engines about 87 features: 146 written once for all, 126 by hand with a reason, 0 still to be shared; 44 time(s) an engine is not asked yet.
+([engine-tests.md](engine-tests.md)). 273 questions to the engines about 87 features: 147 written once for all, 126 by hand with a reason, 0 still to be shared; 44 time(s) an engine is not asked yet.
 
 ```mermaid
 flowchart LR
@@ -2354,6 +2354,7 @@ Also asks: `compiling_materials`
 | `cast_shadows` | the same test | the same test | the same test | [Tests/Engines/cast_shadows.py](../../Tests/Engines/cast_shadows.py) |
 | `shade_on_effects` | the same test | the same test | the same test | [Tests/Engines/shade_on_effects.py](../../Tests/Engines/shade_on_effects.py) |
 | `shared_engine_material` | the same test | the same test | the same test | [Tests/Engines/shared_engine_material.py](../../Tests/Engines/shared_engine_material.py) |
+| `metaball_lit` | the same test | the same test | the same test | [Tests/Engines/metaball_lit.py](../../Tests/Engines/metaball_lit.py) |
 | `fog` | the same test | the same test | the same test | [Tests/Engines/fog.py](../../Tests/Engines/fog.py) |
 | `material_on_model` | `engine_model_smoke` | `LiberaMaterialParameterVerification.Run` | `Libera.Render.MaterialParameters.EngineModels`, `Libera.Render.MaterialParameters.LiveShapes`, `Libera.Render.MaterialParameters.OneSidedModels`, `Libera.Render.MaterialParameters.ModelShapes` | by hand: the materials of the project are written in the language of each engine |
 | `vertex_texture` | `vertex_texture_smoke` | `LiberaMaterialParameterVerification.Run` | `Libera.Render.MaterialParameters.VertexTexture` | by hand: the materials of the project are written in the language of each engine |
