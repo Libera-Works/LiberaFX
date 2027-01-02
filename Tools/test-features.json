@@ -4618,7 +4618,7 @@
         "topology_compute": {}
       },
       "smoke": {
-        "ctest": ["liberafx_topology_compute_parity_tests", "liberafx_interop_topology_backend_tests"]
+        "ctest": ["liberafx_topology_compute_parity_tests", "liberafx_topology_order_tests", "liberafx_interop_topology_backend_tests"]
       }
     },
     {

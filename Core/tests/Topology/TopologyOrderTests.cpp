@@ -35,6 +35,9 @@ namespace lfx_topology_lsl::custom {
 #define LIBERA_LOAD(resource, index) (g->resource.at(index))
 #define LIBERA_STORE(resource, index, value) (g->resource.at(index) = (value))
 #define LIBERA_ATOMIC_ADD(resource, index, value) lfx_topology_lsl::atomicAdd(g->resource.at(index), (value))
+LIBERA_DECLARATIONS
+#undef LIBERA_DECLARATIONS
+#define LIBERA_DECLARATIONS // the places come before the kernels, and need the context
 #include "../../Shared/Shaders/GpuShared/GpuStripPlaces.lsl"
 #include "GpuTopologyCustomLinks.lsl.inl"
 #undef LIBERA_DECLARATIONS
@@ -293,12 +296,9 @@ auto row(std::uint32_t count, std::uint32_t order) -> std::set<Link>
 auto cpuRow(std::uint32_t count) -> std::set<Link>
 {
     auto desc = LiberaRibbonTopologyDesc{};
-    desc.structSize = sizeof desc;
     desc.rule = LIBERA_RIBBON_TOPOLOGY_SHORTEST_PATH;
     desc.maxParticles = count;
     desc.subdivisions = 1;
-    desc.trailPoints = 2;
-    desc.maxAge = 1;
     desc.tailWidth = desc.tailAlpha = 1;
     desc.radius = 1.5f;
     desc.maxNeighbors = 4;

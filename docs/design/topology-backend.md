@@ -154,6 +154,8 @@ The adapter keeps the last reason and counts updates per backend (`libera_ribbon
   with the CPU path for Chain (with Max Segment and long strips), Sequential, Radial, Trail (Min Distance, deaths,
   slot reuse, same time twice, time going back, Max Length with and without Min Distance, world U), Spatial, Shortest Path (both metrics, falloff, Max Distance),
   Propagation (every aggregate, Include Self) and the Filter, Subdivisions and taper; plus the fallbacks.
+- `liberafx_topology_order_tests` (ctest): plays the kernels of every rule, and the links of a Custom Topology, with the
+  threads in other orders; the strips and their places must be the same, and Shortest Path must link a long line (#634, #650).
 - `liberafx_interop_topology_backend_tests` (ctest): three players of `topo/rules.lfxp` through the C ABI
   (Parent, ComputeOnly with the emulated kernels, ComputeOnly without an executor) draw the same geometry for 120
   frames; the statuses and an invalid backend value are checked.

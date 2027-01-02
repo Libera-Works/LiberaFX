@@ -169,6 +169,9 @@ inline uint loadPointValues(uint index);
 #undef LIBERA_STORE
 #define LIBERA_LOAD(resource, index) (g->resource.at(index))
 #define LIBERA_STORE(resource, index, value) (g->resource.at(index) = (value))
+LIBERA_DECLARATIONS
+#undef LIBERA_DECLARATIONS
+#define LIBERA_DECLARATIONS // the places come before the kernels, and need the context
 #include "../../Shared/Shaders/GpuShared/GpuStripPlaces.lsl"
 #include "../../Shared/Shaders/GpuTopology/GpuTopology.lsl"
 inline float4& pointsAt(uint index) { return g->Points.at(index); }
