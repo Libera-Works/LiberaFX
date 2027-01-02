@@ -135,7 +135,6 @@ public sealed partial class GraphWorkspaceViewModel
             ExecuteEdit(new CompositeUndoableCommand(
                 LocalizationService.Shared.Get("Messages.History.SetExpression"), commands));
         }
-        RefreshTypeDiagnostics();
         KeepSelected(owner);
     }
 
@@ -177,7 +176,6 @@ public sealed partial class GraphWorkspaceViewModel
         if (commands.Count == 0) return;
         ExecuteEdit(new CompositeUndoableCommand(
             LocalizationService.Shared.Get("Messages.History.RemoveExpression"), commands));
-        RefreshTypeDiagnostics();
         KeepSelected(owner);
     }
 

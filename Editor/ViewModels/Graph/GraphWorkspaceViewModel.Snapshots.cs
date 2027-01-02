@@ -25,7 +25,10 @@ public sealed partial class GraphWorkspaceViewModel
             return _rootSnapshot;
         }
 
-        var current = CreateCurrentSnapshot() with
+        var level = CreateCurrentSnapshot();
+        if (ReferenceEquals(_written.Root, _rootSnapshot) && ReferenceEquals(_written.Level, level) && _rootSnapshot.AssetId == AssetId && ReferenceEquals(_rootSnapshot.Lines, Lines))
+            return _rootSnapshot;
+        var current = level with
         {
             AutoDestroyWhenIdle = GetCurrentGraph().AutoDestroyWhenIdle
         };
@@ -46,8 +49,12 @@ public sealed partial class GraphWorkspaceViewModel
             AssetId = AssetId,
             Lines = Lines
         };
+        _written = (_rootSnapshot, level);
         return _rootSnapshot;
     }
+
+    private (GraphSnapshot? Root, GraphSnapshot? Level) _written; // the document that has the open graph as it was then
+    private GraphSnapshot? _level;
 
     /// <summary>The graph on the canvas as an effect of its own: with the containers that no canvas shows, and with the World and
     /// Attribute graphs of the document, which any scope can read.</summary>
@@ -93,14 +100,13 @@ public sealed partial class GraphWorkspaceViewModel
 
     public GraphSnapshot CreateCurrentSnapshot()
     {
-        SnapshotsMade++;
-        var nodes = Nodes.Select(SnapshotOf).ToArray();
-        var connections = Connections
-            .Select(connection => connection.Snapshot)
-            .ToArray();
-
         var currentGraph = GetCurrentGraph();
-        return new GraphSnapshot(nodes, connections, currentGraph.ExposedItems)
+        // As long as nothing changed it is the same object, and who has worked on it sees that.
+        if (_level is { } last && IsShown(last) && With(last.Nodes, last.Connections) == last) return last;
+        SnapshotsMade++;
+        return _level = With(Nodes.Select(SnapshotOf).ToArray(), Connections.Select(connection => connection.Snapshot).ToArray());
+
+        GraphSnapshot With(IReadOnlyList<GraphNodeSnapshot> nodes, IReadOnlyList<GraphConnectionSnapshot> connections) => new(nodes, connections, currentGraph.ExposedItems)
         {
             WarmupTime = currentGraph.WarmupTime,
             WarmupFps = currentGraph.WarmupFps,
@@ -108,6 +114,14 @@ public sealed partial class GraphWorkspaceViewModel
             GroupPlaces = currentGraph.GroupPlaces,
             Code = currentGraph.Code
         };
+    }
+
+    private bool IsShown(GraphSnapshot level)
+    {
+        if (level.Nodes.Count != Nodes.Count || level.Connections.Count != Connections.Count) return false;
+        for (var index = 0; index < Nodes.Count; index++) if (!ReferenceEquals(SnapshotOf(Nodes[index]), level.Nodes[index])) return false;
+        for (var index = 0; index < Connections.Count; index++) if (!ReferenceEquals(Connections[index].Snapshot, level.Connections[index])) return false;
+        return true;
     }
 
     // The replacement comes from a canvas, and no canvas shows the hidden containers (Field / Topology layers, a particle's Connect): they stay.
@@ -404,7 +418,7 @@ public sealed partial class GraphWorkspaceViewModel
     private void RestoreState(GraphSnapshot snapshot, bool fromHistory = false)
     {
         snapshot = Converter.Language.ExpressionNodes.DropInvalidMarks(ExpandForHistory(ParticleEmission.Complete(snapshot)));
-        ValidateSnapshot(snapshot);
+        CheckDocument(snapshot);
         _hierarchyCache.Clear();
         _rootSnapshot = snapshot;
         TellEffectSettings();

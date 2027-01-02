@@ -14,7 +14,7 @@ using LiberaFx.Views.Panels;
 namespace LiberaFx.Tests;
 
 /// <summary>An ordinary graph in which many values are formulas: what somebody does to one card must not work on the formulas of all others.</summary>
-internal static class FormulaManyTests
+internal static partial class FormulaManyTests
 {
     private const string Formula = "sin(time * 2) + 1"; // four hidden nodes
 
@@ -24,6 +24,7 @@ internal static class FormulaManyTests
         FormulaFieldTests.Speak("en");
         WorkOfAnEdit();
         TextsStayRight();
+        LooksAsAfterAFullCheck();
         if (Environment.GetEnvironmentVariable("LIBERAFX_FORMULA_EDITS") is { } sizes)
             foreach (var nodes in sizes.Split(',').Select(int.Parse))
             {
@@ -122,7 +123,7 @@ internal static class FormulaManyTests
     }
 
     /// <summary>What one edit costs in work on the whole graph.</summary>
-    /// <param name="Snapshots">The graph was read.</param>
+    /// <param name="Snapshots">The graph was read and something was new.</param>
     /// <param name="Checks">It was looked through for its problems.</param>
     /// <param name="Resolves">The types of all its nodes were worked out.</param>
     /// <param name="Prepared">It was prepared for its formulas.</param>
@@ -191,9 +192,9 @@ internal static class FormulaManyTests
             return (value, formula, opened, LineNames.Tried - tried);
         }
         var (few, many) = (Counts(10), Counts(60));
-        if (few.Value != many.Value || many.Value is not { Prepared: 0, Parsed: 0, Checks: 1, Rows: 1, Resolves: <= 2, Snapshots: <= 6 })
+        if (few.Value != many.Value || many.Value is not { Prepared: 0, Parsed: 0, Checks: 1, Rows: 1, Resolves: 1, Snapshots: 1 })
             throw new InvalidOperationException($"A value with 10 formulas: {few.Value}; with 60: {many.Value}.");
-        if (few.Formula != many.Formula || many.Formula is not { Prepared: 1, Parsed: <= 3, Checks: <= 2, Rows: <= 3 }) // the rows of its card
+        if (few.Formula != many.Formula || many.Formula is not { Prepared: 1, Parsed: <= 3, Checks: 1, Rows: <= 3, Resolves: <= 3, Snapshots: 1 }) // the rows of its card
             throw new InvalidOperationException($"A formula with 10: {few.Formula}; with 60: {many.Formula}.");
         if (few.Opened with { Parsed = 0 } != many.Opened with { Parsed = 0 } || many.Opened.Prepared != 1)
             throw new InvalidOperationException($"The rows of 10 formulas: {few.Opened}; of 60: {many.Opened}.");

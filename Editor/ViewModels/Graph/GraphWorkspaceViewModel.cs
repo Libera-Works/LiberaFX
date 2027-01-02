@@ -660,15 +660,11 @@ public sealed partial class GraphWorkspaceViewModel : ObservableObject, IDisposa
 
     internal void RefreshTypeDiagnostics()
     {
-        if (_holdsTypeDiagnostics)
-        {
-            _typeDiagnosticsDue = true;
-            return;
-        }
+        if (LeavesTheLook()) return;
         var snapshot = CreateCurrentSnapshot();
         GraphsChecked++;
         var outer = CurrentOuterNames();
-        var effective = GraphPolymorphism.Resolve(snapshot, outer);
+        var effective = TypesOf(snapshot, outer);
         foreach (var node in Nodes)
         {
             node.ApplyResolvedDefinition(effective[node.Id]);

@@ -6,11 +6,14 @@ namespace LiberaFx.Models.Graph;
 
 public static class GraphValidator
 {
-    public static void Validate(GraphSnapshot snapshot)
+    public static void Validate(GraphSnapshot snapshot) => Validate(snapshot, null);
+
+    /// <param name="types">Takes the types of the nodes of each graph that was checked.</param>
+    internal static void Validate(GraphSnapshot snapshot, Dictionary<GraphSnapshot, IReadOnlyDictionary<Guid, GraphNodeDefinition>>? types)
     {
         snapshot = UnknownNodes.WithoutUnread(snapshot);
         var nodeIds = new HashSet<Guid>();
-        Validate(snapshot, nodeIds, 0);
+        Validate(snapshot, nodeIds, 0, false, null, false, types: types);
         GraphLayers.Validate(snapshot);
     }
 
@@ -33,7 +36,8 @@ public static class GraphValidator
         Validate(UnknownNodes.WithoutUnread(snapshot), allIds, depth, false, parent, false, null, outerNames);
 
     private static void Validate(GraphSnapshot snapshot, HashSet<Guid> allIds, int depth, bool insideSpawnable,
-        GraphNodeKind? parentKind, bool isDocumentRoot, GraphSnapshot? around = null, OuterNames? outerNames = null)
+        GraphNodeKind? parentKind, bool isDocumentRoot, GraphSnapshot? around = null, OuterNames? outerNames = null,
+        Dictionary<GraphSnapshot, IReadOnlyDictionary<Guid, GraphNodeDefinition>>? types = null)
     {
         if (depth > 12) throw new InvalidDataException("The graph hierarchy is too deep.");
         ArgumentNullException.ThrowIfNull(snapshot);
@@ -102,7 +106,7 @@ public static class GraphValidator
             if (SequenceSchema.IsSequence(node.Kind)) _ = SequenceSchema.OutputCount(node.Parameters);
             if (node.ChildGraph is not null)
                 Validate(node.ChildGraph, allIds, depth + 1,
-                    insideSpawnable || node.Kind == GraphNodeKind.SpawnableGroup, node.Kind, false, snapshot);
+                    insideSpawnable || node.Kind == GraphNodeKind.SpawnableGroup, node.Kind, false, snapshot, types: types);
             if (node.Kind == GraphNodeKind.SpawnableGroup &&
                 node.ChildGraph!.Nodes.Where(child => SpawnableGroupSchema.IsInput(child.Kind))
                     .Sum(child => SpawnableGroupSchema.InputWidth(child.PortType)) > SpawnableGroupSchema.MaxInputLanes)
@@ -116,6 +120,7 @@ public static class GraphValidator
         }
         if (around is not null) outerNames = OuterNames.Of(around, parentKind);
         var effectiveDefinitions = GraphPolymorphism.Resolve(snapshot, outerNames);
+        types?.TryAdd(snapshot, effectiveDefinitions);
 
         var connections = new HashSet<(Guid SourceId, string? SourcePortId, Guid TargetId, string? TargetPortId)>();
         var occupiedInputs = new HashSet<(Guid TargetId, string PortId)>();

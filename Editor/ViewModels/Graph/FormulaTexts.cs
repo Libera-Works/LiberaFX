@@ -42,6 +42,7 @@ internal sealed class FormulaTexts
     /// <summary>Takes the graph after an edit. False when a formula can have another text in it.</summary>
     public bool Follow(GraphSnapshot level)
     {
+        if (ReferenceEquals(level, _level)) return true;
         if (level.Nodes.Count != _level.Nodes.Count || level.Code != _level.Code || !ReferenceEquals(level.ExposedItems, _level.ExposedItems) || !level.Connections.SequenceEqual(_level.Connections)) return false;
         for (var index = 0; index < level.Nodes.Count; index++)
             if (level.Nodes[index] != _level.Nodes[index] && !SaysTheSame(_level.Nodes[index], level.Nodes[index])) return false;
