@@ -6427,10 +6427,10 @@ Animate red, green, blue and alpha independently over effect time.
 
 Builds a world-facing transform. Connect an explicit world point, or the Translation of Current Camera via Matrix Axes, to Target. Axis Locked preserves World Up.
 
-- **Inputs:** Position, Target, World Up, Local Forward, Local Up, Scale, Pivot, and Tolerance. Target is explicit (use camera position for a camera-facing effect); no engine camera singleton is read.
+- **Inputs:** Position, Target, World Up, Local Forward, Local Up, Scale, and Pivot. Target is explicit (use camera position for a camera-facing effect); no engine camera singleton is read.
 - **Outputs:** World Matrix (Matrix) and Valid (Scalar: 1 for a valid orientation, 0 for a degenerate frame; invalid matrix is zero).
 - **Phase:** Caller-invoked orientation / render-transform preparation
-- **Units:** Position and Target are world positions in the caller's coordinate units; Pivot is mesh-local. World Up and local axes are dimensionless directions; Scale is dimensionless. Tolerance is the caller-selected degeneracy threshold. World Matrix maps mesh-local coordinates into world space.
+- **Units:** Position and Target are world positions in the caller's coordinate units; Pivot is mesh-local. World Up and local axes are dimensionless directions; Scale is dimensionless. World Matrix maps mesh-local coordinates into world space.
 - **State:** Stateless. No hidden particle state, scheduler, or random seed.
 - **Backend:** Generic graph bytecode / portable C++ Core. Host rendering is separate.
 - **Mode:** Select spherical camera facing, axis-locked facing, or explicit look-at.

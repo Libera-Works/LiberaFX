@@ -76,7 +76,7 @@ internal static class StandardModuleTests
         {
             var descriptions = catalog.Metadata(StandardModules.BillboardId)!.Parameters
                 .Select(item => LocalizationService.Shared.GetOrDefault(item.DescriptionKey, string.Empty)).ToHashSet(StringComparer.Ordinal);
-            if (unified.ChildGraph?.ExposedItems?.Count != 9 || unifiedPane.Parameters.Count != 9 ||
+            if (unified.ChildGraph?.ExposedItems?.Count != 8 || unifiedPane.Parameters.Count != 8 ||
                 unifiedPane.Parameters.Any(parameter => !descriptions.Contains(parameter.Description)) || !unifiedPane.Parameters.Any(parameter =>
                     GraphEnumDefinition.TryGetTypeId(parameter.Type, out _)))
             {
@@ -274,7 +274,7 @@ internal static class StandardModuleTests
         var asset = catalog.Load(StandardModules.BillboardId);
         var metadata = catalog.Metadata(StandardModules.BillboardId)
             ?? throw new InvalidOperationException("Billboard metadata was not loaded.");
-        if (asset.Name != "Billboard" || asset.Graph.ExposedItems?.Count != 9 ||
+        if (asset.Name != "Billboard" || asset.Graph.ExposedItems?.Count != 8 || asset.Graph.Nodes.Count(node => GroupBoundarySchema.IsInput(node.Kind)) != 8 ||
             !metadata.Parameters.Select(item => item.ItemId).ToHashSet().SetEquals(asset.Graph.ExposedItems!.Select(item => item.Id)) ||
             !asset.Graph.Nodes.Any(node => GroupBoundarySchema.IsOutput(node.Kind) && node.Name == "World Matrix") ||
             !asset.Graph.Nodes.Any(node => GroupBoundarySchema.IsOutput(node.Kind) && node.Name == "Valid"))
