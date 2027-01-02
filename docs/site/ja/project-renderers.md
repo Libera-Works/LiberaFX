@@ -10,7 +10,7 @@ title: 自分のレンダラー
 
 アーティストは、あなたのカードを Particle や Direct Draw に足します。LIBERA FX は、生きているパーティクルを毎フレーム 1 回、配列でコードに渡します。描き方は自由です。エンジンの機能を何でも使えます。
 
-**Unity と Godot** で、**CPU** のパーティクルと Direct Draw に使えます。Unreal では、今のところこのカードは描かれません。
+Unreal、Unity、Godot で、**CPU** のパーティクルと Direct Draw に使えます。
 
 <details class="page-toc" markdown="1">
 <summary>このページの内容</summary>
@@ -47,6 +47,7 @@ title: 自分のレンダラー
 
 ## 2. Unity のコード
 
+<!-- code: Plugins/Unity/Editor/Tests/Renderer/LiberaProjectRendererSample.cs -->
 ```csharp
 using LiberaFx.Unity;
 using UnityEngine;
@@ -89,8 +90,10 @@ Play モードの外でもプレビューするときは、`[InitializeOnLoadMet
 
 ## 3. Godot のコード
 
+`rings.gd`：
+
+<!-- code: Plugins/Godot/Tests/project_renderer/rings.gd -->
 ```gdscript
-class_name Rings
 extends LiberaRenderer
 
 var items: Array[MeshInstance3D] = []
@@ -113,12 +116,74 @@ func _draw(frame: LiberaRendererFrame) -> void:
 
 オートロードで 1 回登録します。
 
+<!-- code: Plugins/Godot/Tests/project_renderer/register.gd -->
 ```gdscript
+extends Node
+
 func _enter_tree() -> void:
-	LiberaRenderers.register("studio.renderers.fx/Rings", "7d0a3c52-5b1e-4c55-9a0e-3f6f2b8f4a11", Rings.new)
+	LiberaRenderers.register("studio.renderers.fx/Rings", "7d0a3c52-5b1e-4c55-9a0e-3f6f2b8f4a11", preload("res://rings.gd").new)
 ```
 
 エディターの中でプレビューするときは、両方のスクリプトを `@tool` にします。
+
+<a id="unreal"></a>
+
+## 4. Unreal のコード
+
+モジュールの `Build.cs` の依存に `LiberaRuntimeForUnreal` を足します。使えるのは C++ だけです。
+
+<!-- code: Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaTests/Private/Runtime/LiberaProjectRendererSample.cpp -->
+```cpp
+#include "Render/LiberaRenderers.h"
+
+#include "Components/SceneComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "Engine/StaticMesh.h"
+#include "GameFramework/Actor.h"
+#include "Materials/MaterialInterface.h"
+
+class FRings final : public ILiberaRenderer
+{
+    TArray<TWeakObjectPtr<UStaticMeshComponent>> Items;
+
+public:
+    void Begin(const FLiberaRendererSetup& Setup) override
+    {
+        auto* Parent = Setup.Parent.Get();
+        auto* Mesh = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Sphere.Sphere"));
+        for (auto Index = 0; Index < 64; ++Index)
+        {
+            auto* Item = NewObject<UStaticMeshComponent>(Parent->GetOwner(), NAME_None, RF_Transient);
+            Item->SetStaticMesh(Mesh);
+            if (Setup.Material.IsValid()) Item->SetMaterial(0, Setup.Material.Get());
+            Item->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+            Item->SetupAttachment(Parent);
+            Item->RegisterComponent();
+            Items.Add(Item);
+        }
+    }
+
+    void Draw(const FLiberaRendererFrame& Frame) override
+    {
+        const auto Places = Frame.Column<FVector3f>(TEXT("position"));
+        for (auto Index = 0; Index < Items.Num(); ++Index)
+        {
+            auto* Item = Items[Index].Get();
+            if (!Item) continue;
+            Item->SetVisibility(Index < Places.Num());
+            if (Index < Places.Num()) Item->SetRelativeLocation(FVector(Places[Index]));
+        }
+    }
+};
+
+void RegisterRings()
+{
+    FLiberaRenderers::Register(TEXT("studio.renderers.fx/Rings"), TEXT("7d0a3c52-5b1e-4c55-9a0e-3f6f2b8f4a11"),
+        [] { return MakeUnique<FRings>(); });
+}
+```
+
+モジュールの `StartupModule` で `RegisterRings()` を呼び、`ShutdownModule` では同じ名前で `FLiberaRenderers::Unregister` を呼びます。エディターの中のプレビューでも、ほかに要ることはありません。
 
 <a id="frame"></a>
 

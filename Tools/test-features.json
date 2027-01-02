@@ -4758,7 +4758,7 @@
       "id": "project-renderers",
       "title": "Project renderers",
       "group": "render",
-      "summary": "#302: draws of a project's own renderer: the card's JSON field and its errors in the converter, the package's draw kind project, Core's frame of living particles for the project's code (RendererFrame, C ABI renderer/Project.h), the registration of the code that draws it in Unity and Godot, and what an engine does while nobody registered the renderer (left out, counted, named, one warning).",
+      "summary": "#302: draws of a project's own renderer: the card's JSON field and its errors in the converter, the package's draw kind project, Core's frame of living particles for the project's code (RendererFrame, C ABI renderer/Project.h), the registration of the code that draws it in each engine, and what an engine does while nobody registered the renderer (left out, counted, named, one warning).",
       "paths": [
         "Core/include/liberafx/engine/Renderer/LbRendererFrame.h", "Core/Source/Renderer/LbRendererFrame.cpp",
         "Core/Source/Renderer/LbDrawDescriptionProject.cpp",
@@ -4768,6 +4768,12 @@
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaSpawnableRenderProject.cpp",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaTests/Private/Runtime/LiberaProjectRendererTests.cpp",
         "Plugins/Unity/Editor/Tests/Renderer/LiberaProjectRendererVerification.cs",
+        "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Public/Render/LiberaRenderers.h",
+        "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaProjectDraws.h",
+        "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaProjectDraws.cpp",
+        "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaTests/Private/Runtime/LiberaProjectRendererSample.cpp",
+        "Plugins/Unity/Editor/Tests/Renderer/LiberaProjectRendererSample.cs",
+        "Plugins/Godot/Tests/project_renderer/rings.gd", "Plugins/Godot/Tests/project_renderer/register.gd",
         "Plugins/Unity/Runtime/Renderer/Project/LiberaRenderers.cs", "Plugins/Unity/Runtime/Renderer/Project/LiberaFxProjectRenderer.cs",
         "Plugins/Godot/src/Renderer/Project/LiberaFxGodotRenderers.h", "Plugins/Godot/src/Renderer/Project/LiberaFxGodotRenderers.cpp",
         "Plugins/Godot/src/Renderer/Project/LiberaFxGodotProjectDraws.h", "Plugins/Godot/src/Renderer/Project/LiberaFxGodotProjectDraws.cpp",
@@ -4784,7 +4790,7 @@
         "project_renderer": {
           "godot": ["project_renderer_smoke"],
           "unity": ["LiberaFx.Unity.Editor.LiberaProjectRendererVerification.Run"],
-          "unreal": ["Libera.Runtime.ProjectRendererMissing"],
+          "unreal": ["Libera.Runtime.ProjectRendererMissing", "Libera.Runtime.ProjectRendererDrawn"],
           "byHand": "shaders and draws that each plugin writes for its engine"
         }
       },

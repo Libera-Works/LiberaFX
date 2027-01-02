@@ -313,14 +313,14 @@
           "path": "node-packs.html",
           "en": "Your own nodes",
           "ja": "自分のノードを作る"
-        }
-      ]
-    },
+        },
         {
           "path": "project-renderers.html",
           "en": "Your own renderer",
           "ja": "自分のレンダラー"
-        },
+        }
+      ]
+    },
     {
       "en": "Use in a game",
       "ja": "ゲームに組み込む",

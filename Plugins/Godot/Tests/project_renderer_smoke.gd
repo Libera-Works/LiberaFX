@@ -142,6 +142,19 @@ func registered() -> void:
 	check(rings.all.all(func(one: Variant) -> bool: return one.calls.count("e") == 1), "unregistered: every draw has ended")
 	effect.free()
 
+	var sample: Variant = load("res://rings.gd") # of the guide
+	check(ClassDB.class_call_static("LiberaRenderers", "register", RENDERER, TYPE_ID, Callable(sample, "new")), "the guide's renderer is registered")
+	effect = play("project-renderer.lfxp")
+	step(effect)
+	var shown: Array = effect.find_children("*", "MeshInstance3D", true, false).filter(
+		func(item: MeshInstance3D) -> bool: return item.mesh is SphereMesh and item.visible)
+	check(shown.size() == 8, "the sample of the guide shows a sphere for each of the 5 and 3 particles: %d" % shown.size())
+	effect.free()
+	var autoload: Node = load("res://register.gd").new()
+	root.add_child(autoload)
+	check(ClassDB.class_call_static("LiberaRenderers", "unregister", "studio.renderers.fx/Rings"), "the guide's autoload registers it")
+	autoload.free()
+
 	rings.all.clear()
 	register.call(TYPE_ID)
 	effect = play("project-renderer.lfxp")
