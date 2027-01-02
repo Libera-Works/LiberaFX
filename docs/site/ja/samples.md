@@ -1275,6 +1275,18 @@ CPU · [Point Set](point-sets.md) · [概要](attribute.md)
 </div>
 <div class="doc-card" markdown="1">
 
+![CpuPointNormals](../images/samples/CpuPointNormals.jpg){: loading="lazy"}
+
+CpuPointNormals
+{: .doc-card-title}
+
+同じ形の球が 2 つ。片方は点の Normal を書き換えてあり、火花が外ではなく、軸のまわりを回る向きへ飛びます。  
+CPU · [Point Set](point-sets.md) · [概要](attribute.md)
+{: .doc-card-desc}
+
+</div>
+<div class="doc-card" markdown="1">
+
 ![CpuCurveSweep](../images/samples/CpuCurveSweep.jpg){: loading="lazy"}
 
 CpuCurveSweep
