@@ -13,12 +13,15 @@
 #include "GameFramework/Actor.h"
 #include "Gpu/LiberaGpuModelPlaces.h"
 #include "HAL/IConsoleManager.h"
+#include "InstanceDataSceneProxy.h"
 #include "LiberaEffectComponent.h"
 #include "LiberaNativeRenderPrimitives.h"
 #include "LiberaSpawnableAsset.h"
 #include "LiberaTestRenderer.h"
 #include "LiberaTestSkip.h"
 #include "LiberaTestWorld.h"
+#include "MaterialDomain.h"
+#include "MaterialShared.h"
 #include "Materials/Material.h"
 #include "Materials/MaterialExpressionCustom.h"
 #include "Materials/MaterialExpressionSceneTexture.h"
@@ -33,6 +36,7 @@
 #include "RenderingThread.h"
 #include "ShaderCompiler.h"
 #include "TextureResource.h"
+#include "UObject/Package.h"
 
 // #573 (docs/design/model-velocity.md).
 // Libera.Runtime.Rendering.ModelVelocity: what the primitive of CPU-written models gives the engine as the places of the frame before.
@@ -336,22 +340,22 @@ bool FLiberaModelVelocityPixelTest::RunTest(const FString&)
     if (const auto* resource = shows->GetMaterialResource(LiberaTestRenderer::Platform()); TestNotNull(TEXT("The material that shows the velocity"), resource))
         TestEqual(TEXT("It compiles"), FString::Join(resource->GetCompileErrors(), TEXT("\n")), FString());
     if (HasAnyErrors()) return false;
-    const auto check = [&](const TCHAR* file, const TCHAR* cvar = nullptr, bool mirrored = false, bool velocity = true)
+    const auto look = [&](const TCHAR* file, const TCHAR* cvar = nullptr, bool mirrored = false, bool velocity = true)
     {
         Check(*this, directory, file, cvar, mirrored, velocity, shows.Get());
     };
-    check(TEXT("surface-cpu-model-opaque"));
-    check(TEXT("surface-cpu-model-masked"));
-    check(TEXT("surface-cpu-model-opaque"), TEXT("libera.Render.BatchDraws"));
-    check(TEXT("surface-cpu-model-opaque"), TEXT("Libera.CpuModels.Gpu"));
-    check(TEXT("surface-cpu-model-opaque"), nullptr, true);
-    check(TEXT("surface-cpu-model-opaque"), TEXT("Libera.CpuModels.Gpu"), true);
-    check(TEXT("surface-cpu-model-opaque"), nullptr, false, false);
+    look(TEXT("surface-cpu-model-opaque"));
+    look(TEXT("surface-cpu-model-masked"));
+    look(TEXT("surface-cpu-model-opaque"), TEXT("libera.Render.BatchDraws"));
+    look(TEXT("surface-cpu-model-opaque"), TEXT("Libera.CpuModels.Gpu"));
+    look(TEXT("surface-cpu-model-opaque"), nullptr, true);
+    look(TEXT("surface-cpu-model-opaque"), TEXT("Libera.CpuModels.Gpu"), true);
+    look(TEXT("surface-cpu-model-opaque"), nullptr, false, false);
     if (!LiberaTestRenderer::GpuParts()) return !HasAnyErrors();
-    check(TEXT("surface-gpu-model-opaque"));
-    check(TEXT("surface-gpu-model-masked"));
-    check(TEXT("surface-gpu-model-opaque"), nullptr, true);
-    check(TEXT("surface-gpu-model-opaque"), nullptr, false, false);
+    look(TEXT("surface-gpu-model-opaque"));
+    look(TEXT("surface-gpu-model-masked"));
+    look(TEXT("surface-gpu-model-opaque"), nullptr, true);
+    look(TEXT("surface-gpu-model-opaque"), nullptr, false, false);
     return !HasAnyErrors();
 }
 

@@ -17,7 +17,7 @@ liberafx::gpu::FluidGridShare<TRefCountPtr<FRDGPooledBuffer>>& LiberaFluidGridTa
 // Render thread only. The words that never change while an effect plays, the distances of an SDF Field (#513,
 // world_field_pack::stillWords): they come from the CPU once, for every reader with the same content, and are copied into the words of
 // each frame. One that nobody read for some seconds goes.
-class FLiberaStillWords final : public FRenderResource
+class FLiberaStillWords : public FRenderResource
 {
 public:
     FRDGBufferRef Find(FRDGBuilder& graph, const uint32* words, const liberafx::world_field_pack::StillWords& still)
