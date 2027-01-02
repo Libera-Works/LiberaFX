@@ -114,7 +114,10 @@ internal static class CurveInputTests
             {
                 text.SelectedLanguage = text.Languages.Single(item => item.Id == language);
                 var (graph, _, curve) = Picture("ImageSin");
-                Require(curve.VisibleInputPorts.Single().Name == text.Get("Procedural.CurveInput"), "The pin on the card says 0 to 1.");
+                var pin = curve.VisibleInputPorts.Single();
+                // The names of nodes have a language of their own.
+                Require(pin.Name == text.GetNodeLabel("Procedural.CurveInput", "") && pin.Hint is { } hint && hint.Contains(text.GetNodeHint("Procedural.CurveInput", "0 to 1")!, StringComparison.Ordinal),
+                    $"The hint of the pin says 0 to 1: {pin.Name}, {pin.Hint}");
                 var window = new Window { Content = new ParameterEditorHost { DataContext = curve.InlineParameters.Single(row => row.Id == "curve") }, Width = 420, Height = 420, ShowActivated = false };
                 window.Show();
                 try
@@ -125,7 +128,7 @@ internal static class CurveInputTests
                     Pump();
                     var editor = window.GetVisualDescendants().OfType<CurveKeysEditor>().Single();
                     Require(Says("CurveNote") == T("Range.Hold") && editor.Canvas.Outside == CurveOutside.Hold, "The editor says what it reads and what is outside: " + Says("CurveNote"));
-                    Require(Says("CurveInput") == T("InputLeaves", "-1", "1") && Find<Button>("CurveFit").IsVisible, "It says what the wire gives: " + Says("CurveInput"));
+                    Require(Says("CurveInput") == T("InputLeaves", "-1.0", "1.0") && Find<Button>("CurveFit").IsVisible, "It says what the wire gives: " + Says("CurveInput"));
                     Save("leaves");
                     graph.SetParameter(curve, "outside", JsonSerializer.SerializeToElement("repeat"));
                     Pump();
@@ -137,13 +140,13 @@ internal static class CurveInputTests
                     time.Text = "3";
                     time.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Enter });
                     Pump();
-                    Require(Says("CurveNote") == T("KeyOutside", "3") && time.Text == "1" && editor.Curve.Keys[1].Time == 1, $"3 becomes 1, and the editor says why: {Says("CurveNote")}, {time.Text}.");
+                    Require(Says("CurveNote") == T("KeyOutside", "3.0") && time.Text == "1.0" && editor.Curve.Keys[1].Time == 1, $"3 becomes 1, and the editor says why: {Says("CurveNote")}, {time.Text}.");
                     Save("typed");
                     editor.Canvas.SelectedIndex = 0;
                     Require(Says("CurveNote") == T("Range.Repeat"), "With another key the usual note is back.");
                     Find<Button>("CurveFit").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     Pump();
-                    Require(graph.Nodes.Any(node => node.BaseDefinition.Kind.Value == "ImageRemap") && Says("CurveInput") == T("InputFits", "0", "1") && !Find<Button>("CurveFit").IsVisible, "One click brings the wire to 0 to 1.");
+                    Require(graph.Nodes.Any(node => node.BaseDefinition.Kind.Value == "ImageRemap") && Says("CurveInput") == T("InputFits", "0.0", "1.0") && !Find<Button>("CurveFit").IsVisible, "One click brings the wire to 0 to 1.");
 
                     void Save(string name)
                     {

@@ -20,7 +20,7 @@ PROGRAM = 'Tests/Program.cs'
 # (--recovery starts --recovery-child, with a folder, a mode and a project): without its arguments it can only fail.
 _NOT_SUITES = re.compile(
     'fixture|save-sample|relayout-samples|show-graph|card-sizes|graph-open-times|godot|unity|unreal|viewer-discovery|real-rhi|live-game|write-authoring|inspector-plugins-|breakpoint|'
-    'engine-parity|ui-review|audit|crash-report-extension|regenerate|past-assets-|^--vm-ir-|-timings$|-child$|^--shader-sdk$|^--all-documentation$')
+    'engine-parity|ui-review|audit|crash-report-extension|regenerate|past-assets-|^--vm-ir-|-timings$|-child$|^--shader-sdk$|^--solidify-meshes$|^--all-documentation$')
 # Suites the name filter above would leave out although they are tests; the other live-game switches write fixtures for engine runs.
 _STILL_SUITES = {'--live-game-asset-override', '--live-game-editor-ui', '--viewer-discovery', '--crash-report-extension',
                  '--field-ui-review', '--matrix-ui-review'}

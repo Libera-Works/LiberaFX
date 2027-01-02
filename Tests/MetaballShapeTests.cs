@@ -1,5 +1,6 @@
 using System.Text.Json;
 using LiberaFx.Converter.Cpu;
+using LiberaFx.Converter.Gpu;
 using LiberaFx.Models.Graph;
 using LiberaFx.Services.Assets;
 using LiberaFx.Services.Gpu;
@@ -75,7 +76,9 @@ public static class MetaballShapeTests
                     var cpu = RenderGraphCompilation.Compile(card);
                     return (cpu.Outputs.Select(output => (output.Id, (int)output.Offset, (int)output.Width)), (int)cpu.Stride, cpu.Binary);
                 }
-                var gpu = GpuRenderGraph.Compile(card, new GpuEditorState());
+                var state = new GpuEditorState();
+                state = state with { Program = GpuBirthNumber.Keep(state.Program) }; // #562: a card below reads the Particle ID
+                var gpu = GpuRenderGraph.Compile(card, state);
                 return (gpu.Outputs.Select(output => (output.Id, (int)output.Offset, (int)output.Width)), (int)gpu.Stride, Convert.FromBase64String(gpu.Base64));
             }
             void Shows(GraphNodeSnapshot card, bool shaped, string what)

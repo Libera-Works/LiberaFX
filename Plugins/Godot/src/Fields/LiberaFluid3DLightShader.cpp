@@ -495,7 +495,7 @@ vec3 LiberaFluid3DLightFromFire(vec3 position)
 
 // Embers: the mean over a coarse cell of the light the fire gives off per metre (rgb) and of the absorption (w).
 // Only for combustion with fire light. Reads one fine cell at a time, so no thin flame is missed.
-vec4 LiberaFluid3DLightEmbers(ivec3 c)
+vec4 LiberaFluid3DLightEmbersAt(ivec3 c)
 {
     vec3 grid = pc.Grid.xyz;
     vec3 ratio = grid / pc.LightCells.xyz;
@@ -541,7 +541,7 @@ bool LiberaFluid3DLightInside(ivec3 c)
 // Only for combustion with fire light.
 void EmbersMain(uvec3 id)
 {
-    if (LiberaFluid3DLightInside(ivec3(id))) imageStore(_EmbersOut,ivec3(id),LiberaFluid3DLightEmbers(ivec3(id)));
+    if (LiberaFluid3DLightInside(ivec3(id))) imageStore(_EmbersOut,ivec3(id),LiberaFluid3DLightEmbersAt(ivec3(id)));
 }
 
 void LightMain(uvec3 id)
@@ -1048,7 +1048,7 @@ vec3 LiberaFluid3DLightFromFire(vec3 position)
 
 // Embers: the mean over a coarse cell of the light the fire gives off per metre (rgb) and of the absorption (w).
 // Only for combustion with fire light. Reads one fine cell at a time, so no thin flame is missed.
-vec4 LiberaFluid3DLightEmbers(ivec3 c)
+vec4 LiberaFluid3DLightEmbersAt(ivec3 c)
 {
     vec3 grid = pc.Grid.xyz;
     vec3 ratio = grid / pc.LightCells.xyz;
@@ -1094,7 +1094,7 @@ bool LiberaFluid3DLightInside(ivec3 c)
 // Only for combustion with fire light.
 void EmbersMain(uvec3 id)
 {
-    if (LiberaFluid3DLightInside(ivec3(id))) imageStore(_EmbersOut,ivec3(id),LiberaFluid3DLightEmbers(ivec3(id)));
+    if (LiberaFluid3DLightInside(ivec3(id))) imageStore(_EmbersOut,ivec3(id),LiberaFluid3DLightEmbersAt(ivec3(id)));
 }
 
 void LightMain(uvec3 id)

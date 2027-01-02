@@ -227,7 +227,8 @@ public static class GpuDsl
                     {
                         if (!Current.String) throw Error($"{name} requires a fixed field name string.", Current.Span);
                         parameter = Current.Text; index++; Require(",");
-                        args.Add(Expression()); Require(")");
+                        args.Add(Expression()); if (Take(",")) args.Add(Expression()); // #521: the Bool that skips the read
+                        Require(")");
                     }
                     else if (name is "sceneDepth" or "collide" or "collideShape" or "pointSetSample" or "pointSetRead" or "pointSetCount" or "decompose")
                     {

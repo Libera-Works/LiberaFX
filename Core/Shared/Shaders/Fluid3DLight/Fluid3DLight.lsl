@@ -5,7 +5,7 @@ LIBERA_KERNELS
 // Only for combustion with fire light.
 void EmbersMain(uint3 id)
 {
-    if (LiberaFluid3DLightInside(int3(id))) LIBERA_STORE(EmbersOut, id, LiberaFluid3DLightEmbers(int3(id)));
+    if (LiberaFluid3DLightInside(int3(id))) LIBERA_STORE(EmbersOut, id, LiberaFluid3DLightEmbersAt(int3(id)));
 }
 
 void LightMain(uint3 id)

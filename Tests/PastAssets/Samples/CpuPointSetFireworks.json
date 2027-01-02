@@ -2,8 +2,8 @@
   "asset": "CpuPointSetFireworks",
   "load": {
     "problems": [],
-    "nodes": 645,
-    "connections": 657,
+    "nodes": 648,
+    "connections": 659,
     "historyEntries": 1
   },
   "compile": {
@@ -11,7 +11,7 @@
     "templates": 0,
     "cpuSystems": 5,
     "gpuContainers": 0,
-    "gameIoPorts": 1,
+    "gameIoPorts": 5,
     "warmupTime": 0,
     "render": {
       "cpuParticles": 5,

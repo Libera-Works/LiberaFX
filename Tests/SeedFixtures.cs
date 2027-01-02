@@ -1,3 +1,4 @@
+using System.Text.Json;
 using LiberaFx.Models.Graph;
 
 /// <summary>#416: the same random numbers for an effect played alone and as a child of another one.</summary>
@@ -9,6 +10,9 @@ internal static class SeedFixtures
     private static GraphSnapshot Below(GraphSnapshot graph, uint seed) => graph with
     {
         Nodes = [.. graph.Nodes.Select(node => node.ChildGraph is not { } child ? node
-            : node with { ChildGraph = node.Kind == GraphNodeKind.SpawnableGroup ? Alike(child, seed) : Below(child, seed) })]
+            : node.Kind != GraphNodeKind.SpawnableGroup ? node with { ChildGraph = Below(child, seed) }
+            : node with { ChildGraph = Alike(child, seed), Parameters = [.. (node.Parameters ?? []).Where(item => item.Id is not (SystemSeedSetting.ParameterId or "seed")),
+                new(SystemSeedSetting.ParameterId, SystemSeedSetting.ParameterType, JsonSerializer.SerializeToElement((int)SystemSeedSource.Fixed)),
+                new("seed", "float", JsonSerializer.SerializeToElement((double)seed))] })]
     };
 }

@@ -111,7 +111,11 @@ public sealed record ProceduralCurve(byte Type, bool Closed, float[] Knots)
         reader.ReadByte();
         var (flags, knots) = (reader.ReadByte(), reader.ReadInt32());
         if ((flags & 4) == 0) return [];
-        if ((flags & 2) != 0) reader.BaseStream.Position += reader.ReadInt32() * 5L;
+        if ((flags & 2) != 0)
+        {
+            var strips = reader.ReadInt32(); // on its own: += takes the position from before the read
+            reader.BaseStream.Position += strips * 5L;
+        }
         reader.BaseStream.Position += (long)knots * KnotFloats * sizeof(float);
         return CurveParts.Names(reader);
     }

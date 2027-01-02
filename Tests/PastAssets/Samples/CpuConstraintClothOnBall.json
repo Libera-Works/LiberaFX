@@ -3,7 +3,7 @@
   "load": {
     "problems": [],
     "nodes": 95,
-    "connections": 90,
+    "connections": 86,
     "historyEntries": 1
   },
   "compile": {

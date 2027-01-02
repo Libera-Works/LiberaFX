@@ -368,7 +368,7 @@
   "Field.Param.SdfSize": "サイズ",
   "Field.Param.SdfPointSet": "Point Set",
   "Field.Param.SdfCells": "セル数（0：自動）",
-  "Field.Param.SdfThickness": "厚み（m）",
+  "Field.Param.SdfThickness": "厚さ（m）",
   "Field.SdfSource.Shapes": "形状",
   "Field.SdfSource.Baked": "焼き込み",
   "Field.SdfForce.Repel": "反発",

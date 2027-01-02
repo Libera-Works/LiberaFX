@@ -519,7 +519,7 @@ internal static partial class WorldFieldTests
         Require(read.Resource == "Pull" && read.ComponentIndex == 10 && read.Type == GpuType.Float3, "worldField parses a Field and an output.");
         Require(GpuDsl.Emit(kernel).Text.Contains("worldField(\"Pull:force\", ", StringComparison.Ordinal), "worldField prints back.");
         // #521: a third argument skips the search, and the text keeps it.
-        var skipped = GpuDsl.Compile("@Velocity = worldField(\"Pull:force\", @Position, @Age > 1.0);", "update", KernelStage.Update);
+        var skipped = GpuDsl.Compile("@Velocity = worldField(\"Pull:force\", @Position, greaterthan(@Age, 1.0));", "update", KernelStage.Update);
         Require(skipped.Nodes.Single(node => node.Op == GpuOp.WorldField).Inputs.Count == 2 && GpuDsl.Emit(skipped).Text is var text &&
             GpuDsl.Emit(GpuDsl.Compile(text, "update", KernelStage.Update)).Text == text && GpuCompiler.Validate(new GpuEditorState().Program with { Kernels = [skipped], WorldFields = ["Pull"] }).All(item => item.Code != "Type"),
             "worldField takes a Bool that skips the read, and prints it back.");

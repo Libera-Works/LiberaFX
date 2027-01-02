@@ -168,7 +168,7 @@ internal static class StatisticsTests
             Require(JsonSerializer.Serialize(LiberaFx.Services.Mcp.StatisticsMcpTools.Describe(wired)).Contains("\"unmerged\":[{"), "MCP unmerged");
         }
         finally { Directory.Delete(wiredDirectory, true); }
-        foreach (var reason in new[] { "topology", "constraints", "events", "pointSetPublish", "particleFields", "instanceFluid", "worldFields" })
+        foreach (var reason in new[] { "topology", "constraints", "events", "pointSetPublish", "particleFields", "worldFields" })
             Require(GpuBatchReport.Describe(reason) != reason, "a text for the batch reason " + reason);
         Console.WriteLine($"Statistics: {report.Last.CpuParticles} particles, {report.AdvanceAverageMs:0.000} ms a frame; " +
                           $"capacity 8 dropped {spawns.Value} spawns.");

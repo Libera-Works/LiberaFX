@@ -2,8 +2,8 @@
   "asset": "CpuConstraintCloth",
   "load": {
     "problems": [],
-    "nodes": 95,
-    "connections": 93,
+    "nodes": 94,
+    "connections": 88,
     "historyEntries": 1
   },
   "compile": {

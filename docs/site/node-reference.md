@@ -5413,7 +5413,7 @@ Each line has attributes: Level (0 for the lines that came in), Width (1 there),
 
 `ImageCurve` — Sends each channel through a curve that you draw. The input goes from 0 to 1. Outside 0 to 1 says what a value below 0 or above 1 gives: the value of that end, or the curve again.
 
-- **Inputs:** Input (0 to 1) (outside it: see Outside 0 to 1) `a`: `FloatX4`
+- **Inputs:** Input (0 to 1; what is outside: see Outside 0 to 1) `a`: `FloatX4`
 - **Outputs:** Value `value`: `FloatX4`
 - **Usable in:** Procedural Texture, Procedural Material
 - **Settings and defaults:**

@@ -140,7 +140,7 @@ internal static class GeometryValueTests
         var (still, _) = Mesh(Effect(false, true), 0);
         var size = still.Length / places.Length;
         // The copies follow the places in some order; each stands still at its own.
-        var centers = still.Chunk(size).Select(copy => places.MinBy(place => copy.Max(vertex => Math.Abs(vertex[0] - place[0]) + Math.Abs(vertex[2] - place[2])))!).ToArray();
+        var centers = still.Chunk(size).Select(copy => places.MinBy(place => copy.Max(vertex => Enumerable.Range(0, 3).Sum(axis => Math.Abs(vertex[axis] - place[axis]))))!).ToArray();
         Require(centers.Distinct().Count() == places.Length, "Each corner has its copy.");
         foreach (var layer in new[] { true, false })
         {

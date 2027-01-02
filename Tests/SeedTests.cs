@@ -63,7 +63,7 @@ internal static class SeedTests
         {
             var package = SpawnableGroupPackage.Compile(Child(graph with { Seed = root }, child));
             var bytes = SpawnableGroupPackageBinary.Serialize(package);
-            Require((BitConverter.ToUInt32(bytes, 20) & (Seeds | Shared | TrulyRandom | TakesShared | TakesTrulyRandom)) == flags, $"{root}, {child}: header flags.");
+            Require((BitConverter.ToUInt32(bytes, 20) & (Seeds | Shared | TrulyRandom | TakesShared | TakesTrulyRandom)) == flags, $"{root}, {child}: header flags 0x{BitConverter.ToUInt32(bytes, 20):X}.");
             Require(read(bytes, 24, out var from, out var takesShared, out var takesTrulyRandom) == 0 && takesTrulyRandom == (source == 2 || (flags & TakesTrulyRandom) != 0 ? 1 : 0) && from == source && takesShared == takes, $"{root}, {child}: the first 24 bytes say {from}, {takesShared}.");
             var back = SpawnableGroupPackageBinary.Deserialize(bytes);
             Require(back.Seed == package.Seed && back.SeedSource == package.SeedSource && back.TakesSharedSeed == package.TakesSharedSeed &&
@@ -78,10 +78,10 @@ internal static class SeedTests
         }
         Require(Refused(() => SpawnableGroupPackage.Compile(Child(graph, new(SystemSeedSource.Shared)))), "Shared is a choice of Random nodes, not of a group.");
         Require(Refused(() => SpawnableGroupPackage.Compile(Child(graph, new(SystemSeedSource.Fixed), 1.5))), "The seed of a group is a whole number.");
-        // A truly random group without the flag that says so.
+        // A truly random group without the flag that says so. `read` looks at the header alone; that Core refuses the package is in SpawnablePackageVersionTests.
         var lost = SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(Child(graph, new(SystemSeedSource.TrulyRandom))));
         BitConverter.GetBytes(BitConverter.ToUInt32(lost, 20) & ~TakesTrulyRandom).CopyTo(lost, 20);
-        Require(Refused(() => SpawnableGroupPackageBinary.Deserialize(lost)) && read(lost, (ulong)lost.Length, out _, out _, out _) != 0, "A truly random group needs the header flag.");
+        Require(Refused(() => SpawnableGroupPackageBinary.Deserialize(lost)), "A truly random group needs the header flag.");
     }
 
     // An effect inside has numbers of its own that change with the play's seed, unless one is typed for it.
@@ -164,7 +164,11 @@ internal static class SeedTests
     private static GraphSnapshot Parent(SeedSetting? seed)
     {
         var graph = EffectNodePlayTests.Parent(new EffectNodeAssets.LoadedEffect(Path.GetFullPath("fountain.lfxproj"), BundledSamples.Open("CpuFountain") with { WarmupTime = 0 }, "1", []));
-        return graph with { Seed = seed };
+        // The plays there have one seed for all; here each has the first state.
+        return graph with { Seed = seed, Nodes = [.. graph.Nodes.Select(node => node.Kind != GraphNodeKind.SpawnableGroup ? node : node with
+        {
+            ChildGraph = node.ChildGraph! with { Seed = null }, Parameters = [.. (node.Parameters ?? []).Where(item => item.Id is not (SystemSeedSetting.ParameterId or "seed"))]
+        })] };
     }
 
     private static GraphSnapshot Child(GraphSnapshot graph, PackageGroupSeed? seed, double? number = null) => seed is null ? graph : graph with

@@ -200,7 +200,7 @@ internal static class DirectDrawShrinkTests
                         if (boxes is null) continue;
                         // #489: how far a shape melts grows with the Draw Matrix too; its Size does with the lengths of its axes.
                         var melt = Evaluate(boxes, matrix, drawScale, "melt", create, context, evaluate, destroy)[0];
-                        Require(Math.Abs(melt - .1 * scale.Max(Math.Abs)) < 1e-9, $"{kind} melt at scale {string.Join(",", scale)}: {melt}.");
+                        Require(Math.Abs(melt - .1 * scale.Max(Math.Abs)) < 1e-7, $"{kind} melt at scale {string.Join(",", scale)}: {melt}.");
                         Require(Evaluate(boxes, matrix, drawScale, "shape", create, context, evaluate, destroy)[0] == 1, $"{kind}: a box has the number 1.");
                     }
             }

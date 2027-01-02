@@ -1,5 +1,6 @@
 // #349 the lights of the Light Renderers of one world (LbWorldLights.h).
 #include "liberafx/engine/Renderer/LbWorldLights.h"
+#include "../Math/LbDeterministicMath.h"
 
 #include <algorithm>
 #include <atomic>
@@ -78,7 +79,10 @@ auto toBox(const double* m, std::array<double, 12>& out, double& unit) noexcept 
         }
         if (!std::isfinite(last)) return false;
     }
-    unit = std::cbrt(std::abs(determinant));
+    // The cube root of a float, and one step nearer to the one of the double.
+    const auto volume = std::abs(determinant);
+    unit = math::deterministic::cbrt(static_cast<float>(volume));
+    unit -= (unit * unit * unit - volume) / (3 * unit * unit);
     return unit > 0;
 }
 } // namespace world_lights_detail

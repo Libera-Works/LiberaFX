@@ -435,7 +435,8 @@ void remember(Memory &memory, const Definition &definition, BindScratch &scratch
             const auto key = MemoryKey{source->instance, source->system, source->ids[i]};
             auto [it, inserted] = memory.entries.try_emplace(key);
             auto &entry = it->second;
-            if (inserted || time - entry.lastSeen > definition.forget)
+            // One that the bind before found inside was never away, also when forget is shorter than a frame.
+            if (inserted || (entry.binding + 1 != memory.binding && time - entry.lastSeen > definition.forget))
             {
                 entry.capturedAt = time;
                 entry.order = memory.nextOrder++;

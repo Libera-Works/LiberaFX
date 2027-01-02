@@ -1,4 +1,5 @@
 #include "ProceduralModelInternal.h"
+#include "../Math/LbDeterministicMath.h"
 #include <unordered_map>
 
 namespace liberafx::procedural_model {
@@ -146,8 +147,7 @@ static auto smoothCorners(const Topology& source, const Vec3* positions, std::ui
         facing[i] = normalized(cross(positions[edge[1]] - positions[edge[0]], face), {0, 0, 0});
     }
     // A little more than the angle, so that a corner of exactly so many degrees is smooth with every compiler.
-    constexpr auto kLbRadians = .017453292519943295;
-    const auto least = static_cast<float>(std::cos(degrees * kLbRadians)) - 1.e-4f;
+    const auto least = math::deterministic::cos(static_cast<float>(degrees * .017453292519943295)) - 1.e-4f;
     for (auto before = 0u; before < stage.edges.size(); ++before)
     {
         const auto& meeting = meetings[source.welds[stage.edges[before][1]]];

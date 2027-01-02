@@ -95,7 +95,7 @@ title: Renderer
 
 **使いどころ：** 水滴、スライム、溶岩、水銀。
 
-**形**（Shape）で、粒を箱・カプセル・輪に変えられます。同じように溶け合います（[Render Graph](render-graph.md#metaball-shapes)）。
+**形状**（Shape）で、粒を箱・カプセル・リングに変えられます。同じように溶け合います（[Render Graph](render-graph.md#metaball-shapes)）。
 
 | 設定 | 小さくすると | 大きくすると |
 | --- | --- | --- |
@@ -112,7 +112,7 @@ title: Renderer
 
 | 埋めるもの | 使うもの | 玉の数 |
 | --- | --- | --- |
-| 箱・カプセル・輪・球 | その **形**（Shape）と **Size** を持つ粒を **1 つ**（[Render Graph](render-graph.md#metaball-shapes)） | 1 |
+| 箱・カプセル・リング・球 | その **形状**（Shape）と **Size** を持つ粒を **1 つ**（[Render Graph](render-graph.md#metaball-shapes)） | 1 |
 | それらをいくつか組み合わせた空間 | 部分ごとに 1 粒。互いに溶け合います | 数個 |
 | モデル | **Point File** の[内側に均等に散らす](point-sets.md#point-files-fill)で点を作り、1 点に玉を 1 つ | 200 〜 2,000 |
 

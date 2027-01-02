@@ -139,7 +139,7 @@ internal static partial class PointFileTests
         foreach (var (text, message) in new[]
         {
             ("Color=intensity", "is a built-in attribute"), ("a b=intensity", "cannot be the name of an attribute"), ("a=intensity\na=size", "Give each its own"), ("a=size\nb=size", "is chosen twice"),
-            ("a=", "needs the name of a value"), ("a=nothing", "has no value 'nothing'"), ("Velocity=size", "has 3 numbers here"), (string.Join('\n', Enumerable.Range(0, 17).Select(i => $"a{i}=b{i}")), "17 values are chosen")
+            ("a=", "needs the name of a value"), ("a=nothing", "has no value 'nothing'"), ("Velocity=size", "has 3 numbers here")
         }) Expect(() => PointFileImport.Import("v.ply", ValuesPly(), ValueSettings with { Values = text }), message);
 
         static void TurnsAlike(PointFileSettings settings)

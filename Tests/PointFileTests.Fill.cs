@@ -62,8 +62,12 @@ internal static partial class PointFileTests
             Require(least > .5 && beyond < .5, "Metaballs fill the cube without a hole, and their surface lies near its faces.");
         }
 
-        // The place on the skin that is nearest gives the normal.
-        foreach (var row in rows)
+        // The place on the skin that is nearest gives the normal. A file without normals has round corners where its sides share them, so here each side has its own four.
+        var shared = Encoding.ASCII.GetString(cube).Split('\n', StringSplitOptions.RemoveEmptyEntries);
+        var at8 = shared.Where(line => line[0] == 'v').ToArray();
+        var six = shared.Where(line => line[0] == 'f').Select(line => line[2..].Split(' ').Select(corner => at8[int.Parse(corner, CultureInfo.InvariantCulture) - 1]).ToArray()).ToArray();
+        var apart = string.Join('\n', six.SelectMany(side => side)) + "\n" + string.Concat(six.Select((_, side) => $"f {side * 4 + 1} {side * 4 + 2} {side * 4 + 3} {side * 4 + 4}\n"));
+        foreach (var row in Rows(PointFileImport.Import("sides.obj", Encoding.ASCII.GetBytes(apart), settings)))
         {
             double[] room = [row[0], row[1], row[2], 1 - row[0], 1 - row[1], 1 - row[2]];
             var side = Array.IndexOf(room, room.Min());
