@@ -44,7 +44,7 @@ Do not use a Graph Group to make copies of an effect at run time; only a Spawnab
 
 ### Make one
 
-* Select nodes and press **Group selected nodes** in the graph toolbar. This works when the selected nodes have no wires to nodes outside the selection; disconnect those wires first and reconnect them to the group's pins afterwards.
+* Select nodes and press **Group selected nodes** in the graph toolbar. Wires to the other nodes become pins: a value that the selection reads is one input, a value that the others read is one output, each with the name of its node or of its named reroute. If a frame is selected with its nodes, the group takes the name of the frame. The effect calculates the same as before, and one undo step brings the nodes back. A node that stands between the selected ones has to be selected too; the status line names it.
 * Or right-click the canvas and choose **New Graph** for an empty Graph Group.
 
 Double-click a group to open it and use the breadcrumbs to go back, or expand it in place with its expand button. The view then moves just far enough to show the opened group; the zoom stays.

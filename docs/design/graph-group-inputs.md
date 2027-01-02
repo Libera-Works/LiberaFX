@@ -26,6 +26,10 @@ So a number typed on one use counts more than the card inside, and resetting it 
 `Speed = Time` for a pin that takes its value from a card. The pins of an Emission graph follow the same order. A Signal has no
 default. Default takes a card of the group's own graph, so it is worked out in the place where the group is used: Time is the time there.
 
+**Group selected nodes** (#358) makes the pins itself (`Editor/Models/Graph/SelectedCards.cs`, shared with Turn into code): a value read from outside is one
+Group Input and a value read outside is one Group Output. In a CPU program each pin is one copy of its value, so cards that are only to be easier to read
+go into frames (**Divide by the frames**), which cost nothing, and cards that are used again go into a group.
+
 The number stays under "▸" of the Group Input, so the card has the size it had and no graph needs a new layout.
 
 ## F: choices that are fixed
