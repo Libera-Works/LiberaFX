@@ -10,6 +10,7 @@
 #include "LiberaFxGodotRenderTarget.h"
 #include "LiberaFxGodotFluidPool.h"
 #include "../Fields/LiberaFxGodotSceneLight.h"
+#include "../Gpu/LiberaFxGodotFluidGrids.h"
 #include "../Gpu/LiberaFxGodotGpuMaterialParameters.h"
 #include "../Renderer/LiberaFxGodotMaterialParameters.h"
 #include "../Renderer/LiberaFxGodotSharedMaterials.h"
@@ -319,6 +320,13 @@ LiberaFxEffect* LiberaFxEffect::of(std::uint64_t instanceId)
 int LiberaFxEffect::advance(double delta)
 {
     return advance_together({}, delta);
+}
+
+int LiberaFxEffect::advance_for_picture(double delta)
+{
+    if (wrongThread("_advance_for_picture")) return code(Result::Busy);
+    const auto apart = gpu_detail::FluidStepApart{};
+    return advance(delta);
 }
 
 int LiberaFxEffect::advance_together(const godot::Array& others, double delta)

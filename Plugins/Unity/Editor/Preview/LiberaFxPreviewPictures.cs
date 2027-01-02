@@ -234,7 +234,9 @@ namespace LiberaFx.Unity
                     {
                         while (done < wanted)
                         {
-                            if (!world.Step(players, effect.SteppedSeconds + Step, Step, out var result)) break; // it has finished
+                            NativeResult result;
+                            using (LiberaFluidPictures.Apart())
+                                if (!world.Step(players, effect.SteppedSeconds + Step, Step, out result)) break; // it has finished
                             if (result != NativeResult.Ok)
                                 throw new InvalidOperationException("Unity could not play the effect at " + done * Step + " s: " +
                                     (string.IsNullOrEmpty(effect.LastError) ? result.ToString() : effect.LastError));

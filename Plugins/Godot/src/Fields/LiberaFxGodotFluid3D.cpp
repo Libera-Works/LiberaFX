@@ -428,6 +428,7 @@ auto PackageFluid3DRenderer::advance(SpawnableHost& host, double elapsed, double
             state->resources.worldFieldWords = static_cast<std::uint32_t>(words.size() / 4);
         }
         state->resources.frame = gpu_detail::fluidGridFrame();
+        state->resources.picture = gpu_detail::fluidPicture();
         if (state->resources.fluidField) state->resources.fluidField->frame.store(state->resources.frame);
         impl_->bridge->step(state->resources, state->program.settings, stepped, seed, words, columns);
         state->started = true;

@@ -601,6 +601,7 @@ auto PackageFluid2DRenderer::advance(SpawnableHost& host, double elapsed, double
         }
         if (state->resources.simulation->heldBack.exchange(false)) host.fluidHeldBack(liberafx::gpu::fluidGridKey(state->program.settings));
         state->resources.frame = gpu_detail::fluidGridFrame();
+        state->resources.picture = gpu_detail::fluidPicture();
         const auto localDelta = gpu_detail::fluidStepSeconds(host, state->program.containerId, state->program.instanceId, fixedStep, elapsed, delta,
             state->program.startTime);
         if (localDelta <= 0) {

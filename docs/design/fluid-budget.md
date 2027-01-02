@@ -26,7 +26,7 @@ The effect says it once (`fluidHeldBack`), with the size of the fluid and what t
 
 ## 3. What an engine does
 
-- It gives the number of the picture: Unreal `GFrameCounter` of the game thread, Unity `Time.frameCount` and the updates of its editor, Godot the process frames. 0 is *no pictures*, and nothing is limited.
+- It gives the number of the picture: Unreal `GFrameCounter` of the game thread, Unity `Time.frameCount` and the updates of its editor, Godot the process frames. 0 is *no pictures*, and nothing is limited. The pictures that an engine makes for the editor (#400) take their steps with 0: the limit is for playing in real time, and the same request must give the same pictures whatever else plays. The engine waits for the graphics card after each of these steps instead, so no piece of work gets long.
 - It uses the delta that comes back. 0 is the path of a paused fluid, which all three had already.
 - It tells Core when a fluid was held back.
 

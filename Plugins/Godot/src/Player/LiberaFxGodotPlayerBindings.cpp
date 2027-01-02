@@ -218,6 +218,7 @@ void LiberaFxEffect::_bind_methods()
     // A leading underscore: for the previews, the editor's live connection and the tests; not in the documentation.
     godot::ClassDB::bind_method(godot::D_METHOD("_play_package", "package_bytes"), &LiberaFxEffect::play_package);
     godot::ClassDB::bind_method(godot::D_METHOD("_advance", "delta"), &LiberaFxEffect::advance);
+    godot::ClassDB::bind_method(godot::D_METHOD("_advance_for_picture", "delta"), &LiberaFxEffect::advance_for_picture);
     godot::ClassDB::bind_method(godot::D_METHOD("_advance_together", "others", "delta"), &LiberaFxEffect::advance_together);
     godot::ClassDB::bind_method(godot::D_METHOD("_clear_lingering_wind"), &LiberaFxEffect::clear_lingering_wind);
     godot::ClassDB::bind_method(godot::D_METHOD("prewarm", "capacity", "workers"), &LiberaFxEffect::prewarm, DEFVAL(16), DEFVAL(4));

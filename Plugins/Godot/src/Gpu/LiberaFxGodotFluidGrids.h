@@ -32,6 +32,15 @@ auto makeFluidField(const gpu_payload::FluidField& described) -> std::shared_ptr
 
 // #455: the grids on the GPU, for the readers of every effect.
 auto fluidGridFrame() -> std::uint64_t; // main thread: the number of this frame
+auto fluidPicture() -> std::uint64_t;   // main thread: the same for the limit of the fluids (LbFluidBudget.h); 0 in a step apart
+// Main thread. While it lives, one step of a sequence of pictures that is not shown in real time: the limit does not act. At its end the render
+// thread waits until the graphics card has done the step.
+struct FluidStepApart final {
+    FluidStepApart();
+    ~FluidStepApart();
+    FluidStepApart(const FluidStepApart&) = delete;
+    auto operator=(const FluidStepApart&) -> FluidStepApart& = delete;
+};
 // Render thread, before the fluid's first step of the frame.
 void beginFluidGrid(godot::RenderingDevice& device, FluidField& field);
 // Render thread, after FieldGridGpu wrote the grid into `grid`.

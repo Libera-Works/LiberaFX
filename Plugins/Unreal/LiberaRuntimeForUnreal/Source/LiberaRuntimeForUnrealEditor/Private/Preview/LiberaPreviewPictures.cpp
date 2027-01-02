@@ -7,6 +7,7 @@
 #include "Engine/DirectionalLight.h"
 #include "Engine/SceneCapture2D.h"
 #include "Engine/TextureRenderTarget2D.h"
+#include "Gpu/LiberaGpuEffectRuntime.h"
 #include "LiberaSpawnableAsset.h"
 #include "Misc/Base64.h"
 #include "Misc/Compression.h"
@@ -255,7 +256,9 @@ bool FLiberaPreviewPictures::StepTo(int32 wanted, FString& error)
     {
         if (count == kLbStepsPerFrame) return false;
         const auto before = Effect->GetSteppedSeconds();
+        FLiberaGpuEffectRuntime::BeginStepApart();
         Effect->TickComponent(kLbStep, LEVELTICK_All, nullptr); // no tick function: a step, not a frame of the engine
+        FLiberaGpuEffectRuntime::EndStepApart();
         if (Effect->LastResult != ELiberaRuntimeResult::Ok)
         {
             error = FString::Printf(TEXT("Unreal could not play the effect at %.3f s: %s"), Step * kLbStep, *Effect->LastError);
