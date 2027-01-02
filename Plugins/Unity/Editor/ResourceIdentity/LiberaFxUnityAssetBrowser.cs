@@ -362,9 +362,15 @@ namespace LiberaFx.UnityIntegration.Editor
         {
             var path = request.path ?? "";
             var size = Math.Clamp(request.size <= 0 ? 128 : request.size, 16, 256);
-            var obj = AssetDatabase.LoadMainAssetAtPath(path);
+            var obj = LiberaFxUnityResourceIdentityAdapter.FindAsset(path); // a card knows the asset by its reference
+            if (!obj) obj = AssetDatabase.LoadMainAssetAtPath(path);
             if (!obj) throw new InvalidOperationException("Unity asset not found: " + path);
-            var source = obj as Texture2D ?? AssetPreview.GetAssetPreview(obj) ?? AssetPreview.GetMiniThumbnail(obj);
+            var source = obj as Texture2D;
+            if (!source) source = AssetPreview.GetAssetPreview(obj);
+            // Unity draws the picture in the background; the editor asks again.
+            if (!source && AssetPreview.IsLoadingAssetPreviews())
+                return JsonUtility.ToJson(new AssetReply { requestId = request.requestId, operation = "thumbnail", path = path, pending = true });
+            if (!source) source = AssetPreview.GetMiniThumbnail(obj);
             if (!source) throw new InvalidOperationException("No thumbnail available for " + path);
             var rt = RenderTexture.GetTemporary(size, size, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
             var prev = RenderTexture.active;

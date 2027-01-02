@@ -44,6 +44,26 @@ holds one `ProjectResourceBinding` per engine project; a `ResourceUse` ties a no
   is connected; it opens the Content window on that engine with the slot's asset class. A row whose engine is not
   connected says so.
 
+## Pictures on the cards (#481)
+
+A card that names an asset of an engine shows the picture that the engine has of it (`EngineThumbnails`, `EngineAssetUses`). The editor
+draws none itself. The request is the one of the asset browser, `asset_thumbnail`.
+
+- **Which engine.** The first connected engine that has the asset, by its own name for it: what is recorded for its project, else the
+  path in the graph when that engine can have such a path. The next engine is asked only when the first has no picture. Unity is asked
+  by its reference (`<guid>:<localId>`), because that is all the project has of an asset that was picked in Unity.
+- **When.** Opening a graph asks nothing and waits for nothing. Only cards in view are asked for, one picture at a time. After
+  scrolling, cards that left the view are not asked for any more.
+- **How long.** Once for each asset and connection. At most 256 pictures of 128 pixels are kept until the editor closes, also when the
+  engine or the graph is gone. A new connection asks again, as the asset may have changed; the old picture stays until the new one
+  comes. An asset that changes while the engine stays connected keeps its old picture.
+- **Pictures that the engine must draw first.** Unity and Godot do that in the background. They answer `"pending": true`, and the
+  editor asks again, 4 times a second for 5 seconds. The asset browser and `libera_asset_thumbnail` use the same path. Before, Unity
+  gave the icon of the asset's type the first time, and Godot a grey square for everything but a texture. An engine without a picture
+  answers with an error, and the card keeps its icon.
+- **On which cards.** Engine Texture, Material and Model show their own asset, open at first; cards that they are wired to show it
+  folded, as with Procedural results. A Point Set's Engine Mesh shows its points when the engine sent them, else the picture.
+
 ## Engine Texture
 
 - **Engine Texture** node (Rendering): one texture, picked per engine like any slot (`assetPath`, kind texture).

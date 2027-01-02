@@ -17,8 +17,8 @@ public sealed class CardReference(ReferencedResource resource, bool isOwn = fals
     public string Name => Resource.Name;
     /// <summary>A card that shows its own result has the name in its header.</summary>
     public bool ShowsName => !isOwn;
-    /// <summary>An asset of the engine, and points that only the running effect has, show an icon of their kind.</summary>
-    public bool HasIcon => Resource.Kind is ReferencedKind.Engine or ReferencedKind.WhilePlaying && _picture is null;
+    /// <summary>An asset of the engine without a picture, and points that only the running effect has, show an icon of their kind.</summary>
+    public bool HasIcon => (Resource.Kind is ReferencedKind.Engine or ReferencedKind.WhilePlaying) && _picture is null;
     public EditorIcon Icon => IconOf(Resource);
     /// <summary>A result may be transparent: it lies on a chequered ground. Points are light, on a dark one.</summary>
     public bool IsOnSquares => Resource.Kind == ReferencedKind.Procedural && _picture is not null;

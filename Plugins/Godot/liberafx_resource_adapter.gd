@@ -241,22 +241,54 @@ static func _handle_details(req: Dictionary, req_id: String) -> String:
 	})
 
 
+# Godot's editor draws the picture of a mesh, a material or a scene in the background and keeps it. The editor of LIBERA FX
+# asks again while the reply says "pending".
+class Thumbnails extends RefCounted:
+	var found := {} # path -> Image, or null while Godot draws it
+	var failed := {}
+
+	func image_of(path: String) -> Image:
+		if not found.has(path) and Engine.is_editor_hint():
+			found[path] = null
+			Engine.get_singleton("EditorInterface").get_resource_previewer().queue_resource_preview(path, self, "_arrived", null)
+		return found.get(path)
+
+	func is_pending(path: String) -> bool:
+		return found.has(path) and found[path] == null and not failed.has(path)
+
+	# One picture is given out once: a later request shows the asset as it is then.
+	func forget(path: String) -> void:
+		found.erase(path)
+		failed.erase(path)
+
+	func _arrived(path: String, preview: Texture2D, _small: Texture2D, _data: Variant) -> void:
+		if preview == null:
+			failed[path] = true
+		else:
+			found[path] = preview.get_image()
+
+
+static var _thumbnails := Thumbnails.new()
+
+
 static func _handle_thumbnail(req: Dictionary, req_id: String) -> String:
 	var path := str(req.get("path", ""))
 	var size := clampi(int(req.get("size", 128)), 16, 256)
 	if not path.begins_with("res://") or not ResourceLoader.exists(path):
 		return JSON.stringify({"type": "asset_result", "requestId": req_id, "operation": "thumbnail", "error": "Godot resource not found: " + path})
 	var res := ResourceLoader.load(path)
-	var image: Image = null
-	if res is Texture2D:
-		var tex_img := (res as Texture2D).get_image()
-		if tex_img != null:
-			image = tex_img.duplicate()
-			image.convert(Image.FORMAT_RGBA8)
-			image.resize(size, size, Image.INTERPOLATE_BILINEAR)
+	var image: Image = (res as Texture2D).get_image() if res is Texture2D else _thumbnails.image_of(path)
 	if image == null:
-		image = Image.create(size, size, false, Image.FORMAT_RGBA8)
-		image.fill(Color(0.22, 0.25, 0.30, 1.0))
+		if _thumbnails.is_pending(path):
+			return JSON.stringify({"type": "asset_result", "requestId": req_id, "operation": "thumbnail", "path": path, "pending": true})
+		_thumbnails.forget(path)
+		return JSON.stringify({"type": "asset_result", "requestId": req_id, "operation": "thumbnail", "error": "Godot has no picture of " + path})
+	_thumbnails.forget(path)
+	image = image.duplicate()
+	if image.is_compressed():
+		image.decompress()
+	image.convert(Image.FORMAT_RGBA8)
+	image.resize(size, size, Image.INTERPOLATE_BILINEAR)
 	var png := image.save_png_to_buffer()
 	return JSON.stringify({
 		"type": "asset_result",

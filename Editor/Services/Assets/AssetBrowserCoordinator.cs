@@ -60,6 +60,11 @@ public sealed class AssetBrowserCoordinator : IDisposable
         _main.PreviewAssets.ProjectsChanged += OnProjectsChanged;
         // #117: ask the connected engines about the active document's asset paths when engines change.
         EnginesChanged += (_, _) => _ = _main.CheckAssetPresenceAsync();
+        // #481: the cards of every graph show the pictures that the connected engines have of their assets.
+        EngineThumbnails.Shared.Use(this,
+            () => [.. ConnectedEngines().Where(engine => _main.PreviewAssets.Supports(engine.ClientId)).Select(engine => new EngineThumbnails.Connection(engine.ClientId, engine.Engine, engine.ReadyProject))],
+            (engine, asset) => _main.PreviewAssets.ThumbnailAsync(asset, EngineThumbnails.Side, engine.Client));
+        EnginesChanged += (_, _) => EngineThumbnails.Shared.EnginesChanged();
         RefreshEngineProjects();
     }
 
@@ -453,6 +458,7 @@ public sealed class AssetBrowserCoordinator : IDisposable
     {
         if (_disposed) return;
         _disposed = true;
+        EngineThumbnails.Shared.Leave(this);
         _main.PropertyChanged -= OnMainPropertyChanged;
         _main.PreviewAssets.ProjectsChanged -= OnProjectsChanged;
         DetachGraph();

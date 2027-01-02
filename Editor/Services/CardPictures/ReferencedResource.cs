@@ -1,6 +1,7 @@
 using System.Text.Json;
 using LiberaFx.Converter.Cpu;
 using LiberaFx.Models.Graph;
+using LiberaFx.Models.Resources;
 
 namespace LiberaFx.Services.CardPictures;
 
@@ -20,6 +21,9 @@ public enum ReferencedKind
     NotFound
 }
 
+/// <summary>#481: the engine's asset that a card names: the path in the graph, and what each engine project has for it (#97).</summary>
+public sealed record EngineAssetUse(string Path, IReadOnlyList<(EngineProjectIdentity Project, string Name)> Assigned);
+
 /// <summary>
 /// #363: one thing that a card shows a small picture of. <paramref name="Source"/> is the node that makes it; the
 /// <paramref name="Textures"/> are those wired to a Procedural Material, by slot.
@@ -31,6 +35,9 @@ public sealed record ReferencedResource(ReferencedKind Kind, string Name, GraphN
 
     /// <summary>#467: the effect whose Point Sets the lines of the picture, or of its textures, come from. Null when they are drawn.</summary>
     internal GraphSnapshot? LinesOf { get; init; }
+
+    /// <summary>#481: the asset of the engine, to ask that engine for its picture. Only the editor fills it in.</summary>
+    internal EngineAssetUse? Asset { get; init; }
 
     /// <summary>The same source, not edited since: its picture can stay. Moving a card changes neither of these objects.</summary>
     internal bool IsDrawnFromSame(ReferencedResource other) => Kind == other.Kind && ReferenceEquals(LinesOf, other.LinesOf) && Same(Source, other.Source) &&
@@ -58,6 +65,7 @@ public static class ReferencedResources
         {
             var shown = new List<ReferencedResource>();
             if (IsProcedural(node)) shown.Add(Result(node, nodes, incoming));
+            else if (IsEngine(node) && EngineAsset(node) is not null) shown.Add(Engine(node));
             else
             {
                 shown.AddRange(incoming[node.Id].Select(edge => nodes.GetValueOrDefault(edge.SourceNodeId)).OfType<GraphNodeSnapshot>().DistinctBy(source => source.Id)
@@ -93,6 +101,25 @@ public static class ReferencedResources
     internal static bool MakesResult(GraphNodeKind kind) => ProceduralResourceSchema.Name(kind) is "ProceduralTexture" or "ProceduralMaterial" or "ProceduralModel";
 
     private static bool IsEngine(GraphNodeSnapshot node) => GraphNodeDefinition.Find(node.Kind)?.TypeName is "EngineTexture" or "EngineMaterial" or "EngineModel";
+
+    /// <summary>
+    /// #481: the asset that an Engine Texture, Material, Model or Mesh names: where the card keeps it, as in a resource binding, and its
+    /// path. Null when none is chosen.
+    /// </summary>
+    internal static (string Location, string Path)? EngineAsset(GraphNodeSnapshot node)
+    {
+        if (GraphNodeDefinition.Find(node.Kind) is { TypeName: "EngineMaterial" } material)
+        {
+            try
+            {
+                return RenderNodeSchema.ReadMaterials(material, node.Parameters).FirstOrDefault(slot => slot.Path.Length > 0) is { } slot ? ($"material:{slot.Slot}", slot.Path) : null;
+            }
+            catch (InvalidDataException) { return null; } // the export says it
+        }
+        var location = PointSetTable.IsEngineMeshKind(node.Kind.Value) ? PointSetMeshResolution.Location : IsEngine(node) ? "assetPath" : null;
+        return location is not null && node.Parameters?.FirstOrDefault(value => value.Id == location)?.Value is { ValueKind: JsonValueKind.String } path &&
+            path.GetString() is { Length: > 0 } text ? (location, text) : null;
+    }
 
     private static ReferencedResource Engine(GraphNodeSnapshot node) => new(ReferencedKind.Engine, node.Name, node);
 

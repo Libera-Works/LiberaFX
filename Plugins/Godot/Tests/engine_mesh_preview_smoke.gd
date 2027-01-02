@@ -38,8 +38,29 @@ func _initialize() -> void:
 			{"type": "asset_mesh", "requestId": "7a1d3c52-9f0e-4b8a-a1c2-3d4e5f607182", "path": "res://no_such_mesh.tres"})))
 	if not check(missing.get("error") is String, "A missing mesh is an error"):
 		return
+	# #481: a texture has a picture at once. Only Godot's editor draws one of a mesh, so without it the answer is an error, and no grey square.
+	var picture := Image.create(4, 2, false, Image.FORMAT_RGB8)
+	picture.fill(Color.RED)
+	ResourceSaver.save(ImageTexture.create_from_image(picture), "res://engine_mesh_preview_red.tres")
+	ResourceSaver.save(mesh, "res://engine_mesh_preview_box.tres")
+	var red := thumbnail("res://engine_mesh_preview_red.tres")
+	var none := thumbnail("res://engine_mesh_preview_box.tres")
+	for made in ["res://engine_mesh_preview_red.tres", "res://engine_mesh_preview_box.tres"]:
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(made))
+	var shown := Image.new()
+	if not check(red.get("error") == null and shown.load_png_from_buffer(Marshalls.base64_to_raw(red["imageBase64"])) == OK, "A texture has a picture: " + str(red.get("error"))):
+		return
+	if not check(shown.get_size() == Vector2i(64, 64) and shown.get_pixel(32, 32).is_equal_approx(Color.RED), "The picture is the texture"):
+		return
+	if not check(none.get("error") is String and not none.has("imageBase64"), "A mesh has no picture outside of Godot's editor"):
+		return
 	print("PASS: Godot Engine Mesh preview matches Unreal")
 	quit(0)
+
+
+func thumbnail(path: String) -> Dictionary:
+	return JSON.parse_string(Adapter.process_request(JSON.stringify(
+			{"type": "asset_thumbnail", "requestId": "7a1d3c52-9f0e-4b8a-a1c2-3d4e5f607182", "path": path, "size": 64})))
 
 
 func check(condition: bool, label: String) -> bool:

@@ -16,7 +16,9 @@ namespace LiberaFx.Unity.Editor
         [Serializable]
         private sealed class Reply
         {
-            public string requestId, operation, path, positions, normals, indices, error;
+            public string requestId, operation, path, positions, normals, indices, error, imageBase64;
+            public bool pending;
+            public int width;
             public int[] axes;
             public double unitsPerMetre;
             public int sourceTriangles;
@@ -67,7 +69,15 @@ namespace LiberaFx.Unity.Editor
                     var expected = LiberaFxUnityResourceIdentityAdapter.CreateAssetBinding(AssetDatabase.LoadMainAssetAtPath(picked));
                     Require(details.asset.resourceBinding?.format == "unity.asset-guid-local-id.v1" && details.asset.resourceBinding.value == expected,
                         $"The details of {picked} carry its reference {expected}, not '{details.asset.resourceBinding?.value}'.");
+                    // #481: a card asks for the picture by this reference. Unity may still draw it: then it says so, and the editor asks again.
+                    foreach (var name in new[] { picked, expected })
+                    {
+                        var picture = Ask(name, "asset_thumbnail");
+                        Require(string.IsNullOrEmpty(picture.error) && picture.path == name && (picture.pending ? string.IsNullOrEmpty(picture.imageBase64) : picture.width > 0 && picture.imageBase64.Length > 0),
+                            $"A picture of {name}, or the word that it comes: {picture.error}");
+                    }
                 }
+                Require(!string.IsNullOrEmpty(Ask(Guid.NewGuid().ToString("D") + ":1", "asset_thumbnail").error), "A reference to nothing is an error.");
                 File.WriteAllText(ResultPath, report + "PASS: Unity Engine Mesh preview matches Unreal\n");
                 exit = 0;
             }
