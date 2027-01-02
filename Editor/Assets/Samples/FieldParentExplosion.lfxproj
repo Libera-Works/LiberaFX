@@ -8,7 +8,7 @@
         "Blast = particles(emitterMatrix: ownerMatrix, Material: `Blast streak`, capacity: 1024, burst: 600, rate: 0)",
         "`Blast streak` = material(resolution: 256, blend: 'additive', emission: 1, doubleSided: true)",
         "on explodeOnce {",
-        "  `Debris group` = spawn(instanceMatrix: ownerMatrix)",
+        "  `Debris group` = spawn(instanceMatrix: ownerMatrix, sortGroups: '[{\"name\":\"Default\",\"globalOrder\":-1}]')",
         "}",
         "ownerMatrix = ownerMatrix()",
         "localField = localFieldLayer()",
