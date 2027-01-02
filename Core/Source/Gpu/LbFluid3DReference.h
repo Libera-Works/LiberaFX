@@ -181,7 +181,7 @@ using Cells = std::vector<float4>;
 
 struct Buffers final
 {
-    float4 Grid, Domain, Motion, Source, SourceVelocity, Model, Reaction, Color, Time;
+    float4 Grid, Domain, Motion, Source, SourceVelocity, Model, Reaction, Color, Time, Fill;
     uint SlotCount = 1, WorldFieldWordCount = 0;
     float Cell = 1, Threshold = 0;
     float4* Read0 = nullptr;
@@ -190,9 +190,10 @@ struct Buffers final
     float4* Write0 = nullptr;
     float4* Write1 = nullptr;
     std::vector<uint> Cells = std::vector<uint>(16);
+    float (*Shape)(const float3& position) = nullptr; // the Field that fills a smoke
 };
 inline Buffers bound;
-inline auto LiberaWorldFieldRead(uint, uint, const float3&) -> float4 { return {}; }
+inline auto LiberaWorldFieldRead(uint, uint, const float3& position) -> float4 { return bound.Shape ? float4(bound.Shape(position), 0.0f, 0.0f, 0.0f) : float4{}; }
 inline auto LiberaWorldFieldPackDensity(float density, float) -> float { return density; }
 inline auto add(uint& value, uint more) -> uint
 {
@@ -233,6 +234,21 @@ struct Simulation final
         for (auto field = 0; field < liberafx::gpu::kLbFluid3DFieldCount; ++field)
             fields.emplace_back(count * (field + 1 == liberafx::gpu::kLbFluid3DFieldCount ? 2 : 1));
         (void)makeFluid3DPlan(s, plan);
+    }
+
+    // The start shape of smoke (docs/design/fluid-fill.md), from a Field of the test.
+    auto fill(float (*shape)(const float3& position)) -> void
+    {
+        const auto c = liberafx::gpu::makeFluid3DConstants(settings, 0, 0);
+        bound.Grid = vector(c.grid);
+        bound.Domain = vector(c.domain);
+        bound.Fill = vector(c.fill);
+        bound.Shape = shape;
+        bound.WorldFieldWordCount = 1;
+        bound.Write0 = fields[std::size_t(liberafx::gpu::Fluid3DField::State)].data();
+        dispatch(int(settings.width), int(settings.height), int(settings.depth), threads, FillMain);
+        bound.Shape = nullptr;
+        bound.WorldFieldWordCount = 0;
     }
 
     auto step(float delta) -> void

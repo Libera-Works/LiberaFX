@@ -946,6 +946,31 @@ void fluidRules()
         require(read(withPrograms(R"("automaticPlane":false)", R"("automaticPlane":false,"extra":true)"), payload, &error) == Result::Ok);
         require(payload.fluids2D[0].settings.pushedBy == -1 && payload.fluids2D[0].settings.inLoop == 0);
     }
+    // #528 (docs/design/fluid-fill.md): a Fluid 3D with the shape of a Field. Only smoke has one, and a fluid that stands still is no Field.
+    {
+        const auto volume = [&](const char* model, const char* settings, const char* entry) {
+            auto out = withPrograms(R"("automaticPlane":false}])", std::string(R"("automaticPlane":false}],"fluid3DPrograms":[{"nodeId":")") + row1 + R"(","settings":{"version":1,"model":")" + model +
+                R"(","width":16,"height":16,"depth":16,"domainWidth":1,"domainHeight":1,"domainDepth":1,"pressureIterations":10,"maximumStep":0.02,"maximumSubsteps":4,"velocityDissipation":0,)" +
+                R"("densityDissipation":0,"buoyancy":0,"vorticity":0,"sourceEnabled":true,"sourceSetsSpeed":true,"sourceX":0.5,"sourceY":0.5,"sourceZ":0.5,"sourceRadius":0.1,"sourceAmount":1,)" +
+                R"("sourceVelocityX":0,"sourceVelocityY":1,"sourceVelocityZ":0,"fuelBurnRate":1,"ignitionTemperature":0.5,"heatYield":1,"coolingRate":1,"sourceTemperature":1,"gravity":9.8,)" +
+                R"("initialWaterLevel":0.3,"maximumWaterSpeed":4,"colorR":1,"colorG":1,"colorB":1,"colorA":1,"absorption":1,"marchSteps":32,"emission":1,"foam":1,"publishThreshold":0.1)" +
+                settings + "}" + entry + "}]");
+            out.containers = replace(out.containers, "}]", R"(},{"id":")" + row1 + R"("}])");
+            return out;
+        };
+        auto payload = ScopePayload{};
+        auto error = draw::DescribeError{};
+        const auto shaped = read(volume("Smoke", R"(,"fillAmount":3,"fillErosion":0.5,"fillErosionSize":0.25,"still":true)", R"(,"filledBy":4)"), payload, &error);
+        if (shaped != Result::Ok) std::fprintf(stderr, "%s\n", error.message.c_str());
+        require(shaped == Result::Ok && payload.fluids3D.size() == 1);
+        const auto& settings = payload.fluids3D[0].settings;
+        require(settings.filledBy == 4 && settings.fillAmount == 3 && settings.fillErosion == 0.5f && settings.fillErosionSize == 0.25f && settings.still == 1);
+        require(read(volume("Smoke", "", ""), payload, &error) == Result::Ok);
+        require(payload.fluids3D[0].settings.filledBy == -1 && payload.fluids3D[0].settings.fillAmount == 1 && payload.fluids3D[0].settings.still == 0);
+        rejects(volume("Smoke", "", R"(,"filledBy":256)"), "filledBy");
+        rejects(volume("Water", "", R"(,"filledBy":4)"), "only smoke");
+        rejects(volume("Smoke", R"(,"still":true)", R"(,"fieldGrid":{"tags":["Fluid"],"factor":1,"dims":[16,16,16]})"), "no Field");
+    }
     // Generated draw bindings need a Fluid 2D of the scope and a target in the render configuration.
     const auto generated = R"(,"generatedDrawBindings":[{"nodeId":")" + row1 + R"(","producerNodeId":")" + fluid1 +
         R"(","slot":0,"association":2,"index":-1,"name":"FluidTexture","outputId":"ColorOutput"}])";

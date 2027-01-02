@@ -228,6 +228,22 @@ These are for a Fluid 2D.
 * **A ring**: set **Source ring radius** to more than 0. The source then pours along a ring of this size, and **Source radius** is how far it reaches to both sides of the line. Use it for dust around a landing or smoke around a magic circle.
 * **The whole area**: make **Source radius** much larger than the domain and turn **Sets the speed** off. Every cell then gets almost the same amount.
 
+<a id="filled-by"></a>
+
+## The shape of a Field
+
+**Filled by** on the card of a Fluid 3D takes one Field, by a wire or by its name, as [Pushed by](#push-the-fluid-with-world-fields-wind) does. The smoke then has the shape of that Field: a cloud, a mist over the ground, or smoke that begins as a word. Only the model **Smoke / ink volume** takes a shape.
+
+1. Make an **SDF Field** with the shape you want. It is 1 inside the shape and falls to 0 over its **Radius**, which gives the smoke its soft edge.
+2. Wire it to **Filled by**.
+3. Set **Density inside the shape**. For a ragged edge, raise **Noise at the edge**; **Size of the noise** is in metres. The noise only takes smoke away, so the shape does not grow.
+
+The smoke starts with this shape and then moves like any other. Turn **Enable source** off if it must only dissolve.
+
+**Stands still** is for a cloud or a mist that does not move. Nothing is simulated: the smoke is made once, and again only when its shape or its place changes, so what is left is the cost of drawing it. The source, the forces and **Pushed by** do nothing then. If the shape comes from particles, it changes in every frame, and the smoke is made again in every frame.
+
+A fluid cannot fill another one. Particles and Fields cannot read a smoke that stands still; let them read the Field that fills it. It needs as much memory as a smoke that moves.
+
 <a id="drain"></a>
 
 ## The drain

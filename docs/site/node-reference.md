@@ -3848,12 +3848,13 @@ This reference covers 496 built-in authoring definitions. Some typed variants ar
 
 `Fluid3D` — Simulate a smoke, fire or water volume on a 3D grid; see Fluid 3D.
 
-- **Inputs:** Draw Matrix `drawMatrix`: `Matrix`, Pushed by `pushedBy`: `Field`, Strength of the Field `fieldStrength`: `Float`
+- **Inputs:** Draw Matrix `drawMatrix`: `Matrix`, Pushed by `pushedBy`: `Field`, Filled by `filledBy`: `Field`, Strength of the Field `fieldStrength`: `Float`
 - **Outputs:** Field `field`: `Field`
 - **Usable in:** Local Field
 - **Needs from the engine:** Fluids ([what each renderer can draw](engine-differences.md#renderers))
 - **Settings and defaults:**
   - Pushed by `pushedBy` (`string`): `""`
+  - Filled by `filledBy` (`string`): `""`
   - Write to World Field `fieldWrite` (`bool`): `false`
   - Strength of the Field `fieldStrength` (`float`): `1`
   - Field readback cell (tagged fluids) `fieldCell` (`float`): `0.5`

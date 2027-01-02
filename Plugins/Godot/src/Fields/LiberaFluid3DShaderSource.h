@@ -19,6 +19,7 @@ extern const char* const kLbFluid3DWaterSides;
 extern const char* const kLbFluid3DMoveWater;
 extern const char* const kLbFluid3DWaterNormal;
 extern const char* const kLbFluid3DSharpenWater;
+extern const char* const kLbFluid3DFill;
 // The place of each resource in the module.
 enum class Fluid3DSlot : unsigned { Read0, Read1, Write0, Write1, Nodes, Cells, WorldFieldData };
 }

@@ -46,7 +46,7 @@ public sealed partial record WorldFieldTable
             if (fluids.Any(fluid => fluid.Id == edge.SourceNodeId)) read.Add(edge.SourceNodeId);
         var graphs = LocalFieldScopes.Build(root, "Root").DepthFirst().Select(scope => GraphAt(root, scope.GraphPath)).OfType<GraphSnapshot>().ToArray();
         // A fluid that pushes a fluid: the wire is a parameter of the pushed one by now.
-        var pushing = graphs.SelectMany(graph => graph.Nodes).Select(FluidPushes.Wire).OfType<Guid>().ToHashSet();
+        var pushing = graphs.SelectMany(graph => graph.Nodes).SelectMany(node => FluidPushes.Pins.Select(pin => FluidPushes.Wire(node, pin))).OfType<Guid>().ToHashSet();
         read.UnionWith(fluids.Select(fluid => fluid.Id).Where(pushing.Contains));
         var names = graphs.SelectMany(Reads).Select(item => item.Field).ToHashSet(StringComparer.Ordinal);
         names.ExceptWith(scopes.SelectMany(scope => scope.Container!.ChildGraph!.Nodes).Concat(world?.Nodes ?? [])

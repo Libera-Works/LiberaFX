@@ -102,6 +102,7 @@ add_library(liberafx_runtime STATIC
     Source/Fields/LbWorldFieldSimulation.cpp
     Source/Fields/LbWorldFieldExternal.cpp
     Source/Fields/LbWorldFieldSdf.cpp
+    Source/Fields/LbWorldFieldStamp.cpp
     Source/Fields/LbWorldFieldLive.cpp
     Source/Renderer/LbPostProcessModules.cpp
     Source/Renderer/LbRenderTargetSlots.cpp

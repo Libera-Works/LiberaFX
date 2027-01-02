@@ -15,6 +15,16 @@ void FLiberaGpuFluid3D::Dispatch(FRHICommandListImmediate& commandList, double d
     using namespace liberafx::gpu;
     auto frame = Fluid3DFrame{};
     if (!makeFluid3DFrame(Settings, delta, frame)) return;
+    if (Settings.still != 0 && delta > 0)
+    {
+        float placed[16];
+        for (auto row = 0; row < 4; ++row)
+            for (auto column = 0; column < 4; ++column) placed[row * 4 + column] = DomainToEffect.M[row][column];
+        auto shape = std::uint64_t{Shape};
+        const auto needed = liberafx::gpu_work::fluid3DNeedsStep(shape, Settings, worldFieldWords.GetData(), size_t(worldFieldWords.Num()), placed);
+        Shape = shape;
+        if (!needed && Work.started != 0) return;
+    }
     if (!HasPublished() || !Fields[0])
     {
         // #123: the grids come from the pool (an idle set after Prewarm or a previous play).
@@ -41,6 +51,7 @@ void FLiberaGpuFluid3D::Stop(FRHICommandListImmediate& commandList)
     // Core's list for a stop clears the records of the spray. Here they live for one graph, and the publishers keep the points.
     const auto sprayed = Work.sprayed != 0;
     Work = {};
+    Shape = 0;
     if (!sprayed) return;
     FRDGBuilder graph(commandList);
     for (const auto& spray : Sprays) spray.Publish->Clear(graph);

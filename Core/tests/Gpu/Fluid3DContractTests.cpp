@@ -90,6 +90,30 @@ auto verifyFluid3DContract(const char* fixture) -> void
     invalid = settings;
     invalid.pushedBy = 256;
     requireFluid3D(!validFluid3DSettings(invalid), "A Field beyond the table accepted.");
+    // #528: only smoke takes the shape of a Field.
+    for (const auto model : {0u, 1u, 2u})
+    {
+        auto shaped = settings;
+        shaped.model = model;
+        shaped.filledBy = 0;
+        requireFluid3D(validFluid3DSettings(shaped) == (model == 0), "A Field fills smoke, and nothing else.");
+        shaped.filledBy = -1;
+        shaped.still = 1;
+        requireFluid3D(validFluid3DSettings(shaped) == (model == 0), "Smoke can stand still, and nothing else.");
+    }
+    auto shaped = settings;
+    shaped.model = 0;
+    for (const auto& change : {std::array<float, 3>{-1, 0, 1}, {1001, 0, 1}, {1, -.1f, 1}, {1, 1.1f, 1}, {1, 0, 0}})
+    {
+        invalid = shaped;
+        invalid.fillAmount = change[0];
+        invalid.fillErosion = change[1];
+        invalid.fillErosionSize = change[2];
+        requireFluid3D(!validFluid3DSettings(invalid), "A density, noise or size outside its limits accepted.");
+    }
+    invalid = shaped;
+    invalid.filledBy = 256;
+    requireFluid3D(!validFluid3DSettings(invalid), "A Field beyond the table that fills accepted.");
     invalid = settings;
     invalid.vorticity = std::numeric_limits<float>::quiet_NaN();
     requireFluid3D(!validFluid3DSettings(invalid), "NaN vorticity accepted.");

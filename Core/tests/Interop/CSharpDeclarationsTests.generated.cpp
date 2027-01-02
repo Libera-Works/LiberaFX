@@ -536,7 +536,7 @@ static_assert(offsetof(LiberaFluid3DLight, smokeG) == 72, "LiberaFluid3DLight.sm
 static_assert(offsetof(LiberaFluid3DLight, smokeB) == 76, "LiberaFluid3DLight.smokeB");
 static_assert(offsetof(LiberaFluid3DLight, fireStrength) == 80, "LiberaFluid3DLight.fireStrength");
 static_assert(offsetof(LiberaFluid3DLight, fireReach) == 84, "LiberaFluid3DLight.fireReach");
-static_assert(sizeof(LiberaGpuFluid3DSettings) == 668, "LiberaGpuFluid3DSettings");
+static_assert(sizeof(LiberaGpuFluid3DSettings) == 688, "LiberaGpuFluid3DSettings");
 static_assert(offsetof(LiberaGpuFluid3DSettings, structSize) == 0, "LiberaGpuFluid3DSettings.structSize");
 static_assert(offsetof(LiberaGpuFluid3DSettings, version) == 4, "LiberaGpuFluid3DSettings.version");
 static_assert(offsetof(LiberaGpuFluid3DSettings, model) == 8, "LiberaGpuFluid3DSettings.model");
@@ -588,6 +588,11 @@ static_assert(offsetof(LiberaGpuFluid3DSettings, inLoop) == 188, "LiberaGpuFluid
 static_assert(offsetof(LiberaGpuFluid3DSettings, forces) == 192, "LiberaGpuFluid3DSettings.forces");
 static_assert(offsetof(LiberaGpuFluid3DSettings, light) == 576, "LiberaGpuFluid3DSettings.light");
 static_assert(offsetof(LiberaGpuFluid3DSettings, sourceSeconds) == 664, "LiberaGpuFluid3DSettings.sourceSeconds");
+static_assert(offsetof(LiberaGpuFluid3DSettings, filledBy) == 668, "LiberaGpuFluid3DSettings.filledBy");
+static_assert(offsetof(LiberaGpuFluid3DSettings, fillAmount) == 672, "LiberaGpuFluid3DSettings.fillAmount");
+static_assert(offsetof(LiberaGpuFluid3DSettings, fillErosion) == 676, "LiberaGpuFluid3DSettings.fillErosion");
+static_assert(offsetof(LiberaGpuFluid3DSettings, fillErosionSize) == 680, "LiberaGpuFluid3DSettings.fillErosionSize");
+static_assert(offsetof(LiberaGpuFluid3DSettings, still) == 684, "LiberaGpuFluid3DSettings.still");
 static_assert(sizeof(LiberaGpuFluidInfo) == 248, "LiberaGpuFluidInfo");
 static_assert(offsetof(LiberaGpuFluidInfo, structSize) == 0, "LiberaGpuFluidInfo.structSize");
 static_assert(offsetof(LiberaGpuFluidInfo, flags) == 4, "LiberaGpuFluidInfo.flags");
@@ -1217,7 +1222,7 @@ static_assert(offsetof(LiberaFluid3DForceNode, inputA) == 32, "LiberaFluid3DForc
 static_assert(offsetof(LiberaFluid3DForceNode, inputB) == 36, "LiberaFluid3DForceNode.inputB");
 static_assert(offsetof(LiberaFluid3DForceNode, roughness) == 40, "LiberaFluid3DForceNode.roughness");
 static_assert(offsetof(LiberaFluid3DForceNode, animationSpeed) == 44, "LiberaFluid3DForceNode.animationSpeed");
-static_assert(sizeof(LiberaFluid3DSettings) == 664, "LiberaFluid3DSettings");
+static_assert(sizeof(LiberaFluid3DSettings) == 684, "LiberaFluid3DSettings");
 static_assert(offsetof(LiberaFluid3DSettings, structSize) == 0, "LiberaFluid3DSettings.structSize");
 static_assert(offsetof(LiberaFluid3DSettings, version) == 4, "LiberaFluid3DSettings.version");
 static_assert(offsetof(LiberaFluid3DSettings, model) == 8, "LiberaFluid3DSettings.model");
@@ -1270,6 +1275,11 @@ static_assert(offsetof(LiberaFluid3DSettings, stepOrder) == 564, "LiberaFluid3DS
 static_assert(offsetof(LiberaFluid3DSettings, inLoop) == 568, "LiberaFluid3DSettings.inLoop");
 static_assert(offsetof(LiberaFluid3DSettings, light) == 572, "LiberaFluid3DSettings.light");
 static_assert(offsetof(LiberaFluid3DSettings, sourceSeconds) == 660, "LiberaFluid3DSettings.sourceSeconds");
+static_assert(offsetof(LiberaFluid3DSettings, filledBy) == 664, "LiberaFluid3DSettings.filledBy");
+static_assert(offsetof(LiberaFluid3DSettings, fillAmount) == 668, "LiberaFluid3DSettings.fillAmount");
+static_assert(offsetof(LiberaFluid3DSettings, fillErosion) == 672, "LiberaFluid3DSettings.fillErosion");
+static_assert(offsetof(LiberaFluid3DSettings, fillErosionSize) == 676, "LiberaFluid3DSettings.fillErosionSize");
+static_assert(offsetof(LiberaFluid3DSettings, still) == 680, "LiberaFluid3DSettings.still");
 static_assert(sizeof(LiberaFluid3DNodes) == 512, "LiberaFluid3DNodes");
 static_assert(offsetof(LiberaFluid3DNodes, vectors) == 0, "LiberaFluid3DNodes.vectors");
 FUNCTION(libera_fluid3d_validate, LiberaResult, const LiberaFluid3DSettings*);
@@ -2510,7 +2520,7 @@ static_assert(sizeof(LiberaGpuWorkFluid3DState) == 32, "LiberaGpuWorkFluid3DStat
 static_assert(offsetof(LiberaGpuWorkFluid3DState, started) == 0, "LiberaGpuWorkFluid3DState.started");
 static_assert(offsetof(LiberaGpuWorkFluid3DState, steppedFrames) == 4, "LiberaGpuWorkFluid3DState.steppedFrames");
 static_assert(offsetof(LiberaGpuWorkFluid3DState, sprayed) == 8, "LiberaGpuWorkFluid3DState.sprayed");
-static_assert(offsetof(LiberaGpuWorkFluid3DState, reserved) == 12, "LiberaGpuWorkFluid3DState.reserved");
+static_assert(offsetof(LiberaGpuWorkFluid3DState, filled) == 12, "LiberaGpuWorkFluid3DState.filled");
 static_assert(offsetof(LiberaGpuWorkFluid3DState, time) == 16, "LiberaGpuWorkFluid3DState.time");
 static_assert(offsetof(LiberaGpuWorkFluid3DState, discarded) == 24, "LiberaGpuWorkFluid3DState.discarded");
 static_assert(sizeof(LiberaGpuWorkFluid3DSpray) == 16, "LiberaGpuWorkFluid3DSpray");
@@ -2670,6 +2680,7 @@ static_assert(offsetof(LiberaGpuWorkInputs, fluid3DLights) == (sizeof(void*) == 
 static_assert(offsetof(LiberaGpuWorkInputs, procedurals) == (sizeof(void*) == 8 ? 304 : 200), "LiberaGpuWorkInputs.procedurals");
 FUNCTION(libera_gpu_work_topology_sizes, LiberaResult, const LiberaGpuWorkTopology*, LiberaGpuWorkTopologySizes*);
 FUNCTION(libera_gpu_work_fluid2d_needs_step, LiberaResult, const LiberaFluid2DSettings*, LiberaGpuWorkFluid2DState*, uint32_t, uint32_t, uint32_t*);
+FUNCTION(libera_gpu_work_fluid3d_needs_step, LiberaResult, const LiberaFluid3DSettings*, const uint32_t*, uint32_t, const float*, uint64_t*, uint32_t*);
 FUNCTION(libera_gpu_work_create, LiberaResult, LiberaGpuWorkHandle*);
 FUNCTION(libera_gpu_work_release, LiberaResult, LiberaGpuWorkHandle);
 FUNCTION(libera_gpu_work_make, LiberaResult, LiberaGpuWorkHandle, const LiberaGpuWorkInputs*, LiberaGpuWorkList*);

@@ -83,6 +83,9 @@ The general rules for domains (one job each, connected only through explicit dat
 - **Fluid 2D has a ring as its source and a drain** (#346, 2027-01-02, by recommendation: `docs/design/fluid-sources.md` section 9). The ring is one number, 0 = circle;
   the whole area is a large Source radius, not a mode. The drain is a part of the divergence, not a force, because the projection takes a force towards a
   point out again. Strength 0 and ring 0 change no bit.
+- **A Field gives a smoke its shape by the pin Filled by; Stands still leaves out the simulation** (#528, 2027-01-02, by recommendation: `docs/design/fluid-fill.md`).
+  One pin and one Field, as Pushed by. The soft edge is that of the Field, and noise only takes away. Fluid 3D, smoke only. Core decides when a still smoke is made
+  again, from the words that the GPU reads, so no engine has a rule of its own. A still smoke is no Field: the Field that fills it is read instead.
 - **The water of a fluid moves only as amounts through the sides of its cells** (#484, #498; coordinator, 2026-12-26, by recommendation: `docs/design/fluid-water.md`).
   Nothing fills or empties a cell by itself; only a source adds water, only a drain takes it, and a source that never stops fills the box. There is no setting for sharpness.
   A new kernel for water keeps the sum to the last bit on the CPU, and `FluidWaterAmount` checks it in the three engines.

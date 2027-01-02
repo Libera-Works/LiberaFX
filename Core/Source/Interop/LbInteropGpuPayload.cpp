@@ -821,6 +821,11 @@ LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_fluid3d_settings(
     static_assert(sizeof(full.light) == sizeof(s.light)); // the same layout: LbInteropFluid.cpp
     std::memcpy(&full.light, &s.light, sizeof(full.light));
     full.sourceSeconds = s.sourceSeconds;
+    full.filledBy = s.filledBy;
+    full.fillAmount = s.fillAmount;
+    full.fillErosion = s.fillErosion;
+    full.fillErosionSize = s.fillErosionSize;
+    full.still = s.still;
     return copyOut(full, settings);
 }
 

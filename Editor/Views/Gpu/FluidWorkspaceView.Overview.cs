@@ -43,6 +43,7 @@ public partial class FluidWorkspaceView
                 ? text.Get("Fluid.Flow.Source3D", Number(volume.SourceX), Number(volume.SourceY), Number(volume.SourceZ),
                     Number(volume.SourceRadius), Number(volume.SourceAmount))
                 : text.Get("Fluid.Flow.SourceOff");
+            if (volume.Still) source = text.Get("Fluid.Flow.Still");
             forces = ForceText(volume.Forces?.Count ?? 0);
         }
         else

@@ -20,6 +20,7 @@ struct Fluid3DWork {
     std::uint32_t started = 0;
     std::uint32_t steppedFrames = 0; // frames that threw spray: the random numbers of the next one
     std::uint32_t sprayed = 0;       // the records hold points
+    std::uint32_t filled = 0;        // the Field that fills it was read (docs/design/fluid-fill.md)
     double time = 0;                 // of the simulation, seconds
     double discarded = 0;            // time that was longer than the steps of a frame may take, in all
 };
@@ -55,6 +56,12 @@ struct Fluid3DStepResult {
     std::uint32_t recorded = 0; // 1: the fluid wrote its fields, and what was asked for is made
     std::uint32_t substeps = 0;
 };
+
+// Before a step that has a delta: false: a smoke that stands still (Fluid3DSettings::still) has the shape already, so the frame needs no step, no words
+// and no light. shape: what the engine keeps with the fluid, 0 for one that has not started. words: those of the Fields of its scope, as they are given
+// to the step. domainToEffect: row-major. A Field that is another one in every frame, such as particles, asks for a step in every frame.
+LIBERA_RUNTIME_CORE_API auto fluid3DNeedsStep(std::uint64_t& shape, const gpu::Fluid3DSettings& settings, const std::uint32_t* words, std::size_t wordCount,
+    const float (&domainToEffect)[16]) noexcept -> bool;
 
 // Adds the work of one frame. A delta of 0 starts a fluid that has not started, and else only clears the spray of the frame before.
 LIBERA_RUNTIME_CORE_API auto addFluid3DStep(Builder& builder, Fluid3DWork& work, const gpu::Fluid3DSettings& settings, const Fluid3DStep& input)

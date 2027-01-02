@@ -70,6 +70,9 @@
 - Fluid 2D only: `sourceRing` > 0 makes the source a ring of this radius (m), `sourceRadius` to both sides of the line; a `sourceRadius` much larger than the
   domain pours everywhere. `drainStrength` > 0 (1/s) with `drainX/Y` (0..1) and `drainRadius` (m) takes fluid away there and draws the flow in. A Pull-in
   Field or a force towards a point does not: use the drain.
+- **Shape of a smoke** (Fluid 3D, smoke only): wire an SDF Field to the pin `filledBy`, or write its name in the parameter `filledBy`. The Field's `radius` is the
+  soft edge; `fillAmount` is the density inside, `fillErosion` 0..1 with `fillErosionSize` (m) eats from the edge. `still: true` for a cloud or mist that does not
+  move: no simulation, made again only when the shape changes, and no Field or particle reads it.
 - To let a fluid carry particles: tag a Fluid 2D / 3D, turn on its Write to World Field, collect it with **Collect
   Libera Fluids** (`WorldFieldCollectFluids`) and add that Field's Force to the particles' Velocity. The engine reads
   the fluid back from the GPU 2 to 3 frames late; the editor preview shows no fluid flow in the Field, so verify it in

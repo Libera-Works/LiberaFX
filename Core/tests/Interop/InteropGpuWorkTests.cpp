@@ -822,11 +822,11 @@ int main()
         LIBERAFX_CHECK(libera_gpu_work_make(work, &inputs, &list) == LIBERA_OK && fluid.valid == 1 && fluid.recorded == 1 && fluid.substeps > 1);
         LIBERAFX_CHECK(state.started == 1 && state.sprayed == 1 && state.steppedFrames == 1 && state.time > 0 && state.time + state.discarded > 0.0299 &&
             state.time + state.discarded < 0.0301);
-        LIBERAFX_CHECK(list.repeatCount == 1 && list.repeats[0].rounds == fluid.substeps && list.repeats[0].constantsStride == 288);
+        LIBERAFX_CHECK(list.repeatCount == 1 && list.repeats[0].rounds == fluid.substeps && list.repeats[0].constantsStride == 304);
         LIBERAFX_CHECK(list.readbackCount == 2 && list.readbacks[0].tag == 21 && list.readbacks[1].tag == 22);
         LIBERAFX_CHECK(list.resources[list.readbacks[0].resource].external == 10 && list.resources[list.readbacks[0].resource].owner == 4);
         const auto& step = list.dispatches[list.repeats[0].first];
-        LIBERAFX_CHECK(step.module == LIBERA_GPU_WORK_MODULE_FLUID3D && real(step, 48) == 7); // the matrix column by column
+        LIBERAFX_CHECK(step.module == LIBERA_GPU_WORK_MODULE_FLUID3D && real(step, 52) == 7); // the matrix column by column
         const auto& copied = list.dispatches[list.dispatchCount - 1];
         LIBERAFX_CHECK(copied.module == LIBERA_GPU_WORK_MODULE_FLUID3D_VOLUME_TEXTURE && list.resources[list.bindings[copied.bindings + 1]].kind == 1);
         const auto& thrown = list.dispatches[list.repeats[0].first + list.repeats[0].count];
@@ -845,6 +845,23 @@ int main()
         fluid.volumeHeat = LIBERA_GPU_WORK_UNBOUND; // only one of the two textures
         LIBERAFX_CHECK(libera_gpu_work_make(work, &inputs, &list) == LIBERA_INVALID_ARGUMENT);
         fluid.volumeHeat = 12;
+        // #528: a smoke that stands still needs one list, until its shape changes. It has no Field here, so only its place counts.
+        {
+            auto cloud = settings;
+            cloud.model = 0;
+            auto needs = uint32_t{};
+            auto shape = uint64_t{};
+            const auto asks = [&] { return libera_gpu_work_fluid3d_needs_step(&cloud, nullptr, 0, fluid.domainToEffect, &shape, &needs); };
+            LIBERAFX_CHECK(asks() == LIBERA_OK && needs == 1 && shape == 0 && asks() == LIBERA_OK && needs == 1); // it moves
+            cloud.still = 1;
+            LIBERAFX_CHECK(asks() == LIBERA_OK && needs == 1 && shape != 0 && asks() == LIBERA_OK && needs == 0);
+            fluid.domainToEffect[3] += 1;
+            LIBERAFX_CHECK(asks() == LIBERA_OK && needs == 1 && asks() == LIBERA_OK && needs == 0);
+            fluid.domainToEffect[3] -= 1;
+            LIBERAFX_CHECK(libera_gpu_work_fluid3d_needs_step(&cloud, nullptr, 3, fluid.domainToEffect, &shape, &needs) == LIBERA_INVALID_ARGUMENT);
+            LIBERAFX_CHECK(libera_gpu_work_fluid3d_needs_step(&cloud, nullptr, 0, nullptr, &shape, &needs) == LIBERA_INVALID_ARGUMENT);
+            LIBERAFX_CHECK(libera_gpu_work_fluid3d_needs_step(&cloud, nullptr, 0, fluid.domainToEffect, nullptr, &needs) == LIBERA_INVALID_ARGUMENT);
+        }
         fluid.structSize = 0; // a record of another version
         LIBERAFX_CHECK(libera_gpu_work_make(work, &inputs, &list) == LIBERA_INVALID_ARGUMENT);
         inputs.fluid3DCount = 0;

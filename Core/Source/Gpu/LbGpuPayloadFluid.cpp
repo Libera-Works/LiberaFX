@@ -208,6 +208,10 @@ auto settings3D(const BlockReader& in, const blocks::GpuFluid3DSettingsRecord& v
     settings.emission = values.emission;
     settings.foam = values.foam;
     settings.publishThreshold = values.publishThreshold;
+    settings.fillAmount = values.fillAmount;
+    settings.fillErosion = values.fillErosion;
+    settings.fillErosionSize = values.fillErosionSize;
+    settings.still = values.still != 0 ? 1 : 0;
     if (const auto* light = in.row(values.light)) light3D(*light, settings.light);
     if (!forces(in, values.forces, where + ".forces", settings.forces, settings.forceCount)) return false;
     if (!gpu::validFluid3DSettings(settings)) return in.fail(where, "Fluid 3D settings are outside supported limits", Result::UnsupportedBinary);
@@ -268,10 +272,23 @@ auto fluid2D(const BlockReader& in, const blocks::GpuFluid2DRecord& entry, const
     return true;
 }
 
+// filledBy: the Field that gives a smoke its shape (docs/design/fluid-fill.md). One that stands still makes no step, so it has nothing for the readers
+// of a fluid, which ask in every frame: they read that Field.
+auto filledBy(const BlockReader& in, const blocks::GpuFluid3DRecord& entry, const std::string& where, gpu::Fluid3DSettings& settings) -> bool
+{
+    if (!within(entry.filledBy, -1, 255)) return in.fail(where + ".filledBy", "must be a Field index 0..255", Result::UnsupportedBinary);
+    if (entry.filledBy >= 0 && settings.model != 0) return in.fail(where + ".filledBy", "only smoke takes the shape of a Field", Result::UnsupportedBinary);
+    if (settings.still != 0 && (in.row(entry.fieldSource) || in.row(entry.fieldGrid)))
+        return in.fail(where + ".settings.still", "a fluid that stands still is no Field", Result::UnsupportedBinary);
+    settings.filledBy = entry.filledBy;
+    return true;
+}
+
 auto fluid3D(const BlockReader& in, const blocks::GpuFluid3DRecord& entry, const std::string& where, Fluid3D& out) -> bool
 {
     out.nodeId = entry.nodeId;
     return settings3D(in, *in.row(entry.settings), where + ".settings", out.settings) && pushedBy(in, entry, where, out.settings) &&
+        filledBy(in, entry, where, out.settings) &&
         surfaceEvents(in, entry.surfaceEvents, where + ".surfaceEvents", out.settings, out.surfaceEvents) &&
         fieldSource(in, entry.fieldSource, where + ".fieldSource", out.fieldSource) &&
         fieldGrid(in, entry.fieldGrid, where + ".fieldGrid", gpu::kLbFluid3DFieldGrid(out.settings),

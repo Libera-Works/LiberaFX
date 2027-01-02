@@ -506,6 +506,9 @@ namespace LiberaFx
         internal NativeGpuFluidForce forces0, forces1, forces2, forces3, forces4, forces5, forces6, forces7;
         internal NativeFluid3DLight light;
         internal float sourceSeconds;
+        internal int filledBy;
+        internal float fillAmount, fillErosion, fillErosionSize;
+        internal uint still;
     }
 
     [StructLayout(LayoutKind.Sequential, Pack = 8)]
@@ -973,6 +976,9 @@ namespace LiberaFx
         internal uint stepOrder, inLoop;
         internal NativeFluid3DLight light;
         internal float sourceSeconds;
+        internal int filledBy;
+        internal float fillAmount, fillErosion, fillErosionSize;
+        internal uint still;
     }
 
     [StructLayout(LayoutKind.Sequential, Pack = 8)]
@@ -1831,7 +1837,7 @@ namespace LiberaFx
     [StructLayout(LayoutKind.Sequential, Pack = 8)]
     internal unsafe partial struct NativeGpuWorkFluid3DState
     {
-        internal uint started, steppedFrames, sprayed, reserved;
+        internal uint started, steppedFrames, sprayed, filled;
         internal double time, discarded;
     }
 
@@ -4432,6 +4438,8 @@ namespace LiberaFx
         internal static extern NativeResult libera_gpu_work_topology_sizes(NativeGpuWorkTopology* topology, ref NativeGpuWorkTopologySizes outSizes);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern NativeResult libera_gpu_work_fluid2d_needs_step(NativeFluid2DSettings* settings, ref NativeGpuWorkFluid2DState inOutState, uint readers, uint lost, out uint outNeeds);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern NativeResult libera_gpu_work_fluid3d_needs_step(NativeFluid3DSettings* settings, uint* words, uint wordCount, float* domainToEffect, ref ulong inOutShape, out uint outNeeds);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern NativeResult libera_gpu_work_create(out ulong outWork);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]

@@ -20,13 +20,14 @@ BEGIN_SHADER_PARAMETER_STRUCT(FLiberaFluid3DParameters, )
     SHADER_PARAMETER(FVector4f, LiberaFluid3DReaction)
     SHADER_PARAMETER(FVector4f, LiberaFluid3DColor)
     SHADER_PARAMETER(FVector4f, LiberaFluid3DTime)
+    SHADER_PARAMETER(FVector4f, LiberaFluid3DFill)
     SHADER_PARAMETER(FMatrix44f, LiberaFluid3DDomainToEffect)
     SHADER_PARAMETER(FMatrix44f, LiberaFluid3DEffectToDomain)
     SHADER_PARAMETER(uint32, LiberaFluid3DSlotCount)
     SHADER_PARAMETER(float, LiberaFluid3DCell)
     SHADER_PARAMETER(float, LiberaFluid3DThreshold)
     SHADER_PARAMETER(uint32, LiberaFluid3DWorldFieldWordCount)
-    SHADER_PARAMETER(uint32, La4353816LayoutKey) // no shader reads it: UnrealShaderModule.LayoutKey
+    SHADER_PARAMETER(uint32, L050b5366LayoutKey) // no shader reads it: UnrealShaderModule.LayoutKey
 END_SHADER_PARAMETER_STRUCT()
 
 LIBERA_GPU_STAGE_PASS(FLiberaFluid3DStage, FLiberaFluid3DParameters)
@@ -48,6 +49,7 @@ LIBERA_GPU_WORK_KERNEL(LiberaFluid3D, WaterSides, "/LiberaGpu/Private/LiberaFlui
 LIBERA_GPU_WORK_KERNEL(LiberaFluid3D, MoveWater, "/LiberaGpu/Private/LiberaFluid3D.usf")
 LIBERA_GPU_WORK_KERNEL(LiberaFluid3D, WaterNormal, "/LiberaGpu/Private/LiberaFluid3D.usf")
 LIBERA_GPU_WORK_KERNEL(LiberaFluid3D, SharpenWater, "/LiberaGpu/Private/LiberaFluid3D.usf")
+LIBERA_GPU_WORK_KERNEL(LiberaFluid3D, Fill, "/LiberaGpu/Private/LiberaFluid3D.usf")
 
 const FLiberaGpuModule& LiberaFluid3DModule()
 {
@@ -77,14 +79,15 @@ const FLiberaGpuModule& LiberaFluid3DModule()
             {STRUCT_OFFSET(FParameters, LiberaFluid3DReaction), 96, 16},
             {STRUCT_OFFSET(FParameters, LiberaFluid3DColor), 112, 16},
             {STRUCT_OFFSET(FParameters, LiberaFluid3DTime), 128, 16},
-            {STRUCT_OFFSET(FParameters, LiberaFluid3DDomainToEffect), 144, 64},
-            {STRUCT_OFFSET(FParameters, LiberaFluid3DEffectToDomain), 208, 64},
-            {STRUCT_OFFSET(FParameters, LiberaFluid3DSlotCount), 272, 4},
-            {STRUCT_OFFSET(FParameters, LiberaFluid3DCell), 276, 4},
-            {STRUCT_OFFSET(FParameters, LiberaFluid3DThreshold), 280, 4},
-            {STRUCT_OFFSET(FParameters, LiberaFluid3DWorldFieldWordCount), 284, 4},
+            {STRUCT_OFFSET(FParameters, LiberaFluid3DFill), 144, 16},
+            {STRUCT_OFFSET(FParameters, LiberaFluid3DDomainToEffect), 160, 64},
+            {STRUCT_OFFSET(FParameters, LiberaFluid3DEffectToDomain), 224, 64},
+            {STRUCT_OFFSET(FParameters, LiberaFluid3DSlotCount), 288, 4},
+            {STRUCT_OFFSET(FParameters, LiberaFluid3DCell), 292, 4},
+            {STRUCT_OFFSET(FParameters, LiberaFluid3DThreshold), 296, 4},
+            {STRUCT_OFFSET(FParameters, LiberaFluid3DWorldFieldWordCount), 300, 4},
         };
-        made.ConstantsSize = 288;
+        made.ConstantsSize = 304;
         made.Kernels = {
             {&FLiberaFluid3DClearWorkCS::GetStaticType(), TEXT("LiberaFluid3D.Clear")},
             {&FLiberaFluid3DInitializeWaterWorkCS::GetStaticType(), TEXT("LiberaFluid3D.InitializeWater")},
@@ -103,6 +106,7 @@ const FLiberaGpuModule& LiberaFluid3DModule()
             {&FLiberaFluid3DMoveWaterWorkCS::GetStaticType(), TEXT("LiberaFluid3D.MoveWater")},
             {&FLiberaFluid3DWaterNormalWorkCS::GetStaticType(), TEXT("LiberaFluid3D.WaterNormal")},
             {&FLiberaFluid3DSharpenWaterWorkCS::GetStaticType(), TEXT("LiberaFluid3D.SharpenWater")},
+            {&FLiberaFluid3DFillWorkCS::GetStaticType(), TEXT("LiberaFluid3D.Fill")},
         };
         return made;
     }();

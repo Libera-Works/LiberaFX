@@ -389,6 +389,9 @@ typedef struct LIBERA_INTEROP_ALIGN(4) LiberaGpuFluid3DSettings {
     LiberaGpuFluidForce forces[8];
     LiberaFluid3DLight light;
     float sourceSeconds; /* the source stops after this time of the simulation; 0: never */
+    int32_t filledBy;    /* the Field that gives a smoke its shape: Field table index, -1 for none */
+    float fillAmount, fillErosion, fillErosionSize; /* the density where that Field is 1; how much noise eats from the edge (0..1); its size in metres */
+    uint32_t still;      /* 1: only that shape. Nothing moves, and it is made again only when the shape changes */
 } LiberaGpuFluid3DSettings;
 
 /* A Fluid 2D or Fluid 3D program (libera_gpu_payload_fluid). The coarse Fluid Field grids (for the CPU, and the finer one

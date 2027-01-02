@@ -3848,12 +3848,13 @@ title: 標準ノード図鑑
 
 `Fluid3D` — 3D の格子で煙・炎・水のボリュームを計算します。Fluid 3D のページを参照してください。
 
-- **入力:** 描画行列 `drawMatrix`: `Matrix`, Pushed by `pushedBy`: `Field`, Field の強さ `fieldStrength`: `Float`
+- **入力:** 描画行列 `drawMatrix`: `Matrix`, Pushed by `pushedBy`: `Field`, Filled by `filledBy`: `Field`, Field の強さ `fieldStrength`: `Float`
 - **出力:** Field `field`: `Field`
 - **使える場所:** Local Field
 - **エンジンに必要な機能:** 流体（[レンダラーごとの表](engine-differences.md#renderers)）
 - **設定と既定値:**
   - Pushed by `pushedBy` (`string`): `""`
+  - Filled by `filledBy` (`string`): `""`
   - World Field に書き込む `fieldWrite` (`bool`): `false`
   - Field の強さ `fieldStrength` (`float`): `1`
   - Field 読み戻しのセル（タグ付きの流体） `fieldCell` (`float`): `0.5`

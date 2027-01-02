@@ -255,6 +255,9 @@ typedef struct LiberaFluid3DSettings {
     uint32_t inLoop;    /* 1: it pushes itself, also through others, and reads the fluids of the frame before */
     LiberaFluid3DLight light; /* Gpu.h */
     float sourceSeconds; /* the source stops after this time of the simulation; 0: never */
+    int32_t filledBy;    /* the Field that gives a smoke its shape: Field table index, -1 for none */
+    float fillAmount, fillErosion, fillErosionSize; /* the density where that Field is 1; how much noise eats from the edge (0..1); its size in metres */
+    uint32_t still;      /* 1: only that shape. Nothing moves, and it is made again only when the shape changes */
 } LiberaFluid3DSettings;
 
 /* The Fluid 3D force node buffer: four float4 per node (8). */

@@ -3236,6 +3236,7 @@
         "fluid_2d_drawn": {},
         "toon_fluid": {},
         "fluid_ring": {},
+        "fluid_filled": {},
         "ribbon_repeats": {},
         "fluid_2d_consumers": {
           "godot": ["fluid_2d_draw_consumers_smoke"],
