@@ -300,10 +300,11 @@ internal static class PreviewLineCards
             _ => Box(scale)
         };
         if (centre.Wire is null) points = [.. points.Select(point => Sum(point, centre.Number, 1))];
+        var data = JsonSerializer.Serialize(points.Select(point => new { position = Short(point), width = 1d, color = new[] { 1d, 1, 1, 1 } }));
+        if (!NodeParameter.IsValidValue("string", JsonSerializer.SerializeToElement(data))) return false;
         var width = kind == "CollidePlane" ? .02 : size.Wire is not null ? .01 : Math.Clamp(scale.Max() * .015, .002, .05);
         var b = new CameraLoweringBuilder(Space, shape, nodes, edges);
-        var list = b.Node("RibbonPointList", "points", ("pointCount", "int", points.Length), ("pointData", "string",
-            JsonSerializer.Serialize(points.Select(point => new { position = point, width = 1d, color = new[] { 1d, 1, 1, 1 } }))));
+        var list = b.Node("RibbonPointList", "points", ("pointCount", "int", points.Length), ("pointData", "string", data));
         var definition = GraphNodeDefinition.Find(RibbonRendererSchema.CpuKind)!;
         var ribbon = new GraphNodeSnapshot(b.Id("ribbon"), definition.Kind, shape.Name, shape.X, shape.Y, definition.PortType, definition.PortCategory,
             Parameters: [new("width", "float", JsonSerializer.SerializeToElement(width)), new("tint", "vector4", JsonSerializer.SerializeToElement(new[] { 1, .55, .1, 1 }))],
@@ -326,6 +327,10 @@ internal static class PreviewLineCards
         b.Wire(new(matrix, "value"), draw, "drawMatrix");
         return true;
     }
+
+    // A ball has 53 points, and a text of a card 4,096 characters: ten for each number, the sign and the point included.
+    private static double[] Short(double[] point) =>
+        [.. point.Select(value => Math.Round(value, Math.Clamp(7 - (int)Math.Floor(Math.Log10(Math.Max(Math.Abs(value), 1))), 0, 7)))];
 
     /// <summary>A number, or a wire of the scope that brings it.</summary>
     private sealed record Value(double[] Number, GraphConnectionSnapshot? Wire = null);

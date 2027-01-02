@@ -143,6 +143,13 @@ internal static unsafe class PreviewLineTests
         var ball = Changed(sparks, (_, node) => Name(node) == "CollideBox" ? Of("CollideSphere", node, ("center", "vector3", new[] { 1d, 2, 3 }), ("sphereRadius", "float", .5)) : node);
         var round = Ribbons(Compile(ball, PreviewLines.Shapes)).Select(Points).Single(points => points.Length > 50);
         Require(round.All(point => Near(Math.Sqrt(Square(point[0] - 1) + Square(point[1] - 2) + Square(point[2] - 3)), .5)), "Every point of the ball's outline is on the ball.");
+        // A text of a card has at most 4,096 characters; long numbers must not make the points longer than that, which would stop the whole preview.
+        double[] far = [-12.345678901234, 2.345678901234, -123.456789012345];
+        var odd = Changed(sparks, (_, node) => Name(node) == "CollideBox" ? Of("CollideSphere", node, ("center", "vector3", far), ("sphereRadius", "float", 1 / 3d)) : node);
+        var exact = Ribbons(Compile(odd, PreviewLines.Shapes)).Select(Points).Single(points => points.Length > 50);
+        Require(exact.All(point => Near(Math.Sqrt(Square(point[0] - far[0]) + Square(point[1] - far[1]) + Square(point[2] - far[2])), 1 / 3d)), "A ball with long numbers has its outline too.");
+        var endless = Changed(sparks, (_, node) => Name(node) == "CollideBox" ? Of("CollideSphere", node, ("center", "vector3", new[] { 1.2345678901234567e15, 1.2345678901234567e15, 1.2345678901234567e15 }), ("sphereRadius", "float", 1 / 3d)) : node);
+        Require(Ribbons(Compile(endless, PreviewLines.Shapes)).Count == 1 && PreviewLineCards.Undrawn(endless, PreviewLines.Shapes).Shapes.Count == 1, "An outline that does not fit is left out and named.");
         var slope = Changed(sparks, (_, node) => Name(node) == "CollidePlane" ? Set(Set(node, "normal", "vector3", new[] { 3d, 4, 0 }), "point", "vector3", new[] { 0d, 1, 0 }) : node);
         var tilted = Ribbons(Compile(slope, PreviewLines.Shapes)).Select(Points).Single(points => points.Length == 12);
         Require(tilted[..^2].All(point => Near(point[0] * .6 + (point[1] - 1) * .8, 0)), "A slope's outline lies in the slope.");
