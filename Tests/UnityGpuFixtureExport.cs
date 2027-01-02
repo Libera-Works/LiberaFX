@@ -50,6 +50,6 @@ internal static class UnityGpuFixtureExport
         var definition = GraphNodeDefinition.Find(new("GpuParticle"))!;
         var node = RenderGraphSchema.WithDefault(new(Guid.NewGuid(), definition.Kind, name, 0, 0, definition.PortType, definition.PortCategory,
             Parameters: [new(GpuParticleEditorService.ParameterId, "gpuState", JsonSerializer.SerializeToElement(state, GpuParticleEditorService.Json))]));
-        return GpuProgramDeliveryService.CreateExecutablePayload(new GraphSnapshot([node], []));
+        return GpuProgramDeliveryService.CreateExecutablePayload(PlainMaterials.Lower(new GraphSnapshot([node], [])));
     }
 }
