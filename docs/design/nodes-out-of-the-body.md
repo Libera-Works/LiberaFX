@@ -392,7 +392,7 @@ Each lands alone and is green by itself. This is the one place for the order of 
 | | Step | Needs | Proof | Files | Lines changed |
 | --- | --- | --- | --- | --- | --- |
 | **0** | **The early trial** (7.1), the repairs of the review, the count of passes, the fixtures, every standard module as a file. **Done** | | | | |
-| **1** | **The limit**: `Tools/Test-NodeNames.py` is red for a new name of a node in the body | – | red on planted names | 6 | 400 |
+| **1** | **The limit**: `Tools/Test-NodeNames.py` is red for a new name of a node in the body. **Done** | – | red on planted names | 6 | 400 |
 | **2a** | **The list of ids goes.** Definitions are found in their folder; each says its place in the lists itself (`"order"`) | 1 | B | 7 | 650 |
 | 2b | 11 nodes have their bare id as their kind (Color, Compare, Engine Texture …). They get their name | 2a | B | 6 | 60 |
 | **3** | **The loader knows all words** of [node-roles.md](node-roles.md) and refuses an unknown one. First users: `internal`, `sink`, `listed` | 2a | B; the sets equal the old lists | 2, 140 definitions | 250 |

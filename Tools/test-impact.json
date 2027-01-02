@@ -67,6 +67,7 @@
       "setup": ["dotnet-bin", "native-library"],
       "steps": [
         { "run": ["{python}", "Tools/Test-UntranslatedTexts.py"] },
+        { "run": ["{python}", "Tools/Test-NodeNames.py"] },
         {
           "run": ["{python}", ".agents/skills/liberafx-local-test-suites/scripts/run-dotnet-suites.py", "{work}/dotnet-results", "{dotnetSwitches...}"],
           "env": { "LIBERAFX_TEST_BIN": "{bin}", "LIBERAFX_PREVIEW_NATIVE_LIBRARY": "{native}", "LIBERAFX_NATIVE_TEST_LIBRARY": "{native}" },
@@ -763,6 +764,11 @@
     {
       "name": "The editor, where no English sentence in the code goes to the user without a translation",
       "globs": ["Tools/Test-UntranslatedTexts.py"],
+      "suites": ["dotnet-smoke"]
+    },
+    {
+      "name": "The editor and the converter, where no new place names a standard node (#648)",
+      "globs": ["Tools/Test-NodeNames.py", "Tools/node-names.json", "Tools/liberatools/node_names.py", "Tools/liberatools/cs_source.py"],
       "suites": ["dotnet-smoke"]
     },
     {
