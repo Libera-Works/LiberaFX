@@ -5,17 +5,23 @@ namespace LiberaFx.Converter.Cpu;
 
 /// <summary>What the live preview draws over the effect, to show why a particle moves as it does (#510).</summary>
 [Flags]
-public enum PreviewLines { None = 0, Speed = 1, Shapes = 2 }
+public enum PreviewLines { None = 0, Speed = 1, Shapes = 2, Links = 4, Order = 8, Forces = 16 }
 
 /// <summary>
 /// #510 (docs/design/preview-lines.md): the lines of the live preview are cards, put into the copy of the graph that is compiled for it, before
 /// a Particle card goes to the CPU or the GPU. Everything behind this step draws them as what they are: a Sprite Renderer that lies along
-/// the Velocity, and a Direct Draw with a ribbon around each Collide shape. They read the particles and write nothing.
+/// the Velocity, a Direct Draw with a ribbon around each Collide shape, and a thin Ribbon Renderer along a topology. They read the particles
+/// and change nothing; forces need two attributes more, which only this copy has.
 /// </summary>
 internal static class PreviewLineCards
 {
     /// <summary>A line is as long as the particle's way in this time.</summary>
     public const double Seconds = 0.1;
+    /// <summary>The length of a line of force for an acceleration of 1 m/s²: gravity has about half a metre.</summary>
+    public const double PerAcceleration = 0.05;
+    /// <summary>No line of force is longer: a wall gives back a whole speed in one step.</summary>
+    public const double Longest = 2;
+    private const int Room = 64; // numbers of the author's own attributes; above it a GPU particle may have no place for four more
     /// <summary>About as many lines of one system are drawn when it is full.</summary>
     public const int Most = 1024;
     private const double Slim = 0.04; // the width of a line of speed, of its length
@@ -25,18 +31,74 @@ internal static class PreviewLineCards
 
     /// <param name="hidden">What the preview does not show; a system that is hidden has no lines.</param>
     public static GraphSnapshot Add(GraphSnapshot graph, PreviewLines lines, IReadOnlySet<Guid>? hidden) =>
-        lines == PreviewLines.None ? graph : Visit(graph, lines, hidden ?? new HashSet<Guid>(), []);
+        lines == PreviewLines.None ? graph : Visit(graph, lines, hidden ?? new HashSet<Guid>(), new(graph, lines));
 
-    /// <summary>The Collide cards whose shape cannot be drawn, because the stage calculates it for each particle.</summary>
-    public static IReadOnlyList<string> Undrawn(GraphSnapshot document)
+    /// <summary>What has no line though it is switched on: Collide cards whose shape the stage calculates for each particle, and topologies for which a GPU particle has no room.</summary>
+    public static (IReadOnlyList<string> Shapes, IReadOnlyList<string> Topologies) Undrawn(GraphSnapshot document, PreviewLines lines, IReadOnlySet<Guid>? hidden = null)
     {
-        var undrawn = new List<string>();
-        try { Visit(VariableLowering.Lower(GroupExposedItems.Materialize(FixedChoiceLowering.Lower(document))), PreviewLines.Shapes, new HashSet<Guid>(), undrawn); }
-        catch (Exception error) when (error is InvalidDataException or InvalidOperationException or KeyNotFoundException) { } // the compiler tells what is wrong with the graph
-        return undrawn;
+        try
+        {
+            var graph = VariableLowering.Lower(GroupExposedItems.Materialize(FixedChoiceLowering.Lower(document)));
+            var left = new Left(graph, lines);
+            Visit(graph, lines, hidden ?? new HashSet<Guid>(), left);
+            return (left.Shapes, left.Topologies);
+        }
+        catch (Exception error) when (error is InvalidDataException or InvalidOperationException or KeyNotFoundException) { return ([], []); } // the compiler tells what is wrong with the graph
     }
 
-    private static GraphSnapshot Visit(GraphSnapshot scope, PreviewLines lines, IReadOnlySet<Guid> hidden, List<string> undrawn)
+    /// <summary>
+    /// What is left out. A GPU particle builds only so many topologies (the limit gpu-ribbon-draws), its Ribbon Renderers, Topology Points and Constraints
+    /// included, so a line more must not be what stops the effect. Which particle a topology belongs to is known for those of a stage Connect; any
+    /// other counts for every GPU particle, which is safe and rarely matters.
+    /// </summary>
+    private sealed class Left
+    {
+        private const int Everybody = 8;
+        private readonly GraphSnapshot _root;
+        private readonly Dictionary<string, Guid> _owners = new(StringComparer.Ordinal);
+        private readonly Dictionary<string, int> _branches = new(StringComparer.Ordinal);
+        private readonly Dictionary<Guid, int> _built = []; // of the GPU particles
+
+        public List<string> Shapes { get; } = [];
+        public List<string> Topologies { get; } = [];
+
+        public Left(GraphSnapshot root, PreviewLines lines)
+        {
+            _root = root;
+            if ((lines & (PreviewLines.Links | PreviewLines.Order)) == 0) return;
+            var all = Flat(root).ToArray();
+            foreach (var card in all.Where(node => GraphLayers.IsParticle(node.Kind)))
+            {
+                if (!CpuParticleSchema.IsContainer(card.Kind) || RunsOnSetting.IsOnGpu(card)) _built.Add(card.Id, 0);
+                foreach (var name in ParticleConnect.Topologies(card).SelectMany(ParticleConnect.Names)) _owners.TryAdd(name, card.Id);
+            }
+            if (_built.Count == 0) return;
+            foreach (var node in all)
+                foreach (var name in RibbonRendererSchema.Is(node.Kind) ? [TopologyLayer.Text(node, TopologyLayer.DrawParameter)] :
+                         node.Kind == GraphLayers.ParticleConstraintKind ? ParticleConnect.Links(node) :
+                         node.Kind.Value == PointSetTable.TopologyKind ? [TopologyLayer.Text(node, "topology")] : Array.Empty<string>())
+                    if (name.Length > 0) foreach (var card in Cards(name)) _built[card] += Branches(name);
+        }
+
+        /// <summary>Whether a line along the topology has room; it takes it.</summary>
+        public bool Takes(string topology)
+        {
+            var cards = Cards(topology);
+            if (cards.Any(card => _built[card] + Branches(topology) > Everybody))
+            {
+                if (!Topologies.Contains(topology)) Topologies.Add(topology);
+                return false;
+            }
+            foreach (var card in cards) _built[card] += Branches(topology);
+            return true;
+        }
+
+        private Guid[] Cards(string topology) => _owners.TryGetValue(topology, out var owner) ? _built.ContainsKey(owner) ? [owner] : [] : [.. _built.Keys];
+        private int Branches(string topology) => _branches.TryGetValue(topology, out var count) ? count : _branches[topology] = Math.Max(1, TopologyLayer.BranchCount(_root, topology));
+        private static IEnumerable<GraphNodeSnapshot> Flat(GraphSnapshot graph) => graph.Nodes.SelectMany(node => node.ChildGraph is { } child ? Flat(child).Prepend(node) : [node]);
+    }
+
+    private static GraphSnapshot Visit(GraphSnapshot scope, PreviewLines lines, IReadOnlySet<Guid> hidden, Left left)
     {
         var nodes = new List<GraphNodeSnapshot>();
         var added = new List<GraphNodeSnapshot>();
@@ -44,38 +106,155 @@ internal static class PreviewLineCards
         foreach (var node in scope.Nodes)
         {
             if (node.ChildGraph is not { } child || GraphLayers.IsLayer(node.Kind)) { nodes.Add(node); continue; }
-            if (!CpuParticleSchema.IsContainer(node.Kind)) { nodes.Add(node with { ChildGraph = Visit(child, lines, hidden, undrawn) }); continue; }
+            if (DirectDrawSchema.IsNode(node.Kind))
+            {
+                nodes.Add(!hidden.Contains(node.Id) && lines.HasFlag(PreviewLines.Order) ? Order(node, Drawn(child), left, added, edges) : node);
+                continue;
+            }
+            if (!CpuParticleSchema.IsContainer(node.Kind)) { nodes.Add(node with { ChildGraph = Visit(child, lines, hidden, left) }); continue; }
             if (hidden.Contains(node.Id)) { nodes.Add(node); continue; }
-            if (lines.HasFlag(PreviewLines.Shapes)) Shapes(scope, node, added, edges, undrawn);
-            nodes.Add(lines.HasFlag(PreviewLines.Speed) ? node with { ChildGraph = child with { Nodes = [.. child.Nodes, Speed(node)] } } : node);
+            if (lines.HasFlag(PreviewLines.Shapes)) Shapes(scope, node, added, edges, left.Shapes);
+            var card = lines.HasFlag(PreviewLines.Forces) ? Forces(node) : node;
+            if (lines.HasFlag(PreviewLines.Speed)) card = With(card, Speed(node));
+            if (lines.HasFlag(PreviewLines.Links)) card = Links(card, left);
+            if (lines.HasFlag(PreviewLines.Order)) card = Order(card, ParticleConnect.Topologies(node).SelectMany(ParticleConnect.Names).Union(Drawn(child)), left, added, edges);
+            nodes.Add(card);
         }
         return scope with { Nodes = [.. nodes, .. added], Connections = edges.ToArray() };
     }
 
-    /// <summary>A sprite from the particle along its Velocity. At rest its size is 0.</summary>
-    private static GraphNodeSnapshot Speed(GraphNodeSnapshot card)
+    /// <summary>A line along the Velocity. At rest there is none.</summary>
+    private static GraphNodeSnapshot Speed(GraphNodeSnapshot card) =>
+        Line(card, "Speed", [.2, .9, 1, 1], b => Scaled(b, "way", new(b.Node(RenderGraphSchema.ParticleKind, "particle"), "velocity"), b.Float("seconds", Seconds)));
+
+    /// <summary>
+    /// A line along the change of the Velocity in the last step: everything that pushed the particle, a Constraint and a wall too. The Update of this
+    /// copy of the card keeps the Velocity that it began with, and the length of its step, in two attributes behind the author's own.
+    /// </summary>
+    private static GraphNodeSnapshot Forces(GraphNodeSnapshot card)
+    {
+        const string before = Space + ".velocity", step = Space + ".step";
+        var attributes = ParticleAttributeSchema.Read(card.Parameters);
+        if (card.ChildGraph!.Nodes.FirstOrDefault(node => CpuParticleSchema.Name(node.Kind) == "CpuParticleUpdate") is not { ChildGraph: { } update } stage ||
+            update.Nodes.FirstOrDefault(node => CpuParticleSchema.Name(node.Kind) == "CpuParticleStageEvent") is not { } start ||
+            ParticleAttributeSchema.Layout(attributes).Count > Room) return card;
+        var (nodes, edges) = (update.Nodes.ToList(), update.Connections.ToList());
+        var b = new CameraLoweringBuilder(Space, stage, nodes, edges);
+        var self = b.Node("CpuParticleAttributesInput", "self");
+        Guid Keep(string name, string type, string port)
+        {
+            var set = b.Node(ParticleAttributeSchema.SetKind, name, (ParticleAttributeSchema.Attribute, "string", name), (ParticleAttributeSchema.Type, "string", type));
+            b.Wire(new(self, port), set, ParticleAttributeSchema.Value);
+            return set;
+        }
+        var (first, second) = (Keep(before, "FloatX3", "velocity"), Keep(step, "Float", "stepDelta"));
+        for (var index = 0; index < edges.Count; index++)
+            if (edges[index].SourceNodeId == start.Id) edges[index] = edges[index] with { SourceNodeId = second, SourcePortId = "then" };
+        b.Wire(new(start.Id, "then"), first, "signal");
+        b.Wire(new(first, "then"), second, "signal");
+        var kept = card with { ChildGraph = card.ChildGraph with { Nodes = [.. card.ChildGraph.Nodes.Select(node => node.Id == stage.Id ? stage with { ChildGraph = new(nodes.ToArray(), edges.ToArray()) } : node)] } };
+        kept = ParticleAttributeSchema.Synchronize(kept with { Parameters = ParticleAttributeSchema.WithList(kept.Parameters, [.. attributes, new(before, "FloatX3"), new(step, "Float")]) },
+            [.. attributes, new(before, "FloatX3"), new(step, "Float")]);
+        return With(kept, Line(card, "Forces", [1, .2, .8, 1], line =>
+        {
+            CameraLoweringBuilder.Source Own(string name, string type) =>
+                new(line.Node(RenderGraphSchema.ParticleCustomKind, name, (ParticleAttributeSchema.Attribute, "string", name), (ParticleAttributeSchema.Type, "string", type)), "value");
+            var change = line.Op("SubtractVector3", "change", ("a", new(line.Node(RenderGraphSchema.ParticleKind, "particle"), "velocity")), ("b", Own(before, "FloatX3")));
+            // A step of no time has no force; a wall gives back in one step what would be a line across the picture.
+            var time = Own(step, "Float");
+            var all = Scaled(line, "push", change, line.Op("Divide", "perStep", ("a", line.Op("Multiply", "moves", ("a", line.Op("Step", "any", ("a", time), ("b", line.Float("none", 1e-6)))), ("b", line.Float("scale", PerAcceleration)))),
+                ("b", line.Op("Max", "time", ("a", time), ("b", line.Float("least", 1e-6))))));
+            var longest = line.Float("longest", Longest);
+            return Scaled(line, "way", all, line.Op("Divide", "cut", ("a", longest), ("b", line.Op("Max", "far", ("a", longest), ("b", line.Op("LengthVector3", "pushed", ("a", all)))))));
+        }));
+    }
+
+    private static CameraLoweringBuilder.Source Scaled(CameraLoweringBuilder b, string role, CameraLoweringBuilder.Source vector, CameraLoweringBuilder.Source by) =>
+        b.Op("MultiplyVector3", role, ("a", vector), ("b", b.Op("ScalarToVector3", role + ".by", ("a", by))));
+
+    /// <summary>A sprite from the particle along <paramref name="of"/>, as long as that is.</summary>
+    private static GraphNodeSnapshot Line(GraphNodeSnapshot card, string name, double[] color, Func<CameraLoweringBuilder, CameraLoweringBuilder.Source> of)
     {
         var (nodes, edges) = (new List<GraphNodeSnapshot>(), new List<GraphConnectionSnapshot>());
         var definition = GraphNodeDefinition.All.Single(item => item.TypeName == "CpuParticleSpriteDraw");
-        var b = new CameraLoweringBuilder(Space, card, nodes, edges);
+        var b = new CameraLoweringBuilder(Space + "." + name, card, nodes, edges);
         CameraLoweringBuilder.Source Particle(string port) => new(b.Node(RenderGraphSchema.ParticleKind, "particle"), port);
-        CameraLoweringBuilder.Source Times(string role, CameraLoweringBuilder.Source value, double by) => b.Op("Multiply", role, ("a", value), ("b", b.Float(role + ".by", by)));
-        var half = b.Op("MultiplyVector3", "half", ("a", Particle("velocity")), ("b", b.Vector3("half.by", [Seconds / 2, Seconds / 2, Seconds / 2])));
-        var middle = b.Op("AddVector3", "middle", ("a", Particle("position")), ("b", half));
-        var length = Times("length", b.Op("LengthVector3", "speed", ("a", Particle("velocity"))), Seconds);
+        var way = of(b);
+        var middle = b.Op("AddVector3", "middle", ("a", Particle("position")), ("b", Scaled(b, "half", way, b.Float("half.of", .5))));
+        var length = b.Op("LengthVector3", "length", ("a", way));
         var capacity = CpuParticleCompilation.Parameter(card, "capacity").GetDouble();
         if (capacity > Most)
             length = b.Op("Multiply", "few", ("a", length), ("b", b.Op("Step", "picked", ("a", b.Float("share", Most / capacity)), ("b", Particle("seed")))));
-        var size = b.Op("ComposeVector2", "size", ("x", Times("width", length, Slim)), ("y", length));
+        var size = b.Op("ComposeVector2", "size", ("x", b.Op("Multiply", "width", ("a", length), ("b", b.Float("slim", Slim)))), ("y", length));
         var facing = b.Node(RenderGraphOrientationLowering.FacingKind, "facing", ("mode", "enum:4e7d6a10-5c1f-4b7e-9a10-000000000e01", RenderGraphOrientationLowering.Velocity));
         b.Wire(middle, facing, "position");
+        b.Wire(way, facing, "velocity");
         var output = b.Node(RenderGraphSchema.OutputKind, "output", (RenderGraphSchema.RendererTypeParameter, "string", definition.TypeId.ToString("D")));
         b.Wire(middle, output, "position");
         b.Wire(new(facing, "right"), output, "right");
         b.Wire(new(facing, "up"), output, "up");
         b.Wire(size, output, "size");
-        b.Wire(new(b.Node("Color", "color", ("value", "color", new[] { .2, .9, 1, 1 })), CameraLoweringBuilder.OutputPort("Color")), output, "color");
-        return new(b.Id("renderer"), definition.Kind, "Speed", card.X, card.Y, definition.PortType, definition.PortCategory, ChildGraph: new(nodes.ToArray(), edges.ToArray()));
+        b.Wire(new(b.Node("Color", "color", ("value", "color", color)), CameraLoweringBuilder.OutputPort("Color")), output, "color");
+        return new(b.Id("renderer"), definition.Kind, name, card.X, card.Y, definition.PortType, definition.PortCategory, ChildGraph: new(nodes.ToArray(), edges.ToArray()));
+    }
+
+    private static GraphNodeSnapshot With(GraphNodeSnapshot card, params GraphNodeSnapshot[] nodes) =>
+        card with { ChildGraph = card.ChildGraph! with { Nodes = [.. card.ChildGraph.Nodes, .. nodes] } };
+
+    // The topologies that the container's Ribbon Renderers draw. A list of points that is wired to one is no topology.
+    private static IEnumerable<string> Drawn(GraphSnapshot container) => container.Nodes.Where(node => RibbonRendererSchema.Is(node.Kind))
+        .Select(node => TopologyLayer.Text(node, TopologyLayer.DrawParameter)).Where(name => name.Length > 0);
+
+    /// <summary>The links that the system's Constraints hold. Where one broke the ribbon ends, as every ribbon along such a topology does.</summary>
+    private static GraphNodeSnapshot Links(GraphNodeSnapshot card, Left left)
+    {
+        var solvers = ParticleConnect.Constraints(card).Select(ParticleConnect.Solver).OfType<GraphNodeSnapshot>().ToArray();
+        IEnumerable<string> Named(string parameter) => solvers.Select(solver => TopologyLayer.Text(solver, parameter)).Where(name => name.Length > 0);
+        var stretch = Named(ParticleConnect.LinkParameters[0]).Distinct().Where(left.Takes).ToArray();
+        var bend = Named(ParticleConnect.LinkParameters[1]).Distinct().Except(stretch).Where(left.Takes);
+        return With(card, [.. stretch.Select(name => Ribbon(card, "link", name, .01, [.5, 1, .2, 1])), .. bend.Select(name => Ribbon(card, "link", name, .006, [.8, .4, 1, 1]))]);
+    }
+
+    /// <summary>A line along each topology, green at its first point and red at its last.</summary>
+    private static GraphNodeSnapshot Order(GraphNodeSnapshot card, IEnumerable<string> topologies, Left left, List<GraphNodeSnapshot> nodes, List<GraphConnectionSnapshot> edges)
+    {
+        var ribbons = topologies.Distinct().Where(left.Takes).Select(name => Ribbon(card, "order", name, .02, [1, 1, 1, 1])).ToArray();
+        if (ribbons.Length == 0) return card;
+        var outside = new CameraLoweringBuilder(Space, card, nodes, edges);
+        var material = outside.Node("ProceduralMaterial", "order", ("resolution", "int", 64), ("blend", "string", "opaque"), ("receivesFog", "bool", false));
+        var (pixels, wires) = (new List<GraphNodeSnapshot>(), new List<GraphConnectionSnapshot>());
+        var b = new CameraLoweringBuilder(Space + ".order", card, pixels, wires);
+        var along = b.Op("ImageLinear", "along", ("uv", b.Op("ImageUV", "uv")));
+        var ramp = b.Node("ImageColorRamp", "ramp", [.. new[] { ("startRed", 0), ("startGreen", 1), ("startBlue", .1), ("startAlpha", 1), ("endRed", 1), ("endGreen", 0), ("endBlue", .1), ("endAlpha", 1) }
+            .Select(item => (item.Item1, "float", (object)item.Item2))]);
+        b.Wire(along, ramp, "a");
+        b.Wire(new(ramp, "value"), b.Node("ImageResult", "output"), "color");
+        var at = nodes.FindIndex(node => node.Id == material);
+        nodes[at] = nodes[at] with { ChildGraph = new(pixels.ToArray(), wires.ToArray()) };
+        var child = card.ChildGraph!;
+        foreach (var ribbon in ribbons)
+        {
+            var (inputs, inner) = RendererInputs.Create(ribbon, port => outside.Id(ribbon.Id.ToString("N") + port));
+            child = child with { Nodes = [.. child.Nodes, ribbon, .. inputs], Connections = [.. child.Connections, .. inner] };
+            edges.Add(new(material, card.Id, CpuParticleSchema.PortId(inputs.Single().Id), "value"));
+        }
+        return card with { ChildGraph = child };
+    }
+
+    // A ribbon along a topology, as wide and as bright at every particle, whatever size and color that has.
+    private static GraphNodeSnapshot Ribbon(GraphNodeSnapshot card, string what, string topology, double width, double[] color)
+    {
+        var (nodes, edges) = (new List<GraphNodeSnapshot>(), new List<GraphConnectionSnapshot>());
+        var b = new CameraLoweringBuilder($"{Space}.{what}:{topology}", card, nodes, edges);
+        var definition = GraphNodeDefinition.Find(RibbonRendererSchema.CpuKind)!;
+        var graph = Settled(b, RenderGraphSchema.CreateDefault(definition.Kind));
+        var output = graph.Nodes.Single(node => node.Kind.Value == RenderGraphSchema.OutputKind || CpuParticleSchema.Name(node.Kind) == RenderGraphSchema.OutputKind).Id;
+        edges.AddRange(graph.Connections.Where(edge => edge.TargetPortId is not ("size" or "color")));
+        b.Wire(new(b.Node("FloatX2", "size", ("value", "vector2", new[] { 1d, 1 })), CameraLoweringBuilder.OutputPort("FloatX2")), output, "size");
+        b.Wire(new(b.Node("Color", "color", ("value", "color", color)), CameraLoweringBuilder.OutputPort("Color")), output, "color");
+        return new(b.Id("renderer"), definition.Kind, topology, card.X, card.Y, definition.PortType, definition.PortCategory,
+            Parameters: [new(TopologyLayer.DrawParameter, "string", JsonSerializer.SerializeToElement(topology)), new("width", "float", JsonSerializer.SerializeToElement(width))],
+            ChildGraph: new([.. graph.Nodes, .. nodes], edges.ToArray()));
     }
 
     private static void Shapes(GraphSnapshot scope, GraphNodeSnapshot card, List<GraphNodeSnapshot> nodes, List<GraphConnectionSnapshot> edges, List<string> undrawn)

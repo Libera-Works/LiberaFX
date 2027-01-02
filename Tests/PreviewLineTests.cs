@@ -3,6 +3,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using LiberaFx.Converter.Cpu;
 using LiberaFx.Models.Graph;
+using LiberaFx.Services.Assets;
 using LiberaFx.Services.Native;
 using LiberaFx.Services.Preview;
 using LiberaFx.ViewModels.Main;
@@ -10,7 +11,7 @@ using LiberaFx.ViewModels.Main;
 namespace LiberaFx.Tests;
 
 /// <summary>#510 (docs/design/preview-lines.md): the lines that the live preview draws over an effect.</summary>
-internal static class PreviewLineTests
+internal static unsafe class PreviewLineTests
 {
     private const PreviewLines Both = PreviewLines.Speed | PreviewLines.Shapes;
 
@@ -31,7 +32,7 @@ internal static class PreviewLineTests
         Values();
         Switches();
         Sends();
-        Console.WriteLine("Preview lines PASS: speed on the CPU and the GPU, planes, balls and boxes, off without a byte, and the particles play as before.");
+        Console.WriteLine("Preview lines PASS: speed and forces on the CPU and the GPU, planes, balls and boxes, links and the order of points, off without a byte, and the particles play as before.");
     }
 
     /// <summary>What the compiler makes of them; needs no native library.</summary>
@@ -50,6 +51,41 @@ internal static class PreviewLineTests
             Require(Bytes(Compile(graph, Both, [card.Id])).SequenceEqual(Bytes(Compile(graph, PreviewLines.None, [card.Id]))), name + ": a system that is hidden has no lines.");
         }
         Outlines();
+        Topologies();
+    }
+
+    /// <summary>Links and the order of points are ribbons along the topologies that are there.</summary>
+    private static void Topologies()
+    {
+        foreach (var (name, graph) in new[] { ("the rope", BundledSamples.Open("CpuConstraintRope")), ("the rope on the GPU", OnGpu(BundledSamples.Open("CpuConstraintRope"))), ("the cloth", BundledSamples.Open("CpuConstraintCloth")) })
+        {
+            var (off, links, order, all) = (Compile(graph, PreviewLines.None), Compile(graph, PreviewLines.Links), Compile(graph, PreviewLines.Order), Compile(graph, PreviewLines.Links | PreviewLines.Order));
+            Require(new[] { links, order, all }.All(lines => Plays(lines) == Plays(off)), name + ": the particles play as without lines.");
+            Require(Bytes(Compile(graph, PreviewLines.Links | PreviewLines.Order)).SequenceEqual(Bytes(all)), name + ": two compiles give the same lines.");
+            Require(Drawn(links) > Drawn(off) && Drawn(order) > Drawn(off) && Drawn(all) == Drawn(links) + Drawn(order) - Drawn(off),
+                $"{name}: ribbons: {Drawn(off)}, with links {Drawn(links)}, with the order {Drawn(order)}, with both {Drawn(all)}.");
+            var card = graph.Nodes.Single(node => CpuParticleSchema.IsContainer(node.Kind));
+            var wanted = ParticleConnect.Constraints(card).SelectMany(ParticleConnect.Links).ToArray();
+            var added = PreviewLineCards.Add(graph, PreviewLines.Links, null).Nodes.Single(node => node.Id == card.Id).ChildGraph!.Nodes.Skip(card.ChildGraph!.Nodes.Count);
+            Require(wanted.Length > 0 && added.Select(node => TopologyLayer.Text(node, TopologyLayer.DrawParameter)).SequenceEqual(wanted), name + ": one ribbon along each topology that the solver links with.");
+            Require(PreviewLineCards.Undrawn(graph, PreviewLines.Links | PreviewLines.Order).Topologies.Count == 0, name + ": all of them are drawn.");
+        }
+        // The cloth builds 8 topologies already, so there is no room on the GPU: it plays, and the panel names what has no line.
+        var full = OnGpu(BundledSamples.Open("CpuConstraintCloth"));
+        var without = PreviewLineCards.Undrawn(full, PreviewLines.Links | PreviewLines.Order).Topologies;
+        var (bare, asked) = (Compile(full, PreviewLines.None), Compile(full, PreviewLines.Links | PreviewLines.Order));
+        Require(Plays(asked) == Plays(bare) && without.Count > 0, $"Lines never stop a GPU particle that has no room for them: {Drawn(bare)} ribbons, {Drawn(asked)} with lines, none for {string.Join(", ", without)}.");
+        foreach (var (name, count) in new[] { ("CpuPointSetTopology", 2), ("CpuCollideSparks", 0), ("GpuRibbonDust", 1) })
+        {
+            var graph = BundledSamples.Open(name);
+            var (off, order) = (Compile(graph, PreviewLines.None), Compile(graph, PreviewLines.Order));
+            Require(Drawn(order) == Drawn(off) + count && Plays(order) == Plays(off), $"{name}: {count} topologies have a line of their order, not {Drawn(order) - Drawn(off)}.");
+            Require(count > 0 || Bytes(order).SequenceEqual(Bytes(off)), name + ": nothing to draw changes nothing.");
+            Require(Bytes(Compile(graph, PreviewLines.Links)).SequenceEqual(Bytes(off)), name + ": without a Constraint there are no links.");
+        }
+        // A GPU particle also builds topologies that only its solver or a Point Set reads.
+        static int Drawn(SpawnableGroupPackage package) => Ribbons(package).Count +
+            Gpu(package).Sum(program => (program!["delivery"]!["topologyDraws"] as JsonArray)?.Count(draw => draw!["publishOnly"]?.GetValue<bool>() != true) ?? 0);
     }
 
     private static void Outlines()
@@ -82,7 +118,7 @@ internal static class PreviewLineTests
         var moved = Ribbons(Compile(wired, PreviewLines.Shapes));
         var around = moved.Select(Points).Single(points => points.Length == 30);
         Require(around.All(point => Near(point.Max(Math.Abs), .3)), "With its Center on a wire the outline is made around 0 and placed by a matrix.");
-        Require(PreviewLineCards.Undrawn(wired).Count == 0 && PreviewLineCards.Undrawn(sparks).Count == 0, "All of them are drawn.");
+        Require(PreviewLineCards.Undrawn(wired, Both).Shapes.Count == 0 && PreviewLineCards.Undrawn(sparks, Both).Shapes.Count == 0, "All of them are drawn.");
         // The Draw Matrix of the card moves its particles, so it moves the outlines: through the Transform when there is one.
         var home = Of("Transform", sparks.Nodes[0]) with { Id = Guid.NewGuid() };
         foreach (var (graph, through) in new[] { (sparks, 0), (wired, 1) })
@@ -95,51 +131,130 @@ internal static class PreviewLineTests
         }
         var worked = Of("AddVector3", sparks.Nodes[0]) with { Id = Guid.NewGuid() };
         var calculated = Changed(sparks, (_, node) => node, stage => To(stage, worked, "center"));
-        Require(PreviewLineCards.Undrawn(calculated) is ["Crate"] && Ribbons(Compile(calculated, PreviewLines.Shapes)).Count == 1, "A Center that the stage works out has no outline, and the card is named.");
+        Require(PreviewLineCards.Undrawn(calculated, Both).Shapes is ["Crate"] && Ribbons(Compile(calculated, PreviewLines.Shapes)).Count == 1, "A Center that the stage works out has no outline, and the card is named.");
 
         static GraphSnapshot To(GraphSnapshot stage, GraphNodeSnapshot source, string port) => stage.Nodes.FirstOrDefault(node => Name(node) == "CollideBox") is { } crate
             ? stage with { Nodes = [.. stage.Nodes, source], Connections = [.. stage.Connections, new(source.Id, crate.Id, port, null)] } : stage;
     }
 
-    /// <summary>The Render Graph of a line of speed, run by Core.</summary>
+    /// <summary>The Render Graphs of the lines, run by Core, over particles that it plays.</summary>
     private static void Values()
     {
-        var library = NativeLibrary.Load(PreviewNativeLibrary.ResolveLibraryPath());
+        var library = NativeLibrary.Load(PreviewNativeLibrary.ResolveLibraryPath()); // LiberaNative finds it by its name now
         try
         {
-            T Export<T>(string name) where T : Delegate => Marshal.GetDelegateForFunctionPointer<T>(NativeLibrary.GetExport(library, name));
-            var graph = CollideFixtures.Sparks();
-            var capacity = CpuParticleCompilation.Parameter(graph.Nodes.Single(node => CpuParticleSchema.IsContainer(node.Kind)), "capacity").GetDouble();
-            var line = PreviewLineCards.Add(graph, PreviewLines.Speed, null).Nodes.Single(node => CpuParticleSchema.IsContainer(node.Kind)).ChildGraph!.Nodes.Single(node => node.Name == "Speed");
-            var compiled = RenderGraphCompilation.Compile(line);
-            Require(Export<Create>("libera_render_graph_create")(compiled.Binary, (ulong)compiled.Binary.Length, out var native) == 0, "The Render Graph loads.");
-            try
-            {
-                double[] Draw(double[] velocity, double seed, string output, int width)
-                {
-                    var (one, values) = (new byte[192], new double[compiled.Stride]);
-                    double[] position = [1, 2, 3];
-                    for (var axis = 0; axis < 3; axis++)
-                    {
-                        BitConverter.TryWriteBytes(one.AsSpan(axis * 8), position[axis]);
-                        BitConverter.TryWriteBytes(one.AsSpan(24 + axis * 8), velocity[axis]);
-                    }
-                    BitConverter.TryWriteBytes(one.AsSpan(104), 1d); // life
-                    BitConverter.TryWriteBytes(one.AsSpan(184), seed); // random
-                    Require(Export<Evaluate>("libera_render_graph_evaluate")(native, one, 1, 0, 0, values) == 0, "The Render Graph runs.");
-                    return values.AsSpan(compiled.Outputs.Single(item => item.Id == output).Offset, width).ToArray();
-                }
-                static bool Same(double[] a, double[] b) => a.Zip(b).All(pair => Near(pair.First, pair.Second));
-                double[] way = [0, 30, 40]; // 50 m/s: 5 m in 0.1 s
-                Require(Same(Draw(way, 0, "position", 3), [1, 3.5, 5]) && Same(Draw(way, 0, "up", 3), [0, .6, .8]) && Near(Draw(way, 0, "size", 2)[1], PreviewLineCards.Seconds * 50),
-                    "The line starts at the particle, lies along its Velocity and is as long as its way in 0.1 s.");
-                Require(Same(Draw([0, 0, 0], 0, "size", 2), [0, 0]), "A particle at rest has no line.");
-                var share = PreviewLineCards.Most / capacity;
-                Require(share < 1 && Draw(way, share * .9, "size", 2)[1] > 1 && Same(Draw(way, share * 1.1, "size", 2), [0, 0]), $"The Seed picks the same {PreviewLineCards.Most} of {capacity} particles in every frame.");
-            }
-            finally { Export<Destroy>("libera_render_graph_destroy")(native); }
+            SpeedValues();
+            ForceLine();
+            ForceValues(CollideFixtures.Sparks(), falls: true);
+            ForceValues(BundledSamples.Open("CpuConstraintRope"), falls: false);
         }
         finally { NativeLibrary.Free(library); }
+    }
+
+    private static void SpeedValues()
+    {
+        var graph = CollideFixtures.Sparks();
+        var capacity = CpuParticleCompilation.Parameter(graph.Nodes.Single(node => CpuParticleSchema.IsContainer(node.Kind)), "capacity").GetDouble();
+        using var line = new DrawnLine(PreviewLineCards.Add(graph, PreviewLines.Speed, null), "Speed");
+        (double[] Position, double[] Up, double[] Size) Draw(double[] velocity, double random) => line.Of(Particle([1, 2, 3], velocity, random), []);
+        double[] way = [0, 30, 40]; // 50 m/s: 5 m in 0.1 s
+        var drawn = Draw(way, 0);
+        Require(Same(drawn.Position, [1, 3.5, 5]) && Same(drawn.Up, [0, .6, .8]) && Near(drawn.Size[1], PreviewLineCards.Seconds * 50), "The line starts at the particle, lies along its Velocity and is as long as its way in 0.1 s.");
+        Require(Same(Draw([0, 0, 0], 0).Size, [0, 0]), "A particle at rest has no line.");
+        var share = PreviewLineCards.Most / capacity;
+        Require(share < 1 && Draw(way, share * .9).Size[1] > 1 && Same(Draw(way, share * 1.1).Size, [0, 0]), $"The Seed picks the same {PreviewLineCards.Most} of {capacity} particles in every frame.");
+    }
+
+    private static void ForceLine()
+    {
+        using var line = new DrawnLine(ParticleAttributeLowering.Lower(PreviewLineCards.Add(CollideFixtures.Sparks(), PreviewLines.Forces, null)), "Forces");
+        const double step = 1 / 60.0;
+        (double[] Position, double[] Up, double[] Size) After(double[] now, double[] before, double time) => line.Of(Particle([2, 1, 3], now, 0), [.. before, time]); // not above the camera, where a line that points at it turns as the camera
+        var falls = After([3, -2, 0], [3, -2 + 9.81 * step, 0], step);
+        Require(Math.Abs(falls.Size[1] - 9.81 * PreviewLineCards.PerAcceleration) < 1e-3 && Same(falls.Up, [0, -1, 0]) && falls.Position[1] < 1, $"Gravity pulls down, whatever way the particle flies: {falls.Size[1]} m along {string.Join(", ", falls.Up)} at {falls.Position[1]}.");
+        Require(Math.Abs(After([0, 5, 0], [0, -5, 0], step).Size[1] - PreviewLineCards.Longest) < 1e-3, "The line of a bounce is cut.");
+        Require(Same(After([0, 5, 0], [0, 5, 0], step).Size, [0, 0]) && Same(After([0, 5, 0], [0, 0, 0], 0).Size, [0, 0]), "Nothing pushes it, or it was born just now: no line.");
+    }
+
+    // The particles move to the last bit as without the line, and it shows what changed their Velocity.
+    private static void ForceValues(GraphSnapshot graph, bool falls)
+    {
+        var system = graph.Nodes.Single(node => CpuParticleSchema.IsContainer(node.Kind)).Id;
+        var (plain, lined) = (Played(Compile(graph, PreviewLines.None), system, 0), Played(Compile(graph, PreviewLines.Forces), system, 4));
+        using var line = new DrawnLine(ParticleAttributeLowering.Lower(PreviewLineCards.Add(graph, PreviewLines.Forces, null)), "Forces");
+        var (fell, pushed) = (0, 0);
+        Require(plain.Count == lined.Count && plain[^1].Particles.Length > 1, "Both play.");
+        foreach (var (one, other) in plain.Zip(lined))
+        {
+            Require(one.Particles.Length == other.Particles.Length, "With a line of force as many particles live.");
+            for (var index = 0; index < one.Particles.Length; index++)
+            {
+                var (a, b) = (one.Particles[index], other.Particles[index]);
+                Require(a.id == b.id && Three(a, false).SequenceEqual(Three(b, false)) && Three(a, true).SequenceEqual(Three(b, true)), "With a line of force a particle moves as without.");
+                b.random = 0; // picked
+                var drawn = line.Of(b, other.Custom.AsSpan(index * 4, 4).ToArray());
+                Require(drawn.Size[1] <= PreviewLineCards.Longest + 1e-4, $"No line of force is longer than {PreviewLineCards.Longest} m: {drawn.Size[1]}.");
+                if (Math.Abs(drawn.Size[1] - 9.81 * PreviewLineCards.PerAcceleration) < 1e-3 && Near(drawn.Up[1], -1)) fell++;
+                else if (drawn.Size[1] > 1e-3) pushed++;
+            }
+        }
+        Require(pushed > 0 && (!falls || fell > pushed), $"Gravity has a line of {9.81 * PreviewLineCards.PerAcceleration:F2} m down ({fell}), a wall and a link another ({pushed}).");
+    }
+
+    private static NativeRenderParticle Particle(double[] position, double[] velocity, double random)
+    {
+        var particle = new NativeRenderParticle { life = 1, random = random };
+        for (var axis = 0; axis < 3; axis++) (particle.position[axis], particle.velocity[axis]) = (position[axis], velocity[axis]);
+        return particle;
+    }
+
+    private static double[] Three(NativeRenderParticle particle, bool velocity) => velocity
+        ? [particle.velocity[0], particle.velocity[1], particle.velocity[2]] : [particle.position[0], particle.position[1], particle.position[2]];
+
+    private static List<(NativeRenderParticle[] Particles, double[] Custom)> Played(SpawnableGroupPackage package, Guid system, int custom)
+    {
+        var (bytes, root, id) = (Bytes(package), new byte[16], system.ToByteArray(bigEndian: true));
+        var frames = new List<(NativeRenderParticle[], double[])>();
+        ulong host;
+        fixed (byte* data = bytes) Require(LiberaNative.libera_spawnable_host_create(data, (ulong)bytes.Length, 32, 64 * 1024 * 1024, 4096, 1_000_000, out host) == 0, "The package plays.");
+        try
+        {
+            for (var frame = 0; frame <= 90; frame++)
+            {
+                Require(LiberaNative.libera_spawnable_host_advance(host, frame / 60.0, frame == 0 ? 0 : 1 / 60.0) == 0, "The effect goes on.");
+                var (particles, values) = (new NativeRenderParticle[256], new double[256 * Math.Max(custom, 1)]);
+                uint written;
+                fixed (byte* container = root, name = id)
+                fixed (NativeRenderParticle* to = particles)
+                fixed (double* own = values)
+                    Require(LiberaNative.libera_spawnable_host_scoped_cpu_particle_read_render(host, container, 0, name, 0, to, 256, out written, custom == 0 ? null : own, (uint)custom) == 0, "The particles are read.");
+                frames.Add((particles[..(int)written], values));
+            }
+        }
+        finally { _ = LiberaNative.libera_spawnable_host_release(host); }
+        return frames;
+    }
+
+    private sealed class DrawnLine : IDisposable
+    {
+        private readonly RenderGraphCompilation.Result _compiled;
+        private readonly nint _graph;
+
+        public DrawnLine(GraphSnapshot effect, string name)
+        {
+            _compiled = RenderGraphCompilation.Compile(effect.Nodes.Single(node => CpuParticleSchema.IsContainer(node.Kind)).ChildGraph!.Nodes.Single(node => node.Name == name));
+            fixed (byte* bytes = _compiled.Binary) Require(LiberaNative.libera_render_graph_create(bytes, (ulong)_compiled.Binary.Length, out _graph) == 0, "The Render Graph loads.");
+        }
+
+        public (double[] Position, double[] Up, double[] Size) Of(NativeRenderParticle particle, double[] custom)
+        {
+            var values = new double[_compiled.Stride];
+            fixed (double* own = custom, to = values) Require(LiberaNative.libera_render_graph_evaluate(_graph, &particle, 1, own, (ulong)custom.Length, to) == 0, "The Render Graph runs.");
+            double[] Output(string id, int width) => values.AsSpan(_compiled.Outputs.Single(item => item.Id == id).Offset, width).ToArray();
+            return (Output("position", 3), Output("up", 3), Output("size", 2));
+        }
+
+        public void Dispose() => _ = LiberaNative.libera_render_graph_destroy(_graph);
     }
 
     private static void Switches()
@@ -148,6 +263,8 @@ internal static class PreviewLineTests
         Require(main.PreviewLines == PreviewLines.None, "No line is drawn until somebody switches it on.");
         (main.ShowParticleSpeed, main.ShowCollisionShapes) = (true, true);
         Require(main.PreviewLines == Both, "Each switch has its own lines.");
+        (main.ShowParticleSpeed, main.ShowCollisionShapes, main.ShowParticleForces, main.ShowConstraintLinks, main.ShowPointOrder) = (false, false, true, true, true);
+        Require(main.PreviewLines == (PreviewLines.Forces | PreviewLines.Links | PreviewLines.Order), "A switch takes its lines away again, and none of the others.");
     }
 
     private static void Sends()
@@ -248,11 +365,8 @@ internal static class PreviewLineTests
         return values.Aggregate(new GraphNodeSnapshot(at.Id, definition.Kind, type, at.X, at.Y, definition.PortType, definition.PortCategory), (node, value) => Set(node, value.Id, value.Type, value.Value));
     }
 
+    private static bool Same(double[] a, double[] b) => a.Zip(b).All(pair => Near(pair.First, pair.Second));
     private static double Square(double value) => value * value;
     private static bool Near(double a, double b) => Math.Abs(a - b) < 1e-4;
     private static void Require(bool condition, string message) { if (!condition) throw new InvalidOperationException(message); }
-
-    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Create(byte[] bytes, ulong size, out nint graph);
-    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Destroy(nint graph);
-    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Evaluate(nint graph, byte[] particles, ulong count, nint custom, ulong customStride, double[] output);
 }

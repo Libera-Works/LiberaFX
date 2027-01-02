@@ -207,7 +207,7 @@ public sealed class PreviewHost : IDisposable
 
     private void OnPreviewOptionsChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
-        if (e.PropertyName is nameof(MainViewModel.IncludePreviewDebugDraw) or nameof(MainViewModel.ShowParticleSpeed) or nameof(MainViewModel.ShowCollisionShapes)) Publish();
+        if (e.PropertyName is nameof(MainViewModel.IncludePreviewDebugDraw) or nameof(MainViewModel.PreviewLines)) Publish();
     }
 
     private void OnPreviewVisibilityChanged(object? sender, EventArgs e) => Publish();
@@ -322,7 +322,7 @@ public sealed class PreviewHost : IDisposable
         // #187: an edit of the preview's motion alone leaves the effect playing; only the matrices change.
         var sameEffect = motionOnly && before is not null && !ReferenceEquals(graph, before) && SameEffect(before, graph);
         if (sameEffect) graph = before!;
-        _model.NameUndrawnShapes(graph);
+        _model.NameUndrawnLines(graph);
         lock (_sync)
         {
             if (sameEffect) _signalRequests.AddRange(requests);

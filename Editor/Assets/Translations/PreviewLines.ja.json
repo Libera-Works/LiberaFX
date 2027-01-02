@@ -3,5 +3,12 @@
   "PreviewLines.SpeedHelp": "粒から Velocity の向きに、次の 0.1 秒で進む長さの線を引きます。線がない粒は、Velocity が 0 です。1,024 個より多くの粒が入るシステムでは、一部の粒にだけ線が出ます。ライブプレビューだけのもので、起動するたびにオフに戻り、保存されず、書き出しにも入りません。",
   "PreviewLines.Shapes": "当たりの形を表示",
   "PreviewLines.ShapesHelp": "[[Collide.Node.CollidePlane]]、[[Collide.Node.CollideSphere]]、[[Collide.Node.CollideBox]] の輪郭を、粒が当たる場所に描きます。粒は、線から Radius だけ手前で止まります。ライブプレビューだけのもので、起動するたびにオフに戻り、保存されず、書き出しにも入りません。",
-  "PreviewLines.Undrawn": "場所や大きさを粒ごとに計算しているので、輪郭を出せません: {0}"
+  "PreviewLines.Undrawn": "場所や大きさを粒ごとに計算しているので、輪郭を出せません: {0}",
+  "PreviewLines.Forces": "粒にかかる力を表示",
+  "PreviewLines.ForcesHelp": "粒の Velocity が前の 1 ステップで変わった向きに、ピンクの線を引きます。重力、Field、Constraint、壁をすべて合わせた力です。重力の線が約 50 cm で、2 m より長い線はありません。ライブプレビューだけのもので、起動するたびにオフに戻り、保存されず、書き出しにも入りません。",
+  "PreviewLines.Links": "Constraint のつながりを表示",
+  "PreviewLines.LinksHelp": "Constraint が保っているつながりを線で描きます。緑が Stretch、紫が Bend です。切れたつながりには線がありません。ライブプレビューだけのもので、起動するたびにオフに戻り、保存されず、書き出しにも入りません。",
+  "PreviewLines.Order": "点の順番を表示",
+  "PreviewLines.OrderHelp": "パーティクルシステムと Ribbon Renderer のトポロジーに沿って線を引きます。最初の点が緑、最後の点が赤です。ライブプレビューだけのもので、起動するたびにオフに戻り、保存されず、書き出しにも入りません。",
+  "PreviewLines.NoRoom": "GPU の粒が作れるトポロジーは 8 つまでなので、線を出せません: {0}"
 }

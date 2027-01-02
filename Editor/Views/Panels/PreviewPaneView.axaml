@@ -25,11 +25,20 @@
                     <CheckBox Content="{DynamicResource Text.PreviewLines.Speed}"
                               IsChecked="{Binding Main.ShowParticleSpeed, Mode=TwoWay}"
                               ToolTip.Tip="{DynamicResource Text.PreviewLines.SpeedHelp}" />
+                    <CheckBox Content="{DynamicResource Text.PreviewLines.Forces}"
+                              IsChecked="{Binding Main.ShowParticleForces, Mode=TwoWay}"
+                              ToolTip.Tip="{DynamicResource Text.PreviewLines.ForcesHelp}" />
                     <CheckBox Content="{DynamicResource Text.PreviewLines.Shapes}"
                               IsChecked="{Binding Main.ShowCollisionShapes, Mode=TwoWay}"
                               ToolTip.Tip="{DynamicResource Text.PreviewLines.ShapesHelp}" />
-                    <TextBlock Classes="editor-label" Text="{Binding Main.UndrawnShapes}" TextWrapping="Wrap"
-                               IsVisible="{Binding Main.UndrawnShapes, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                    <CheckBox Content="{DynamicResource Text.PreviewLines.Links}"
+                              IsChecked="{Binding Main.ShowConstraintLinks, Mode=TwoWay}"
+                              ToolTip.Tip="{DynamicResource Text.PreviewLines.LinksHelp}" />
+                    <CheckBox Content="{DynamicResource Text.PreviewLines.Order}"
+                              IsChecked="{Binding Main.ShowPointOrder, Mode=TwoWay}"
+                              ToolTip.Tip="{DynamicResource Text.PreviewLines.OrderHelp}" />
+                    <TextBlock Classes="editor-label" Text="{Binding Main.UndrawnLines}" TextWrapping="Wrap"
+                               IsVisible="{Binding Main.UndrawnLines, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                     <!-- #352: only while testing; off at every start. -->
                     <CheckBox Content="{DynamicResource Text.SentSignals.Show}"
                               IsChecked="{Binding Main.ShowSentSignals, Mode=TwoWay}"
