@@ -1,4 +1,5 @@
 using System.Text;
+using System.Text.RegularExpressions;
 
 namespace LiberaFx.Shaders.Backends;
 
@@ -9,6 +10,7 @@ internal sealed class HlslDialect(Func<ShaderModule, string, string> name, bool 
 {
     // Unreal uploads matrices for row vectors (v * M); Unity for column vectors (M * v).
     public override string Transform(string matrix, string vector) => rowVectors ? $"mul({vector},{matrix})" : $"mul({matrix},{vector})";
+    public override string TextureSize(ShaderModule module, ShaderResource resource) => $"LiberaTextureSize_{ResourceName(module, resource)}()";
     public override string Count(ShaderModule module, ShaderResource resource) => $"LiberaCount_{ResourceName(module, resource)}()";
     // InterlockedAdd is a statement with an out parameter; a helper makes it an expression like GLSL's atomicAdd.
     public override string AtomicAdd(ShaderModule module, ShaderResource resource, string index, string value) =>
@@ -68,6 +70,8 @@ internal sealed class HlslDialect(Func<ShaderModule, string, string> name, bool 
             var engine = ResourceName(module, resource);
             output.Append($"uint LiberaCount_{engine}() {{ uint count, stride; {engine}.GetDimensions(count, stride); return count{RowsDivisor(module, resource)}; }}\n");
         }
+        foreach (var engine in module.Resources.Where(item => usage.Measured.Contains(item.Name)).Select(item => ResourceName(module, item)))
+            output.Append($"float2 LiberaTextureSize_{engine}() {{ uint width, height; {engine}.GetDimensions(width, height); return float2(width, height); }}\n");
         foreach (var resource in module.Resources.Where(item => usage.Atomic.Contains(item.Name)))
         {
             var engine = ResourceName(module, resource);
@@ -150,6 +154,7 @@ internal sealed class GlslDialect(bool material, bool include = false) : ShaderD
         $"textureGrad({ResourceName(module, resource)},{uv},{acrossX},{acrossY})";
     public override string Splat4(string value) => $"vec4({value})";
     public override string Transform(string matrix, string vector) => $"({matrix}*{vector})";
+    public override string TextureSize(ShaderModule module, ShaderResource resource) => $"vec2(textureSize({ResourceName(module, resource)},0))";
     public override string Count(ShaderModule module, ShaderResource resource) => $"uint({ResourceName(module, resource)}.length()){RowsDivisor(module, resource)}";
     public override string AtomicAdd(ShaderModule module, ShaderResource resource, string index, string value) =>
         $"atomicAdd({ResourceName(module, resource)}[{index}],{value})";
@@ -173,7 +178,16 @@ internal sealed class GlslDialect(bool material, bool include = false) : ShaderD
     // HLSL intrinsics GLSL lacks, with HLSL's meaning (fmod truncates; as* reinterpret bits).
     // Guarded: one Godot material can include several generated libraries. A .gdshaderinc for a project's own shaders goes
     // without them, as the project may have a function of the same name.
-    public override string Prelude => include ? "" : """
+    public override string Prelude => include ? "" : StandIns;
+
+    /// <summary>The functions that this text calls and only the stand-ins have: an include does not compile with them (#525).</summary>
+    public static string[] MissingInAnInclude(string text)
+    {
+        var names = Regex.Matches(StandIns, @"^\w+ (\w+)\(", RegexOptions.Multiline).Select(match => match.Groups[1].Value).ToHashSet(StringComparer.Ordinal);
+        return [.. Regex.Matches(PortableSource.BlankComments(text), @"\b(\w+)\s*\(").Select(match => match.Groups[1].Value).Where(names.Contains).Distinct()];
+    }
+
+    private const string StandIns = """
 #ifndef LIBERA_SDK_PRELUDE
 #define LIBERA_SDK_PRELUDE
 float saturate(float x) { return clamp(x, 0.0, 1.0); }

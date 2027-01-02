@@ -186,9 +186,9 @@ bool FLiberaEditorConnectionState::Create()
     settings.structSize = sizeof(settings);
     settings.engine = "Unreal";
     settings.previewCapability = "unrealPackagePreview";
-    settings.maximumMessage = FLiberaEditorTransport::MaximumMessage;
 #if WITH_EDITOR
-    const char* const capabilities[] = {"values", "statistics", "assets", "thumbnails", "resourceIdentity"};
+    // #400: who answers the editor's requests draws pictures too.
+    const char* const capabilities[] = {"values", "statistics", "assets", "thumbnails", "resourceIdentity", "previewPictureSequence"};
     settings.role = "editor";
     settings.viewerName = reinterpret_cast<const char*>(viewerName.Get());
     settings.viewerId = reinterpret_cast<const char*>(viewerId.Get());
@@ -201,6 +201,9 @@ bool FLiberaEditorConnectionState::Create()
 #endif
     settings.capabilities = capabilities;
     settings.capabilityCount = UE_ARRAY_COUNT(capabilities);
+#if WITH_EDITOR
+    if (!component.EditorAssetRequestHandler) --settings.capabilityCount;
+#endif
 
     auto engine = LiberaLivePreviewEngine{};
     engine.structSize = sizeof(engine);
@@ -497,7 +500,7 @@ void FLiberaEditorConnectionState::AnswerRequest(const char* json, uint64 length
     if (!FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(request), object) || !object || !object->TryGetStringField(TEXT("type"), type))
         return;
     const auto known = {TEXT("asset_catalog"), TEXT("asset_details"), TEXT("asset_thumbnail"), TEXT("asset_mesh"), TEXT("resource_identity_project"),
-        TEXT("resource_identity_probe"), TEXT("resource_identity_schema"), TEXT("resource_identity_deliver")};
+        TEXT("resource_identity_probe"), TEXT("resource_identity_schema"), TEXT("resource_identity_deliver"), TEXT("preview_pictures"), TEXT("preview_pictures_cancel")};
     if (!Algo::AnyOf(known, [&type](const TCHAR* name) { return type == name; })) return;
     if (component.EditorAssetRequestHandler)
     {
@@ -578,7 +581,11 @@ bool FLiberaEditorConnectionState::ShowStatus()
 
 bool FLiberaEditorConnectionState::ReceiveWithoutSocket(TConstArrayView<uint8> message)
 {
-    if (libera_live_preview_socket_received(preview, testSocket, message.GetData(), message.Num(), 0) != LIBERA_OK) return false;
+    for (auto from = 0; from < message.Num(); from += LIBERA_LIVE_PREVIEW_MAXIMUM_MESSAGE)
+    {
+        const auto size = FMath::Min<int32>(LIBERA_LIVE_PREVIEW_MAXIMUM_MESSAGE, message.Num() - from);
+        if (libera_live_preview_socket_received(preview, testSocket, message.GetData() + from, size, 0) != LIBERA_OK) return false;
+    }
     Update();
     return ShowStatus();
 }

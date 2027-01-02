@@ -31,7 +31,7 @@ public sealed partial class GraphWorkspaceViewModel
         if (plan.Blocks is { Count: > 0 })
         {
             plan = GraphPlanBlocks.Expand(plan, AvailableNodeDefinitions.ToArray(),
-                Nodes.Where(node => node.IsNamedRerouteDeclaration).Select(node => GetNamedRerouteName(node) ?? ""),
+                Nodes.Where(node => node.IsNamedRerouteDeclaration || node.IsNamedRerouteUsage).Select(node => GetNamedRerouteName(node) ?? ""),
                 Nodes.Count == 0 ? 80 : Nodes.Max(node => GraphFlowLayout.Bounds(node).Bottom) + 80);
         }
 
@@ -132,7 +132,15 @@ public sealed partial class GraphWorkspaceViewModel
         return CreateCurrentSnapshot();
     }
 
-    private static GraphNodeSnapshot PlannedSnapshot(GraphNodeViewModel node) => new(
+    /// <summary>The sizes of cards that are not there (#364).</summary>
+    internal void Reckon(IReadOnlyCollection<GraphNodeViewModel> nodes)
+    {
+        var inputs = Connections.ToLookup(wire => wire.Target, wire => wire.TargetPortId ?? "");
+        var outputs = Connections.ToLookup(wire => wire.Source, wire => wire.SourcePortId ?? "");
+        foreach (var node in nodes) node.Reckon(inputs[node].ToHashSet(), outputs[node].ToHashSet());
+    }
+
+    internal static GraphNodeSnapshot PlannedSnapshot(GraphNodeViewModel node) => new(
         node.Id, node.BaseDefinition.Kind, node.Name, node.X, node.Y, node.BaseDefinition.PortType, node.BaseDefinition.PortCategory,
         node.Curve, node.ChildGraph, node.Parameters, node.GroupAsset, node.IsPolymorphic, node.GroupOverrides);
 

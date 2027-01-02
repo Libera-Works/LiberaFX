@@ -135,7 +135,7 @@ public static class GraphPolymorphism
             DynamicPinSchema.Effective(SequenceSchema.Effective(GameIoSchema.Effective(
                 RenderNodeSchema.Effective(definition, node.Parameters), node.Parameters), node.Parameters),
                 node.Parameters),
-            node.ChildGraph), node.ChildGraph);
+            node.ChildGraph, node.Parameters), node.ChildGraph);
 
     /// <summary>As <see cref="Resolve(GraphSnapshot)"/> gives it for a graph of this node alone.</summary>
     public static GraphNodeDefinition ResolveAlone(GraphNodeSnapshot node)
@@ -147,9 +147,14 @@ public static class GraphPolymorphism
         return ReferenceEquals(pins, definition) || !node.IsPolymorphic || !TryFamily(node.Kind, out _) ? pins : Resolve(new GraphSnapshot([node], []))[node.Id];
     }
 
+    private static int _resolved;
+    /// <summary>How often the types of a whole graph were worked out, for tests.</summary>
+    internal static int Resolved => _resolved;
+
     /// <param name="outer">The names of the graph around, which a Field graph may use.</param>
     public static IReadOnlyDictionary<Guid, GraphNodeDefinition> Resolve(GraphSnapshot graph, OuterNames? outer = null)
     {
+        if (graph.Nodes.Count > 1) Interlocked.Increment(ref _resolved);
         var all = GraphNodeDefinition.ByKind;
         var nodes = graph.Nodes.ToDictionary(item => item.Id);
         var result = graph.Nodes.ToDictionary(item => item.Id, item => Pins(all[item.Kind], item));

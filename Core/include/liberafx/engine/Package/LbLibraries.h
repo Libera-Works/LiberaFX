@@ -55,8 +55,15 @@ LIBERA_RUNTIME_CORE_API auto readBundle(const std::uint8_t* bytes, std::size_t s
 // the same type; any library, any content). For LibraryFit::Attribute, column (when given) is the slot's column.
 LIBERA_RUNTIME_CORE_API auto libraryFits(const SpawnablePackageLibrarySlot& slot, const std::uint8_t* bytes, std::size_t size,
     LibraryColumn* column = nullptr) -> LibraryFit;
+// What a soft slot reads, for EffectPlans::bind: a registered .lfxpts file with the key that registerLibraryFile gave. bytes null: an empty
+// Point Set, for a library that the engine cannot load (#581).
+struct BoundLibrary final {
+    const std::uint8_t* bytes = nullptr;
+    std::size_t size = 0;
+    std::array<std::uint8_t, 16> key{};
+};
 // #244: the package bytes with soft slot `slot` bound to the library file (the package then names the file's content
-// key; same length as the package). InvalidArgument, with fit saying why, when the file does not fit.
+// key; same length as the package). For tools and imports: it reads the package twice. A start takes EffectPlans::bind. InvalidArgument, with fit saying why, when the file does not fit.
 // #581: library null and librarySize 0 bind the slot to an empty Point Set: for a library that the engine cannot load. The
 // effect plays without those points, and the engine warns. Nothing has to be registered for it.
 LIBERA_RUNTIME_CORE_API auto bindLibrary(const std::uint8_t* package, std::size_t size, std::uint32_t slot,

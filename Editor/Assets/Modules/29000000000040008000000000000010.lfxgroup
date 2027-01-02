@@ -47,19 +47,19 @@
         "output Normal = randomDirection"
       ],
       "layout": {
-        "Radius": {"x":1094,"y":434},
+        "Radius": {"x":1094,"y":433},
         "Inner Radius Ratio": {"x":330,"y":0},
-        "particleSeed": {"x":0,"y":243,"title":"Particle Seed"},
-        "randomDirection": {"x":330,"y":618,"title":"Random Direction"},
-        "randomRadiusUnit": {"x":330,"y":288,"title":"Random Radius Unit"},
+        "particleSeed": {"x":0,"y":242,"title":"Particle Seed"},
+        "randomDirection": {"x":330,"y":608,"title":"Random Direction"},
+        "randomRadiusUnit": {"x":330,"y":260,"title":"Random Radius Unit"},
         "volumeDistribution": {"x":722,"y":422,"title":"Volume Distribution"},
         "clampInner": {"x":722,"y":0,"title":"Clamp Inner"},
-        "shellRatio": {"x":1094,"y":248,"title":"Shell Ratio"},
+        "shellRatio": {"x":1094,"y":247,"title":"Shell Ratio"},
         "one": {"x":722,"y":234,"title":"One"},
-        "sampleRadius": {"x":1464,"y":329,"title":"Sample Radius"},
-        "radiusVector": {"x":1834,"y":329,"title":"Radius Vector"},
-        "localPosition": {"x":2164,"y":305,"title":"Local Position"},
-        "Position": {"x":2534,"y":305},
+        "sampleRadius": {"x":1464,"y":328,"title":"Sample Radius"},
+        "radiusVector": {"x":1834,"y":328,"title":"Radius Vector"},
+        "localPosition": {"x":2164,"y":304,"title":"Local Position"},
+        "Position": {"x":2534,"y":304},
         "Normal": {"x":722,"y":626}
       },
       "ids": {

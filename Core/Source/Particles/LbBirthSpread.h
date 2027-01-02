@@ -38,6 +38,14 @@ struct Way final {
 };
 auto makeWay(const Matrix& previous, const Matrix& current) noexcept -> Way;
 
+// #632: the Emitter Delta of Spawn: what the emitter goes in the time of a step, when `share` is that time by the time of its way. Less than 1:
+// the last part of the way; more: the way goes on straight behind its start; 0: none, the identity.
+struct Delta final {
+    Matrix matrix{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
+    std::array<double, 3> position{};
+};
+auto lastPart(const Matrix& previous, const Matrix& current, double share) noexcept -> Delta;
+
 // When the births of a step come: birth k (from 0) at part(k) of it, those after `count` (bursts) at its end.
 struct Births final {
     std::uint32_t count = 0;

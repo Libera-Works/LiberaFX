@@ -40,8 +40,9 @@ auto validSweep(const SweepRule& rule) -> bool
     const auto outside = given ? 1u : 0u;
     const auto flat = rule.path == SweepPath::Flat;
     const auto turned = rule.path != SweepPath::Circle && rule.path != SweepPath::Helix;
-    return rule.path <= SweepPath::Flat && (revolves(rule) ? turned : !flat) && rule.slot < (given ? kLbMaxGeometryPointSets : 1) && rule.closed <= outside * rule.strips &&
-        rule.corners <= outside * point_set::kLbMaxCurveKnots && rule.moving <= outside && rule.strips >= 1 && rule.strips <= (given && rule.moving == 0 ? point_set::kLbMaxStrips : 1) &&
+    return rule.path <= SweepPath::Flat && (revolves(rule) ? turned : !flat) && (given || rule.slot == 0) && rule.closed <= outside * rule.strips &&
+        rule.corners <= outside * point_set::kLbMaxCurveKnots && rule.moving <= outside &&
+        rule.columns <= (given && rule.moving == 0 ? point_set::kLbMaxUserColumns : 0) && rule.strips >= 1 && rule.strips <= (given && rule.moving == 0 ? point_set::kLbMaxStrips : 1) &&
         rule.section <= SweepSection::RevolveInside &&
         rule.segments >= 1 && rule.segments <= kLbMaxSweepSegments && rule.sides <= kLbMaxSweepSides &&
         rule.sides >= (rule.section == SweepSection::Strip ? 1u : 3u) &&
@@ -148,6 +149,14 @@ Result describeCurves(const point_set::PointSet& set, SweepRule& rule) noexcept
     rule.strips = 1;
     rule.closed = set.curveClosed() ? 1 : 0;
     rule.corners = cornersOf(set, 0);
+    rule.columns = 0;
+    if (rule.moving == 0 && set.curveParts() != nullptr)
+    {
+        for (const auto& column : set.curveParts()->columns)
+        {
+            rule.columns = std::max(rule.columns, column.column + 1);
+        }
+    }
     if (rule.moving == 0 && set.strips() != nullptr)
     {
         rule.strips = rule.closed = rule.corners = 0;
@@ -183,9 +192,11 @@ static auto cutsRings(const SweepRule& rule) -> bool
     return rule.corners != 0 && (rule.animated & 2u) != 0;
 }
 
-auto sweepMovingRings(const SweepRule& rule) -> std::uint32_t
+auto sweepMovingRings(const Step& step) -> std::uint32_t
 {
-    return cutsRings(rule) || (rule.corners != 0 && rule.moving != 0) ? (rule.segments + 1) * rule.strips + rule.corners : 0;
+    const auto& rule = step.sweep;
+    const auto ownLengths = rule.tile != 0 && (step.varies & 12u) != 0; // each curve shows another part of its texture
+    return cutsRings(rule) || ownLengths || (rule.corners != 0 && rule.moving != 0) ? (rule.segments + 1) * rule.strips + rule.corners : 0;
 }
 
 static auto curveCounts(const SweepRule& rule) -> model::MeshCounts
@@ -224,16 +235,21 @@ auto sweepCounts(const SweepRule& rule) -> model::MeshCounts
 
 // Calls run(rule of the curve, its strip, its first vertex) for each curve of the path that has knots. No memory is taken.
 template <typename Run>
-static void eachCurve(const SweepRule& rule, const point_set::PointSet& path, const Run& run)
+static void eachCurve(const SweepRule& rule, const point_set::PointSet& path, const CurveValues& own, const Run& run)
 {
-    auto first = 0u;
+    auto first = 0u, number = 0u;
     for (auto strip = 0u, left = rule.strips; strip < path.stripCount() && left != 0; ++strip)
     {
         if (!filled(path, strip))
         {
             continue;
         }
-        const auto one = rule.strips == 1 ? rule : oneOf(rule, path.curveClosed(strip), cornersOf(path, strip));
+        auto one = rule.strips == 1 ? rule : oneOf(rule, path.curveClosed(strip), cornersOf(path, strip));
+        for (auto value = 0u; own.rows != nullptr && value < 4; ++value)
+        {
+            one.values[value] = has(own.varies, value) ? own.rows[std::size_t{own.rowOf[number]} * 16 + value] : one.values[value];
+        }
+        ++number;
         run(one, strip, first);
         first += static_cast<std::uint32_t>(curveCounts(one).vertices);
         --left;
@@ -516,8 +532,82 @@ static auto poleAt(const SweepRule& rule, const point_set::PointSet& path, std::
     return onAxis(rule, frame.position, curveAt(rule.radiusCurve, part));
 }
 
-auto buildSweep(const SweepRule& rule, const GivenPoints& given, std::uint32_t step, std::uint32_t firstRing, Mesh& mesh) -> Result
+// The part of a curve set that each curve with knots belongs to, in the order of eachCurve.
+static auto partsOfCurves(const SweepRule& rule, const point_set::PointSet& path) -> std::vector<std::uint32_t>
 {
+    auto out = std::vector<std::uint32_t>{};
+    const auto& first = path.curveParts()->first;
+    eachCurve(rule, path, {}, [&](const SweepRule&, std::uint32_t strip, std::uint32_t)
+    {
+        out.push_back(static_cast<std::uint32_t>(std::upper_bound(first.begin(), first.end(), strip) - first.begin()) - 1);
+    });
+    return out;
+}
+
+// The user columns of the vertices. A column that is a place in the part has that of the path at the ring.
+static void addColumns(const SweepRule& rule, const GivenPoints& given, const point_set::PointSet& path, const std::vector<std::uint32_t>& parts,
+    Mesh& mesh)
+{
+    const auto vertices = mesh.topology->vertexCount;
+    mesh.columns.user.resize(rule.columns);
+    for (const auto& column : path.curveParts()->columns)
+    {
+        auto values = std::vector<Rgba>(vertices);
+        auto part = parts.begin();
+        eachCurve(rule, path, {}, [&](const SweepRule& one, std::uint32_t strip, std::uint32_t first)
+        {
+            const auto row = rule.sides + 1;
+            const auto caps = first + (partsOf(one) + 1) * row;
+            const auto write = [&](std::uint32_t from, std::uint32_t count, const Rgba& value) { std::fill_n(values.begin() + from, count, value); };
+            eachRing(one, cutsRings(rule), path, strip, given, [&](std::uint32_t y, double place, double, const point_set::CurveCorner* corner)
+            {
+                auto location = point_set::Location{};
+                auto frame = point_set::CurveFrame{};
+                if (corner == nullptr)
+                {
+                    path.curveLocation(0, place, location, strip);
+                }
+                path.curveFrame(corner != nullptr ? corner->arrive : location, frame);
+                const auto value = column.at(*part, frame.position[0], frame.position[1]);
+                write(first + y * row, row, value);
+                if (hasCaps(one) && (y == 0 || y == partsOf(one)))
+                {
+                    write(caps + (y == 0 ? 0 : row + 1), row + 1, value);
+                }
+            });
+            ++part;
+        });
+        mesh.columns.user[column.column] = std::make_shared<const std::vector<Rgba>>(std::move(values));
+    }
+}
+
+// The row of each curve (Step::varies): what its part has in these columns. A place in the part is that of the first knot.
+static void addCurveRows(const Step& step, const point_set::PointSet& path, const std::vector<std::uint32_t>& parts, Mesh& mesh)
+{
+    auto numbers = RowNumbers{mesh};
+    auto part = parts.begin();
+    eachCurve(step.sweep, path, {}, [&](const SweepRule&, std::uint32_t strip, std::uint32_t)
+    {
+        double knot[12]{};
+        path.curveControls(strip, 0, knot);
+        auto row = std::vector<Rgba>{};
+        for (const auto number : step.rowColumns)
+        {
+            row.push_back({});
+            for (const auto& column : path.curveParts()->columns)
+            {
+                row.back() = column.column == number ? column.at(*part, knot[0], knot[1]) : row.back();
+            }
+        }
+        numbers.add(row);
+        ++part;
+    });
+    mesh.rows.shrink_to_fit();
+}
+
+auto buildSweep(const Step& step, const GivenPoints& given, std::uint32_t number, std::uint32_t firstRing, Mesh& mesh) -> Result
+{
+    const auto& rule = step.sweep;
     auto path = std::shared_ptr<const point_set::PointSet>{given.curve};
     if (!path)
     {
@@ -532,7 +622,7 @@ auto buildSweep(const SweepRule& rule, const GivenPoints& given, std::uint32_t s
         path = std::move(made);
     }
     auto uvs = std::vector<Uv>{};
-    const auto moves = sweepMovingRings(rule) != 0;
+    const auto moves = sweepMovingRings(step) != 0;
     const auto changes = moves || (rule.tile != 0 && (rule.moving != 0 || (rule.animated & 2u) != 0));
     const auto counts = sweepCounts(rule);
     auto topology = std::make_shared<model::Topology>();
@@ -543,7 +633,7 @@ auto buildSweep(const SweepRule& rule, const GivenPoints& given, std::uint32_t s
     auto along = std::vector<double>{};
     auto poles = std::vector<std::uint8_t>{};
     const auto repeat = rule.tile == 0 || changes ? 1.0 : sweepRepeats(rule, *path);
-    eachCurve(rule, *path, [&](const SweepRule& one, std::uint32_t strip, std::uint32_t)
+    eachCurve(rule, *path, {}, [&](const SweepRule& one, std::uint32_t strip, std::uint32_t)
     {
         // The repeats are those of all curves together: each has its share, so that a repeat is as long on every curve.
         const auto shares = rule.tile != 0 && rule.strips != 1;
@@ -560,12 +650,12 @@ auto buildSweep(const SweepRule& rule, const GivenPoints& given, std::uint32_t s
     mesh.topology = std::move(topology);
     if (changes)
     {
-        auto repeats = std::vector<std::uint8_t>(uvs.size()); // not the caps, which come last in each curve
+        auto repeats = std::vector<RepeatStep>(uvs.size()); // not the caps, which come last in each curve
         auto rings = std::vector<Uv>(moves ? uvs.size() : 0);
-        eachCurve(rule, *path, [&](const SweepRule& one, std::uint32_t, std::uint32_t first)
+        eachCurve(rule, *path, {}, [&](const SweepRule& one, std::uint32_t, std::uint32_t first)
         {
             const auto count = (partsOf(one) + 1) * (rule.sides + 1);
-            std::fill_n(repeats.begin() + first, count, static_cast<std::uint8_t>(step + 1));
+            std::fill_n(repeats.begin() + first, count, static_cast<RepeatStep>(number + 1));
             for (auto i = 0u; moves && i < count; ++i)
             {
                 rings[first + i] = {static_cast<float>(firstRing + i / (rule.sides + 1)), 1.0f};
@@ -573,18 +663,26 @@ auto buildSweep(const SweepRule& rule, const GivenPoints& given, std::uint32_t s
             firstRing += partsOf(one) + 1;
         });
         mesh.rings = moves ? std::make_shared<const std::vector<Uv>>(std::move(rings)) : nullptr;
-        mesh.repeats = std::make_shared<const std::vector<std::uint8_t>>(std::move(repeats));
+        mesh.repeats = std::make_shared<const std::vector<RepeatStep>>(std::move(repeats));
     }
     mesh.uvs = std::make_shared<const std::vector<Uv>>(std::move(uvs));
+    if (rule.columns != 0)
+    {
+        addColumns(rule, given, *path, partsOfCurves(rule, *path), mesh);
+    }
+    if (step.varies != 0 && path->curveParts() != nullptr)
+    {
+        addCurveRows(step, *path, partsOfCurves(rule, *path), mesh);
+    }
     mesh.path = std::move(path);
     return Result::Ok;
 }
 
-void runRingV(const SweepRule& rule, const point_set::PointSet& path, const GivenPoints& given, double* out)
+void runRingV(const SweepRule& rule, const point_set::PointSet& path, const GivenPoints& given, const CurveValues& own, double* out)
 {
-    const auto start = std::clamp(double{rule.values[2]}, 0.0, 1.0), end = std::clamp(double{rule.values[3]}, 0.0, 1.0);
-    eachCurve(rule, path, [&](const SweepRule& one, std::uint32_t strip, std::uint32_t)
+    eachCurve(rule, path, own, [&](const SweepRule& one, std::uint32_t strip, std::uint32_t)
     {
+        const auto start = std::clamp(double{one.values[2]}, 0.0, 1.0), end = std::clamp(double{one.values[3]}, 0.0, 1.0);
         const auto scale = rule.tile != 0 ? path.curveLength(strip) / rule.tileLength : end > start ? 1 / (end - start) : 0.0;
         eachRing(one, cutsRings(rule), path, strip, given, [&](std::uint32_t, double place, double, const point_set::CurveCorner*)
         {
@@ -623,12 +721,10 @@ static auto mitreOf(const point_set::CurveFrame& arrive, const point_set::CurveF
     return {side * (1 / sine), half * (1 / std::sqrt(model::dot(half, half))), static_cast<float>(std::min(1 / std::sqrt((1.0 + cosine) / 2), 2.0))};
 }
 
-void runSweep(const SweepRule& rule, const point_set::PointSet& path, const GivenPoints& given, std::vector<model::Vec3>& out)
+void runSweep(const SweepRule& rule, const point_set::PointSet& path, const GivenPoints& given, const CurveValues& own, std::vector<model::Vec3>& out)
 {
-    const auto start = std::clamp(double{rule.values[2]}, 0.0, 1.0);
-    const auto end = std::clamp(double{rule.values[3]}, 0.0, 1.0);
-    const auto drawn = end > start;
-    const auto radius = !drawn ? 0.0 : rule.path == SweepPath::Flat ? double{rule.values[0]} : std::max(double{rule.values[0]}, 0.0);
+    auto drawn = false; // of the curve that `ring` is called for, as the next two
+    auto radius = 0.0, turn = 0.0;
     // A point of the section: how far it is along the binormal and the normal before the twist.
     double across[kLbMaxSweepSides + 1], up[kLbMaxSweepSides + 1];
     for (auto x = 0u; x <= rule.sides; ++x)
@@ -658,7 +754,7 @@ void runSweep(const SweepRule& rule, const point_set::PointSet& path, const Give
             path.curveFrame(location, frame);
         }
         const auto wide = radius * curveAt(rule.radiusCurve, part);
-        const auto twist = kLbSweepTurn / 360 * rule.values[1] * curveAt(rule.twistCurve, part);
+        const auto twist = kLbSweepTurn / 360 * turn * curveAt(rule.twistCurve, part);
         const auto c = math::deterministic::cos(twist), s = math::deterministic::sin(twist);
         const auto profile = profileOf(rule, frame.position, radius, curveAt(rule.radiusCurve, part));
         const auto at = [&](double b, double n)
@@ -696,8 +792,11 @@ void runSweep(const SweepRule& rule, const point_set::PointSet& path, const Give
             std::copy_n(out.begin() + first + y * row, row, out.begin() + cap + 1);
         }
     };
-    eachCurve(rule, path, [&](const SweepRule& one, std::uint32_t strip, std::uint32_t first)
+    eachCurve(rule, path, own, [&](const SweepRule& one, std::uint32_t strip, std::uint32_t first)
     {
+        drawn = std::clamp(one.values[3], 0.0f, 1.0f) > std::clamp(one.values[2], 0.0f, 1.0f);
+        radius = !drawn ? 0.0 : rule.path == SweepPath::Flat ? double{one.values[0]} : std::max(double{one.values[0]}, 0.0);
+        turn = one.values[1];
         const auto parts = partsOf(one), caps = hasCaps(one) ? first + (parts + 1) * row : 0;
         eachRing(one, cutsRings(rule), path, strip, given, [&](std::uint32_t y, double part, double, const point_set::CurveCorner* corner)
         {

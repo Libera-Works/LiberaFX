@@ -6,6 +6,31 @@ using static TestGraphs;
 // The engine tests check these numbers (gpu-point-set-attributes.lfxp).
 internal static class PointAttributesFixture
 {
+    /// <summary>
+    /// #491: a card that writes only Normal. Up: (0, 2, 0) at every point, which comes out at length 1. Round: the up axis x the Position, which
+    /// runs round the axis and has no direction on it. Nothing: (0, 0, 0), so that every point keeps its own.
+    /// </summary>
+    internal enum Normals { Up, Round, Nothing }
+
+    internal static GraphNodeSnapshot Card(Normals normals)
+    {
+        var owner = GraphNodeDefinition.Find(new GraphNodeKind(PointSetTable.AttributesKind))!;
+        var rule = new GraphBuilder();
+        var output = rule.Add(RenderGraphSchema.OutputKind, "Render Output", (RenderGraphSchema.RendererTypeParameter, "string", owner.TypeId.ToString("D")));
+        var axis = rule.Add("FloatX3", "Axis", ("value", "vector3", new[] { 0d, normals == Normals.Nothing ? 0d : 2d, 0d }));
+        if (normals == Normals.Round)
+        {
+            var point = rule.Add(PointAttributeCompilation.PointKind, "This point");
+            var cross = rule.Add("CrossVector3", "Round the axis");
+            rule.Wire(axis, cross, "a");
+            rule.Wire(point, cross, "b", "position");
+            rule.Wire(cross, output, "normal", "value");
+        }
+        else rule.Wire(axis, output, "normal");
+        var graph = new GraphBuilder();
+        return graph.Node(graph.AddChild(PointSetTable.AttributesKind, $"Normal {normals}", rule.Graph));
+    }
+
     internal static GraphNodeSnapshot Card()
     {
         var graph = new GraphBuilder();

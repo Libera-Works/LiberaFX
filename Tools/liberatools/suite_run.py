@@ -16,7 +16,7 @@ import time
 from collections.abc import Callable, Iterable
 from pathlib import Path
 
-from . import crash_dialogs, engine_lock, engine_run, files, fixture_cache, paths, processes, test_captures, test_names, test_selection, test_skips, unity_groups
+from . import crash_dialogs, engine_lock, engine_run, files, fixture_cache, kept_results, paths, processes, test_captures, test_names, test_selection, test_skips, unity_groups
 from .test_selection import ENGINE_VERSION_SUITES, Selection, unique
 
 # One JSON line for each suite as it ends, for whoever watches the run (the local CI). test-timing.json comes at the very end.
@@ -159,11 +159,13 @@ class SuiteRun:
         self.manual: list[str] = []
         self.running: set[int] = set()   # the programs of the steps that run now
         self.done_setup: set[str] = set()
+        self.only_alone = False         # a part of the running suite passed only at a second attempt
         self.left_out: list[str] = []   # what the steps of the running suite skipped
         # LIBERAFX_KEEP_ENGINES (the local CI): when an engine fails, the others go on, so that one run finds as many faults as
         # possible. Taken out of the environment: the tests of this script, which a suite runs, are not meant.
         self.keep_engines = bool(os.environ.pop('LIBERAFX_KEEP_ENGINES', ''))
         self.kept = ''                  # which kept fixtures the running suite took instead of making them
+        self.kept_keys: dict[str, tuple[dict[str, str], dict[str, str]]] = {}   # suite -> what it reads, and what it stages itself, before it ran
         self.second_attempts: list[str] = []   # the steps of regen-fixtures.py that failed once
 
     def will_run(self, suite: str) -> bool:
@@ -233,6 +235,7 @@ class SuiteRun:
         finally:
             self.running.discard(process.pid)
         self.second_attempts += [line for line in lines if line.startswith(fixture_cache.SECOND_ATTEMPT)]
+        self.only_alone |= any(' parallel-only (' in line for line in lines)
         self.left_out += [f'{skip.test} {{{skip.condition}}}' for skip in test_skips.find_skips(lines, suite)]
         if code == 77:
             raise StepSkipped
@@ -324,7 +327,7 @@ class SuiteRun:
 
     def suite(self, suite: str) -> bool:
         definition, begin, started, self.left_out = self.suites[suite], time.monotonic(), time.time(), []
-        self.kept, self.second_attempts = '', []
+        self.kept, self.second_attempts, self.only_alone = '', [], False
         say(f"==> [{suite}] {definition['title']}", 'cyan')
         with self.waits(suite) as waited:
             try:
@@ -340,7 +343,9 @@ class SuiteRun:
                 say(f'    FAIL: {error}', 'red')
                 if names := test_names.failed_tests(suite, self.work, started):
                     self.failed_tests[suite] = names
+                self.forget_kept(suite)
                 return self.add(suite, 'FAIL', time.monotonic() - begin, waited(), str(error))
+            self.keep_green(suite, time.monotonic() - begin, self.skips_seen())
             return self._passed(suite, time.monotonic() - begin, waited(), detail=self.kept or self.skips_seen())
 
     def run_steps(self, suite: str) -> None:
@@ -421,6 +426,68 @@ class SuiteRun:
             else:
                 say('    Not kept: an input changed while the fixtures were made', 'yellow')
 
+    # --- Green results that are kept -----------------------------------------------------------------------------------
+    def kept_key(self, suite: str) -> tuple[dict[str, str], dict[str, str]]:
+        """Everything that a suite marked "kept" reads (docs/design/local-ci.md, "Green results are kept"), and the state of the project that it stages itself."""
+        steps, text, values = self.all_steps(suite), json.dumps(self.all_steps(suite)), self.values
+        read = {name: values[name] for name in ('fixtures', 'ueProject', 'ueFiveEightProject', 'unityProject', 'unitySevenProject', 'godotExe', 'unityExe', 'unitySevenExe')
+                if f'{{{name}}}' in text}
+        for name in ('ueProject', 'ueFiveEightProject'):
+            if name in read:
+                read[name] = Path(read[name]).parent
+        for name in ('ueEngineRoot', 'ueFiveEightRoot'):
+            if f'{{{name}}}' in text:
+                read |= {f'{name}:{file}': Path(values[name], file) for file in ('Engine/Build/Build.version', 'Engine/Binaries/Win64/UnrealEditor-Cmd.exe')}
+        if '{godotBuildDir}' in text and os.environ.get('GODOT_CPP_DIR'):
+            read['godotCpp'] = os.environ['GODOT_CPP_DIR']
+        places = {name: read[name] for name in read if name.endswith('Project')} | {name: values[name] for name in ('work', 'fixtures', 'godotBuildDir') if values.get(name)}
+        staged = {name: read.pop(name) for name in [self.suites[suite].get('stages')] if name in read}
+        commands = [f"{self.placeholders.show(step, suite)} {step.get('passPattern', '')} {step.get('failPattern', '')}" for step in steps]
+        return (kept_results.whole_checkout(self.selection.repository, commands, kept_results.Places(repo=self.selection.repository, **places), read),
+                kept_results.contents(staged))
+
+    def take_kept(self, suite: str) -> bool:
+        """Whether an earlier green result with the same inputs was taken. Not in a child of a parallel run: its parent has looked. Not for the local CI
+        (LIBERAFX_KEEP_ENGINES): it has its own (local_ci/kept.py), and it checks that an engine was built from the commit."""
+        if self.suites[suite].get('kept') != 'checkout' or self.options.skip_setup or self.keep_engines or kept_results.mode() == 'off':
+            return False
+        try:
+            parts, staged = self.kept_keys[suite] = self.kept_key(suite)
+        except fixture_cache.Unknown as error:
+            say(f'    [{suite}] No earlier result is looked for and none is kept: {error}', 'yellow')
+            return False
+        except MissingOption:
+            return False   # the step says it
+        if kept_results.mode() == 'fresh':
+            return False
+        store = kept_results.Store()
+        if kept := store.find(suite, parts, staged.get):
+            say(f'    [{suite}] Not run, {kept.text()}', 'green')
+            return self.add(suite, 'PASS', detail=kept.text())
+        say(f'    [{suite}] No earlier result fits, {store.why_not(suite, parts, staged.get)}', 'grey')
+        return False
+
+    def keep_green(self, suite: str, seconds: float, skips: str) -> None:
+        before = self.kept_keys.pop(suite, None)
+        if not before:
+            return
+        if skips:
+            return say(f'    [{suite}] Not kept: it skipped a check', 'yellow')
+        if self.only_alone:
+            return say(f'    [{suite}] Not kept: a part of it passed only at the second attempt', 'yellow')
+        try:
+            after, staged = self.kept_key(suite)
+        except fixture_cache.Unknown as error:
+            return say(f'    [{suite}] Not kept: {error}', 'yellow')
+        if changed := sorted(name for name in after.keys() | before[0].keys() if after.get(name) != before[0].get(name)):
+            return say(f"    [{suite}] Not kept, changed while it ran: {', '.join(changed[:3])}", 'yellow')
+        commit = kept_results.commit_of(self.selection.repository)
+        kept_results.Store().keep(suite, after, staged, kept_results.Kept(commit, time.time(), seconds))
+
+    def forget_kept(self, suite: str) -> None:
+        if self.kept_keys.pop(suite, None):
+            kept_results.Store().forget(suite)
+
     def skips_seen(self) -> str:
         """The LIBERA-SKIP lines of the suite, for the last table: a pass that left something out says so there too."""
         shown = unique(self.left_out)
@@ -480,8 +547,10 @@ class SuiteRun:
             self.failed_tests[suite] = report['failedTests'][suite]
         seconds, waits = child.end - child.begin, {name: entry.get(name, 0) for name in NO_WAITS}
         if code == 0 and entry.get('Status') == 'PASS':
+            self.keep_green(suite, seconds, entry.get('Detail', ''))
             return self._passed(suite, seconds, waits, f'[{suite}] ', entry.get('Detail', ''))
         detail = entry.get('Detail') or f'exit {code}; see {child.log}'
+        self.forget_kept(suite)
         say(f'    [{suite}] FAIL: {detail}', 'red')
         for line in child.log.read_bytes().splitlines()[-30:]:
             say(f'      {decoded(line)}')
@@ -561,8 +630,10 @@ class SuiteRun:
                 if suite in self.skipped:
                     say(f'==> [{suite}] SKIP: {self.skipped[suite]}', 'yellow')
                     self.add(suite, 'SKIP', detail=self.skipped[suite])
-                elif suite not in group and not self.suite(suite):
+                elif suite not in group and not self.take_kept(suite) and not self.suite(suite):
                     return False
+        # Only now: the fixtures are made, and they are in the key.
+        group = [suite for suite in group if not self.take_kept(suite)]
         return not group or self.run_parallel(group)
 
     def write_timing(self, started: datetime.datetime, seconds: float) -> Path:

@@ -15,7 +15,7 @@ namespace LiberaFx.Unity
         {
             if (!PutsOff(state)) return false;
             UploadFieldMappings(); // refreshes the rows
-            LiberaGpuPool.AddStep(this, state.poolSlot, values, fieldMappings, stepTextures);
+            LiberaGpuPool.AddStep(this, state.poolSlot, values, fieldMappings, sceneDepth);
             DispatchCount += 2;
             return true;
         }
@@ -37,8 +37,8 @@ namespace LiberaFx.Unity
             var particles = LiberaGpuLayout.NewParticles(program.capacity, program.particleLayout);
             particles.SetData(new Vector4[particles.count]);
             var quad = CreateQuad();
-            var args = new ComputeBuffer(1, 20, ComputeBufferType.IndirectArguments);
-            args.SetData(new uint[] { quad.GetIndexCount(0), (uint)program.capacity, quad.GetIndexStart(0), quad.GetBaseVertex(0), 0 });
+            var args = new ComputeBuffer(2, 20, ComputeBufferType.IndirectArguments);
+            args.SetData(LiberaFxEyes.Arguments(quad.Mesh.GetIndexCount(0), (uint)program.capacity, quad.Mesh.GetIndexStart(0), quad.Mesh.GetBaseVertex(0), 0));
             var previous = resources;
             resources = new LiberaGpuParticleResources(particles, program.particleLayout, null, args, quad);
             previous.CloseScope();

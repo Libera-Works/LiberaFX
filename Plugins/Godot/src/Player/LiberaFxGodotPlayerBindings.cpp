@@ -7,9 +7,6 @@ namespace liberafx::godot_adapter {
 int LiberaFxEffect::set_mesh_binding(const String& identity, const Ref<Mesh>& mesh)
 {
     if (wrongThread("set_mesh_binding")) return code(Result::Busy);
-    if (playback_) {
-        return code(Result::Busy);
-    }
     if (!mesh.is_valid()) {
         return code(Result::InvalidArgument);
     }
@@ -22,6 +19,7 @@ int LiberaFxEffect::set_mesh_binding(const String& identity, const Ref<Mesh>& me
     if (key.empty() || key.size() > 512) {
         return code(Result::InvalidArgument);
     }
+    if (playback_ && meshBindings_.count(key)) return code(Result::Busy); // what plays keeps what it has; a mesh that was missing may come (#581)
     packageBindings_.erase({host::EngineAssetKind::Model, key}); // the game's own from now on
     meshBindings_[key] = mesh;
     return code(Result::Ok);
@@ -75,9 +73,6 @@ int LiberaFxEffect::clear_mesh_binding(const String& identity)
 int LiberaFxEffect::set_texture_binding(const String& identity, const Ref<Texture2D>& texture)
 {
     if (wrongThread("set_texture_binding")) return code(Result::Busy);
-    if (playback_) {
-        return code(Result::Busy);
-    }
     if (!texture.is_valid()) {
         return code(Result::InvalidArgument);
     }
@@ -90,6 +85,7 @@ int LiberaFxEffect::set_texture_binding(const String& identity, const Ref<Textur
     if (key.empty() || key.size() > 512) {
         return code(Result::InvalidArgument);
     }
+    if (playback_ && textureBindings_.count(key)) return code(Result::Busy);
     packageBindings_.erase({host::EngineAssetKind::Texture, key});
     textureBindings_[key] = texture;
     return code(Result::Ok);
@@ -184,16 +180,17 @@ void LiberaFxEffect::_bind_methods()
     godot::ClassDB::bind_method(godot::D_METHOD("set_package", "package"), &LiberaFxEffect::set_package);
     godot::ClassDB::bind_method(godot::D_METHOD("get_package"), &LiberaFxEffect::get_package);
     godot::ClassDB::bind_static_method("LiberaFxEffect", godot::D_METHOD("_package_resources", "package_bytes"), &LiberaFxEffect::_package_resources);
+    godot::ClassDB::bind_static_method("LiberaFxEffect", godot::D_METHOD("_read_at_load", "package_bytes"), &LiberaFxEffect::_read_at_load);
     godot::ClassDB::bind_static_method("LiberaFxEffect", godot::D_METHOD("_package_problem", "package_bytes"), &LiberaFxEffect::_package_problem);
     ADD_PROPERTY(godot::PropertyInfo(godot::Variant::OBJECT, "package", godot::PROPERTY_HINT_RESOURCE_TYPE, "LiberaFxPackage"),
         "set_package", "get_package");
     godot::ClassDB::bind_method(godot::D_METHOD("set_autoplay", "enabled"), &LiberaFxEffect::set_autoplay);
     godot::ClassDB::bind_method(godot::D_METHOD("get_autoplay"), &LiberaFxEffect::get_autoplay);
     ADD_PROPERTY(godot::PropertyInfo(godot::Variant::BOOL, "autoplay"), "set_autoplay", "get_autoplay");
-    godot::ClassDB::bind_method(godot::D_METHOD("set_fluid_light", "path"), &LiberaFxEffect::set_fluid_light);
-    godot::ClassDB::bind_method(godot::D_METHOD("get_fluid_light"), &LiberaFxEffect::get_fluid_light);
-    ADD_PROPERTY(godot::PropertyInfo(godot::Variant::NODE_PATH, "fluid_light", godot::PROPERTY_HINT_NODE_PATH_VALID_TYPES, "DirectionalLight3D"),
-        "set_fluid_light", "get_fluid_light");
+    godot::ClassDB::bind_method(godot::D_METHOD("set_scene_light", "path"), &LiberaFxEffect::set_scene_light);
+    godot::ClassDB::bind_method(godot::D_METHOD("get_scene_light"), &LiberaFxEffect::get_scene_light);
+    ADD_PROPERTY(godot::PropertyInfo(godot::Variant::NODE_PATH, "scene_light", godot::PROPERTY_HINT_NODE_PATH_VALID_TYPES, "DirectionalLight3D"),
+        "set_scene_light", "get_scene_light");
     godot::ClassDB::bind_method(godot::D_METHOD("set_mesh_bindings", "bindings"), &LiberaFxEffect::set_mesh_bindings);
     godot::ClassDB::bind_method(godot::D_METHOD("get_mesh_bindings"), &LiberaFxEffect::get_mesh_bindings);
     ADD_PROPERTY(godot::PropertyInfo(godot::Variant::DICTIONARY, "mesh_bindings"), "set_mesh_bindings", "get_mesh_bindings");
@@ -221,6 +218,7 @@ void LiberaFxEffect::_bind_methods()
     // A leading underscore: for the previews, the editor's live connection and the tests; not in the documentation.
     godot::ClassDB::bind_method(godot::D_METHOD("_play_package", "package_bytes"), &LiberaFxEffect::play_package);
     godot::ClassDB::bind_method(godot::D_METHOD("_advance", "delta"), &LiberaFxEffect::advance);
+    godot::ClassDB::bind_method(godot::D_METHOD("_advance_for_picture", "delta"), &LiberaFxEffect::advance_for_picture);
     godot::ClassDB::bind_method(godot::D_METHOD("_advance_together", "others", "delta"), &LiberaFxEffect::advance_together);
     godot::ClassDB::bind_method(godot::D_METHOD("_clear_lingering_wind"), &LiberaFxEffect::clear_lingering_wind);
     godot::ClassDB::bind_method(godot::D_METHOD("prewarm", "capacity", "workers"), &LiberaFxEffect::prewarm, DEFVAL(16), DEFVAL(4));
@@ -340,6 +338,7 @@ void LiberaFxEffect::_bind_methods()
     godot::ClassDB::bind_method(godot::D_METHOD("_test_read_cpu_particles", "system_id"),
         &LiberaFxEffect::_test_read_cpu_particles);
     godot::ClassDB::bind_method(godot::D_METHOD("_test_span_times"), &LiberaFxEffect::_test_span_times);
+    godot::ClassDB::bind_static_method("LiberaFxEffect", godot::D_METHOD("_test_package_readings"), &LiberaFxEffect::_test_package_readings);
     godot::ClassDB::bind_method(godot::D_METHOD("_test_clear_prepared_pools"), &LiberaFxEffect::_test_clear_prepared_pools);
     godot::ClassDB::bind_method(godot::D_METHOD("_test_configuration_warnings"), &LiberaFxEffect::_test_configuration_warnings);
     godot::ClassDB::bind_method(godot::D_METHOD("_test_read_model_vertices"), &LiberaFxEffect::_test_read_model_vertices);
@@ -347,6 +346,7 @@ void LiberaFxEffect::_bind_methods()
     godot::ClassDB::bind_method(godot::D_METHOD("_test_break_clock"), &LiberaFxEffect::_test_break_clock);
     godot::ClassDB::bind_method(godot::D_METHOD("_test_preview_clip"), &LiberaFxEffect::_test_preview_clip);
     godot::ClassDB::bind_method(godot::D_METHOD("_test_shader_cache"), &LiberaFxEffect::_test_shader_cache);
+    godot::ClassDB::bind_method(godot::D_METHOD("_test_prepared_draws"), &LiberaFxEffect::_test_prepared_draws);
     godot::ClassDB::bind_method(godot::D_METHOD("_test_gpu_dispatch_counts"), &LiberaFxEffect::_test_gpu_dispatch_counts);
     godot::ClassDB::bind_method(godot::D_METHOD("_test_set_gpu_batching", "enabled"), &LiberaFxEffect::_test_set_gpu_batching);
     godot::ClassDB::bind_method(godot::D_METHOD("_test_set_gpu_live_only", "enabled"), &LiberaFxEffect::_test_set_gpu_live_only);
@@ -419,6 +419,9 @@ void LiberaFxEffect::_bind_methods()
         &LiberaFxEffect::get_memory_budget_bytes_per_template);
     ADD_PROPERTY(godot::PropertyInfo(godot::Variant::INT, "memory_budget_bytes_per_template", godot::PROPERTY_HINT_RANGE,
         "0,268435456,1024,or_greater,suffix:B"), "set_memory_budget_bytes_per_template", "get_memory_budget_bytes_per_template");
+    godot::ClassDB::bind_method(godot::D_METHOD("set_render_view", "view"), &LiberaFxEffect::set_render_view);
+    godot::ClassDB::bind_method(godot::D_METHOD("get_render_view"), &LiberaFxEffect::get_render_view);
+    ADD_PROPERTY(godot::PropertyInfo(godot::Variant::STRING, "render_view"), "set_render_view", "get_render_view");
     godot::ClassDB::bind_method(godot::D_METHOD("set_camera_cut_distance", "metres"), &LiberaFxEffect::set_camera_cut_distance);
     godot::ClassDB::bind_method(godot::D_METHOD("get_camera_cut_distance"), &LiberaFxEffect::get_camera_cut_distance);
     ADD_PROPERTY(godot::PropertyInfo(godot::Variant::FLOAT, "camera_cut_distance"), "set_camera_cut_distance", "get_camera_cut_distance");

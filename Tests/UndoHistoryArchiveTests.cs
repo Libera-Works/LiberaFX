@@ -20,6 +20,7 @@ internal static class UndoHistoryArchiveTests
         RunCompressionSafetyAndDisposalTests();
         RunHistoryPaneAndSettingsTests();
         RunStatusLineTests();
+        RunFailedCompoundTests();
         Console.WriteLine("Undo history archives, memory budget, benchmarks, and safety tests passed.");
     }
 
@@ -52,6 +53,54 @@ internal static class UndoHistoryArchiveTests
         Require(graph.History.Redo() && graph.ConnectionStatus == restored, "Redo says so.");
         Seed(6);
         Require(graph.History.NavigateTo(graph.History.CreateSnapshot().Entries[0].Id) && graph.ConnectionStatus == restored, "A jump says so.");
+    }
+
+    // Several edits are one step. When a later one fails, the document is as it was before the first, and the error of the one that failed is the one that is told.
+    private static void RunFailedCompoundTests()
+    {
+        var graph = new GraphWorkspaceViewModel(new UndoRedoManager());
+        graph.InitializeFromSnapshot(BundledSamples.Open("CpuFountain"));
+        var particle = graph.Nodes.First(node => node.Definition.TypeName == "CpuParticle");
+        graph.CreateNode(GraphNodeKind.Float, 10, 20);
+        graph.CreateNode(GraphNodeKind.Float, 10, 90);
+        graph.History.Undo(); // there is something to redo
+
+        void Fail() // two nodes with one id
+        {
+            var document = graph.CreateSnapshot();
+            graph.ExecuteEdit(new ReplaceGraphSnapshotCommand(graph, document, document with { Nodes = [.. document.Nodes, document.Nodes[0]] }, "fails"));
+        }
+        string Error(Action action)
+        {
+            try { action(); }
+            catch (Exception error)
+            {
+                Require(error.Data.Count == 0, "The document was not restored: " + error.Data[CompositeUndoableCommand.RecoveryErrorsKey]);
+                return error.GetType().Name + ": " + error.Message;
+            }
+            throw new InvalidOperationException("The edit must fail.");
+        }
+
+        var real = Error(Fail);
+        Action[] edits = [() => graph.MoveNode(graph.GetNode(particle.Id), 777, 555), () => graph.OpenInlineGraph(graph.GetNode(particle.Id)).CreateNode(new("CpuParticleLightRenderer"), 30, 40)];
+        for (var good = 1; good <= edits.Length; good++)
+        {
+            var (before, step, revision, steps) = (graph.CreateSnapshot(), graph.History.CurrentNodeId, graph.History.TimelineRevisionId, graph.History.GetItems().Count);
+            var changed = false;
+            var told = Error(() => graph.History.RunCompound("several", () =>
+            {
+                foreach (var edit in edits.Take(good)) edit();
+                changed = !GraphSnapshot.ContentEquals(before, graph.CreateSnapshot());
+                Fail();
+            }));
+            Require(changed, $"The first {good} edits changed nothing: {told}");
+            Require(told == real, $"After {good} good edits the message must be '{real}', not '{told}'.");
+            Require(GraphSnapshot.ContentEquals(before, graph.CreateSnapshot()), $"After {good} good edits and one that failed the document must be as before.");
+            Require(graph.Nodes.Select(node => (node.Id, node.X, node.Y)).SequenceEqual(before.Nodes.Where(node => !GraphLayers.IsHidden(node.Kind)).Select(node => (node.Id, node.X, node.Y))), "The cards must be as before.");
+            Require(graph.History.CurrentNodeId == step && graph.History.TimelineRevisionId == revision && graph.History.GetItems().Count == steps && graph.History.CanRedo, "A step that failed must leave nothing in the history.");
+            Require(graph.ConnectionStatus != LocalizationService.Shared.Get("Messages.HistoryRestored"), "After a step that failed the status line speaks of the history.");
+        }
+        Require(graph.History.Redo() && graph.History.Undo(), "The history must go on as before.");
     }
 
     private static void RunCoreArchiveTests()

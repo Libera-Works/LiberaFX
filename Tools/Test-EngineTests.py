@@ -70,6 +70,16 @@ def main() -> int:
     if len(tests) < 4:
         failures.append(f'only {len(tests)} tests in Tests/Engines')
 
+    with tempfile.TemporaryDirectory() as folder:
+        for named in ("{'a/b': Scene('x.lfxp')}", "{'a': Scene('x.lfxp', view=View(1)).step(1).picture('c:d')}"):
+            (Path(folder) / 'q.py').write_text(f'"""q?"""\nfrom liberatools.engine_tests import Scene, View\nSCENES = {named}\ndef check(records): pass\n', encoding='utf-8')
+            try:
+                engine_tests.load(Path(folder))
+                failures.append(f'a name that no file can have is taken: {named}')
+            except ValueError as error:
+                if 'gives its name to a file' not in str(error):
+                    failures.append(f'a name that no file can have: {error}')
+
     all_pass = Test('t', 'q?', test.scenes, two_live, {})
     with tempfile.TemporaryDirectory() as folder:
         root = Path(folder)

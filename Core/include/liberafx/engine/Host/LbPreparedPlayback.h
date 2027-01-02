@@ -1,4 +1,5 @@
 #pragma once
+#include "liberafx/engine/Host/LbEffectPlan.h"
 #include "liberafx/engine/Host/LbRuntimeProfile.h"
 #include "liberafx/engine/Host/LbSpawnableHostPool.h"
 
@@ -29,12 +30,25 @@ struct PreparedPlaybackStats final {
     std::size_t trimmed = 0, peakHosts = 0, peakActive = 0; // summed over pools
 };
 
-// The most pools one cache holds: one for each package with the same settings.
-inline constexpr std::size_t kLbMaxPreparedPools = 64;
+// The pools of one effect. They belong to the loaded effect: the engine's asset holds them beside its plan, and they go with it, or when it gets
+// another package. All who hold the same plan hold the same pools. A play holds only the pool of its host, until it gives the host back.
+class LIBERA_RUNTIME_CORE_API PreparedPools final
+{
+    friend class PreparedPlaybackCache;
+    struct Impl;
+    std::unique_ptr<Impl> impl_;
+    explicit PreparedPools(std::shared_ptr<const EffectPlan> plan);
 
-// Engine-world-owned, bounded loading cache. Compare the actual package bytes,
-// not a filename, asset address or collision-prone hash. Changed assets get a
-// new preparation; existing leases retain the matching old pool until returned.
+  public:
+    ~PreparedPools();
+    PreparedPools(const PreparedPools &) = delete;
+    PreparedPools &operator=(const PreparedPools &) = delete;
+    // Those that somebody holds for this plan, or new ones without a pool. Null without a plan or without memory. Any thread.
+    static std::shared_ptr<PreparedPools> of(const std::shared_ptr<const EffectPlan> &plan) noexcept;
+};
+
+// The game's pools: what they may hold together, their threads and their totals. It owns none of them (PreparedPools), and has no limit for their
+// number: only the memory budget. Owner thread only.
 class LIBERA_RUNTIME_CORE_API PreparedPlaybackCache final
 {
     struct Impl;
@@ -45,15 +59,16 @@ class LIBERA_RUNTIME_CORE_API PreparedPlaybackCache final
     ~PreparedPlaybackCache();
     PreparedPlaybackCache(const PreparedPlaybackCache &) = delete;
     PreparedPlaybackCache &operator=(const PreparedPlaybackCache &) = delete;
-    Result prepare(const std::uint8_t *, std::size_t, const SpawnableHostPoolOptions &) noexcept;
-    // The sentence for the user about a prepare that was refused for a limit, each limit once until clear(); else nullptr.
+    Result prepare(const std::shared_ptr<PreparedPools> &, const SpawnableHostPoolOptions &) noexcept;
+    // The sentence for the user about a prepare that the memory budget refused, once until clear(); else nullptr.
     const char *takeRefusal() noexcept;
     // NotReady: no prepared host is free (none was prepared, or the pools are full, #647); play on an ordinary host.
-    Result acquire(const std::uint8_t *, std::size_t, const SpawnableHostPoolOptions &, PlaybackHost &out) noexcept;
+    Result acquire(const std::shared_ptr<PreparedPools> &, const SpawnableHostPoolOptions &, PlaybackHost &out) noexcept;
     // Capacity/preparation workers describe reservation, not playback semantics.
     // An engine loader may prepare once for subsequently created players.
-    Result acquireCompatible(const std::uint8_t *, std::size_t, const SpawnableHostOptions &, PlaybackHost &out,
+    Result acquireCompatible(const std::shared_ptr<PreparedPools> &, const SpawnableHostOptions &, PlaybackHost &out,
                              const CustomNodeDescriptor *registry = nullptr, std::size_t registryCount = 0) noexcept;
+    // Takes the pools of this cache from every effect; hosts in use keep theirs.
     void clear() noexcept;
     // #153: limits for pools prepared from now on. maximumCapacity/growthChunk 0 keep each request's own values;
     // memoryBudgetBytes (0 = none) is one budget all pools of this cache share, existing ones included.

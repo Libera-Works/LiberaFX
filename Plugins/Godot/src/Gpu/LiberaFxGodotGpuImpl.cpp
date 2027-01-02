@@ -48,6 +48,7 @@ void PackageGpuRenderer::Impl::releaseResources(EmitterResources& emitter)
         freeViewVariants(*device, emitter);
         // Its uniform set references the MultiMesh buffer: free it before the MultiMesh goes.
         emitter.instanceWork.release(*device);
+        emitter.mirror.work.release(*device); // #631
         releaseParameterPass(*device, emitter.parameterPass); // #300
         releaseLive(*device, emitter.live); // #295
         releaseDrawBoxes(*device, emitter.drawBoxes); // #413
@@ -120,7 +121,7 @@ void PackageGpuRenderer::Impl::releaseResources(EmitterResources& emitter)
         // Never call a stale/global device from this thread on shutdown.
         UtilityFunctions::push_error("Godot GPU emitter cleanup could not reach the render thread: ", error);
     }
-    emitter.flowMaps = {}; // borrowed
+    emitter.sceneDepth = RID{}; // borrowed
     emitter.fieldMappingData = PackedByteArray{};
     emitter.outputTexture.unref();
     emitter.material.unref();

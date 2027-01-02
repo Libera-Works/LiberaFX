@@ -332,8 +332,18 @@
           "slot": -1
         },
         {
+          "name": "Drain",
+          "engineName": "LiberaFluidDrain",
+          "slot": -1
+        },
+        {
           "name": "WorldFieldWordCount",
           "engineName": "LiberaFluidWorldFieldWordCount",
+          "slot": -1
+        },
+        {
+          "name": "SourceRing",
+          "engineName": "LiberaFluidSourceRing",
           "slot": -1
         }
       ]
@@ -387,6 +397,122 @@
         {
           "name": "Forward",
           "engineName": "LiberaFluid3DExtentForward",
+          "slot": -1
+        }
+      ]
+    },
+    {
+      "module": "fluid-3d-light-points",
+      "moduleVersion": 1,
+      "profile": "compute",
+      "path": "Shaders/Private/LiberaFluid3DLightPoints.usf",
+      "sources": [
+        "Source/LiberaGpuRuntime/Private/Modules/LiberaFluid3DLightPointsModule.generated.cpp"
+      ],
+      "bindings": [
+        {
+          "name": "Fields",
+          "engineName": "LiberaFluid3DLightPointsFields",
+          "slot": -1
+        },
+        {
+          "name": "Heat",
+          "engineName": "LiberaFluid3DLightPointsHeat",
+          "slot": -1
+        },
+        {
+          "name": "Embers",
+          "engineName": "LiberaFluid3DLightPointsEmbers",
+          "slot": -1
+        },
+        {
+          "name": "Linear",
+          "engineName": "LiberaFluid3DLightPointsLinear",
+          "slot": -1
+        },
+        {
+          "name": "EmbersOut",
+          "engineName": "LiberaFluid3DLightPointsEmbersOut",
+          "slot": -1
+        },
+        {
+          "name": "LightGrid",
+          "engineName": "LiberaFluid3DLightPointsLightGrid",
+          "slot": -1
+        },
+        {
+          "name": "Grid",
+          "engineName": "LiberaFluid3DLightPointsGrid",
+          "slot": -1
+        },
+        {
+          "name": "Domain",
+          "engineName": "LiberaFluid3DLightPointsDomain",
+          "slot": -1
+        },
+        {
+          "name": "LightCells",
+          "engineName": "LiberaFluid3DLightPointsLightCells",
+          "slot": -1
+        },
+        {
+          "name": "LightDirection",
+          "engineName": "LiberaFluid3DLightPointsLightDirection",
+          "slot": -1
+        },
+        {
+          "name": "Look",
+          "engineName": "LiberaFluid3DLightPointsLook",
+          "slot": -1
+        },
+        {
+          "name": "FireColor",
+          "engineName": "LiberaFluid3DLightPointsFireColor",
+          "slot": -1
+        },
+        {
+          "name": "Glow",
+          "engineName": "LiberaFluid3DLightPointsGlow",
+          "slot": -1
+        },
+        {
+          "name": "Place0",
+          "engineName": "LiberaFluid3DLightPointsPlace0",
+          "slot": -1
+        },
+        {
+          "name": "Place1",
+          "engineName": "LiberaFluid3DLightPointsPlace1",
+          "slot": -1
+        },
+        {
+          "name": "Place2",
+          "engineName": "LiberaFluid3DLightPointsPlace2",
+          "slot": -1
+        },
+        {
+          "name": "Place3",
+          "engineName": "LiberaFluid3DLightPointsPlace3",
+          "slot": -1
+        },
+        {
+          "name": "Color0",
+          "engineName": "LiberaFluid3DLightPointsColor0",
+          "slot": -1
+        },
+        {
+          "name": "Color1",
+          "engineName": "LiberaFluid3DLightPointsColor1",
+          "slot": -1
+        },
+        {
+          "name": "Color2",
+          "engineName": "LiberaFluid3DLightPointsColor2",
+          "slot": -1
+        },
+        {
+          "name": "Color3",
+          "engineName": "LiberaFluid3DLightPointsColor3",
           "slot": -1
         }
       ]
@@ -840,6 +966,11 @@
           "slot": -1
         },
         {
+          "name": "Fill",
+          "engineName": "LiberaFluid3DFill",
+          "slot": -1
+        },
+        {
           "name": "DomainToEffect",
           "engineName": "LiberaFluid3DDomainToEffect",
           "slot": -1
@@ -1061,8 +1192,8 @@
           "slot": -1
         },
         {
-          "name": "Reserved1",
-          "engineName": "LiberaGpuConstraintReserved1",
+          "name": "TetherLength",
+          "engineName": "LiberaGpuConstraintTetherLength",
           "slot": -1
         },
         {
@@ -1435,6 +1566,16 @@
           "name": "Rows",
           "engineName": "LiberaGpuMetaballRows",
           "slot": -1
+        },
+        {
+          "name": "ShapeSlot",
+          "engineName": "LiberaGpuMetaballShapeSlot",
+          "slot": -1
+        },
+        {
+          "name": "ShapeCore",
+          "engineName": "LiberaGpuMetaballShapeCore",
+          "slot": -1
         }
       ]
     },
@@ -1500,6 +1641,82 @@
         {
           "name": "Rows",
           "engineName": "LiberaGpuModelRows",
+          "slot": -1
+        }
+      ]
+    },
+    {
+      "module": "gpu-model-places",
+      "moduleVersion": 1,
+      "profile": "compute",
+      "path": "Shaders/Private/LiberaGpuModelPlaces.usf",
+      "sources": [
+        "Source/LiberaGpuRuntime/Private/Modules/LiberaGpuModelPlacesModule.generated.cpp"
+      ],
+      "bindings": [
+        {
+          "name": "Particles",
+          "engineName": "LiberaGpuModelPlacesParticles",
+          "slot": -1
+        },
+        {
+          "name": "Instances",
+          "engineName": "LiberaGpuModelPlacesInstances",
+          "slot": -1
+        },
+        {
+          "name": "Order",
+          "engineName": "LiberaGpuModelPlacesOrder",
+          "slot": -1
+        },
+        {
+          "name": "Entries",
+          "engineName": "LiberaGpuModelPlacesEntries",
+          "slot": -1
+        },
+        {
+          "name": "Before",
+          "engineName": "LiberaGpuModelPlacesBefore",
+          "slot": -1
+        },
+        {
+          "name": "Now",
+          "engineName": "LiberaGpuModelPlacesNow",
+          "slot": -1
+        },
+        {
+          "name": "Places",
+          "engineName": "LiberaGpuModelPlacesPlaces",
+          "slot": -1
+        },
+        {
+          "name": "Capacity",
+          "engineName": "LiberaGpuModelPlacesCapacity",
+          "slot": -1
+        },
+        {
+          "name": "ParticleBase",
+          "engineName": "LiberaGpuModelPlacesParticleBase",
+          "slot": -1
+        },
+        {
+          "name": "ParticleLayout",
+          "engineName": "LiberaGpuModelPlacesParticleLayout",
+          "slot": -1
+        },
+        {
+          "name": "TableEntries",
+          "engineName": "LiberaGpuModelPlacesTableEntries",
+          "slot": -1
+        },
+        {
+          "name": "Options",
+          "engineName": "LiberaGpuModelPlacesOptions",
+          "slot": -1
+        },
+        {
+          "name": "Shift",
+          "engineName": "LiberaGpuModelPlacesShift",
           "slot": -1
         }
       ]
@@ -1626,7 +1843,7 @@
       "moduleVersion": 10,
       "profile": "compute",
       "path": "Shaders/Private/LiberaGpuInterpreter.usf",
-      "textHash": "267e2d34306274338dbcbd517008485092e12474ad7fd3886f345f30011f0e7d",
+      "textHash": "d74f1d43e150b79a3c2fdc8fde75e22029249948d9a28d3571b38a9632a09ae8",
       "sources": [
         "Source/LiberaGpuRuntime/Private/Modules/LiberaGpuParticleModule.generated.cpp"
       ],
@@ -1667,28 +1884,13 @@
           "slot": -1
         },
         {
-          "name": "FlowMapSampler",
-          "engineName": "LiberaGpuFlowMapSampler",
+          "name": "SceneDepthSampler",
+          "engineName": "LiberaGpuSceneDepthSampler",
           "slot": -1
         },
         {
-          "name": "FlowMap0",
-          "engineName": "LiberaGpuFlowMap0",
-          "slot": -1
-        },
-        {
-          "name": "FlowMap1",
-          "engineName": "LiberaGpuFlowMap1",
-          "slot": -1
-        },
-        {
-          "name": "FlowMap2",
-          "engineName": "LiberaGpuFlowMap2",
-          "slot": -1
-        },
-        {
-          "name": "FlowMap3",
-          "engineName": "LiberaGpuFlowMap3",
+          "name": "SceneDepth",
+          "engineName": "LiberaGpuSceneDepth",
           "slot": -1
         },
         {
@@ -2230,6 +2432,11 @@
           "slot": -1
         },
         {
+          "name": "Places",
+          "engineName": "LiberaGpuTopologyCustomPlaces",
+          "slot": -1
+        },
+        {
           "name": "Capacity",
           "engineName": "LiberaGpuTopologyCustomCapacity",
           "slot": -1
@@ -2707,6 +2914,11 @@
           "slot": -1
         },
         {
+          "name": "Places",
+          "engineName": "LiberaGpuTopologyPlaces",
+          "slot": -1
+        },
+        {
           "name": "Capacity",
           "engineName": "LiberaGpuTopologyCapacity",
           "slot": -1
@@ -2804,6 +3016,167 @@
         {
           "name": "Neighbors",
           "engineName": "LiberaGpuTopologyNeighbors",
+          "slot": -1
+        }
+      ]
+    },
+    {
+      "module": "gpu-topology-joined",
+      "moduleVersion": 1,
+      "profile": "compute",
+      "path": "Shaders/Private/LiberaGpuTopologyJoined.usf",
+      "sources": [
+        "Source/LiberaGpuRuntime/Private/Modules/LiberaGpuTopologyJoinedModule.generated.cpp"
+      ],
+      "bindings": [
+        {
+          "name": "Particles",
+          "engineName": "LiberaGpuTopologyJoinedParticles",
+          "slot": -1
+        },
+        {
+          "name": "History",
+          "engineName": "LiberaGpuTopologyJoinedHistory",
+          "slot": -1
+        },
+        {
+          "name": "Meta",
+          "engineName": "LiberaGpuTopologyJoinedMeta",
+          "slot": -1
+        },
+        {
+          "name": "Points",
+          "engineName": "LiberaGpuTopologyJoinedPoints",
+          "slot": -1
+        },
+        {
+          "name": "Segments",
+          "engineName": "LiberaGpuTopologyJoinedSegments",
+          "slot": -1
+        },
+        {
+          "name": "Counters",
+          "engineName": "LiberaGpuTopologyJoinedCounters",
+          "slot": -1
+        },
+        {
+          "name": "PointRows",
+          "engineName": "LiberaGpuTopologyJoinedPointRows",
+          "slot": -1
+        },
+        {
+          "name": "Drawn",
+          "engineName": "LiberaGpuTopologyJoinedDrawn",
+          "slot": -1
+        },
+        {
+          "name": "PointValues",
+          "engineName": "LiberaGpuTopologyJoinedPointValues",
+          "slot": -1
+        },
+        {
+          "name": "Places",
+          "engineName": "LiberaGpuTopologyJoinedPlaces",
+          "slot": -1
+        },
+        {
+          "name": "Capacity",
+          "engineName": "LiberaGpuTopologyJoinedCapacity",
+          "slot": -1
+        },
+        {
+          "name": "Rule",
+          "engineName": "LiberaGpuTopologyJoinedRule",
+          "slot": -1
+        },
+        {
+          "name": "TrailPoints",
+          "engineName": "LiberaGpuTopologyJoinedTrailPoints",
+          "slot": -1
+        },
+        {
+          "name": "PointCapacity",
+          "engineName": "LiberaGpuTopologyJoinedPointCapacity",
+          "slot": -1
+        },
+        {
+          "name": "SegmentCapacity",
+          "engineName": "LiberaGpuTopologyJoinedSegmentCapacity",
+          "slot": -1
+        },
+        {
+          "name": "Planes",
+          "engineName": "LiberaGpuTopologyJoinedPlanes",
+          "slot": -1
+        },
+        {
+          "name": "UvMode",
+          "engineName": "LiberaGpuTopologyJoinedUvMode",
+          "slot": -1
+        },
+        {
+          "name": "Reset",
+          "engineName": "LiberaGpuTopologyJoinedReset",
+          "slot": -1
+        },
+        {
+          "name": "Time",
+          "engineName": "LiberaGpuTopologyJoinedTime",
+          "slot": -1
+        },
+        {
+          "name": "MaxAge",
+          "engineName": "LiberaGpuTopologyJoinedMaxAge",
+          "slot": -1
+        },
+        {
+          "name": "MinDistance",
+          "engineName": "LiberaGpuTopologyJoinedMinDistance",
+          "slot": -1
+        },
+        {
+          "name": "MaxSegment",
+          "engineName": "LiberaGpuTopologyJoinedMaxSegment",
+          "slot": -1
+        },
+        {
+          "name": "TailWidth",
+          "engineName": "LiberaGpuTopologyJoinedTailWidth",
+          "slot": -1
+        },
+        {
+          "name": "TailAlpha",
+          "engineName": "LiberaGpuTopologyJoinedTailAlpha",
+          "slot": -1
+        },
+        {
+          "name": "WidthScale",
+          "engineName": "LiberaGpuTopologyJoinedWidthScale",
+          "slot": -1
+        },
+        {
+          "name": "ParticleLayout",
+          "engineName": "LiberaGpuTopologyJoinedParticleLayout",
+          "slot": -1
+        },
+        {
+          "name": "Uv",
+          "engineName": "LiberaGpuTopologyJoinedUv",
+          "slot": -1
+        },
+        {
+          "name": "Tint",
+          "engineName": "LiberaGpuTopologyJoinedTint",
+          "slot": -1
+        },
+        {
+          "name": "Center",
+          "engineName": "LiberaGpuTopologyJoinedCenter",
+          "slot": -1
+        },
+        {
+          "name": "Neighbors",
+          "engineName": "LiberaGpuTopologyJoinedNeighbors",
           "slot": -1
         }
       ]

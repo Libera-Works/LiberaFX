@@ -57,6 +57,9 @@ internal static partial class ShaderSdkTests
         Require(shaders.Single(item => item.Module.Id == "gpu-particle" && item.Backend.Id == "unreal").AllText()
             .Contains("LiberaWorldFieldRead(uint field, uint selector, float3 effectPosition)", StringComparison.Ordinal),
             "The simulation interpreter imports the World Field reader.");
+        // #523: the search of a World Field is the largest function of the GPU particles; it is called from one place.
+        Require(shaders.Where(item => item.Module.Id == "gpu-particle" && item.Backend.Id != "godot").All(item => Regex.Matches(item.Output.Content, @"found = LiberaWorldFieldSearch\(").Count == 1),
+            "The GPU particle shader searches a World Field from one place.");
         foreach (var shader in shaders)
         {
             var name = $"{shader.Backend.Id}/{shader.Profile}";
@@ -103,12 +106,11 @@ internal static partial class ShaderSdkTests
             "A texture3D samples with a float3 uvw on every backend.");
         Require(Throws(() => ShaderModule.Load(Fixture3D("""{ "name": "Volume", "kind": "rwTexture3D" }"""))),
             "An rwTexture3D needs a format.");
-        // GPU particles: 4 texture slots (limit gpu-texture-slots); buffers the kernel only reads are SRVs.
+        // GPU particles: Scene Depth is the only texture (#535); buffers the kernel only reads are SRVs.
         var particle = shaders.Single(item => item.Module.Id == "gpu-particle" && item.Backend.Id == "unreal").Output.Content; // without its .cpp of the module
-        Require(particle.Contains("Texture2D<float4> LiberaGpuFlowMap3;", StringComparison.Ordinal) &&
-            !particle.Contains("LiberaGpuFlowMap4", StringComparison.Ordinal) &&
+        Require(Regex.Matches(particle, @"\bTexture2D<").Count == 1 &&
             Regex.Matches(particle, @"\bRWStructuredBuffer<").Count == 4 && Regex.Matches(particle, @"(?<!RW)StructuredBuffer<").Count == 4,
-            "The GPU particle kernel binds 4 textures, 4 read-only (#274 Instances) and 4 read-write buffers (#175 Events, #212 SpawnState).");
+            "The GPU particle kernel binds 1 texture, 4 read-only (#274 Instances) and 4 read-write buffers (#175 Events, #212 SpawnState).");
         Require(Generated("gpu-particle", "godot").Contains("readonly buffer FieldMappingsBlock", StringComparison.Ordinal),
             "Godot declares the read-only GPU particle buffers readonly.");
         var unreal = shaders.Single(item => item.Backend.Id == "unreal" && item.Profile == ShaderProfiles.Compute && item.Module.Id == "procedural");
@@ -125,6 +127,12 @@ internal static partial class ShaderSdkTests
         Require(include.Output.Path == "shaders/params/exposure.gdshaderinc" && include.Output.Sources.Count == 0 &&
             include.Output.Content.Contains("vec3 LiberaExposureCompensation(vec3 light, float exposure, float compensation)", StringComparison.Ordinal) &&
             include.Output.Content.TrimEnd().EndsWith("#endif", StringComparison.Ordinal), "The Godot exposure helper is a guarded include.");
+        // #525: a word that only the stand-ins have is found here, and not first by Godot. Elsewhere it is fine.
+        foreach (var (call, refused) in new[] { ("saturate(x)", true), ("fmod(x, 2.0)", true), ("clamp(x, 0.0, 1.0)", false), ("x; // saturate(x)", false) })
+        {
+            var module = include.Module with { SourceText = include.Module.SourceText + $"\nfloat LiberaProbe(float x)\n{{\n    return {call};\n}}\n" };
+            Require(Throws(() => include.Backend.Emit(module, ShaderProfiles.Material, ShaderEmitContext.Current)) == refused, $"A Godot include with {call}: refused = {refused}.");
+        }
         Require(shaders.Where(item => item.Backend.Id == "godot" && item != include && item != screen).All(item =>
                 item.Output.Sources[0].Path == item.Output.Path[..^2] + ".cpp" &&
                 item.Output.Sources.Skip(1).All(source => source.Path.EndsWith("Module.generated.cpp", StringComparison.Ordinal)) &&
@@ -355,7 +363,7 @@ internal static partial class ShaderSdkTests
                             // #470: with Godot's reader of the water's picture, as a material uses it.
                             "water-fade" => "\nvoid fragment()\n{\n    ALBEDO=vec3(LIBERA_WATER);\n}\n",
                             // #526: every module of the screen, as a material of the canvas calls it.
-                            "post-modules" => "\nvoid fragment()\n{\n    COLOR=LiberaPostDistortion(SCREEN_UV,vec2(0.01))+LiberaPostRadialBlurAlong(SCREEN_UV,FRAGCOORD.xy,vec4(0.1,0.1,2.0,1.0),1.0,24.0,vec3(1.0,0.0,1.0))+LiberaPostChromaticAberration(SCREEN_UV,0.01)+\n" +
+                            "post-modules" => "\nvoid fragment()\n{\n    COLOR=LiberaPostDistortion(SCREEN_UV,LiberaPostDistortionFrom(SCREEN_UV,vec2(0.01)),0.0,0.5)+LiberaPostRadialBlurAlong(SCREEN_UV,FRAGCOORD.xy,vec4(0.1,0.1,2.0,1.0),1.0,24.0,vec3(1.0,0.0,1.0))+LiberaPostChromaticAberration(SCREEN_UV,0.01)+\n" +
                                 "        LiberaPostNegative(SCREEN_UV,1.0,1.0)+LiberaPostVignette(SCREEN_UV,1.0)+LiberaPostFlash(SCREEN_UV,vec3(1.0),1.0);\n}\n",
                             "sdk-dialect-fixture" => "\nvoid fragment()\n{\n    ALBEDO=LiberaDialectShape(vec3(UV,0.0));\n}\n",
                             "gpu-topology-strip" => "\nvoid vertex()\n{\n    LiberaTopologyCorner corner=LiberaTopologyCornerAt(uint(VERTEX_ID),vec3(0.0),MODEL_MATRIX,vec4(CAMERA_POSITION_WORLD,1.0));\n" +
@@ -851,7 +859,7 @@ ParticleMaterialValues MakeParticle()
                 else if (shader.Module.Id == "post-modules")
                 {
                     // #526: every module of the screen. What reads the picture is the engine's: a stand-in for it.
-                    const string entry = "float4 Main(float2 uv : TEXCOORD0) : SV_Target { return LiberaPostDistortion(uv, float2(0.01, 0)) + LiberaPostRadialBlurAlong(uv, uv * 1000, float4(0.1, 0.1, 2, 1), 1, 24, float3(1, 0, 1)) +" +
+                    const string entry = "float4 Main(float2 uv : TEXCOORD0) : SV_Target { return LiberaPostDistortion(uv, LiberaPostDistortionFrom(uv, float2(0.01, 0)), 0, 0.5) + LiberaPostRadialBlurAlong(uv, uv * 1000, float4(0.1, 0.1, 2, 1), 1, 24, float3(1, 0, 1)) +" +
                         " LiberaPostChromaticAberration(uv, 0.01) + LiberaPostNegative(uv, 1, 1) + LiberaPostVignette(uv, 1) + LiberaPostFlash(uv, float3(1, 1, 1), 1); }\n";
                     var engine = shader.Backend.Id == "unity"
                         ? "Texture2D _BlitTexture; SamplerState sampler_LinearClamp;\n#define LIBERA_SCENE_DEPTH(uv) _BlitTexture.SampleLevel(sampler_LinearClamp, uv, 0).x\n#define SAMPLE_TEXTURE2D_X_LOD(name, s, uv, level) name.SampleLevel(s, uv, level)\n"

@@ -19,14 +19,16 @@ internal static class ProceduralDefinitionWriter
     internal static byte[] EncodeModel(ProceduralRecipe recipe, GraphNodeSnapshot node, ILookup<Guid, GraphConnectionSnapshot> incoming)
     {
         // ProceduralLowering puts the wired values of a block through one node; what has no wire there stays as it is.
-        uint Wired(Guid id) => Enumerable.Range(0, 4).SelectMany(block => incoming[node.Id]
+        var rules = GeometryRules.Of(node.Parameters);
+        uint Wired(Guid id) => (rules?.ValuesOf(id) ?? 0) | Enumerable.Range(0, 4).SelectMany(block => incoming[node.Id]
                 .Where(edge => edge.TargetPortId == ProceduralResourceSchema.Port(id, block))
                 .Select(edge => ProceduralLowering.WiredComponents(incoming[edge.SourceNodeId]) << block * 4))
             .Aggregate(0u, (all, bits) => all | bits);
         ProceduralResourceSchema.Validate(recipe, "ProceduralModel");
         var rows = ProceduralGeometryGraph.Rows(recipe);
         GeometryBudget.Check(rows, Wired);
-        return GeometryPlanWriter.Encode(GeometryPlanWriter.Steps(rows, Wired));
+        var plan = GeometryPlanWriter.Encode(GeometryPlanWriter.Steps(rows, Wired));
+        return rules is null ? plan : [.. plan, .. rules.Encode(rows)];
     }
 
     internal static float[] Values(GraphNodeSnapshot node, Guid id, float[] defaults)

@@ -15,7 +15,8 @@ public sealed class GpuParticleMcpTools
 {
     // The features of a renderer (Editor/Assets/Engines/EngineFeatures.json) that decide about a GPU Particle.
     private const string PushedByHelp = "parameter pushedBy: the name of a Field that the fluid can see; its Force pushes the fluid at each cell. A wire into the pin pushedBy counts before the name. Several Fields go through a Composite Field.";
-    private const string SourceHelp = "sourceSetsSpeed true: what is inside the source moves at sourceVelocity (m/s), 0 holds it still. false: the source only pours, and the flow around it carries that away. The force kind SourcePush is an acceleration (x, y, z times strength, m/s2) inside the source, for a push without a set speed.";
+    private const string FilledByHelp = "parameter filledBy: the name of a Field that the fluid can see, or a wire into the pin filledBy: smoke starts with the shape of that Field (an SDF Field is 1 inside and falls to 0 over its Radius). fillAmount is the density where the Field is 1, fillErosion 0..1 lets noise of the size fillErosionSize (m) eat from the edge. still true: a cloud or mist that only has that shape; nothing is simulated, it is made again only when the shape changes, and no Field or particle can read it. Smoke only; not a fluid.";
+    private const string SourceHelp = "sourceSetsSpeed true: what is inside the source moves at sourceVelocity (m/s), 0 holds it still. false: the source only pours, and the flow around it carries that away. The force kind SourcePush is an acceleration (x, y, z times strength, m/s2) inside the source, for a push without a set speed. Fluid 2D only: sourceRing above 0 makes the source a ring of this radius in metres, sourceRadius to both sides of its line; drainStrength above 0 (per second) with drainX, drainY (0..1) and drainRadius (m) takes fluid away there and draws the flow in.";
     private static readonly string[] GpuFeatures = ["gpuParticles", "gpuSurfaceMaterials", "sceneDepth", "decals", "lights"];
     private static string Json(object value) => JsonSerializer.Serialize(value, GpuParticleEditorService.Json);
     private static async Task<string> OnUi(Func<string> action) =>
@@ -92,17 +93,15 @@ public sealed class GpuParticleMcpTools
             "e.g. fade with @Color.a = @Color.a * (1 - finishProgress) or shorten life with @Lifetime = min(@Lifetime, @Age + 0.5) under isFinishing. " +
             "A GPU renderer's Render Graph takes the Finish State node (not Custom Topology rules). " +
             "Finish without a time waits for the longest lifetime the converter finds; libera_graph_compile_spawnable reports rootGpuLifetime and the programs without one.",
-        resourceKinds = Enum.GetNames<ResourceKind>(),
         resourcePlanKinds = Enum.GetNames<GpuFlowResourceKind>(),
         resourcePlanActions = "resource-plan uses text: version-1 resource plan JSON; resource-plan-reset restores the built-in plan. Arbitrary plans are source contracts and are rejected for engine playback.",
-        // #392: from the engine definitions; every engine runs the same operations and resource kinds.
-        engines = "Every engine runs all operations and resource kinds listed here. renderers says what each renderer of an engine does with GPU Particles (yes, limited, no, unknown; leftOut: the rest of the effect plays).",
+        // #392: from the engine definitions; every engine runs the same operations.
+        engines = "Every engine runs all operations listed here. renderers says what each renderer of an engine does with GPU Particles (yes, limited, no, unknown; leftOut: the rest of the effect plays).",
         renderers = EngineTargets.Definitions.SelectMany(engine => (engine.Renderers ?? []).Select(renderer => (Id: engine.Id + "/" + renderer.Id, renderer)))
             .ToDictionary(item => item.Id, item => GpuFeatures.ToDictionary(id => id, id => item.renderer.Support(id) is var support && support.Then is { } then
                 ? $"{support.Is}: {then}" : support.Is)),
         textGrammar = "Restricted original typed DSL: let, @Attribute assignment, param(\"deltaTime\"), float2/3/4 constructors, registered math. Not VEX/HLSL.",
         editActions = FluidEditing.Actions,
-        builtinTextures = new[] { "builtin:white" },
         editSchema = new
         {
             action = "required string, one of editActions", text = "version-1 resource plan JSON for resource-plan",
@@ -112,7 +111,7 @@ public sealed class GpuParticleMcpTools
             fluid3D = "Replacement Fluid3DSettings (forces included) for fluid3d-settings on a Fluid3D node.",
             automaticPlane = "null=automatic, true=on, false=off",
             generatedConsumer = "{targetNodeId,parameterId,outputId} for fluid-consumer-bind/remove. The target is a draw, or a Procedural Material with parameterId texture0 to texture3: a Displace step there with readMapAs velocity bends its picture with FieldOutput (m/s, red to the right, green up)",
-            fluidForce = "{id,kind,x,y,strength,frequency,seed,octaves,roughness,animationSpeed,inputA?,inputB?}; inputs refer to earlier node IDs"
+            fluidForce = "{id,kind,x,y,strength,frequency,seed,octaves,roughness,animationSpeed,eachPlay?,inputA?,inputB?}; inputs refer to earlier node IDs; eachPlay true: a noise with another pattern at each play of the effect"
         },
         constraints = new
         {
@@ -147,7 +146,7 @@ public sealed class GpuParticleMcpTools
         {
             kind = "Fluid3D",
             node = "Create a Fluid3D node in the scope's Local Field graph (libera_graph_enter nodeId \"localField\" first); wire Owner Matrix or Transform there into its Draw Matrix, which places the box [0, domain] in metres, Y up. It simulates smoke, fire or grid water, draws its own ray-marched volume and provides volume fields.",
-            pushedBy = PushedByHelp, settings = new Fluid3DSettings(), models = Enum.GetNames<Fluid3DModel>(), forceKinds = Enum.GetNames<Fluid2DForceKind>(),
+            pushedBy = PushedByHelp, filledBy = FilledByHelp, settings = new Fluid3DSettings(), models = Enum.GetNames<Fluid3DModel>(), forceKinds = Enum.GetNames<Fluid2DForceKind>(),
             source = SourceHelp,
             presets = Enum.GetValues<Fluid3DModel>().Select(model => new { model, settings = Fluid3DPresets.Create(model) }),
             resources = Fluid3DCompiler.Resources(new()), passes = Fluid3DCompiler.Step(new()).Select(pass => pass.Kernel).Distinct(),

@@ -126,6 +126,8 @@ Done in `LiberaFxDecalColors`: at most 256 colours of one source material at a t
 resolves; 8 linear bits are too coarse in the dark). A white decal draws with the source itself. A copy no decal uses is
 recoloured for the next new colour, so decals that change colour make no new materials (16 such copies are kept); a decal in the nearest colour
 takes its own as soon as there is room. The copies follow a source the game changes.
+The sort order of a decal is in its material too (#647): a card that is not at order 0 has its copies with that order, white ones as well, and every
+card with the same source and order shares them.
 
 `_LiberaDecalColor` and the fade factor work as before. There is no extra interface for custom decals: a project that
 wants to draw them its own way adds its own renderer card (user, 2026-12-18).

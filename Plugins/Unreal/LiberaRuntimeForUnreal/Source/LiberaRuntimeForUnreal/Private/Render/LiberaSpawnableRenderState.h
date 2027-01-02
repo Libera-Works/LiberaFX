@@ -31,7 +31,7 @@ public:
     explicit FLiberaSpawnableRenderState(FLiberaEffectPlay& owner);
     ~FLiberaSpawnableRenderState();
     bool Prepare(const liberafx::host::EffectPlan& plan);
-    bool Spawn(FGuid container, int64 instance, double time, uint64 seed, int64 parentInstance = 0);
+    bool Spawn(FGuid container, int64 instance, double time, uint64 seed);
     void Stop(FGuid container, int64 instance);
     // onlySteps: a picture of the same frame follows, which makes the surfaces and asks for the decal rows, both once a frame.
     bool Update(double time, bool rootFinished, bool onlySteps = false);
@@ -64,6 +64,8 @@ public:
     // After a scope started (FGuid() = the effect root): counts its draws that were left out; the root also warns, once per
     // renderer name and run.
     void CountMissingRenderers(const FGuid& container, liberafx::SpawnableHost& host) const;
+    // #647: the slots of models that nobody gave a material; Core has the sentence for the log.
+    void ReportPlainSlots(liberafx::SpawnableHost& host) const;
     // #128: of the Render View a scope (FGuid() = the effect root) draws into; Game when the scope is unknown.
     FPrimitiveComponentId GetRenderViewToken(const FGuid& container) const;
     int32 GpuCount() const;
@@ -73,8 +75,8 @@ public:
     void GpuCapacity(uint64& capacity, uint64& bytes) const;
     // #399: children of GPU Event Points that were not born since playback began (more in one step than the capacity).
     uint64 GpuEventSpawnDrops() const;
-    // Tells the host which fluids the cap of the fluid pool left out since the last call.
-    void ReportFluidsLeftOut(liberafx::SpawnableHost& host) const;
+    // Tells the host which fluids the cap of the fluid pool left out since the last call, and which waited for the graphics card (#622).
+    void ReportFluids(liberafx::SpawnableHost& host) const;
     void ClearPreviewDebugDraw();
 
 private:

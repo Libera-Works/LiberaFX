@@ -459,12 +459,16 @@ struct Seen final
     unsigned slot = 99, calls = 0;
     float u = -1, v = -1;
     LiberaResult result = LIBERA_OK;
+    float texel[4]{0.5f, 1.5f, 2.5f, 3.5f};
 };
 auto LIBERA_INTEROP_CALL picture(void* context, std::uint32_t slot, float u, float v, float rgba[4]) -> LiberaResult
 {
     auto& seen = *static_cast<Seen*>(context);
-    seen = {slot, seen.calls + 1, u, v, seen.result};
-    for (auto lane = 0; lane < 4; ++lane) rgba[lane] = 0.5f + static_cast<float>(lane);
+    seen.slot = slot;
+    ++seen.calls;
+    seen.u = u;
+    seen.v = v;
+    std::copy_n(seen.texel, 4, rgba);
     return seen.result;
 }
 void testPictures()
@@ -477,6 +481,19 @@ void testPictures()
     const auto slot = program.value(3);
     expect("Texture Sample", run(program.step(PixelOperation::TextureSample, 1, 0, slot), at), {0.5f, 1.5f, 2.5f, 3.5f});
     LIBERAFX_CHECK(seen.slot == 3 && seen.u == 1.25f && seen.v == 0.5f && seen.calls == 3);
+    // #423: beside the slot is how it is read. 1: a place outside stops at the edge. 2: a normal map, whose green points down; 4: up.
+    const auto reads = [&](float how, float x, float y) {
+        auto one = ProgramBuilder{};
+        seen.texel[0] = x;
+        seen.texel[1] = y;
+        return run(one.step(PixelOperation::TextureSample, 1, 0, one.value(3, how)), at);
+    };
+    reads(1, 0, 0);
+    LIBERAFX_CHECK(seen.u == 1 && seen.v == 0.5f);
+    expect("Normal map", reads(2, 0.8f, 0.5f), {0.8f, 0.5f, 0.9f, 1});
+    expect("Normal map, green down", reads(2, 0.5f, 0.9f), {0.5f, 0.9f, 0.8f, 1});
+    expect("Normal map, green up", reads(6, 0.5f, 0.9f), {0.5f, 0.1f, 0.8f, 1});
+    expect("A white picture is no direction", reads(6, 1, 1), {0.5f, 0.5f, 1, 1});
     seen.result = LIBERA_NON_FINITE;
     auto rgba = Row{};
     LIBERAFX_CHECK(trySample(program, at, rgba) == LIBERA_NON_FINITE);
@@ -597,6 +614,11 @@ void testLines()
     // Its ends belong to neighbours: they are no edge.
     auto part = picture({0.25f, 0.4f, 0.75f, 0.4f}, {0.25f, 0.6f, 0.75f, 0.6f}, {1, 1, 0, 0}, 0);
     expect("near an end inside a strip", run(part, {0.27f, 0.5f}), {0.1f, -0.25f, -0.25f, -0.25f});
+    // A tight corner (#535): a piece that only says what is inside, and one that is only an edge.
+    auto body = picture({0.25f, 0.4f, 0.75f, 0.4f}, {0.25f, 0.6f, 0.75f, 0.6f}, {1, 1, 4, 0}, 0);
+    expect("inside a piece without edges", run(body, {0.5f, 0.41f}), {0.25f, -0.25f, -0.25f, -0.25f});
+    auto edge = picture({0.25f, 0.4f, 0.75f, 0.4f}, {0.25f, 0.4f, 0.75f, 0.4f}, {1, 1, 0, 0}, 0);
+    expect("below an edge alone", run(edge, {0.5f, 0.45f}), {-0.05f, -0.25f, -0.25f, -0.25f});
     // Round: a middle line with radii 0.1 and 0; its edge is the line that touches both circles.
     auto drop = picture({0.25f, 0.5f, 0.75f, 0.5f}, {0.1f, 0, 0, 0}, {1, 1, 3, 3}, 1);
     expect("before the thick end", run(drop, {0.1f, 0.5f}), {-0.25f, -0.25f, -0.25f, -0.05f});
@@ -611,11 +633,11 @@ void testLines()
     const Row left{0.25f, 0.4f, 0.75f, 0.4f}, right{0.25f, 0.6f, 0.75f, 0.6f}, how{1, 1, 3, 0};
     const auto refused = [&](ProgramBuilder program) { return trySample(program, {}, rgba) == LIBERA_INVALID_ARGUMENT; };
     for (const auto head : {Row{0, 0.25f, 1, 1}, Row{65, 0.25f, 1, 1}, Row{1.5f, 0.25f, 1, 1}, Row{2, 0.25f, 1, 1}, Row{1, 0, 1, 1}, Row{1, 3, 1, 1},
-             Row{1, 0.25f, 0, 1}, Row{1, 0.25f, 2, 1}, Row{1, 0.25f, 5000, 1}, Row{1, 0.25f, 1, 5}, Row{1, 0.25f, 1, -1}})
+             Row{1, 0.25f, 0, 1}, Row{1, 0.25f, 2, 1}, Row{1, 0.25f, 20000, 1}, Row{1, 0.25f, 1, 5}, Row{1, 0.25f, 1, -1}})
         LIBERAFX_CHECK(refused(picture(left, right, how, 0, head)));
     LIBERAFX_CHECK(refused(picture(left, right, how, 0, {1, 0.25f, 1, 1}, {0, 2, 0, 0})) && refused(picture(left, right, how, 0, {1, 0.25f, 1, 1}, {1, 1, 0, 0})));
     LIBERAFX_CHECK(refused(picture(left, right, how, 0, {1, 0.25f, 1, 1}, {0, 1, 0, 0}, 2)) && refused(picture(left, right, how, 0, {1, 0.25f, 1, 1}, {0, 1, 0, 0}, 0.5f)));
-    LIBERAFX_CHECK(refused(picture(left, right, {-1, 1, 3, 0}, 0)) && refused(picture(left, right, {1, 1, 4, 0}, 0)) && refused(picture(left, right, {1, 1, 3, 4}, 0)));
+    LIBERAFX_CHECK(refused(picture(left, right, {-1, 1, 3, 0}, 0)) && refused(picture(left, right, {1, 1, 5, 0}, 0)) && refused(picture(left, right, {1, 1, 3, 4}, 0)));
     LIBERAFX_CHECK(refused(picture(left, {-0.1f, 0, 0, 0}, how, 1)) && refused(picture(left, right, how, 2)));
     auto material = picture(left, right, how, 0);
     material.header.kind = LIBERA_PROCEDURAL_KIND_MATERIAL;

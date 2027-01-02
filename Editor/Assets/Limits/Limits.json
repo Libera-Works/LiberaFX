@@ -141,8 +141,17 @@
       "title": "Field grid size",
       "value": "64 cells along an axis, 32768 cells in all",
       "behavior": "compileError",
-      "description": "Particle Fields, Simulation Fields, SDF Fields and fluid Fields use grids of at most 64 cells along an axis and 32768 cells in all, so a grid fits the per-frame upload and readback budget.",
+      "description": "Particle Fields, Simulation Fields and fluid Fields use grids of at most 64 cells along an axis and 32768 cells in all, so a grid fits the per-frame upload and readback budget.",
       "fix": "Make the cells larger or the box smaller."
+    },
+    {
+      "id": "sdf-grid-cells",
+      "class": "constraint",
+      "title": "Distance grids of an SDF Field",
+      "value": "256 cells along an axis, 262144 cells in all shapes of the Field",
+      "behavior": "compileError",
+      "description": "The distances of a Point Set or a baked model are in the package, and GPU particles get them with the other field data in every frame: 4 bytes a cell.",
+      "fix": "Lower Cells on the SDF Shapes, or set it to 0."
     },
     {
       "id": "fields-per-effect",
@@ -212,22 +221,12 @@
       "fix": "Simplify the GPU graph (fewer live values at once)."
     },
     {
-      "id": "gpu-texture-slots",
-      "class": "constraint",
-      "title": "Textures per GPU Particle",
-      "value": "4 texture reads per GPU Particle (Spawn and Update together)",
-      "behavior": "compileError",
-      "description": "A GPU Particle reads at most 4 textures: each Scene Depth it reads takes one slot. Fields, fluids and Flow Map Fields take none. Every engine binds these 4 slots on every dispatch, so the GPU particle kernel stays well inside the graphics API binding budgets.",
-      "diagnosticCodes": ["TextureSlots"],
-      "fix": "Read fewer Scene Depths in one GPU Particle, or split the particles into two GPU Particles."
-    },
-    {
       "id": "unreal-srv-64",
       "class": "constraint",
       "title": "Unreal shader resource views",
       "value": "64 SRVs per shader stage (SM5)",
       "behavior": "designRule",
-      "description": "Unreal SM5 allows 64 shader resource views per stage. The GPU particle kernel binds 8 (4 textures, 4 read-only buffers) and 4 unordered access views; new per-frame data is counted against these budgets (docs/design/gpu-particles.md, Binding budget).",
+      "description": "Unreal SM5 allows 64 shader resource views per stage. The GPU particle kernel binds 5 (the Scene Depth texture, 4 read-only buffers) and 4 unordered access views; new per-frame data is counted against these budgets (docs/design/gpu-particles.md, Binding budget).",
       "fix": "Nothing to do as an author; engine developers recount the budget before adding a binding."
     },
     {
@@ -364,9 +363,9 @@
       "id": "procedural-model-size",
       "class": "constraint",
       "title": "Size of a Procedural Model",
-      "value": "65,536 vertices and 131,072 triangles, or 16,384 and 32,768 when it changes while playing; 64 nodes",
+      "value": "65,536 vertices and 131,072 triangles, or 16,384 and 32,768 when it changes while playing; 32 MiB of memory",
       "behavior": "compileError",
-      "description": "Each node of a Procedural Model is checked, and the message names the node. A model changes while playing when one of its pins has a wire, when a Speed moves it, or when it follows a spline of the game.",
+      "description": "Each node of a Procedural Model is checked, and the message names the node. The number of nodes has no limit of its own: what they keep in memory counts, above all the points of nodes that change while playing. A model changes while playing when one of its pins has a wire, when a Speed moves it, or when it follows a spline of the game.",
       "fix": "Use fewer segments or fewer copies, or two models."
     },
     {
@@ -382,10 +381,10 @@
       "id": "composite-field-steps",
       "class": "temporary",
       "title": "Composite Field chain",
-      "value": "8 chained Composites",
+      "value": "9 Fields in one chain",
       "behavior": "compileError",
-      "description": "A Composite Field chains at most 8 Composites.",
-      "fix": "Flatten the chain."
+      "description": "A chain of Composite Fields joins at most 9 Fields: the first and 8 more. A Carry Field counts as one of the 8.",
+      "fix": "Use fewer Fields in one chain."
     },
     {
       "id": "render-config-size",
@@ -404,6 +403,16 @@
       "behavior": "compileError",
       "description": "The editor writes, and a game project imports, an effect of at most 512 MiB, in every engine.",
       "fix": "Use a library asset for large baked Point Sets, or split the effect."
+    },
+    {
+      "id": "live-preview-size",
+      "class": "constraint",
+      "title": "Live preview size",
+      "value": "128 MiB per effect",
+      "count": 128,
+      "behavior": "compileError",
+      "description": "The live preview sends an effect of at most 128 MiB to an engine. It is the same in every engine.",
+      "fix": "Use a library asset for large baked Point Sets, or export the effect and import it in the engine."
     },
     {
       "id": "gpu-particle-counts",

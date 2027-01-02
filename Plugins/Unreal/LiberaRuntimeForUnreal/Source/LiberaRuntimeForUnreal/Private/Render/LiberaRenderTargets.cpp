@@ -4,6 +4,7 @@
 
 #include "LiberaProjectAsset.h"
 #include "LiberaRenderTargetRegistry.h"
+#include "Render/LiberaRenderViewTokens.h"
 #include "Engine/TextureRenderTarget2D.h"
 #include "Engine/World.h"
 #include "RenderGraphBuilder.h"
@@ -165,22 +166,25 @@ void FLiberaRenderTargetRegistry::Submit(uint64 Key, TSharedPtr<const FLiberaRen
         entry.Slot = Sprites->Slot;
         entry.Blend = Sprites->Blend;
         entry.Order = Sprites->Order;
+        entry.View = Sprites->View;
         entry.Sprites = Sprites;
         entry.Meshes = nullptr;
     });
 }
 
-void FLiberaRenderTargetRegistry::SubmitMeshes(uint64 Key, FName Slot, int8 Blend, int32 Order, FLiberaRenderTargetMeshSource Source)
+void FLiberaRenderTargetRegistry::SubmitMeshes(uint64 Key, FName Slot, int8 Blend, int32 Order, FPrimitiveComponentId View,
+    FLiberaRenderTargetMeshSource Source)
 {
     check(IsInGameThread());
     GameThreadSlots.Add(Key, Slot);
-    ENQUEUE_RENDER_COMMAND(LiberaRenderTargetMeshes)([Self = AsShared(), Key, Slot, Blend, Order, Source = MoveTemp(Source)](
+    ENQUEUE_RENDER_COMMAND(LiberaRenderTargetMeshes)([Self = AsShared(), Key, Slot, Blend, Order, View, Source = MoveTemp(Source)](
         FRHICommandListImmediate&) mutable
     {
         auto& entry = Self->RenderEntries.FindOrAdd(Key);
         entry.Slot = Slot;
         entry.Blend = Blend;
         entry.Order = Order;
+        entry.View = View;
         entry.Sprites.Reset();
         entry.Meshes = MoveTemp(Source);
     });
@@ -210,7 +214,7 @@ FRDGTextureRef FLiberaRenderTargetRegistry::Render(FRDGBuilder& Graph, const FSc
         // The slot's entries in target.order (#130), ties in submission order (keys grow with each new renderer).
         auto entries = TArray<TPair<uint64, const FEntry*>>{};
         for (const auto& pair : RenderEntries)
-            if (pair.Value.Slot == slot.Pass.Slot) entries.Emplace(pair.Key, &pair.Value);
+            if (pair.Value.Slot == slot.Pass.Slot && LiberaRenderViews::Draws(View, pair.Value.View)) entries.Emplace(pair.Key, &pair.Value);
         entries.Sort([](const TPair<uint64, const FEntry*>& a, const TPair<uint64, const FEntry*>& b)
         {
             return a.Value->Order != b.Value->Order ? a.Value->Order < b.Value->Order : a.Key < b.Key;
@@ -274,13 +278,14 @@ void FLiberaRenderTargetHandle::Submit(FLiberaRenderTargetSprites&& Sprites)
     Sprites.Slot = Slot;
     Sprites.Blend = Blend;
     Sprites.Order = Order;
+    Sprites.View = View;
     Registry->Submit(Key, MakeShared<const FLiberaRenderTargetSprites, ESPMode::ThreadSafe>(MoveTemp(Sprites)));
     bSubmitted = true;
 }
 
 void FLiberaRenderTargetHandle::SubmitMeshes(FLiberaRenderTargetMeshSource&& Source)
 {
-    Registry->SubmitMeshes(Key, Slot, Blend, Order, MoveTemp(Source));
+    Registry->SubmitMeshes(Key, Slot, Blend, Order, View, MoveTemp(Source));
     bSubmitted = true;
 }
 
@@ -401,6 +406,14 @@ bool ULiberaRenderTargetSubsystem::DrawsDistortion() const
     for (const auto& slot : GetLiberaRenderTargetSlots())
         if (slot.Name == Distortion && used.Contains(slot.Name) && Bindings.Contains(slot.Name)) return true;
     return false;
+}
+
+bool ULiberaRenderTargetSubsystem::KeepsFront() const
+{
+    const auto* binding = Bindings.Find(Distortion);
+    if (!binding) return false;
+    const auto* texture = binding->Texture.Get();
+    return GPixelFormats[texture ? texture->GetFormat() : PixelFormat(binding->Format)].NumComponents > 2;
 }
 
 void ULiberaRenderTargetSubsystem::PublishBindings()

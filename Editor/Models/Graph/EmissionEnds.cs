@@ -19,10 +19,14 @@ public static class EmissionEnds
 
     public static IReadOnlyList<Continuing> Of(GraphSnapshot scope)
     {
+        if (!HasParticles(scope)) return [];
         var graph = new Flat(scope);
         return graph.Particles.Select(particle => graph.Reason(particle) is { } reason ? new Continuing(particle.Id, reason) : null)
             .OfType<Continuing>().ToArray();
     }
+
+    private static bool HasParticles(GraphSnapshot scope) => scope.Nodes.Any(node => ParticleEmission.IsContainer(node.Kind) ||
+        node.Kind == GraphNodeKind.GraphGroup && node.ChildGraph is { } child && HasParticles(child));
 
     /// <summary>One scope with its Graph Groups and Emission stages in one list, and wires that go through their boundaries.</summary>
     private sealed class Flat

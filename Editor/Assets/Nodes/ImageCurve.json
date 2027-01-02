@@ -14,7 +14,7 @@
   "places": {"proceduralTexture": "usable", "proceduralMaterial": "usable"},
   "pixelOperator": "libera.nodes.image/Curve",
   "inputPorts": [
-    {"id": "a", "name": "Input A", "displayNameKey": "Procedural.InputA", "portType": "FloatX4"}
+    {"id": "a", "call": "input", "name": "Input", "displayNameKey": "Procedural.CurveInput", "portType": "FloatX4"}
   ],
   "outputPorts": [
     {"id": "value", "name": "Value", "displayNameKey": "Procedural.Value", "portType": "FloatX4", "singleValue": ["a"]}

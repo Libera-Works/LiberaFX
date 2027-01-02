@@ -102,7 +102,7 @@ internal static class GpuParticleEditorTests
         var spriteId = Guid.NewGuid();
         JsonElement Legacy(int version)
         {
-            var program = JsonSerializer.SerializeToNode(sample with { Resources = [], SpawnRate = 10 }, GpuParticleEditorService.Json)!.AsObject();
+            var program = JsonSerializer.SerializeToNode(sample with { SpawnRate = 10 }, GpuParticleEditorService.Json)!.AsObject();
             program["version"] = version;
             var flow = program["flow"]!.AsArray();
             flow.RemoveAt(2);
@@ -162,9 +162,7 @@ internal static class GpuParticleEditorTests
         var vm = new GpuProgramUnderTest(graph, container.Id);
         Check(vm.State.Program.Flow.Count == 3, "GPU flow starter");
         var render = vm.State.Program.Flow.Single(f => f.Kind == FlowKind.RenderSprite);
-        Check(render.Resource is null && vm.State.ResourceAssetPaths.Count == 0 &&
-            vm.State.RendererSettings[render.Id] is { SizeScale: 1 },
-            "New GPU starter uses canonical metres, with no texture of its own");
+        Check(vm.State.RendererSettings[render.Id] is { SizeScale: 1 }, "New GPU starter uses canonical metres");
         var spawn = vm.State.Program.Flow.Single(flow => flow.Kind == FlowKind.Spawn);
         Check(spawn.SpawnShape?.Kind == GpuSpawnShapeKind.Point,
             "New GPU Spawn explicitly exposes Point independently of the billboard renderer");
@@ -210,7 +208,6 @@ internal static class GpuParticleEditorTests
         history.Undo();
         Check(vm.State.RendererSettings[render.Id] == new GpuRendererSettings(SizeScale: 1),
             "GPU renderer configuration is undoable");
-        Check(render.Resource is null && vm.State.Program.Resources.Count == 0, "A GPU sprite step has no texture of its own (textures come through the material)");
         var kernel = vm.State.Program.Kernels.Single(k => k.Stage == KernelStage.Update);
         KernelGraph Update() => vm.Kernel(KernelStage.Update);
         var value = new GpuNode { Id = "n_value", Op = GpuOp.Constant, Type = GpuType.Float, Value = [17] };
@@ -243,12 +240,6 @@ internal static class GpuParticleEditorTests
         Check(graph.TypeProblems.Any(p => p.Node.Id == container.Id && p.Message.Contains(invalid.Id)), "Node-specific GPU diagnostics in Problems");
         Check(otherBefore == JsonSerializer.Serialize(GpuParticleEditorService.ReadState(graph.GetNode(other.Id)), GpuParticleEditorService.Json), "Container isolation");
         Check(VfxProgram.Compile(graph.CreateSnapshot()).TypedInstructions.Count == 0, "CPU ignores GPU containers, validates independently");
-        var futureGraph = new GraphWorkspaceViewModel(new UndoRedoManager());
-        var futureNode = GpuParticleEditorService.Create(futureGraph);
-        var futureState = GpuParticleEditorService.ChangeProgram(futureGraph, futureNode.Id,
-            program => program with { Resources = [new() { Id = "future_tex", Kind = ResourceKind.StorageTexture2D, Width = 16, Height = 16 }] });
-        Check(GpuParticleEditorService.Diagnostics(futureState).Any(d => d.Message.Contains("resource", StringComparison.OrdinalIgnoreCase) ||
-            d.Message.Contains("texture", StringComparison.OrdinalIgnoreCase)), "Unsupported storage texture fails independently of other graph errors");
         var request = Guid.Empty;
         graph.GpuEditorRequested += (_, id) => request = id;
         graph.OpenGpuEditor(graph.GetNode(container.Id));

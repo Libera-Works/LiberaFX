@@ -30,6 +30,8 @@ public static partial class TopologyLayer
     /// <summary>#479: points joined where the surface of a Point Set has an edge.</summary>
     public static readonly GraphNodeKind SurfaceEdgesKind = new("TopologySurfaceEdges");
     public const string SurfaceParameter = "pointSet";
+    /// <summary>#524: the attribute that is the group of a neighbour rule.</summary>
+    public const string GroupParameter = "group";
     public static readonly GraphNodeKind MergeKind = new("TopologyMerge");
     public static readonly GraphNodeKind FilterKind = new("TopologyFilter");
     // Custom Topology (custom-topology-plan): a per-point rule graph run by the Topology VM.
@@ -48,6 +50,8 @@ public static partial class TopologyLayer
     public static bool IsRule(GraphNodeKind kind) => kind == TrailKind || kind == ChainKind || kind == RadialKind ||
         kind == SpatialKind || kind == ShortestPathKind || kind == PropagationKind || kind == SequentialKind || kind == CustomKind || kind == PointOrderKind ||
         kind == SurfaceEdgesKind;
+    /// <summary>The rules that search for neighbours: Spatial, Shortest Path and Neighbor Propagation.</summary>
+    public static bool IsNeighbourRule(GraphNodeKind kind) => kind == SpatialKind || kind == ShortestPathKind || kind == PropagationKind;
     public static bool IsCombinator(GraphNodeKind kind) => kind == MergeKind || kind == FilterKind || kind == InterpolateKind;
 
     /// <summary>One drawn branch of a named topology: its Source name, the optional rule, the Filter length (0 none), and
@@ -87,6 +91,14 @@ public static partial class TopologyLayer
         public int Passes { get; init; }
         public double BlendWeight { get; init; }
         public bool IncludeSelf { get; init; }
+        // #524 neighbour rules: 0 all particles may be neighbours, 1 those of another group only, 2 of the same (LIBERA_RIBBON_JOIN_*).
+        // JoinAttribute is the group: on CPU particles its Custom slot is JoinSlot; on GPU particles the delivery finds its place.
+        [global::System.Text.Json.Serialization.JsonIgnore(Condition = global::System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+        public int JoinGroup { get; init; }
+        [global::System.Text.Json.Serialization.JsonIgnore(Condition = global::System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        public string? JoinAttribute { get; init; }
+        [global::System.Text.Json.Serialization.JsonIgnore(Condition = global::System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+        public int JoinSlot { get; init; }
         public double FilterLength { get; init; }
         // #409 Interpolate: the curve of the added points (LIBERA_RIBBON_CURVE_*); 0 without them.
         public int Curve { get; init; }
@@ -390,6 +402,7 @@ public static partial class TopologyLayer
                 if (system is not null) points = (int)Math.Clamp(Number(system, "capacity", 1024), 1, LIBERA_TOPOLOGY_MAX);
             }
             var setRoute = Rule(setRule, name, points) with { PointSet = pointSetIndex, Tear = set.Constraint?.Tears(name) == true ? 1u : 0u };
+            RequireNoGroup(setRoute, setRule, name, sourceName);
             rest.Add(new NodeParameterSnapshot(ParticleParameter, "string", JsonSerializer.SerializeToElement(Styled(setRoute).Encode())));
             return draw with { Parameters = rest };
         }
@@ -413,6 +426,7 @@ public static partial class TopologyLayer
                     CenterX = fieldRoute.CenterX + field.Offset.X, CenterY = fieldRoute.CenterY + field.Offset.Y,
                     CenterZ = fieldRoute.CenterZ + field.Offset.Z
                 };
+            RequireNoGroup(fieldRoute, fieldRule, name, sourceName);
             rest.Add(new NodeParameterSnapshot(ParticleParameter, "string", JsonSerializer.SerializeToElement(Styled(fieldRoute).Encode())));
             return draw with { Parameters = rest };
         }
@@ -505,8 +519,6 @@ public static partial class TopologyLayer
 
     /// <summary>GPU neighbour rules search every particle slot: their systems hold at most this many particles.</summary>
     public const int GpuNeighbourMaxCapacity = 8192;
-    /// <summary>Shortest Path relaxation passes per simulation step on the GPU.</summary>
-    public const int GpuShortestPathPasses = 32;
 
     private const int LIBERA_TOPOLOGY_MAX = 65536;
 
@@ -515,7 +527,10 @@ public static partial class TopologyLayer
         var capacity = Number(system, "capacity", 1024);
         if (capacity is < 1 or > LIBERA_TOPOLOGY_MAX || capacity != Math.Floor(capacity))
             throw new InvalidDataException($"Topology '{name}': a ribbon of particles supports systems with a capacity of 1 to 65536.");
-        return Rule(rule, name, (int)capacity) with { System = system.Id };
+        var route = Rule(rule, name, (int)capacity) with { System = system.Id };
+        if (route.JoinAttribute is not { } group) return route;
+        return ParticleAttributeSchema.Layout(ParticleAttributeSchema.Read(system.Parameters)).Places.TryGetValue(group, out var place) && VariableSchema.Width(place.Type) == 1
+            ? route with { JoinSlot = place.Slot } : throw NoGroup(rule, name, group, system);
     }
 
     /// <summary>GPU limits (W6-2): the trail history and the built points stay within a fixed budget.</summary>
@@ -540,9 +555,43 @@ public static partial class TopologyLayer
         var route = Rule(rule, name, capacity) with { System = system.Id, Gpu = true };
         if (route.Rule is "spatial" or "shortestPath" or "propagation" && capacity > GpuNeighbourMaxCapacity)
             throw new InvalidDataException($"Topology '{name}': {rule.Name} of GPU particles supports systems with a capacity of up to {GpuNeighbourMaxCapacity} ({capacity}).");
+        if (route.JoinAttribute is { } group && !GroupAttributes(system).Contains(group, StringComparer.Ordinal)) throw NoGroup(rule, name, group, system);
         if (route.Rule == "trail" && (long)capacity * route.TrailPoints > GpuTopologyMaxTrailPoints)
             throw new InvalidDataException($"Topology '{name}': capacity × Trail points must be at most {GpuTopologyMaxTrailPoints} on the GPU ({capacity} × {route.TrailPoints}).");
+        if (route.Rule == "chain" && route.TrailPoints > 0 && capacity % route.TrailPoints != 0)
+            throw new InvalidDataException($"Topology '{name}': the lines of {route.TrailPoints} points need GPU particles with a capacity that is a multiple of it, such as {(capacity / route.TrailPoints + 1) * route.TrailPoints} instead of {capacity}.");
         return route;
+    }
+
+    /// <summary>#524: the attributes of a particle system that can be the Group of a neighbour rule: those with one number.</summary>
+    public static IReadOnlyList<string> GroupAttributes(GraphNodeSnapshot system) => IsGpuParticleProducer(system.Kind)
+        ? [.. LiberaFx.Services.Gpu.GpuParticleEditorService.ReadState(system).Program.Attributes
+            .Where(attribute => RenderParticleCustomSchema.IsNamed(attribute.Id) && attribute.Type <= LiberaFx.Converter.Gpu.GpuType.Bool).Select(attribute => attribute.Id)]
+        : [.. ParticleAttributeSchema.Read(system.Parameters).Where(attribute => VariableSchema.Width(attribute.Type) == 1).Select(attribute => attribute.Name)];
+
+    /// <summary>The same for the particles that flow into a rule of a topology graph, for the list on its card.</summary>
+    public static IReadOnlyList<string> GroupAttributes(GraphSnapshot root, Guid rule)
+    {
+        try { root = HoistParticleTopologies(root); }
+        catch (InvalidDataException) { return []; } // two topologies of one name: the card still opens
+        if (GraphLayers.Find(root, GraphLayer.Topology)?.ChildGraph is not { } graph) return [];
+        var source = graph.Connections.FirstOrDefault(edge => edge.TargetNodeId == rule && edge.TargetPortId == DrawPort) is { } wire
+            ? graph.Nodes.FirstOrDefault(node => node.Id == wire.SourceNodeId && node.Kind == SourceKind) : null;
+        if (source is null || Text(source, SourceParameter) is not { Length: > 0 } name) return [];
+        IEnumerable<GraphNodeSnapshot> Systems(GraphSnapshot scope) => scope.Nodes.Where(node => !GraphLayers.IsLayer(node.Kind)).SelectMany(node =>
+            IsParticleProducer(node.Kind) || IsGpuParticleProducer(node.Kind) ? Text(node, ProducerParameter) == name ? [node] : []
+            : node.ChildGraph is { } child ? Systems(child) : []);
+        return Systems(root).SelectMany(GroupAttributes).Distinct(StringComparer.Ordinal).ToArray();
+    }
+
+    private static InvalidDataException NoGroup(GraphNodeSnapshot rule, string topology, string group, GraphNodeSnapshot system) =>
+        new($"The {rule.Name} of topology '{topology}' takes '{group}' as its Group, but '{system.Name}' has no custom attribute of that name with one number. " +
+            (GroupAttributes(system) is { Count: > 0 } names ? $"It has: {string.Join(", ", names)}." : "Add one to the particle's Custom Attributes."));
+
+    private static void RequireNoGroup(ParticleRoute route, GraphNodeSnapshot rule, string topology, string source)
+    {
+        if (route.JoinGroup != 0)
+            throw new InvalidDataException($"The {rule.Name} of topology '{topology}' has a Group, but '{source}' is a Field or a Point Set, whose points have no custom attributes. Clear the Group, or use the particles of a CPU or GPU Particle as the Source.");
     }
 
     // The rule's settings for up to `capacity` points (System and Field are set by the caller).
@@ -585,14 +634,26 @@ public static partial class TopologyLayer
                 { Closed = Flag(rule, "closed", false) };
         if (rule.Kind == SurfaceEdgesKind)
             return new ParticleRoute(Guid.Empty, "surfaceEdges", 0, 0, 0, capacity, tailWidth, tailAlpha, 0, 1);
-        if (rule.Kind == SpatialKind || rule.Kind == ShortestPathKind || rule.Kind == PropagationKind)
+        if (IsNeighbourRule(rule.Kind))
         {
             var radius = Number(rule, "radius", 100);
             var neighbours = Number(rule, "maxNeighbors", 4);
             if (!double.IsFinite(radius) || radius <= 0 || radius > 1e15 || neighbours is < 1 or > 64 || neighbours != Math.Floor(neighbours))
                 throw new InvalidDataException($"The {rule.Name} of topology '{name}' needs a positive radius and 1 to 64 neighbours.");
+            // #524 what may be a neighbour: one rule for the three, as they share one search.
+            var nearest = Number(rule, "minDistance", 0);
+            if (!double.IsFinite(nearest) || nearest is < 0 or > 1e6 || nearest >= radius)
+                throw new InvalidDataException($"The {rule.Name} of topology '{name}' needs a Min Distance of 0 to 1,000,000 that is less than its Neighbour radius.");
+            var group = Text(rule, GroupParameter);
+            var join = Text(rule, "joinGroup");
+            if (join is not ("" or "other" or "same"))
+                throw new InvalidDataException($"The {rule.Name} of topology '{name}' connects different groups (other) or the same group (same), not '{join}'.");
             var neighbourRoute = new ParticleRoute(Guid.Empty, rule.Kind == SpatialKind ? "spatial" : rule.Kind == ShortestPathKind ? "shortestPath" : "propagation",
-                0, 0, 0, capacity, tailWidth, tailAlpha, 0, 1) { Radius = radius, MaxNeighbors = (int)neighbours };
+                0, 0, 0, capacity, tailWidth, tailAlpha, nearest, 1)
+            {
+                Radius = radius, MaxNeighbors = (int)neighbours,
+                JoinGroup = group.Length == 0 ? 0 : join == "same" ? 2 : 1, JoinAttribute = group.Length == 0 ? null : group
+            };
             if (rule.Kind == ShortestPathKind)
             {
                 var reach = Number(rule, "maxDistance", 0);
@@ -617,7 +678,11 @@ public static partial class TopologyLayer
         var segment = Number(rule, "maxSegment", 0);
         if (!double.IsFinite(segment) || segment < 0 || segment > 1e15)
             throw new InvalidDataException($"The Chain of topology '{name}' needs a nonnegative break distance.");
-        return new ParticleRoute(Guid.Empty, "chain", 0, 0, segment, capacity, tailWidth, tailAlpha, 0, 1);
+        // The points of one line: 0 joins all into one.
+        var line = Number(rule, "pointsPerLine", 0);
+        if (line is < 0 or 1 or > LIBERA_TOPOLOGY_MAX || line != Math.Floor(line))
+            throw new InvalidDataException($"The Chain of topology '{name}' needs 2 to 65536 points per line, or 0 for one line through all.");
+        return new ParticleRoute(Guid.Empty, "chain", (int)line, 0, segment, capacity, tailWidth, tailAlpha, 0, 1);
     }
 
     private static double[] Vector(GraphNodeSnapshot node, string id) =>

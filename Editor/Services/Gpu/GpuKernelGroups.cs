@@ -89,8 +89,14 @@ public static partial class GpuKernelGroups
         foreach (var kernel in state.Program.Kernels)
             foreach (var (card, id) in GpuGroupCards.Cards(kernel))
             {
-                try { _ = Nodes(child, state.Program, kernel, card, id, Types(kernel), new Dictionary<string, string>(StringComparer.Ordinal)); }
-                catch (Exception error) when (error is InvalidDataException or GpuValidationException) { problems.Add(new("Group", error.Message, kernel.Id, card.Id)); }
+                var owners = new Dictionary<Guid, NodeContent.Owner>();
+                try
+                {
+                    // As a package does it: a card with a content is its lines. Only this group is looked at.
+                    var group = child is null ? null : NodeContent.Expand(child with { Nodes = [.. child.Nodes.Where(node => node.Id == id)], Connections = [] }, owners);
+                    _ = Nodes(group, state.Program, kernel, card, id, Types(kernel), new Dictionary<string, string>(StringComparer.Ordinal));
+                }
+                catch (Exception error) when (error is InvalidDataException or GpuValidationException) { problems.Add(new("Group", (NodeContent.Said(error, owners) ?? error).Message, kernel.Id, card.Id)); }
             }
         return problems;
     }

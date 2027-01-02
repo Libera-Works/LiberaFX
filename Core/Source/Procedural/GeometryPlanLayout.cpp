@@ -1,4 +1,5 @@
 #include "GeometryPlanInternal.h"
+#include <functional>
 
 namespace liberafx::geometry_plan {
 
@@ -10,20 +11,24 @@ static_assert(sizeof(GroupRule) == sizeof(GroupRule::domain) + sizeof(GroupRule:
     sizeof(GroupRule::run), "GroupRule has padding or a member that is not in this sum");
 static_assert(sizeof(CopyRule) == sizeof(CopyRule::source) + sizeof(CopyRule::slot) + sizeof(CopyRule::count) +
     sizeof(CopyRule::moving) + sizeof(CopyRule::align) + sizeof(CopyRule::animated) + sizeof(CopyRule::seed) +
-    sizeof(CopyRule::scale) + sizeof(CopyRule::rotationFrom) + sizeof(CopyRule::rotationTo),
+    sizeof(CopyRule::scale) + sizeof(CopyRule::rotationFrom) + sizeof(CopyRule::rotationTo) + sizeof(CopyRule::copyColumn) +
+    sizeof(CopyRule::centerColumn),
     "CopyRule has padding or a member that is not in this sum");
 static_assert(sizeof(SweepRule) == sizeof(SweepRule::path) + sizeof(SweepRule::section) + sizeof(SweepRule::segments) +
     sizeof(SweepRule::sides) + sizeof(SweepRule::capped) + sizeof(SweepRule::tile) + sizeof(SweepRule::animated) +
-    sizeof(SweepRule::slot) + sizeof(SweepRule::strips) + sizeof(SweepRule::closed) + sizeof(SweepRule::corners) + sizeof(SweepRule::moving) +
+    sizeof(SweepRule::slot) + sizeof(SweepRule::strips) + sizeof(SweepRule::closed) + sizeof(SweepRule::corners) + sizeof(SweepRule::columns) + sizeof(SweepRule::moving) +
     sizeof(SweepRule::length) + sizeof(SweepRule::pathRadius) + sizeof(SweepRule::turns) + sizeof(SweepRule::sweepDegrees) +
     sizeof(SweepRule::tileLength) + sizeof(SweepRule::values) + sizeof(SweepRule::radiusCurve) + sizeof(SweepRule::twistCurve),
     "SweepRule has padding or a member that is not in this sum");
 static_assert(sizeof(MeshRule) == sizeof(MeshRule::slot) + sizeof(MeshRule::points) + sizeof(MeshRule::triangles) +
-    sizeof(MeshRule::columns) + sizeof(MeshRule::edges) + sizeof(MeshRule::boundary) + sizeof(MeshRule::places),
+    sizeof(MeshRule::columns) + sizeof(MeshRule::edges) + sizeof(MeshRule::boundary) + sizeof(MeshRule::places) +
+    sizeof(MeshRule::fill) + sizeof(MeshRule::everyInnerLine) + sizeof(MeshRule::flip) + sizeof(MeshRule::precision) + sizeof(MeshRule::distance),
     "MeshRule has padding or a member that is not in this sum");
+static_assert(sizeof(RowColumns) == sizeof(RowColumns::count) + sizeof(RowColumns::columns) && kLbRowUv0 >= point_set::kLbMaxUserColumns,
+    "RowColumns has padding, or the number of a user column is that of another one");
 static_assert(sizeof(Step) == sizeof(Step::operation) + sizeof(Step::inputCount) + sizeof(Step::inputs) +
     sizeof(Step::group) + sizeof(Step::invertGroup) + sizeof(Step::shape) + sizeof(Step::modifier) + sizeof(Step::rule) +
-    sizeof(Step::copies) + sizeof(Step::sweep) + sizeof(Step::mesh),
+    sizeof(Step::copies) + sizeof(Step::sweep) + sizeof(Step::mesh) + sizeof(Step::varies) + sizeof(Step::rowColumns),
     "Step has padding or a member that is not in this sum");
 
 static auto within(const float* values, std::uint32_t count, float limit) -> bool
@@ -55,8 +60,10 @@ static auto validRule(const GroupRule& rule) -> bool
 static auto validCopies(const CopyRule& rule) -> bool
 {
     const auto given = rule.source == PointSource::Given;
-    return rule.source <= PointSource::Given && rule.moving <= 1 && rule.align <= 1 && rule.animated <= 1 &&
-        (given ? rule.slot < kLbMaxGeometryPointSets && rule.count <= LIBERA_PROCEDURAL_MAX_VERTICES &&
+    const auto last = std::max(rule.copyColumn, rule.centerColumn);
+    return std::min(rule.copyColumn, rule.centerColumn) >= -1 && last < static_cast<std::int32_t>(point_set::kLbMaxUserColumns) &&
+        (last < 0 || rule.copyColumn != rule.centerColumn) && (rule.moving == 0 || rule.centerColumn < 0) && rule.source <= PointSource::Given && rule.moving <= 1 && rule.align <= 1 && rule.animated <= 1 &&
+        (given ? rule.count <= LIBERA_PROCEDURAL_MAX_VERTICES &&
                 (rule.count != 0 || rule.moving == 0) :
             rule.slot == 0 && rule.count == 0 && rule.moving == 0) &&
         within(rule.scale, 2, model::kLbMaximumCoordinate) && rule.scale[0] >= 0 && rule.scale[1] >= 0 &&
@@ -75,6 +82,38 @@ auto takesCurve(const Step& step, bool moving) -> bool
 }
 
 auto takesMesh(const Step& step) -> bool { return step.operation == Operation::PointSet; }
+
+// Each column once, rising, all before `end`, and nothing in the places that are not used.
+static auto validColumns(const RowColumns& columns, std::uint32_t end) -> bool
+{
+    if (columns.count == 0 || columns.count > kLbMaxRowColumns)
+    {
+        return false;
+    }
+    const auto known = [=](std::uint32_t column) { return column < end && (column < point_set::kLbMaxUserColumns || column >= kLbRowUv0); };
+    return std::all_of(columns.begin(), columns.end(), known) &&
+        std::adjacent_find(columns.begin(), columns.end(), std::greater_equal<>{}) == columns.end() &&
+        std::all_of(columns.end(), columns.columns + kLbMaxRowColumns, [](std::uint16_t rest) { return rest == 0; });
+}
+
+// Only a modifier that moves the points that are there can have other values from vertex to vertex, and a Sweep from curve to curve.
+static auto validRows(const Step& step) -> bool
+{
+    const auto& m = step.modifier;
+    const auto& sweep = step.sweep;
+    if (step.operation == Operation::Sweep && step.varies != 0)
+    {
+        return step.varies < 1u << 4 && validColumns(step.rowColumns, kLbRowUv0) && takesCurve(step, false) &&
+            sweep.section <= SweepSection::Strip && ((step.varies & 3u) == 0 || (sweep.animated & 1u) != 0) &&
+            ((step.varies & 12u) == 0 || (sweep.animated & 2u) != 0);
+    }
+    if (step.varies == 0)
+    {
+        const auto none = RowColumns{};
+        return std::memcmp(&step.rowColumns, &none, sizeof(none)) == 0;
+    }
+    return step.varies < 1u << 15 && validColumns(step.rowColumns, kLbRowColor + 1) && (m.flags & LIBERA_MOD_ANIMATED) != 0 && m.kind < LIBERA_MOD_MIRROR;
+}
 
 auto validParameters(const Step& step) -> bool
 {
@@ -98,7 +137,9 @@ auto validParameters(const Step& step) -> bool
         expected.modifier = step.modifier;
         expected.group = step.group;
         expected.invertGroup = step.group >= 0 ? step.invertGroup : 0;
-        valid = valid && model::validModifier(step.modifier);
+        expected.varies = step.varies;
+        expected.rowColumns = step.rowColumns;
+        valid = valid && model::validModifier(step.modifier) && validRows(step);
         break;
     case Operation::Merge: valid = step.inputCount >= 1; break;
     case Operation::Group:
@@ -117,7 +158,9 @@ auto validParameters(const Step& step) -> bool
         break;
     case Operation::Sweep:
         expected.sweep = step.sweep;
-        valid = step.inputCount == 0 && validSweep(step.sweep);
+        expected.varies = step.varies;
+        expected.rowColumns = step.rowColumns;
+        valid = step.inputCount == 0 && validSweep(step.sweep) && validRows(step);
         break;
     case Operation::PointSet:
         expected.mesh = step.mesh;
@@ -134,14 +177,14 @@ static auto timed(const Step& step) -> bool
     {
         return false;
     }
-    return m.kind == LIBERA_MOD_TWIST ? m.values[1] != 0 :
-        (m.kind == LIBERA_MOD_WAVE || m.kind == LIBERA_MOD_NOISE) && m.values[3] != 0;
+    return m.kind == LIBERA_MOD_TWIST ? m.values[1] != 0 || has(step.varies, 1) :
+        (m.kind == LIBERA_MOD_WAVE || m.kind == LIBERA_MOD_NOISE) && (m.values[3] != 0 || has(step.varies, 3));
 }
 
 auto readsTime(const Step& step) -> bool
 {
     // A Wave or Noise without an amplitude does nothing; a Twist without an angle still turns.
-    return timed(step) && (step.modifier.kind == LIBERA_MOD_TWIST || step.modifier.values[0] != 0);
+    return timed(step) && (step.modifier.kind == LIBERA_MOD_TWIST || step.modifier.values[0] != 0 || has(step.varies, 0));
 }
 
 static auto addsPoints(const LiberaProceduralModelModifier& m) -> bool
@@ -158,6 +201,12 @@ static auto usesPivot(const LiberaProceduralModelModifier& m) -> bool
 
 // Everything the first `inputCount` inputs, whose meshes the node takes over, decide about it; its own step adds to it
 // after this.
+// What the columns of a mesh take for a vertex at most.
+static auto bytesOfColumns(std::uint32_t user) -> std::uint32_t
+{
+    return static_cast<std::uint32_t>(sizeof(Uv) + sizeof(Rgba) + sizeof(model::Vec3) + user * sizeof(Rgba));
+}
+
 static auto joinInputs(const std::vector<Node>& nodes, std::uint32_t inputCount, Node& node) -> Problem
 {
     for (auto i = 0u; i < inputCount; ++i)
@@ -256,6 +305,10 @@ static void describeCopies(const Step& step, const std::vector<Node>& nodes, Nod
         node.changesPivot = points.changesPivot;
     }
     node.counts = model::copiedCounts(node.counts, node.points);
+    if (const auto last = std::max(rule.copyColumn, rule.centerColumn); last >= 0)
+    {
+        node.columnBytes = std::max(node.columnBytes, bytesOfColumns(static_cast<std::uint32_t>(last) + 1));
+    }
 }
 
 static auto describe(const Step& step, const std::vector<Node>& nodes, Node& node) -> Problem
@@ -282,13 +335,14 @@ static auto describe(const Step& step, const std::vector<Node>& nodes, Node& nod
         node.pivotShape = static_cast<std::uint32_t>(nodes.size());
         node.writesPositions = true;
         node.changesPositions = step.sweep.animated != 0 || step.sweep.moving != 0;
+        node.columnBytes = step.sweep.columns != 0 ? bytesOfColumns(step.sweep.columns) : 0;
         return Problem::None;
     case Operation::PointSet:
         node.mapping = Mapping::Source;
         node.counts = meshCounts(step.mesh);
         node.pivotShape = static_cast<std::uint32_t>(nodes.size());
         node.writesPositions = true;
-        node.columnBytes = static_cast<std::uint32_t>(sizeof(Uv) + sizeof(Rgba) + sizeof(model::Vec3) + step.mesh.columns * sizeof(Rgba));
+        node.columnBytes = bytesOfColumns(step.mesh.columns);
         return Problem::None;
     case Operation::Modifier:
         if ((node.groups & bit) != bit)
@@ -361,7 +415,7 @@ static void keepColumns(std::vector<Node>& nodes, std::uint32_t index)
 static auto meshBytes(const Node& node, bool rings) -> std::uint64_t
 {
     const auto& c = node.counts;
-    const auto topologyAndUvs = c.triangles * 12 + c.vertices * (rings ? 25 : 17) + // with `repeats` and `rings`, which few meshes have
+    const auto topologyAndUvs = c.triangles * 12 + c.vertices * (rings ? 26 : 18) + // with `repeats` and `rings`, which few meshes have
         c.vertices * node.columnBytes + (node.columnBytes != 0 ? c.triangles * 4 : 0);
     switch (node.mapping)
     {
@@ -384,17 +438,25 @@ static auto groupBytes(const Node& node, std::uint32_t mask) -> std::uint64_t
     return bytes;
 }
 
-// Some node has columns of its own beside a shape's.
-static auto hasColumns(const Layout& layout) -> bool
+// The most user columns that a mesh of the plan has.
+static auto userColumns(const Step* steps, std::uint32_t stepCount) -> std::uint64_t
 {
-    return std::any_of(layout.nodes.begin(), layout.nodes.end(), [](const Node& node) { return node.columnBytes != 0; });
+    auto out = std::uint32_t{};
+    for (auto i = 0u; i < stepCount; ++i)
+    {
+        const auto& step = steps[i];
+        out = std::max({out, step.mesh.columns, step.sweep.columns,
+            static_cast<std::uint32_t>(std::max(step.copies.copyColumn, step.copies.centerColumn) + 1)});
+    }
+    return out;
 }
 
 static auto retainedBytes(const Layout& layout, const Step* steps, std::uint32_t stepCount) -> std::uint64_t
 {
-    auto bytes = std::uint64_t{2 * stepCount * sizeof(Step) + sizeof(PlanData) + sizeof(InstanceData)} +
+    // A step: the plan's and the instance's, its values of the rows, whether it is needed, its mark and its repeats.
+    auto bytes = std::uint64_t{stepCount} * (2 * sizeof(Step) + sizeof(std::vector<float>) + 2 + sizeof(double)) + sizeof(PlanData) + sizeof(InstanceData) +
         layout.nodes.size() * (sizeof(Node) + sizeof(Mesh) + 2 * sizeof(Buffers) + 2 * sizeof(Values) + sizeof(Changes) +
-            2 * sizeof(GivenPoints) + (hasColumns(layout) ? 2 * kLbMaxGeometryColumns * sizeof(Shared<Rgba>) : 0));
+            2 * sizeof(GivenPoints) + 2 * userColumns(steps, stepCount) * sizeof(Shared<Rgba>));
     const auto& result = layout.nodes[layout.result];
     for (const auto& node : layout.nodes)
     {
@@ -404,9 +466,13 @@ static auto retainedBytes(const Layout& layout, const Step* steps, std::uint32_t
             bytes += (node.writesPositions ? c.vertices * sizeof(model::Vec3) : 0) +
                 (node.writesFlips ? c.triangles : 0) + groupBytes(node, node.writesGroups);
         }
+        // The rows and the number of each vertex, and the instance's 16 values a row: at most as many as vertices.
+        bytes += node.used && steps[node.step].varies != 0 ? c.vertices * (sizeof(std::uint32_t) + 16 * sizeof(float) +
+            steps[node.step].rowColumns.count * sizeof(Rgba)) : 0;
         // A mesh belongs to the node that made it: its readers count it once too often at most.
         bytes += node.used && node.keepsMesh ? meshBytes(node, layout.rings != 0) : 0;
         bytes += node.used && steps[node.step].operation == Operation::Sweep ? sweepPathBytes(steps[node.step].sweep) : 0;
+        bytes += node.used && takesMesh(steps[node.step]) ? fillBytes(steps[node.step].mesh) : 0;
         bytes += takesCurve(steps[node.step], true) ? steps[node.step].sweep.corners * sizeof(std::uint32_t) : 0;
         // Given points: the plan's, and the instance's when they move.
         bytes += node.used && node.inputCount == 1 ? std::uint64_t{node.points} * 2 * 2 * sizeof(model::Vec3) : 0;
@@ -480,11 +546,12 @@ auto compileLayout(const Step* steps, std::uint32_t count, const Limits& limits,
         failure = {problem, step};
         return problem == Problem::Limit ? Result::InsufficientWork : Result::InvalidArgument;
     };
-    if (steps == nullptr || count == 0 || count > kLbMaxGeometrySteps)
+    if (steps == nullptr || count == 0)
     {
         return fail(Problem::Order, 0);
     }
-    auto nodeOfStep = std::array<std::uint32_t, kLbMaxGeometrySteps>{};
+    auto nodeOfStep = std::vector<std::uint32_t>(count);
+    layout.steps.resize(count);
     layout.nodes.reserve(count);
     for (auto i = 0u; i < count; ++i)
     {
@@ -534,13 +601,16 @@ auto compileLayout(const Step* steps, std::uint32_t count, const Limits& limits,
     for (const auto& node : layout.nodes)
     {
         const auto& step = steps[node.step];
-        layout.steps |= node.used ? std::uint64_t{1} << node.step : 0;
+        if (node.used)
+        {
+            layout.steps[node.step] = 1;
+        }
         layout.tangents |= node.used && (step.operation == Operation::Sweep || takesMesh(step) ||
             (step.operation == Operation::Shape && (step.shape.flags & LIBERA_PROCEDURAL_TANGENTS) != 0));
     }
     for (auto i = 0u; i < count; ++i)
     {
-        layout.rings += steps[i].operation == Operation::Sweep ? sweepMovingRings(steps[i].sweep) : 0;
+        layout.rings += steps[i].operation == Operation::Sweep ? sweepMovingRings(steps[i]) : 0;
     }
     const auto& result = layout.nodes[layout.result];
     layout.counts.vertices = static_cast<std::uint32_t>(result.counts.vertices);

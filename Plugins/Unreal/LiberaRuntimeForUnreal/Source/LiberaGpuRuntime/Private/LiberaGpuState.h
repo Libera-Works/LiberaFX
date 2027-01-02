@@ -21,6 +21,7 @@ struct FLiberaGpuStep
     const LiberaGpuFrame* Frame = nullptr;
     const LiberaGpuFrameStep* Step = nullptr;
     const TSharedPtr<FLiberaGpuState, ESPMode::ThreadSafe>* States = nullptr; // by LiberaGpuFrame::systems
+    uint64 Picture = 0; // the frame of the engine for which it runs
 
     TConstArrayView<uint32> Words() const { return {Frame->words + Step->worldFields, int32(Step->worldFieldWords)}; }
     float* Mappings() const { return Frame->mappings + Step->mappings; } // kLbGpuFieldMappingRowCount rows
@@ -34,22 +35,6 @@ inline bool IsFiniteAffineDrawTransform(const FMatrix44f& matrix)
     return FMath::Abs(matrix.M[3][0]) <= 1e-5f && FMath::Abs(matrix.M[3][1]) <= 1e-5f &&
         FMath::Abs(matrix.M[3][2]) <= 1e-5f && FMath::Abs(matrix.M[3][3] - 1) <= 1e-5f;
 }
-
-struct FLiberaGpuRenderTexture
-{
-    bool bBuiltinWhite = false;
-    FTextureReferenceRHIRef Reference;
-    // Consumers retain their producer through queued rendering work. Producers
-    // never retain consumers, so this cannot form a scope ownership cycle.
-    TSharedPtr<FLiberaGpuState, ESPMode::ThreadSafe> GeneratedOwner;
-    bool bGenerated = false;
-    bool bGeneratedFields = false;
-    bool bGeneratedStraight = false;
-    // W7c: the state's captured scene depth (FLiberaGpuState::SceneDepth), bound at dispatch.
-    bool bSceneDepth = false;
-
-    FRHITexture* GetTexture() const;
-};
 
 struct FLiberaGpuFluid2DConfiguration
 {
@@ -194,7 +179,6 @@ struct LIBERAGPURUNTIME_API FLiberaGpuState : FLiberaGpuPixelMaterial
         MakeShared<FLiberaGpuParticleResources, ESPMode::ThreadSafe>(ScopeEpoch);
     FLiberaGpuEffect::FProgram Program; // Core's, read in place; null for a fluid
     TArray<FLiberaGpuFlowStep> Flow;
-    TArray<FLiberaGpuRenderTexture> Textures;
     // W6-2: Ribbon renderers of this program's particles, built on the GPU after each step.
     TArray<FLiberaGpuTopology> Topologies;
     // What the CPU reads of the particles after each step, or of the cells of a Fluid 3D: points for World Fields (W6-3) and grids for
@@ -269,6 +253,7 @@ struct LIBERAGPURUNTIME_API FLiberaGpuState : FLiberaGpuPixelMaterial
     // The pool cap refused the grid: the fluid does not run (counted once, never retried).
     bool bFluidDropped = false;
     std::atomic<bool> bFluidLeftOut{false}; // the cap did it; the game thread takes it for Core
+    std::atomic<bool> bFluidHeldBack{false}; // #622: it waited for room on the graphics card; as above
     // Effect space in Unreal world for pushing Fields.
     FMatrix44f FluidEffectToHost = FMatrix44f::Identity;
     // Tests: the pushing Field rows and word count of the last fluid step.
@@ -283,7 +268,7 @@ struct LIBERAGPURUNTIME_API FLiberaGpuState : FLiberaGpuPixelMaterial
     // The next step of the fluid clears its grids and begins at time 0 (#391).
     void RestartFluid(FRHICommandListImmediate& commands);
     // A step of a Fluid 2D or 3D. 0 seconds: its textures and its water are there before anybody samples them.
-    void StepFluid(FRHICommandListImmediate& commandList, double delta, TConstArrayView<uint32> worldFields);
+    void StepFluid(FRHICommandListImmediate& commandList, double delta, TConstArrayView<uint32> worldFields, uint64 picture = 0); // 0: for a delta of 0
 
     void Dispatch(FRHICommandListImmediate& commandList, const FLiberaGpuStep& step);
     // Its quality tier stops it (#231): no particle, event or Point Set is left, and a fluid begins anew with its next step. Buffers,
@@ -315,7 +300,8 @@ struct LIBERAGPURUNTIME_API FLiberaGpuState : FLiberaGpuPixelMaterial
     void BindPrograms(FRDGBuilder& graph);
     // The textures of the four slots, and into the step's rows where the picture of a slot with the scene depth is (one system and every
     // slot of a batch).
-    void PrepareSimulationInputs(const FLiberaGpuStep& step, FRHITexture** textures);
+    // What the kernels read as Scene Depth; its rows go into the step.
+    FRHITexture* PrepareSceneDepth(const FLiberaGpuStep& step);
     void DispatchFluid(FRHICommandListImmediate& commandList, double delta, TConstArrayView<uint32> worldFields);
 };
 

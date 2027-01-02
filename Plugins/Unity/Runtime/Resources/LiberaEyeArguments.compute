@@ -1,0 +1,24 @@
+#pragma kernel Surface
+#pragma kernel Ribbon
+// #220: the draw arguments for XR that draws both eyes in one pass, where the GPU wrote those for one eye (LiberaFxEyes). Only such a camera
+// asks for them. Apart from LiberaGpuMetaballMesh.compute: a second command written there broke the first one for every camera.
+struct LiberaIndexedArgs { uint indexCountPerInstance, instanceCount, startIndex, baseVertexIndex, startInstance; };
+StructuredBuffer<LiberaIndexedArgs> _MeshArgs;
+RWStructuredBuffer<LiberaIndexedArgs> _MeshEyeArgs;
+StructuredBuffer<uint> _DrawArgs;
+RWStructuredBuffer<uint> _EyeArgs;
+
+[numthreads(1,1,1)]
+void Surface(uint3 id : SV_DispatchThreadID)
+{
+    LiberaIndexedArgs args = _MeshArgs[0];
+    args.instanceCount *= 2u;
+    _MeshEyeArgs[0] = args;
+}
+
+// Words 4 to 7 of a ribbon's counters are its draw: vertices, instances, 0, 0.
+[numthreads(1,1,1)]
+void Ribbon(uint3 id : SV_DispatchThreadID)
+{
+    for (uint word = 0u; word < 4u; ++word) _EyeArgs[word] = word == 1u ? _DrawArgs[4u + word] * 2u : _DrawArgs[4u + word];
+}

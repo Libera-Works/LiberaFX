@@ -23,7 +23,7 @@ inline constexpr std::uint32_t kLbMaxFrames = 4096;
 inline constexpr std::uint64_t kLbMaxPayload = 256ull << 20;
 // Point Set (bake.md §2.1): 12 floats a point (position 3, normal 3, colour 4, uv0 2), the primitives, the named columns.
 inline constexpr std::uint32_t kLbPointChannels = 12;
-inline constexpr std::uint32_t kLbMaxPointColumns = 16, kLbMaxPointColumnName = 64;
+inline constexpr std::uint32_t kLbMaxPointColumnName = 64;
 enum class Primitive : std::uint8_t { Points = 0, Lines = 1, Triangles = 2 };
 
 struct Header final {

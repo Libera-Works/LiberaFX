@@ -146,7 +146,7 @@ auto GeneratorPool::spawnTagged(double time, const GeneratorCapture *captures,
             }
             slot = impl_->slots[first];
         }
-        slot->instance.emplace();
+        slot->begin();
         impl_->executing = true;
         impl_->rejectEnqueues = true;
         lock.unlock();
@@ -165,7 +165,7 @@ auto GeneratorPool::spawnTagged(double time, const GeneratorCapture *captures,
         {
             result = slot->instance->enableForceRequests(&impl_->forcePending);
         }
-        if (result == Result::Ok && impl_->lifecycle.enableDeferredSignals)
+        if (result == Result::Ok && impl_->settings->lifecycle.enableDeferredSignals)
         {
             result = slot->instance->setDeferredSignalStorage(
                 slot->deferred, &impl_->deferredPending);
@@ -197,24 +197,8 @@ auto GeneratorPool::spawnTagged(double time, const GeneratorCapture *captures,
         slot->id = impl_->nextId++;
         impl_->track(*slot);
         slot->ownerTag = ownerTag;
-        slot->liveApplied.clear();
-        slot->start = time;
-        slot->lifetime = Lifetime::infinite();
-        slot->started = !impl_->lifecycleConfigured;
-        slot->expiring = false;
-        slot->expired = false;
-        slot->closed = false;
-        slot->runsOn = false;
-        slot->destroyPublished = false;
-        slot->destroyDelivered = false;
-        slot->sampleReady = false;
-        slot->ownerDestroySent = false;
-        slot->sampledAge = 0;
-        slot->signalTime = 0;
-        slot->signalEffectTime = slot->start;
-        slot->observerOwner = impl_.get();
-        slot->startResult = Result::Ok;
-        slot->ownerDestroyResult = Result::Ok;
+        slot->start = slot->signalEffectTime = time;
+        slot->started = !impl_->settings->lifecycleConfigured;
         auto seed = slot->id;
         for (auto byte : impl_->containerId)
         {
@@ -316,29 +300,10 @@ auto GeneratorPool::dropAll(GeneratorDropped dropped, void *context) noexcept ->
     {
         return Result::Busy;
     }
-    impl_->executing = true;
-    impl_->rejectEnqueues = true;
-    impl_->active = 0;
     impl_->eventCount = impl_->signalEventCount = 0;
-    impl_->commandHead = impl_->commandCount = 0;
-    for (auto &slot : impl_->slots)
-    {
-        if (slot->id && dropped)
-        {
-            dropped(context, slot->id, slot->seed);
-        }
-        slot->id = 0;
-    }
-    impl_->live.clear();
-    impl_->firstFree = 0;
-    lock.unlock();
-    for (auto &slot : impl_->slots)
-    {
-        slot->instance.reset();
-    }
-    lock.lock();
-    impl_->rejectEnqueues = false;
-    impl_->executing = false;
+    impl_->endAll(lock, [&](const GeneratorSlot &slot) {
+        if (dropped) dropped(context, slot.id, slot.seed);
+    });
     return Result::Ok;
 }
 
@@ -365,7 +330,7 @@ auto GeneratorPool::enqueueSpawnTagged(double time, const GeneratorCapture *capt
     {
         return Result::InvalidArgument;
     }
-    if (impl_->hostPool && impl_->commandCount == impl_->maxActive)
+    if (impl_->settings->hostPool && impl_->commandCount == impl_->maxActive)
     {
         return impl_->pastLimit(false); // that many cannot run at once
     }
@@ -402,7 +367,7 @@ auto GeneratorPool::leaveOutPastLimits() noexcept -> Result
     {
         return Result::Busy;
     }
-    impl_->hostPool = true;
+    impl_->settings.setUp().hostPool = true;
     return Result::Ok;
 }
 
@@ -524,7 +489,6 @@ auto GeneratorPool::prepareStorage(std::size_t count) noexcept -> Result
                 return grown;
             }
         }
-        impl_->preparedStorage = true;
         return Result::Ok;
     }
     catch (...)
@@ -539,25 +503,8 @@ auto GeneratorPool::resetForPoolReuse() noexcept -> Result
     {
         return Result::Busy;
     }
-    impl_->executing = impl_->rejectEnqueues = true;
-    impl_->active = 0;
-    impl_->eventCount = impl_->signalEventCount = impl_->commandCount = 0;
-    for (auto &slot : impl_->slots)
-    {
-        slot->id = 0;
-    }
-    impl_->live.clear();
-    impl_->firstFree = 0;
-    lock.unlock();
-    for (auto &slot : impl_->slots)
-    {
-        slot->instance.reset();
-    }
-    lock.lock();
-    impl_->eventHead = impl_->signalEventHead = impl_->commandHead = 0;
-    impl_->leftOut = {};
-    impl_->nextId = 1;
-    impl_->executing = impl_->rejectEnqueues = false;
+    impl_->endAll(lock, [](const GeneratorSlot &) {});
+    static_cast<generator_pool_detail::PoolPlay &>(*impl_) = generator_pool_detail::PoolPlay(impl_->takeRoom());
     return Result::Ok;
 }
 auto GeneratorPool::reset() noexcept -> Result
@@ -578,29 +525,7 @@ auto GeneratorPool::reset() noexcept -> Result
     {
         return Result::QueueRejected;
     }
-    for (auto &slot : impl_->slots)
-    {
-        if (slot->id)
-        {
-            impl_->emit(GeneratorEventKind::Stop, *slot);
-            slot->id = 0;
-        }
-    }
-    impl_->live.clear();
-    impl_->firstFree = 0;
-    impl_->active = 0;
-    impl_->commandCount = 0;
-    impl_->commandHead = 0;
-    impl_->executing = true;
-    impl_->rejectEnqueues = true;
-    lock.unlock();
-    for (auto &slot : impl_->slots)
-    {
-        slot->instance.reset();
-    }
-    lock.lock();
-    impl_->rejectEnqueues = false;
-    impl_->executing = false;
+    impl_->endAll(lock, [&](const GeneratorSlot &slot) { impl_->emit(GeneratorEventKind::Stop, slot); });
     return Result::Ok;
 }
 
@@ -633,10 +558,9 @@ auto GeneratorPool::popSignalEvent(GeneratorSignalEvent &out, double *values) no
         return false;
     }
     out = impl_->signalEvents[impl_->signalEventHead];
-    if (values && impl_->signalValues)
+    if (const auto stride = impl_->settings->signalStride; values && stride)
     {
-        const auto stride = impl_->signalValues->stride;
-        std::copy_n(impl_->signalValues->lanes.data() + impl_->signalEventHead * stride, stride, values);
+        std::copy_n(impl_->signalLanes.data() + impl_->signalEventHead * stride, stride, values);
     }
     impl_->signalEventHead =
         (impl_->signalEventHead + 1) % impl_->signalEvents.size();
@@ -653,10 +577,7 @@ void GeneratorPool::setSignalSender(std::uint64_t scopeTag) noexcept
 auto GeneratorPool::setSignalOrigin(std::uint32_t origin) noexcept -> void
 {
     auto lock = std::lock_guard<std::mutex>(impl_->mutex);
-    if (impl_->signalValues)
-    {
-        impl_->signalValues->origin = origin;
-    }
+    impl_->signalOrigin = origin;
 }
 
 auto GeneratorPool::setSignalValues(const GeneratorSignalValue *values, std::size_t count, std::size_t lanes,
@@ -676,12 +597,13 @@ auto GeneratorPool::setSignalValues(const GeneratorSignalValue *values, std::siz
     }
     try
     {
-        auto store = std::make_unique<Impl::SignalValues>();
-        store->list.assign(values, values + count);
-        store->origins = origins;
-        store->stride = lanes + (origins ? 1 : 0);
-        store->lanes.resize(impl_->signalEvents.size() * store->stride);
-        impl_->signalValues = std::move(store);
+        const auto stride = lanes + (origins ? 1 : 0);
+        auto carried = std::vector<GeneratorSignalValue>(values, values + count);
+        impl_->signalLanes.assign(impl_->signalEvents.size() * stride, 0);
+        auto &settings = impl_->settings.setUp();
+        settings.signalValues = std::move(carried);
+        settings.signalStride = stride;
+        settings.signalOrigins = origins;
         return Result::Ok;
     }
     catch (const std::bad_alloc &)
@@ -721,6 +643,11 @@ auto GeneratorPool::activeCount() const noexcept -> std::size_t
 {
     auto lock = std::lock_guard<std::mutex>(impl_->mutex);
     return impl_->active;
+}
+auto GeneratorPool::waitingSpawns() const noexcept -> std::size_t
+{
+    auto lock = std::lock_guard<std::mutex>(impl_->mutex);
+    return impl_->commandCount;
 }
 auto GeneratorPool::reservedBytes() const noexcept -> std::size_t
 {

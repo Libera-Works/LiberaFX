@@ -402,10 +402,9 @@ fallback. Fluid output requires a 3D World3D/viewport and camera for visible
 presentation. GPU particles and fluids now use the same global device, but
 generic cross-container field bindings are still separate implementation work.
 
-Optional typed `generatedResources` and `generatedDrawBindings` describe
-same-scope generated Texture2D bindings from a fluid producer to particle
-resources or ordinary render texture slots. These references appear separately
-from resourceAssetPaths and require no set_texture_binding call. The shared
+Optional typed `generatedDrawBindings` describe same-scope generated Texture2D
+bindings from a fluid producer to the texture slots of draws and materials.
+They require no set_texture_binding call. The shared
 RenderingDevice output is sampled through Texture2DRD; no field readback is
 used for this binding. The source is created and advanced before its consumer.
 An optional automaticPlane=false suppresses the source's separate plane while
@@ -497,7 +496,9 @@ visibility layer (layers 29-32, at most four views). A Camera3D in the group
 "libera_view_<Name>" or mapped with set_camera_view gets the
 layer in its cull mask and draws the view. Game effects keep their nodes'
 layers: take them out of a view camera's cull mask to hide them there. A scope
-in another view evaluates for that view's camera. Test:
+in another view evaluates for that view's camera. render_view on the node,
+set before play (#580), shows the effect to the cameras of that view only: it
+takes the place of Game. Test:
 Tests/Engines/render_views.py in the repository.
 Smoke: Tests\render_target_smoke.gd
 (fixtures: CommentImageSmokeTests --render-target-fixtures <dir>).

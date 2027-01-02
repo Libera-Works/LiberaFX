@@ -10,6 +10,31 @@ namespace LiberaFx.Unity
     // Unity allocates and destroys the grid sets it asks for. Grids are named to Core by a 64-bit token.
     internal enum LiberaFluidGridKind { Fluid2D = 0, Fluid3D = 1 }
 
+    /// <summary>#622: the number of the picture for which a fluid steps. Core gives all fluids of a picture one limit of work.</summary>
+    internal static class LiberaFluidPictures
+    {
+        static bool apart;
+        internal static ulong Now => apart ? 0 : (ulong)UnityEngine.Time.frameCount + (LiberaFxEditor.Current?.Updates ?? 0) + 1;
+
+        /// <summary>While it lives, one step of a sequence of pictures that is not shown in real time: the limit does not act. At its end the graphics
+        /// card has done the step.</summary>
+        internal static Step Apart()
+        {
+            apart = true;
+            return default;
+        }
+
+        internal readonly struct Step : IDisposable
+        {
+            public void Dispose()
+            {
+                apart = false;
+                using var last = new UnityEngine.ComputeBuffer(1, 4);
+                last.GetData(new uint[1]);
+            }
+        }
+    }
+
     internal readonly struct LiberaFluidGridKey : IEquatable<LiberaFluidGridKey>
     {
         internal readonly LiberaFluidGridKind kind;

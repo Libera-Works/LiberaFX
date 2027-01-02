@@ -21,6 +21,7 @@ internal static class StandardModuleKernelTests
         ["Size"] = ("Size", GpuType.Float2, [0.5, 0.25]), ["Rotation"] = ("Rotation", GpuType.Float, [0.7]), ["Life"] = ("Lifetime", GpuType.Float, [100]),
         ["Time"] = ("Rotation", GpuType.Float, [0.7]), ["Number"] = ("Rotation", GpuType.Float, [0.7]), ["Amount"] = ("Rotation", GpuType.Float, [0.7]), // One by One
         ["Density"] = ("Rotation", GpuType.Float, [0.7]), // End in Water: more than Water From, so its particle ends
+        ["Water Velocity"] = ("Velocity", GpuType.Float3, [3, -4, 1.5]), // Stay on Water
         ["Normal"] = ("Velocity", GpuType.Float3, [0, 0, 0]) // an output of the Location modules, seen through an attribute
     };
 

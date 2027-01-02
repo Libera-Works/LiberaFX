@@ -81,6 +81,7 @@ inline auto constraintSettings(const LiberaGpuWorkConstraint& item) -> liberafx:
     settings.breakStretch = item.breakStretch;
     settings.collideRadius = item.collideRadius;
     settings.collideFriction = item.collideFriction;
+    settings.tetherLength = item.tetherLength;
     return settings;
 }
 
@@ -130,6 +131,7 @@ inline auto topologyInput(const LiberaGpuWorkTopology& item) -> liberafx::gpu_wo
     input.uvMode = item.uvMode;
     input.maxAge = item.maxAge;
     input.minDistance = item.minDistance;
+    input.joinGroup = item.joinGroup;
     input.maxSegment = item.maxSegment;
     input.maxLength = item.maxLength;
     input.tailWidth = item.tailWidth;

@@ -207,7 +207,7 @@ public sealed class PreviewHost : IDisposable
 
     private void OnPreviewOptionsChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
-        if (e.PropertyName == nameof(MainViewModel.IncludePreviewDebugDraw)) Publish();
+        if (e.PropertyName is nameof(MainViewModel.IncludePreviewDebugDraw) or nameof(MainViewModel.PreviewLines)) Publish();
     }
 
     private void OnPreviewVisibilityChanged(object? sender, EventArgs e) => Publish();
@@ -322,6 +322,7 @@ public sealed class PreviewHost : IDisposable
         // #187: an edit of the preview's motion alone leaves the effect playing; only the matrices change.
         var sameEffect = motionOnly && before is not null && !ReferenceEquals(graph, before) && SameEffect(before, graph);
         if (sameEffect) graph = before!;
+        _model.NameUndrawnLines(graph);
         lock (_sync)
         {
             if (sameEffect) _signalRequests.AddRange(requests);
@@ -331,6 +332,7 @@ public sealed class PreviewHost : IDisposable
                 SignalRequests = _signalRequests.ToArray(),
                 SignalRequestSequence = _signalRequestSequence,
                 IncludePreviewDebugDraw = _model.IncludePreviewDebugDraw,
+                Lines = _model.PreviewLines,
                 ParametersOnly = parametersOnly,
                 HiddenPreviewNodeIds = PreviewVisibilityFilter.ComputeHiddenIds(
                     graph, _model.PreviewVisibility.MutedSnapshot, _model.PreviewVisibility.SoloSnapshot)
@@ -578,7 +580,11 @@ public sealed class PreviewHost : IDisposable
         WebSocketMessageType type, CancellationToken cancellation)
     {
         await client.SendGate.WaitAsync(cancellation);
-        try { await socket.SendAsync(bytes.AsMemory(), type, true, cancellation); }
+        try
+        {
+            foreach (var message in CompiledPreviewProtocol.Messages(bytes))
+                await socket.SendAsync(message, type, true, cancellation);
+        }
         finally { client.SendGate.Release(); }
     }
 

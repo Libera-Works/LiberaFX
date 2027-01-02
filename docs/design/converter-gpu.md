@@ -75,7 +75,7 @@ Safe independent text frontend, same typed IR:
     parentheses; float literals, signed-i/unsigned-u literals, true/false.
   dt/time/emitterPosition or param("deltaTime")/param("time")/
     param("emitterPosition"); float2/3/4 constructors, sin/cos/min/max/clamp,
-    normalize/length/select/random, and worldField("Name:output", position),
+    normalize/length/select/random, and worldField("Name:output", position[, skip]),
     which reads any Field by its name. Select takes bool, value, value.
   No loops, arbitrary calls, declarations, shader injection or native code.
   Sequential component writes lower to Compose/Component nodes and final stores.

@@ -49,8 +49,7 @@ auto needsOf(const gpu_payload::ScopePayload& scope, const std::vector<std::arra
     {
         if (!program.drawn()) continue;
         needs |= kLbNeedsGpuParticles;
-        for (const auto& resource : program.resources)
-            if (resource.kind == gpu_payload::ResourceKind::SceneDepth) needs |= kLbNeedsSceneDepth;
+        if (program.sceneDepthStages != 0) needs |= kLbNeedsSceneDepth;
         for (const auto& renderer : program.renderers)
         {
             needs |= needsOf(renderer.target);

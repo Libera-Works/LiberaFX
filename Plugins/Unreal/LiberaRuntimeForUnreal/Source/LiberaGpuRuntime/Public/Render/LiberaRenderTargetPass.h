@@ -8,6 +8,7 @@
 
 #include "CoreMinimal.h"
 #include "PixelFormat.h"
+#include "PrimitiveComponentId.h"
 #include "RenderGraphFwd.h"
 #include "RHIResources.h"
 #include "Templates/Function.h"
@@ -47,8 +48,8 @@ struct FLiberaRenderTargetGpuInstances
     passes are then added when they are flushed (#336, LiberaGpuStages.h). */
 using FLiberaRenderTargetGpuSource = TFunction<bool(FRDGBuilder&, const FSceneView&, FLiberaRenderTargetGpuInstances&, FLiberaGpuStages*)>;
 
-/** A sprite renderer's material for a render target draw: a Procedural Material program (Count > 0) evaluated by the
-    Procedural module's interpreter, or none (Count 0: the instance colour, as the default sprite's white texture). */
+/** A sprite renderer's material for a render target draw: a Procedural Material program, evaluated by the
+    Procedural module's interpreter. The sprites are not drawn while there is no Program. */
 struct FLiberaRenderTargetMaterial
 {
     FTextureReferenceRHIRef Program;
@@ -79,6 +80,8 @@ struct FLiberaRenderTargetSprites
     int8 Blend = -1;
     // The package's target.order: lower draws first within the slot, ties in submission order.
     int32 Order = 0;
+    // #580: the token of the scope's Render View: a view that does not draw it leaves the sprites out of its slot.
+    FPrimitiveComponentId View;
 };
 
 /** One primitive's meshes for a slot draw in one view (#132, render thread, valid while the view renders): a Model,

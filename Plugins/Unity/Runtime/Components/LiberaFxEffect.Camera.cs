@@ -12,17 +12,27 @@ namespace LiberaFx.Unity
         // and Cut. The Game view uses the base names; another view V appends ".V".
         // #139: Core decides cuts and writes the camera, Owner Matrix and discontinuity inputs (NativeFrameInputs); the
         // component samples Unity. The views are known by the numbers of their names (#593). Another camera than last frame is the engine's own cut.
-        private readonly Dictionary<ulong, (string view, Camera camera)> namedViews = new Dictionary<ulong, (string view, Camera camera)>();
+        private readonly Dictionary<ulong, (bool draws, Camera camera)> namedViews = new Dictionary<ulong, (bool draws, Camera camera)>();
         private readonly Dictionary<ulong, Vector3> lastViewPositions = new Dictionary<ulong, Vector3>();
         private NativeFrameInputs frameInputs;
         private readonly LiberaFxSharedNameList frameInputViews = new LiberaFxSharedNameList();
         private int frameInputsFrame = -1;
         // #394: the Game view's camera is looked for only when the package or a Camera bounds box (TryGetGameViewPosition) needs it.
         private bool gameCameraNeeded, gameViewAsked;
+        private bool lightNeeded; // #529
         private Camera[] viewCameras = Array.Empty<Camera>();
 
         [field: SerializeField]
         public Camera EffectCameraOverride { get; set; }
+
+        /// <summary>
+        /// Shows the effect to chosen cameras only: the Render View that it draws into in place of Game, for example "Left". Cameras whose
+        /// Libera Render Views component lists it, and cameras given with SetCameraView, draw it. Empty: as its author made it. What the
+        /// author drew into another view stays there. Set it before Play; a playing effect keeps its view.
+        /// </summary>
+        [field: SerializeField]
+        public string RenderView { get; set; } = "";
+        private LiberaFxName playView = LiberaFxRenderViewFilter.Game; // what a scope of Game draws into in this play
 
         /// <summary>A view moving farther than this (metres) in one frame reports Cut.</summary>
         [field: SerializeField, Min(0)]
@@ -33,8 +43,13 @@ namespace LiberaFx.Unity
         {
             if (string.IsNullOrEmpty(view)) throw new ArgumentException("A view needs a name.", nameof(view));
             var name = LiberaFxSharedNameList.Number(view);
-            if (camera && name != 0) namedViews[name] = (view, camera); else namedViews.Remove(name);
-            LiberaFxRenderViewFilter.RegisterMapper(this, isActiveAndEnabled); // #128: the mapped camera draws view
+            if (!camera || name == 0)
+            {
+                if (!namedViews.Remove(name)) return;
+            }
+            else if (namedViews.TryGetValue(name, out var before) && ReferenceEquals(before.camera, camera)) return;
+            else namedViews[name] = (LiberaFxRenderViewFilter.Valid(view), camera);
+            MapCameras(isActiveAndEnabled); // #128: the mapped camera draws view
         }
 
         /// <summary>
@@ -62,13 +77,14 @@ namespace LiberaFx.Unity
             NativeInstance.Check(NativeFrameInputs.CameraViews(current, out var views));
             frameInputViews.Read(views);
             NativeInstance.Check(NativeFrameInputs.NeedsGameCamera(current, out gameCameraNeeded));
+            NativeInstance.Check(NativeFrameInputs.NeedsLight(current, out lightNeeded));
         }
 
-        /// <summary>#128: every camera this effect maps to a view (SetCameraView), which draws it.</summary>
-        internal void ForEachMappedView(Action<string, Camera> visit)
-        {
-            foreach (var pair in namedViews) visit(pair.Value.view, pair.Value.camera);
-        }
+        /// <summary>#128: every camera this effect maps to a view (SetCameraView), which draws it if the name can be a Render View's.</summary>
+        internal Dictionary<ulong, (bool draws, Camera camera)> MappedViews => namedViews;
+
+        // An effect without a mapping is not in the list: starting and ending one does not make the lists of the cameras again.
+        private void MapCameras(bool active) => LiberaFxRenderViewFilter.RegisterMapper(this, active && namedViews.Count > 0);
 
         /// <summary>
         /// The last camera of the Game view: it may be off by now. Null when it is gone. Kept on Play and by everyone who asks
@@ -100,6 +116,9 @@ namespace LiberaFx.Unity
             {
                 return EffectCameraOverride;
             }
+            // #580: an effect shown to chosen cameras only reads the first of them.
+            var chosen = LiberaFxRenderViewFilter.CameraFor(playView, null);
+            if (chosen) return chosen;
             var rendering = Camera.current;
             if (rendering && rendering.cameraType != CameraType.Game) rendering = null;
             if (rendering && !rendering.targetTexture && rendering.targetDisplay == 0)
@@ -154,6 +173,7 @@ namespace LiberaFx.Unity
                     var view = frameInputViews.Numbers[index];
                     if (result == NativeResult.Ok && view != 0 && view != NativeFrameInputs.GameView) result = SampleView(view);
                 }
+                if (result == NativeResult.Ok && lightNeeded) result = frameInputs.SetLight(LiberaSceneLight.Read(sceneLight));
                 if (result == NativeResult.Ok) result = SampleOwner();
                 if (result != NativeResult.Ok) return result;
             }

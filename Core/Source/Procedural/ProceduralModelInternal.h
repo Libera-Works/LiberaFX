@@ -123,11 +123,16 @@ auto buildBase(const LiberaProceduralModelDescriptor& descriptor) -> Base;
 auto basePosition(const LiberaProceduralModelDescriptor& descriptor, const SourceSample& sample) -> Vec3;
 auto copiedTopology(const Topology& source, std::uint32_t copies, bool mirror) -> std::shared_ptr<const Topology>;
 auto subdividedTopology(const Topology& source, Stage& stage) -> std::shared_ptr<const Topology>;
-auto solidifiedTopology(const Topology& source, Stage& stage) -> std::shared_ptr<const Topology>;
+// Side faces share their normal where the border turns by up to smoothBelow degrees at these positions; null: every edge is hard.
+auto solidifiedTopology(const Topology& source, const Vec3* positions, std::uint32_t smoothBelow, Stage& stage)
+    -> std::shared_ptr<const Topology>;
 // `chosen` is the position of vertex pivotVertex, or null when the shape has no such vertex.
 auto resolvePivot(const LiberaProceduralModelDescriptor& descriptor, const Vec3* chosen,
     const Bounds& bounds, Vec3& pivot) -> LiberaResult;
-auto baseUv(const SourceSample& sample) -> std::array<float, 2>;
+auto baseUv(const LiberaProceduralModelDescriptor& descriptor, const SourceSample& sample) -> std::array<float, 2>;
+// The segments of each side of a Box or a Rounded Box, which are six grids; 0 for the other shapes. A Rounded Box has segmentsU on
+// the flat part and segmentsV from there to the middle of each rounded edge.
+auto boxSegments(const LiberaProceduralModelDescriptor& descriptor) -> std::uint32_t;
 
 // #479 the shapes of ProceduralModelEvenSphere.cpp. A sample's patch says which point of the ball it is.
 using AddVertex = std::function<std::uint32_t(SourceSample sample, std::uint64_t weld, std::uint32_t smoothing)>;

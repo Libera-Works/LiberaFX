@@ -8,6 +8,7 @@
 // #341: a ribbon whose Procedural Material reads LOD Fade splits the same way per value its cameras see, while they differ:
 // its copies show the ribbon's own image, and each node has its group's value.
 #include "LiberaFxGodotGpuTopology.h"
+#include "LiberaFxGodotRaster.h"
 #include "LiberaFxGodotGpuDetail.h"
 #include "../Renderer/LiberaFxGodotLodFadeMaterial.h"
 #include "../Renderer/LiberaFxGodotLodViews.h"
@@ -137,7 +138,11 @@ void updateTopologyViewVariants(const GpuTopologyDraw& draw, GpuTopologyResource
             variant.material->set_shader_parameter(name, topology.material->get_shader_parameter(name));
         if (auto* copy = Object::cast_to<GeometryInstance3D>(ObjectDB::get_instance(variant.visualId)))
         {
-            copy->set_transform(source->get_transform());
+            if (const auto placed = source->get_transform(); copy->get_transform() != placed)
+            {
+                copy->set_transform(placed);
+                draw_order::jumped(copy->get_instance());
+            }
             copy->set_sorting_offset(source->get_sorting_offset());
             copy->set_visible(source->is_visible());
             copy->set_layer_mask(group < masks.size() ? masks[group] : 0u);
@@ -166,7 +171,7 @@ auto prepareTopologyViewVariants(RenderingDevice& device, const GpuTopologyPipel
         publish.append(gpu_runtime_detail::storageUniform(1, topology.segments));
         publish.append(gpu_runtime_detail::storageUniform(2, topology.counters));
         publish.append(gpu_runtime_detail::imageUniform(3, variant.output));
-        variant.publish = device.uniform_set_create(publish, pipelines.publishShader, 0);
+        variant.publish = raster::uniformSet(device, publish, pipelines.publishShader);
         if (!variant.publish.is_valid()) return false;
         if (variant.texture.is_valid()) variant.texture->set_texture_rd_rid(variant.output);
     }

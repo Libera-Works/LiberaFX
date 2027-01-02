@@ -7,7 +7,9 @@
 #include "liberafx/engine/Renderer/LbDrawDescription.h"
 #include <godot_cpp/classes/image.hpp>
 #include <godot_cpp/classes/image_texture.hpp>
+#include <godot_cpp/classes/rendering_device.hpp>
 #include <godot_cpp/classes/shader.hpp>
+#include <godot_cpp/variant/callable_method_pointer.hpp>
 #include <godot_cpp/variant/utility_functions.hpp>
 #include <algorithm>
 #include <cmath>
@@ -17,6 +19,37 @@
 namespace liberafx::godot_adapter {
 
 namespace render_detail {
+
+// On the render thread, in the order of the calls, so after the allocation of the same MultiMesh.
+static void writeInstances(const godot::RID& multiMesh, const godot::PackedByteArray& rows)
+{
+    auto* server = godot::RenderingServer::get_singleton();
+    auto* device = server->get_rendering_device();
+    const auto buffer = device ? server->multimesh_get_buffer_rd_rid(multiMesh) : godot::RID{};
+    if (buffer.is_valid()) device->buffer_update(buffer, 0, static_cast<std::uint32_t>(rows.size()), rows);
+    else server->multimesh_set_buffer(multiMesh, rows.to_float32_array()); // without graphics
+}
+
+void setInstances(godot::RenderingServer& server, const godot::RID& multiMesh, const InstanceRows& rows)
+{
+    if (!needsInstanceColor())
+    {
+        server.call_on_render_thread(callable_mp_static(&writeInstances).bind(multiMesh, rows.bytes));
+        return;
+    }
+    const auto count = rows.size() / 16;
+    auto colored = godot::PackedFloat32Array{};
+    colored.resize(count * 20);
+    const auto* from = rows.ptr();
+    auto* to = colored.ptrw();
+    for (std::int64_t index = 0; index < count; ++index, from += 16)
+    {
+        to = std::copy_n(from, 12, to);
+        to = std::fill_n(to, 4, 1.0f);
+        to = std::copy_n(from + 12, 4, to);
+    }
+    server.multimesh_set_buffer(multiMesh, colored);
+}
 
 auto sameId(const std::array<std::uint8_t, 16>& left,
             const std::uint8_t* right) -> bool
@@ -85,7 +118,7 @@ auto PackageRenderRenderer::readDraws(const host::EffectPlan& plan, std::size_t 
     const MeshBindings& meshBindings, const TextureBindings& textureBindings,
     const MaterialBindings& materialBindings, std::vector<Draw>& out, std::vector<CpuParticleDraw>& cpuParticles,
     const std::vector<GeneratedGpuDrawTexture>* generated, godot::String& renderView,
-    godot::PackedStringArray& unmerged, MissingRenderers& missing, godot::String& problem) -> Result
+    godot::PackedStringArray& unmerged, godot::String& problem) -> Result
 {
     out.clear();
     cpuParticles.clear();
@@ -116,7 +149,8 @@ auto PackageRenderRenderer::readDraws(const host::EffectPlan& plan, std::size_t 
             draws.back().sort.levels = {levels, described.target.levels};
         }
         else if (described.kind == draw::Kind::Sprite || described.kind == draw::Kind::Model ||
-            described.kind == draw::Kind::Metaball || described.kind == draw::Kind::Decal || described.kind == draw::Kind::Light)
+            described.kind == draw::Kind::Metaball || described.kind == draw::Kind::Decal || described.kind == draw::Kind::Light ||
+            (described.kind == draw::Kind::Project && described.project))
         {
             particles.emplace_back();
             auto& particle = particles.back();
@@ -126,6 +160,8 @@ auto PackageRenderRenderer::readDraws(const host::EffectPlan& plan, std::size_t 
                 ? readCpuModel(described, meshBindings, textureBindings, materialBindings, generated, particle)
                 : described.kind == draw::Kind::Light
                 ? readCpuLight(described, particle)
+                : described.kind == draw::Kind::Project
+                ? readCpuProject(described, textureBindings, materialBindings, particle)
                 : described.kind == draw::Kind::Decal
                 ? readCpuDecal(described, textureBindings, materialBindings, generated, particle)
                 : readCpuMetaball(described, textureBindings, materialBindings, generated, particle);
@@ -154,14 +190,8 @@ auto PackageRenderRenderer::readDraws(const host::EffectPlan& plan, std::size_t 
             if (result == Result::Ok && !place(described, view, layer, particle.target, particle.sort, particle.bounds))
                 result = Result::InvalidBinary;
             particle.sort.levels = {levels, described.target.levels};
+            particle.sort.decal = particle.decal;
             particle.mayShareBatch = draw::mayShareBatch(description, static_cast<std::size_t>(&described - description.draws.data()), gpuParticles);
-        }
-        // #302 a project's own renderer: nothing registers one in Godot yet, so its draw is left out, counted and named.
-        else if (described.kind == draw::Kind::Project && described.project)
-        {
-            const auto name = text(described.project->name);
-            if (!missing.names.has(name)) missing.names.append(name);
-            ++missing.draws;
         }
         // Debug draws are preview-only and described only on request: Godot playbacks keep none.
         else if (described.kind != draw::Kind::DebugText && described.kind != draw::Kind::DebugModel)

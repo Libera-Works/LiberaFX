@@ -26,7 +26,7 @@ internal static class ConstrainPointsTests
         var band = table.Find("Band") ?? throw new InvalidOperationException("No Band Point Set.");
         var index = table.IndexOf("Band");
         var links = table.Sets.Select((set, at) => (set, at)).Where(item => item.set.Name == CpuParticleCompilation.ConstraintPointSetName("Band", 0)).ToArray();
-        Require(band.Constraint is { StretchCount: 1, BendCount: 0, InvMassColumn: 0, RestScaleColumn: -1, TensionColumn: -1 } constraint &&
+        Require(band.Constraint is { StretchCount: 1, BendCount: 0, TetherCount: 0, InvMassColumn: 0, RestScaleColumn: -1, TensionColumn: -1 } constraint &&
                 links.Length == 1 && constraint.StretchFirst == links[0].at && links[0].set.TopologyRoute?.PointSet == index,
             "Band is constrained by ◆ Band (one hidden link set over Band) and reads InvMass: " + band.Constraint);
 
@@ -34,6 +34,7 @@ internal static class ConstrainPointsTests
         Expect(() => PointSetTable.Extract(WithConstrain(graph, ("stretchTopology", "string", ""))), "needs its links");
         Expect(() => PointSetTable.Extract(WithConstrain(graph, ("stretchTopology", "string", "Nothing here"))), "there is no topology");
         Expect(() => PointSetTable.Extract(WithConstrain(graph, ("bendTopology", "string", "Band"))), "both Stretch and Bend");
+        Expect(() => PointSetTable.Extract(WithConstrain(graph, ("tetherTopology", "string", "Band"))), "as Tether links and as Stretch links");
         Expect(() => PointSetTable.Extract(WithConstrain(graph, ("damping", "float", 2d))), "Damping must be from 0 to 1");
         Expect(() => PointSetTable.Extract(WithConstrain(graph, ("breakStretch", "float", .5d))), "Break Stretch is 0");
         Expect(() => PointSetTable.Extract(WithConstrain(graph, ("collideFriction", "float", 2d))), "Collide friction must be from 0 to 1");

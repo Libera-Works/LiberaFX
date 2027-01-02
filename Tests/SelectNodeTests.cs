@@ -269,9 +269,7 @@ internal static class SelectNodeTests
         try
         {
             var values = new double[compiled.Stride * 2];
-            var particles = new byte[320];
-            BitConverter.TryWriteBytes(particles.AsSpan(104), 1.0); // life
-            BitConverter.TryWriteBytes(particles.AsSpan(264), 1.0);
+            var particles = RenderParticles.One().Concat(RenderParticles.One()).ToArray();
             if (Export<GraphEvaluate>("libera_render_graph_evaluate")(graph, particles, 2, IntPtr.Zero, 0, values) != 0) return double.NaN;
             var offset = compiled.Outputs.Single(item => item.Id == "scale").Offset;
             Require(values[offset] == values[offset + compiled.Stride], "Both particles have the same value.");

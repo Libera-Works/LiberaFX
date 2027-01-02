@@ -33,7 +33,7 @@ internal static class LanguageWindowsTests
     // So a window that does the same is never open then. A new window belongs here, or among the windows of Dialogs.
     private static readonly string[] Modal = ["AboutWindow", "AnythingSearchWindow", "ColorEditorWindow", "DependenciesWindow",
         "ExportArchiveWindow", "GraphFileComparisonWindow", "GroupExposedEditorWindow", "GroupUpdatesWindow", "HelpWindow",
-        "InspectorTrustDialog", "LicensesWindow", "PointFileImportWindow", "RecoveryWindow", "ShaderCheckCompilerWindow", "SplashWindow",
+        "InspectorTrustDialog", "InstallPluginWindow", "LicensesWindow", "PointFileImportWindow", "RecoveryWindow", "ShaderCheckCompilerWindow", "SplashWindow",
         "TextEditorWindow", "UnsavedChangesWindow", "UpdateWindow", "WritePicturesWindow"];
 
     public static void Run()

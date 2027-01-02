@@ -498,6 +498,21 @@ LiberaResult LIBERA_INTEROP_CALL libera_render_description_procedural_asset_name
     });
 }
 
+LiberaResult LIBERA_INTEROP_CALL libera_render_description_procedural_left_out(
+    LiberaRenderDescriptionHandle description, uint32_t index, const char* effect, char* text, uint32_t capacity, uint32_t* outBytes)
+{
+    const auto* resource = procedural(description, index);
+    if (!resource || resource->kind != liberafx::draw::ProceduralKind::Texture || !effect || !text || capacity == 0 || !outBytes)
+        return LIBERA_INVALID_ARGUMENT;
+    return guardedAdapter([&]() -> LiberaResult {
+        const auto node = std::string_view{reinterpret_cast<const char*>(resource->nodeId.data()), resource->nodeId.size()};
+        const auto line = liberafx::draw::pictureLeftOut(effect, node, resource->definition.name, resource->identity.empty());
+        *outBytes = static_cast<uint32_t>(line.size());
+        text[line.copy(text, capacity - 1)] = '\0';
+        return LIBERA_OK;
+    });
+}
+
 LiberaResult LIBERA_INTEROP_CALL libera_procedural_adapter_create(LiberaRenderDescriptionHandle description,
     uint32_t index, LiberaProceduralAdapterHandle* outAdapter)
 {

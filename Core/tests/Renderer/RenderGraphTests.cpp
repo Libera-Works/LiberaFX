@@ -1,4 +1,5 @@
 #include "../Package/PackageBlockText.h"
+#include "liberafx/engine/Renderer/LbDrawnPlaces.h"
 #include "liberafx/engine/Renderer/LbCpuSpriteGpu.h"
 #include "liberafx/engine/Renderer/LbCpuSpritePrepare.h"
 #include "liberafx/engine/Gpu/LbGpuLayout.generated.h"
@@ -382,6 +383,19 @@ void verifyCpuRenderAttributes(const std::filesystem::path& folder)
         require(near(particles[index].rotation, 0.5), "Render Particle Rotation is the written channel.");
         requireVector(particles[index].orientation, {0, 0, 1, 1}, "Render Particle Orientation is the written channel");
     }
+    // #573: the places say which particle each of them is, and a particle keeps its slot while it lives.
+    CpuParticlePlace places[16]{}, later[16]{};
+    auto count = std::size_t{};
+    require(host->cpuParticlePlaces({}, system, 0, 16, places, count) == Result::Ok && count == written, "The places are read.");
+    for (auto index = std::size_t{}; index < count; ++index)
+        require(places[index].mark == static_cast<std::uint32_t>(particles[index].id), "A place has the mark of its particle.");
+    require(host->cpuParticlePlaces({}, system, 1, 15, later, written) == Result::Ok && written == count - 1 &&
+        (written == 0 || (later[0].slot == places[1].slot && later[0].mark == places[1].mark)), "The places are read from a particle on.");
+    require(host->advance(1.1, 0.1) == Result::Ok && host->cpuParticlePlaces({}, system, 0, 16, later, written) == Result::Ok, "Advance failed.");
+    for (auto index = std::size_t{}; index < count; ++index)
+        for (auto other = std::size_t{}; other < written; ++other)
+            require(later[other].mark != places[index].mark || later[other].slot == places[index].slot, "A living particle changed its slot.");
+    require(host->cpuParticlePlaces({}, system, 0, 16, nullptr, written) == Result::InvalidArgument && written == 0, "No array: refused.");
 }
 
 // #394: many draws prepared at once give, for any number of threads, the bits of one draw read and packed by hand.

@@ -191,8 +191,9 @@ static void mapColumns(Mapping mapping, const Mesh& input, const Step& step, Mes
         to.normals = moves ? nullptr : from.normals;
         return;
     }
-    to.uv1 = mappedUvs(mapping, *from.uv1, mesh);
-    to.colors = mappedValues(mapping, *from.colors, mesh, middleColor);
+    // Copies of a shape have a number and nothing else.
+    to.uv1 = from.uv1 ? mappedUvs(mapping, *from.uv1, mesh) : nullptr;
+    to.colors = from.colors ? mappedValues(mapping, *from.colors, mesh, middleColor) : nullptr;
     to.normals = moves || !from.normals ? nullptr : mappedValues(mapping, *from.normals, mesh, middleNormal);
     for (const auto& column : from.user)
     {
@@ -267,19 +268,50 @@ void buildColumns(const PlanData& plan, const Node& node, const Step& step, Mesh
     mapColumns(node.mapping, plan.meshes[node.inputs[0]], step, mesh);
 }
 
+// CopyRule::copyColumn and centerColumn: the vertices of a copy are together.
+static void writeCopies(const PlanData& plan, std::uint32_t index, const CopyRule& rule, Mesh& mesh)
+{
+    const auto& node = plan.layout.nodes[index];
+    const auto given = rule.source == PointSource::Given;
+    const auto count = given ? rule.count : static_cast<std::uint32_t>(mesh.points.size());
+    const auto vertices = plan.meshes[node.inputs[0]].topology->vertexCount;
+    const auto write = [&](std::int32_t column, auto valueOf)
+    {
+        if (column < 0)
+        {
+            return;
+        }
+        auto values = std::vector<Rgba>{};
+        values.reserve(std::size_t{count} * vertices);
+        for (auto copy = 0u; copy < count; ++copy)
+        {
+            values.insert(values.end(), vertices, valueOf(copy));
+        }
+        auto& user = mesh.columns.user;
+        user.resize(std::max(user.size(), static_cast<std::size_t>(column) + 1));
+        user[static_cast<std::size_t>(column)] = std::make_shared<const std::vector<Rgba>>(std::move(values));
+    };
+    write(rule.copyColumn, [](std::uint32_t copy) { return Rgba{static_cast<float>(copy), 0, 0, 0}; });
+    write(rule.centerColumn, [&](std::uint32_t copy)
+    {
+        const auto& place = given ? plan.given[index].positions[copy] : plan.values[node.inputs[1]].positions[mesh.points[copy]];
+        return Rgba{place.x, place.y, place.z, 0};
+    });
+}
+
 // Mesh::repeats in the same way. The sides of a Shell have a texture of their own.
-static auto mappedRepeats(Mapping mapping, const std::vector<std::uint8_t>& input, const Mesh& mesh)
-    -> std::shared_ptr<const std::vector<std::uint8_t>>
+static auto mappedRepeats(Mapping mapping, const std::vector<RepeatStep>& input, const Mesh& mesh)
+    -> std::shared_ptr<const std::vector<RepeatStep>>
 {
     const auto count = input.size();
-    auto out = std::vector<std::uint8_t>(mesh.topology->vertexCount);
+    auto out = std::vector<RepeatStep>(mesh.topology->vertexCount);
     for (auto i = std::size_t{}; i < out.size(); ++i)
     {
         out[i] = mapping == Mapping::Listed ? input[mesh.points[i]] :
             mapping == Mapping::Split && i >= count ? input[mesh.stage.edges[i - count][0]] :
-            mapping == Mapping::Shell && i >= count * 2 ? std::uint8_t{} : input[i % count];
+            mapping == Mapping::Shell && i >= count * 2 ? RepeatStep{} : input[i % count];
     }
-    return std::make_shared<const std::vector<std::uint8_t>>(std::move(out));
+    return std::make_shared<const std::vector<RepeatStep>>(std::move(out));
 }
 
 static void buildShape(const Step& step, Mesh& mesh)
@@ -289,7 +321,7 @@ static void buildShape(const Step& step, Mesh& mesh)
     uvs.reserve(base.samples.size());
     for (const auto& sample : base.samples)
     {
-        uvs.push_back(model::baseUv(sample));
+        uvs.push_back(model::baseUv(step.shape, sample));
     }
     mesh.topology = base.topology;
     mesh.uvs = std::make_shared<const std::vector<Uv>>(std::move(uvs));
@@ -300,7 +332,7 @@ static void buildMerge(const PlanData& plan, const Node& node, Mesh& mesh)
 {
     auto topologies = std::vector<const model::Topology*>{};
     auto uvs = std::vector<Uv>{};
-    auto repeats = std::vector<std::uint8_t>{};
+    auto repeats = std::vector<RepeatStep>{};
     auto rings = std::vector<Uv>{};
     auto repeated = false;
     for (auto i = 0u; i < node.inputCount; ++i)
@@ -322,7 +354,7 @@ static void buildMerge(const PlanData& plan, const Node& node, Mesh& mesh)
     }
     uvs.shrink_to_fit();
     mesh.topology = joinedTopology(topologies);
-    mesh.repeats = repeated ? std::make_shared<const std::vector<std::uint8_t>>(std::move(repeats)) : nullptr;
+    mesh.repeats = repeated ? std::make_shared<const std::vector<RepeatStep>>(std::move(repeats)) : nullptr;
     if (!rings.empty())
     {
         rings.resize(uvs.size());
@@ -374,6 +406,69 @@ static void buildCopies(const PlanData& plan, const Node& node, const Step& step
         given ? step.copies.count : static_cast<std::uint32_t>(mesh.points.size()), false);
 }
 
+void RowNumbers::add(std::vector<Rgba>& row)
+{
+    auto hash = std::uint64_t{14695981039346656037u};
+    for (auto& value : row)
+    {
+        for (auto& lane : value)
+        {
+            lane = lane == 0 ? 0.0f : lane; // no -0
+            auto word = std::uint32_t{};
+            std::memcpy(&word, &lane, sizeof(word));
+            hash = (hash ^ word) * 1099511628211u;
+        }
+    }
+    const auto width = row.size();
+    const auto [first, last] = known_.equal_range(hash);
+    const auto found = std::find_if(first, last, [&](const auto& item)
+    {
+        return std::memcmp(mesh_.rows.data() + std::size_t{item.second} * width, row.data(), width * sizeof(Rgba)) == 0;
+    });
+    if (found != last)
+    {
+        mesh_.rowOf.push_back(found->second);
+        return;
+    }
+    const auto number = static_cast<std::uint32_t>(mesh_.rows.size() / width);
+    mesh_.rows.insert(mesh_.rows.end(), row.begin(), row.end());
+    known_.emplace(hash, number);
+    mesh_.rowOf.push_back(number);
+}
+
+void buildRows(const Mesh& input, const RowColumns& columns, Mesh& mesh)
+{
+    const auto vertices = input.topology->vertexCount;
+    auto numbers = RowNumbers{mesh};
+    auto row = std::vector<Rgba>(columns.count);
+    mesh.rowOf.reserve(vertices);
+    for (auto i = 0u; i < vertices; ++i)
+    {
+        auto next = row.begin();
+        for (const auto column : columns)
+        {
+            const auto& own = input.columns;
+            auto value = Rgba{};
+            if (column == kLbRowColor)
+            {
+                value = own.colors ? (*own.colors)[i] : Rgba{1, 1, 1, 1};
+            }
+            else if (column >= kLbRowUv0)
+            {
+                const auto& uv = (column == kLbRowUv1 && own.uv1 ? *own.uv1 : *input.uvs)[i];
+                value = {uv[0], uv[1], 0, 0};
+            }
+            else if (column < own.user.size() && own.user[column])
+            {
+                value = (*own.user[column])[i];
+            }
+            *next++ = value;
+        }
+        numbers.add(row);
+    }
+    mesh.rows.shrink_to_fit();
+}
+
 auto buildMesh(const PlanData& plan, std::uint32_t index, const Step& step, Scratch& scratch, Mesh& mesh) -> Result
 {
     const auto& node = plan.layout.nodes[index];
@@ -382,9 +477,9 @@ auto buildMesh(const PlanData& plan, std::uint32_t index, const Step& step, Scra
         auto firstRing = 0u;
         for (auto before = 0u; before < node.step; ++before)
         {
-            firstRing += plan.steps[before].operation == Operation::Sweep ? sweepMovingRings(plan.steps[before].sweep) : 0;
+            firstRing += plan.steps[before].operation == Operation::Sweep ? sweepMovingRings(plan.steps[before]) : 0;
         }
-        return buildSweep(step.sweep, plan.given[index], node.step, firstRing, mesh);
+        return buildSweep(step, plan.given[index], node.step, firstRing, mesh);
     }
     if (step.operation == Operation::PointSet)
     {
@@ -406,7 +501,9 @@ auto buildMesh(const PlanData& plan, std::uint32_t index, const Step& step, Scra
     {
     case Mapping::Copies: buildCopies(plan, node, step, mesh); break;
     case Mapping::Split: mesh.topology = model::subdividedTopology(*input.topology, mesh.stage); break;
-    case Mapping::Shell: mesh.topology = model::solidifiedTopology(*input.topology, mesh.stage); break;
+    case Mapping::Shell:
+        mesh.topology = model::solidifiedTopology(*input.topology, plan.values[node.inputs[0]].positions, step.modifier.smoothBelow, mesh.stage);
+        break;
     case Mapping::Listed: buildKeep(plan, node, step, scratch, mesh); break;
     default:
         mesh.topology = input.topology;
@@ -414,6 +511,10 @@ auto buildMesh(const PlanData& plan, std::uint32_t index, const Step& step, Scra
         mesh.repeats = input.repeats;
         mesh.rings = input.rings;
         buildColumns(plan, node, step, mesh);
+        if (step.varies != 0)
+        {
+            buildRows(input, step.rowColumns, mesh);
+        }
         return Result::Ok;
     }
     mesh.stage.edges.shrink_to_fit();
@@ -422,6 +523,10 @@ auto buildMesh(const PlanData& plan, std::uint32_t index, const Step& step, Scra
     mesh.repeats = input.repeats ? mappedRepeats(node.mapping, *input.repeats, mesh) : nullptr;
     mesh.rings = input.rings ? mappedUvs(node.mapping, *input.rings, mesh) : nullptr;
     buildColumns(plan, node, step, mesh);
+    if (step.operation == Operation::CopyToPoints)
+    {
+        writeCopies(plan, index, step.copies, mesh);
+    }
     return Result::Ok;
 }
 

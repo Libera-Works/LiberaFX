@@ -40,7 +40,7 @@ _FINISHED = {6000: range(8)}
 _PLATFORM = ['UNITY_EDITOR_WIN', 'UNITY_STANDALONE_WIN'] if processes.WINDOWS else \
     ['UNITY_EDITOR_OSX', 'UNITY_STANDALONE_OSX'] if processes.MAC else ['UNITY_EDITOR_LINUX', 'UNITY_STANDALONE_LINUX']
 # Symbols that are known, so a build that does not define them lacks them on purpose.
-_ABSENT = re.compile(r'UNITY_(EDITOR(_64)?|INCLUDE_TESTS|ASSERTIONS|IOS|ANDROID|WEBGL|TVOS|VISIONOS|SERVER|(EDITOR|STANDALONE)_(WIN|OSX|LINUX))|DEVELOPMENT_BUILD|DEBUG|TRACE|NET\d+_\d+(_OR_GREATER)?'
+_ABSENT = re.compile(r'UNITY_(EDITOR(_64)?|INCLUDE_TESTS|ASSERTIONS|IOS|ANDROID|WEBGL|TVOS|VISIONOS|SERVER|(EDITOR|STANDALONE)_(WIN|OSX|LINUX))|DEVELOPMENT_BUILD|ENABLE_UNITY_COLLECTIONS_CHECKS|DEBUG|TRACE|NET\d+_\d+(_OR_GREATER)?'
                      r'|UNITY_\d+(_\d+)*(_OR_NEWER)?')
 EDITOR, PLAYER, DEVELOPMENT_PLAYER = BUILDS = ('editor', 'player', 'development player')
 
@@ -121,9 +121,9 @@ def engine_symbols(editor: str, build: str = EDITOR) -> set[str]:
     newer = {(old, part) for old, parts in {**_OLD_RELEASES, **_FINISHED}.items() for part in parts if (old, part) < (major, minor)}
     newer |= {(major, part) for part in range(minor + 1)} if major >= 6000 else set()
     checked = {'UNITY_ASSERTIONS', 'DEBUG', 'TRACE'}
-    own = {EDITOR: {'UNITY_EDITOR', 'UNITY_EDITOR_64', 'UNITY_INCLUDE_TESTS', *checked, *_PLATFORM}, PLAYER: {_PLATFORM[1]},
+    own = {EDITOR: {'UNITY_EDITOR', 'UNITY_EDITOR_64', 'UNITY_INCLUDE_TESTS', 'ENABLE_UNITY_COLLECTIONS_CHECKS', *checked, *_PLATFORM}, PLAYER: {_PLATFORM[1]},
            DEVELOPMENT_PLAYER: {'DEVELOPMENT_BUILD', *checked, _PLATFORM[1]}}[build]
-    return {'UNITY_STANDALONE', *own,
+    return {'UNITY_STANDALONE', 'ENABLE_VR', *own, # a desktop has XR
             f'UNITY_{major}', f'UNITY_{major}_{minor}', f'UNITY_{major}_{minor}_{patch}', *(f'UNITY_{old}_{part}_OR_NEWER' for old, part in newer)}
 
 

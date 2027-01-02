@@ -281,6 +281,37 @@ internal static class Program
             LiberaFx.Tests.GeometryPlanWriterTests.Run(GodotPackagePreviewTests.FindRepositoryRoot());
             return;
         }
+        if (args is ["--solidify-meshes", var solidifyMeshes]) // by hand: the meshes with hard and with smooth sides, to look at
+        {
+            InitializeIsolatedUi();
+            LiberaFx.Tests.FillNodeTests.WriteMeshes(solidifyMeshes);
+            return;
+        }
+        if (args is ["--fill-node"])
+        {
+            InitializeIsolatedUi();
+            LiberaFx.Tests.FillNodeTests.Run();
+            LiberaFx.Tests.GeometryPartTests.Run();
+            return;
+        }
+        if (args is ["--geometry-values"])
+        {
+            InitializeIsolatedUi();
+            LiberaFx.Tests.GeometryValueTests.Run();
+            return;
+        }
+        if (args is ["--join-lines"])
+        {
+            InitializeIsolatedUi();
+            LiberaFx.Tests.JoinLinesTests.Run();
+            return;
+        }
+        if (args is ["--branches"])
+        {
+            InitializeIsolatedUi();
+            LiberaFx.Tests.BranchCurveTests.Run();
+            return;
+        }
         if (args is ["--procedural-resources"])
         {
             InitializeIsolatedUi();
@@ -348,6 +379,12 @@ internal static class Program
             LiberaFx.Tests.FluidMaterialTests.Run();
             return;
         }
+        if (args is ["--toon-shading"]) // #346
+        {
+            InitializeIsolatedUi();
+            LiberaFx.Tests.ToonShadingTests.Run();
+            return;
+        }
         // #542; with a folder it measures large snow crystals and saves their pictures there.
         if (args is ["--snow-crystals"])
         {
@@ -368,10 +405,22 @@ internal static class Program
             else LiberaFx.Tests.PictureRepeatTests.Run();
             return;
         }
+        if (args is ["--curve-input"] or ["--curve-input", _]) // #531; with a folder: pictures of the curve editor
+        {
+            InitializeIsolatedUi();
+            LiberaFx.Tests.CurveInputTests.Run(args.Length > 1 ? args[1] : null);
+            return;
+        }
         if (args is ["--picture-nodes"] or ["--picture-nodes", _])
         {
             InitializeIsolatedUi();
             LiberaFx.Tests.PictureNodeTests.Run(args.Length > 1 ? args[1] : null);
+            return;
+        }
+        if (args is ["--comment-figures"] or ["--comment-figures", _]) // #362; with a folder it also saves its pictures there
+        {
+            InitializeIsolatedUi();
+            CommentFigureTests.Run(args.Length > 1 ? args[1] : null);
             return;
         }
         // #363; with a folder it also saves the pictures of the samples there.
@@ -859,6 +908,18 @@ internal static class Program
             LiberaFx.Tests.PyxisCount.Run(args.ElementAtOrDefault(1));
             return;
         }
+        if (args is ["--pack-node-files"]) // #648, step 8a
+        {
+            InitializeIsolatedUi();
+            LiberaFx.Tests.PackNodeFileTests.Run();
+            return;
+        }
+        if (args is ["--trial-nodes"]) // #648, step 9
+        {
+            InitializeIsolatedUi();
+            LiberaFx.Tests.TrialNodeTests.Run();
+            return;
+        }
         if (args is ["--node-content"] or ["--node-content", "time"]) // #648
         {
             InitializeIsolatedUi();
@@ -1051,6 +1112,11 @@ internal static class Program
             LiberaFx.Tests.TextPointTests.Run(args.Length > 1 ? args[1] : null);
             return;
         }
+        if (args is ["--point-grid"])
+        {
+            LiberaFx.Tests.PointGridTests.Run();
+            return;
+        }
         if (args is ["--text-default-fixture", var textNodeFile])
         {
             InitializeIsolatedUi();
@@ -1077,6 +1143,13 @@ internal static class Program
         if (args is ["--shader-sdk"])
         {
             LiberaFx.Tests.ShaderSdkTests.Run();
+            return;
+        }
+        if (args is ["--world-field-searches"])
+        {
+            InitializeIsolatedUi();
+            LiberaFx.Tests.WorldFieldTests.Searches();
+            Console.WriteLine("World Field cards: one search for all outputs, at a given place, and none while off; Spawn and Update, World and Local Fields, CPU and GPU.");
             return;
         }
         if (args is ["--world-fields"])
@@ -1356,6 +1429,12 @@ internal static class Program
             DocumentationCaptureTests.Run();
             return;
         }
+        if (args is ["--preview-lines"] or ["--preview-lines", _])
+        {
+            InitializeIsolatedUi();
+            LiberaFx.Tests.PreviewLineTests.Run(args.Length == 2 ? args[1] : null);
+            return;
+        }
         if (args is ["--preview-debug"] or ["--preview-debug", _])
         {
             InitializeIsolatedUi();
@@ -1408,6 +1487,12 @@ internal static class Program
             FoldedInputsTests.Run();
             return;
         }
+        if (args is ["--graph-division"])
+        {
+            InitializeIsolatedUi();
+            LiberaFx.Tests.GraphDivisionTests.Run();
+            return;
+        }
         if (args is ["--graph-reroute"])
         {
             InitializeIsolatedUi();
@@ -1418,6 +1503,7 @@ internal static class Program
         {
             InitializeIsolatedUi();
             GraphFlowLayoutTests.Run();
+            LiberaFx.Tests.GraphDivisionTests.Run();
             AppUpdateServiceTests.Run();
             ChatGraphReferenceTests.Run();
             return;
@@ -1823,6 +1909,27 @@ internal static class Program
             Console.WriteLine("Sequence dynamic pins, Signal cardinality, persistence, history, MCP and native execution passed.");
             return;
         }
+        if (args is ["--guide-recipes"])
+        {
+            InitializeIsolatedUi();
+            LiberaFx.Tests.GuideRecipeTests.Run();
+            Console.WriteLine("The lines of text in the guide do what it says.");
+            return;
+        }
+        if (args is ["--several-fields"])
+        {
+            InitializeIsolatedUi();
+            LiberaFx.Tests.WorldFieldTests.SeveralFields();
+            Console.WriteLine("More than two Fields on one Composite Field passed.");
+            return;
+        }
+        if (args is ["--inspector-group"] or ["--inspector-group", _]) // with a folder: pictures of the Inspector of a group
+        {
+            InitializeIsolatedUi();
+            LiberaFx.Tests.InspectorGroupTests.Run(args.Length == 2 ? args[1] : null);
+            Console.WriteLine("The Inspector of a group: the names of its values, where it can be used, and what is folded passed.");
+            return;
+        }
         if (args is ["--group-exposed-schema"])
         {
             if (string.IsNullOrEmpty(Environment.GetEnvironmentVariable("LIBERAFX_DATA_ROOT")))
@@ -2000,6 +2107,12 @@ internal static class Program
             EffectNodePlayTests.Run(LiberaFx.Services.Preview.PreviewNativeLibrary.ResolveLibraryPath(), args[0][^1] - '1');
             return;
         }
+        if (args is ["--trail-end"])
+        {
+            InitializeIsolatedUi();
+            LiberaFx.Tests.TrailEndTests.Run(LiberaFx.Services.Preview.PreviewNativeLibrary.ResolveLibraryPath());
+            return;
+        }
         if (args is ["--effect-node-ends"])
         {
             InitializeIsolatedUi();
@@ -2019,6 +2132,11 @@ internal static class Program
         {
             InitializeIsolatedUi();
             LiberaFx.Tests.InstanceMatrixUiTests.Run();
+            return;
+        }
+        if (args is ["--paused-groups"])
+        {
+            LiberaFx.Tests.PausedGroupTests.Run();
             return;
         }
         if (args is ["--instance-matrix"])
@@ -2273,6 +2391,12 @@ internal static class Program
             NodePackTests.Run(args.Length > 1 ? args[1] : null);
             return;
         }
+        if (args is ["--engine-plugins"] or ["--engine-plugins", _])
+        {
+            InitializeIsolatedUi();
+            EnginePluginTests.Run(args.Length > 1 ? args[1] : null);
+            return;
+        }
         if (args is ["--unknown-nodes"])
         {
             if (string.IsNullOrEmpty(Environment.GetEnvironmentVariable("LIBERAFX_DATA_ROOT")))
@@ -2448,6 +2572,11 @@ internal static class Program
         {
             MatrixInterfaceTests.Run(reviewDirectory);
             Console.WriteLine("Actual Matrix pin click, undo/redo and localized inspector UI checks passed.");
+            return;
+        }
+        if (args is ["--picture-type-colors"] or ["--picture-type-colors", _]) // #464; with a folder: pictures of a graph, dark and light
+        {
+            LiberaFx.Tests.PictureTypeColorsTests.Run(args.Length > 1 ? args[1] : null);
             return;
         }
         if (args.Length == 1 && args[0] == "--picture-types")

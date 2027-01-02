@@ -52,6 +52,7 @@ add_library(liberafx_runtime STATIC
     Source/Renderer/LbRendererFrame.cpp
     Source/Renderer/LbFakeLight.cpp
     Source/Renderer/LbLights.cpp
+    Source/Renderer/LbWorldLights.cpp
     Source/Renderer/LbMaterialParameters.cpp
     Source/Gpu/LbGpuPayload.cpp
     Source/Gpu/LbGpuPayloadCodec.cpp
@@ -59,6 +60,7 @@ add_library(liberafx_runtime STATIC
     Source/Gpu/LbGpuPayloadOperators.cpp
     Source/Gpu/LbGpuPayloadPacket.cpp
     Source/Gpu/LbGpuPayloadProgram.cpp
+    Source/Gpu/LbFluidBudget.cpp
     Source/Gpu/LbGpuBatch.cpp
     Source/Gpu/LbGpuPool.cpp
     Source/Gpu/LbGpuStepOrder.cpp
@@ -70,6 +72,7 @@ add_library(liberafx_runtime STATIC
     Source/Gpu/LbGpuWorkFluids.cpp
     Source/Gpu/LbGpuWorkTopology.cpp
     Source/Gpu/LbGpuWorkLights.cpp
+    Source/Gpu/LbGpuWorkModelPlaces.cpp
     Source/Gpu/LbGpuWorkMetaballs.cpp
     Source/Gpu/LbGpuWorkParticles.cpp
     Source/Gpu/LbGpuWorkPointSets.cpp
@@ -102,6 +105,7 @@ add_library(liberafx_runtime STATIC
     Source/Fields/LbWorldFieldSimulation.cpp
     Source/Fields/LbWorldFieldExternal.cpp
     Source/Fields/LbWorldFieldSdf.cpp
+    Source/Fields/LbWorldFieldStamp.cpp
     Source/Fields/LbWorldFieldLive.cpp
     Source/Renderer/LbPostProcessModules.cpp
     Source/Renderer/LbRenderTargetSlots.cpp
@@ -165,6 +169,7 @@ target_sources(liberafx_runtime PRIVATE Source/Host/LbSpawnableHostCpuGroups.cpp
 target_sources(liberafx_runtime PRIVATE Source/Host/LbSpawnableHostInstanceLoop.cpp Source/Host/LbGeneratorPoolFrame.cpp) # #276
 target_sources(liberafx_runtime PRIVATE Source/Host/LbSpawnableHostScope.cpp Source/Host/LbSpawnableHostSignals.cpp Source/Host/LbSpawnableHostValueRoutes.cpp) # #369
 target_sources(liberafx_runtime PRIVATE Source/Host/LbSpawnableHostSignalProperties.cpp) # #290
+target_sources(liberafx_runtime PRIVATE Source/Host/LbSpawnableHostPause.cpp) # #515
 target_sources(liberafx_runtime PRIVATE Source/Host/LbGlobalGameIo.cpp Source/Host/LbGlobalGameIoReader.cpp Source/Host/LbGlobalListConvert.cpp) # #290
 target_sources(liberafx_runtime PRIVATE Source/Host/LbStateSignals.cpp) # #352
 target_sources(liberafx_runtime PRIVATE Source/Host/LbPlayer.cpp Source/Host/LbStage.cpp Source/Host/LbStageEvents.cpp) # #574
@@ -173,7 +178,7 @@ target_sources(liberafx_runtime PRIVATE Source/Package/LbPackageGameIo.cpp) # #4
 target_sources(liberafx_runtime PRIVATE Source/Package/LbPackageNeeds.cpp) # #391
 target_sources(liberafx_runtime PRIVATE Source/Vm/LbLogicalNodes.cpp)
 target_sources(liberafx_runtime PRIVATE Source/Vm/LbPhasePrimitives.cpp)
-target_sources(liberafx_runtime PRIVATE Source/Renderer/Metaball/LbMetaballMesher.cpp)
+target_sources(liberafx_runtime PRIVATE Source/Renderer/Metaball/LbMetaballMesher.cpp Source/Renderer/Metaball/LbMetaballShape.cpp)
 target_sources(liberafx_runtime PRIVATE Source/Live/LbPreviewConnectionInvitation.cpp)
 target_sources(liberafx_runtime PRIVATE Source/Renderer/LbDrawVisibility.cpp)
 target_sources(liberafx_runtime PRIVATE Source/Renderer/LbViewBoxes.cpp) # #571
@@ -266,6 +271,7 @@ set(LIBERAFX_C_SOURCES
     Source/Interop/LbInteropLodViews.cpp
     Source/Interop/LbInteropMath.cpp
     Source/Interop/LbInteropMetaball.cpp
+    Source/Interop/LbInteropModelPlaces.cpp
     Source/Interop/LbInteropPackage.cpp
     Source/Interop/LbInteropParticleFields.cpp
     Source/Interop/LbInteropParticleSprite.cpp

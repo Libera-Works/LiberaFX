@@ -7,14 +7,6 @@ using UnityEngine.Rendering;
 
 namespace LiberaFx.Unity
 {
-    [Serializable] public sealed class LiberaGpuTextureBinding
-    {
-        public string resourceId;
-        public Texture texture;
-        public bool premultipliedAlpha;
-        public bool flipY;
-    }
-
     /// <summary>
     /// One GPU Particle on the shared interpreter: Resources/LiberaGpuParticle.compute (kernel Simulate)
     /// runs the Spawn and Update register packets, Resources/LiberaGpuRenderGraph.compute (kernel Render)
@@ -63,12 +55,12 @@ namespace LiberaFx.Unity
         LiberaGpuMetadata program;
         // What a step gives to its work list (Core addParticleStep). simulate is shared, not owned.
         ComputeShader simulate;
-        readonly Texture[] stepTextures = new Texture[MaxTextureSlots]; // null: the program has none there
         ComputeBuffer[] instructions;
         ComputeBuffer registers, renderInstructions;
         ComputeBuffer mappingBuffer;
         // World Fields this program reads (W6-1/W8): the host's packed bindings, grown on demand.
         ComputeBuffer worldFieldData;
+        LiberaStillWords worldFieldSent;
         int worldFieldWordCount; // words of this frame's World Field data and its fluid grids (0: there is none)
         readonly LiberaFluidGridReader fluidGrids = new LiberaFluidGridReader(false); // #455
         // The sprite's procedural pixel program reads _Rows; a plain material binds this one
@@ -102,40 +94,14 @@ namespace LiberaFx.Unity
             if (!SystemInfo.supportsComputeShaders || !SystemInfo.supportsInstancing) throw new NotSupportedException("GPU compute and instancing are required.");
         }
 
-        // Every declared simulation resource is bound: each texture and Scene Depth slot.
-        static Texture[] ResolveTextures(LiberaGpuProgram next, LiberaGpuTextureBinding[] bindings, ISet<string> deferred = null)
-        {
-            var map = new Dictionary<string, LiberaGpuTextureBinding>(StringComparer.Ordinal);
-            foreach (var b in bindings ?? Array.Empty<LiberaGpuTextureBinding>())
-            {
-                if (b == null || string.IsNullOrEmpty(b.resourceId) || map.ContainsKey(b.resourceId))
-                    throw new ArgumentException("Duplicate or invalid GPU texture binding.");
-                if (b.texture == null) throw new ArgumentException("GPU texture binding is unresolved: " + b.resourceId);
-                map.Add(b.resourceId, b);
-            }
-            foreach (var id in deferred ?? new HashSet<string>())
-                if (!map.ContainsKey(id)) map.Add(id, null);
-                else throw new ArgumentException("A resource has both generated and asset bindings.");
-            foreach (var id in next.UnboundTextures())
-                if (!map.ContainsKey(id)) map.Add(id, null);
-            var metadata = next.Metadata;
-            // Scene Depth slots (W7c) read the captured depth (LiberaFxSceneDepth), never a binding.
-            foreach (var r in metadata.resources)
-                if (r.kind == "SceneDepth" && !map.ContainsKey(r.id)) map.Add(r.id, null);
-            if (map.Count != metadata.resources.Length || metadata.resources.Any(r => !map.ContainsKey(r.id)))
-                throw new ArgumentException("GPU texture bindings do not exactly match the program resources.");
-            return metadata.resources.Select(r => map[r.id]?.texture).ToArray();
-        }
+        public void Configure(LiberaGpuProgram next, Material material) => Configure(next, material, null);
 
-        public void Configure(LiberaGpuProgram next, Material material, LiberaGpuTextureBinding[] bindings) => Configure(next, material, bindings, null);
-
-        void Configure(LiberaGpuProgram next, Material material, LiberaGpuTextureBinding[] bindings, LiberaGpuParticleRuntime lent,
+        void Configure(LiberaGpuProgram next, Material material, LiberaGpuParticleRuntime lent,
             ParticleSpriteAnimation animation = null)
         {
             if (next == null) throw new ArgumentNullException(nameof(next));
             ValidateMaterial(material, next);
             var metadata = next.Metadata;
-            var slotTextures = ResolveTextures(next, bindings);
             var nextSimulate = LiberaFxProjectShaders.SimulationInstance();
             LiberaFxProjectShaders.Require(next); // #327: after the load, which may have found that the project's does not work
             if (nextSimulate == null) throw new InvalidOperationException("The shared GPU interpreter shader is missing from Resources.");
@@ -211,10 +177,8 @@ namespace LiberaFx.Unity
             mappingBuffer = nextMappings; rowsStandIn = nextRows;
             fieldMappings = NewFieldMappings();
             fieldMappingsDirty = false;
-            sceneDepthSlots = Enumerable.Range(0, metadata.resources.Length).Where(i => metadata.resources[i].kind == "SceneDepth").ToArray();
-            if (sceneDepthSlots.Length == 0) sceneDepthSlots = null;
-            for (var slot = 0; slot < stepTextures.Length; ++slot)
-                stepTextures[slot] = slot < metadata.resources.Length && metadata.resources[slot].kind == "Texture2D" ? slotTextures[slot] : null;
+            readsSceneDepth = metadata.readsSceneDepth;
+            sceneDepth = null;
             ReleaseBlend(); // #250: a new program has its own capacity; the next frame allocates again
             properties = CreateProperties(resources);
             if (!next.IsModel && material) ConfigureSprite(new LiberaFxPreparedSpriteMaterial { engineMaterial = material }, null);
@@ -236,18 +200,16 @@ namespace LiberaFx.Unity
             return block;
         }
 
-        // The same program, material and resource checks as Configure, without GPU allocations.
-        public static void ValidateSpawnableConfiguration(LiberaGpuProgram next, Material material,
-            LiberaGpuTextureBinding[] bindings, ISet<string> deferredResources = null)
+        // The same program and material checks as Configure, without GPU allocations.
+        public static void ValidateSpawnableConfiguration(LiberaGpuProgram next, Material material)
         {
             if (next == null) throw new ArgumentNullException(nameof(next));
             ValidateMaterial(material, next);
-            ResolveTextures(next, bindings, deferredResources);
         }
 
         // Each scope owns a separate buffer set and is stepped only by its LiberaFxEffect, never by Unity's global frame delta.
         // material: a sprite's Engine Material (null: a Procedural Material). A Spawnable scope then sets the sprite's own material with ConfigureSprite.
-        public void ConfigureForSpawnable(LiberaGpuProgram next, Material material, LiberaGpuTextureBinding[] bindings,
+        public void ConfigureForSpawnable(LiberaGpuProgram next, Material material,
             uint seed, float rate, float sizeScale = 1, LiberaGpuParticleRuntime particlesOf = null,
             ParticleSpriteAnimation animation = null)
         {
@@ -257,7 +219,7 @@ namespace LiberaFx.Unity
                 throw new ArgumentOutOfRangeException(nameof(sizeScale), "Sprite size scale must be finite and positive.");
             if (particlesOf != null && (!particlesOf.IsConfigured || particlesOf.Borrows || particlesOf.Capacity != next.Metadata.capacity))
                 throw new ArgumentException("These particles cannot be borrowed.", nameof(particlesOf));
-            Configure(next, material, bindings, particlesOf, animation);
+            Configure(next, material, particlesOf, animation);
             spawnableStepMode = true;
             spawnRate = rate;
             emitterSeed = seed;
@@ -334,7 +296,9 @@ namespace LiberaFx.Unity
             return result;
         }
 
-        static Mesh CreateQuad() => LiberaFxCpuParticleRenderInstance.CreateQuad();
+        /// <summary>The quad of the effect's sprites, set before Configure; null: this runtime makes its own.</summary>
+        internal LiberaFxSpriteQuad Quad { private get; set; }
+        LiberaFxSpriteQuad CreateQuad() => Quad?.Lease() ?? new LiberaFxSpriteQuad();
 
         public void Step(float deltaTime, uint spawnStart, uint spawnCount, Vector3 emitterPosition, Camera camera = null)
         {
@@ -381,7 +345,7 @@ namespace LiberaFx.Unity
                 worldFieldData = new ComputeBuffer(size, 4);
                 upload = count;
             }
-            worldFieldData.SetData(words, 0, 0, upload);
+            worldFieldSent.Send(worldFieldData, words, count, upload);
         }
 
         static uint[] frameWords = new uint[1024];
@@ -545,11 +509,7 @@ namespace LiberaFx.Unity
             buffers.worldFields = LiberaGpuWork.Give(worldFieldWordCount != 0 ? worldFieldData : LiberaGpuWork.NoWorldFields);
             buffers.spawnProgram = LiberaGpuWork.Give(instructions[0]);
             buffers.updateProgram = LiberaGpuWork.Give(instructions[1]);
-            for (var slot = 0; slot < MaxTextureSlots; ++slot)
-            {
-                var texture = stepTextures[slot];
-                buffers.textures[slot] = LiberaGpuWork.Give(texture ? texture : Texture2D.blackTexture);
-            }
+            buffers.sceneDepth = LiberaGpuWork.Give(sceneDepth ? sceneDepth : Texture2D.blackTexture);
             buffers.events = LiberaGpuWork.Give(EventsBinding);
             buffers.spawnState = LiberaGpuWork.Give(spawnState ?? LiberaGpuWork.NoSpawnState);
             buffers.fieldMappings = LiberaGpuWork.Give(mappingBuffer);
@@ -779,15 +739,13 @@ namespace LiberaFx.Unity
             ReleaseEventSpawn(); // #212
             rowsStandIn?.Release(); rowsStandIn = null;
             instructions = null; registers = renderInstructions = null;
-            fieldMappings = null; sceneDepthSlots = null;
+            fieldMappings = null; readsSceneDepth = false; sceneDepth = null;
             simulate = null;
-            Array.Clear(stepTextures, 0, stepTextures.Length);
             gpuProgram = null; program = null; properties = null; lender = null;
             effectToWorld = drawRows = Matrix4x4.identity;
             drawTransformConnected = false;
             spawnableStepMode = false;
             DrawCount = 0;
         }
-        static void DestroyOwnedObject(UnityEngine.Object o) { if (Application.isPlaying) UnityEngine.Object.Destroy(o); else UnityEngine.Object.DestroyImmediate(o); }
     }
 }

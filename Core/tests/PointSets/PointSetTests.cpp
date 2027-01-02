@@ -44,6 +44,53 @@ auto modelTable(const std::vector<std::uint8_t>& definition) {
     return table;
 }
 
+// #539 and #356: the attributes of the parts of a curve, as many as one wants, with the numbers of an effect and with the names of a library.
+void manyPartColumns() {
+    const auto load = [](cpu_particle_detail::PointSetLibrary& library, std::uint32_t columns, bool named) {
+        auto table = std::vector<std::uint8_t>{'L', 'F', 'P', 'S', 1, 0, 0, 0, 0, 5}; // one set, no flags, a curve
+        const auto put = [&](std::uint32_t value, int bytes) {
+            for (auto index = 0; index < bytes; ++index) table.push_back(static_cast<std::uint8_t>(value >> index * 8));
+        };
+        const auto number = [&](float value) {
+            auto bits = std::uint32_t{};
+            std::memcpy(&bits, &value, 4);
+            put(bits, 4);
+        };
+        put(1, 1); // Catmull-Rom
+        put(4, 1); // open, with parts
+        put(2, 4);
+        for (auto knot = 0; knot < 2; ++knot)
+            for (auto value = 0; value < 16; ++value) number(value == 0 ? static_cast<float>(knot) : value == 10 || value > 12 ? 1.0f : 0.0f); // up and scale
+        put(1, 4); // one part
+        put(1, 4); // of one strip
+        put(columns | (named ? 0x8000u : 0u), 2);
+        for (auto column = 0u; column < columns; ++column) {
+            if (named) {
+                const auto name = "V" + std::to_string(column);
+                put(static_cast<std::uint32_t>(name.size()), 1);
+                table.insert(table.end(), name.begin(), name.end());
+            }
+            else put(column, 2);
+            put(1, 1);
+            for (auto lane = 0; lane < 4; ++lane) number(lane == 0 ? static_cast<float>(column) : 0.0f);
+        }
+        put(0, 4); // tags
+        put(0, 1); // not weighted
+        put(0, 4); // no rule
+        put(0, 2); // not sorted, not constrained
+        return library.load(table);
+    };
+    for (const auto count : {1u, 127u, 128u, 200u, 300u}) {
+        auto library = cpu_particle_detail::PointSetLibrary{}, names = cpu_particle_detail::PointSetLibrary{};
+        LIBERAFX_CHECK(load(library, count, false) == Result::Ok && library.sources.size() == 1);
+        const auto* columns = library.sources[0]->set->userColumns();
+        LIBERAFX_CHECK(columns && columns->size() == count && columns->back().size() == 8 && columns->back()[0] == static_cast<float>(count - 1) &&
+            columns->back()[4] == static_cast<float>(count - 1));
+        // Names that the effect does not read are left out, each one to its end.
+        LIBERAFX_CHECK(load(names, count, true) == Result::Ok && names.sources.size() == 1 && !names.sources[0]->set->hasUserColumn(0));
+    }
+}
+
 void models() {
     auto wave = LiberaProceduralModelModifier{};
     wave.kind = LIBERA_MOD_WAVE; wave.axis = 1; wave.flags = LIBERA_MOD_ENABLED; wave.count = 1;
@@ -169,7 +216,7 @@ auto movingSweepTable() {
     word(table, 1u);
     suffix();
     table.push_back(15); // a Procedural Model that reads one set
-    table.push_back(1);
+    table.insert(table.end(), {1, 0}); // #356: two bytes
     text("Tube");
     word(table, 0u);
     text("Rail");
@@ -283,10 +330,130 @@ void pointsStay() {
     give(2);
     LIBERAFX_CHECK(along.refresh(.3) == Result::Ok && along.sources[1]->set != before && !messages.next(text));
 }
+// #491 written Normals: points, blends of a triangle, weights, sorts, skins, morphs and the GPU block read them; the shape's own stay below.
+void writtenNormals() {
+    static constexpr auto kLbNormal = static_cast<std::uint32_t>(Attribute::Normal);
+    auto tri = std::vector<LiberaProceduralModelVertex>(3);
+    for (auto& vertex : tri) vertex.normal[2] = 1;
+    tri[1].position[0] = 1;
+    tri[2].position[1] = 1;
+    const auto normal = [](const PointSet& set, const Location& at) {
+        auto lanes = std::array<double, 4>{};
+        LIBERAFX_CHECK(set.read(at, kLbNormal, lanes.data()) == Result::Ok);
+        return lanes;
+    };
+    const auto is = [](const std::array<double, 4>& lanes, double x, double y, double z) {
+        return std::abs(lanes[0] - x) < 1e-6 && std::abs(lanes[1] - y) < 1e-6 && std::abs(lanes[2] - z) < 1e-6;
+    };
+    const auto pointAt = [](std::uint32_t index) { return Location{0, Domain::Point, index, 0, 0}; };
+    const float written[9] = {1, 0, 0, 0, 1, 0, -1, 0, 0};
+    PointSet set;
+    LIBERAFX_CHECK(set.configure(view(tri, {0, 1, 2})) == Result::Ok && is(normal(set, pointAt(0)), 0, 0, 1));
+    const auto untouched = set;
+    LIBERAFX_CHECK(set.setNormals(written, 2) == Result::InvalidArgument && set.setNormals(nullptr, 3) == Result::InvalidArgument);
+    const float broken[9] = {std::numeric_limits<float>::quiet_NaN()};
+    LIBERAFX_CHECK(set.setNormals(broken, 3) == Result::NonFinite && set.shares(untouched));
+    LIBERAFX_CHECK(set.setNormals(written, 3) == Result::Ok && !set.shares(untouched) && set.geometry() == untouched.geometry());
+    LIBERAFX_CHECK(is(normal(untouched, pointAt(0)), 0, 0, 1)); // another set of the same geometry keeps its own
+    LIBERAFX_CHECK(is(normal(set, pointAt(0)), 1, 0, 0) && is(normal(set, pointAt(1)), 0, 1, 0));
+    const auto half = std::sqrt(.5);
+    LIBERAFX_CHECK(is(normal(set, {0, Domain::Primitive, 0, .5f, 0}), half, half, 0)); // blended and at length 1
+    LIBERAFX_CHECK(is(normal(set, {0, Domain::Primitive, 0, 0, .5f}), 0, 0, 1)); // the corners cancel: the face's own
+
+    // A Point Set Weight on Normal reads what was written.
+    auto weighted = set;
+    auto weighting = Weighting{};
+    weighting.attribute = kLbNormal;
+    weighting.low = weighting.high = .5f;
+    LIBERAFX_CHECK(weighted.weight(weighting) == Result::Ok && weighted.pickCount(Domain::Point) == 1);
+
+    // The points change places and take their Normals with them.
+    auto sorted = set;
+    auto order = SortOrder{};
+    order.key = 1;
+    order.axis = 0;
+    order.descending = true;
+    LIBERAFX_CHECK(sorted.sort(order) == Result::Ok && is(normal(sorted, pointAt(0)), 0, 1, 0) && is(normal(sorted, pointAt(1)), 1, 0, 0));
+
+    // A morph moves the shape's own Normal and leaves a written one; then the skin turns it, a quarter round Z: X to Y.
+    float deltas[18] = {};
+    for (auto point = 0; point < 3; ++point) { deltas[point * 6] = 2; deltas[point * 6 + 3] = 1; }
+    const float full = 1;
+    auto moved = untouched;
+    LIBERAFX_CHECK(moved.setMorphs(deltas, 1) == Result::Ok && moved.setMorphWeights(&full, 1) == Result::Ok);
+    LIBERAFX_CHECK(is(normal(moved, pointAt(0)), half, 0, half));
+    auto other = moved;
+    LIBERAFX_CHECK(moved.setNormals(written, 3) == Result::Ok && is(normal(moved, pointAt(1)), 0, 1, 0));
+    double place[4] = {};
+    LIBERAFX_CHECK(moved.read(pointAt(0), 0, place) == Result::Ok && place[0] == 2);
+    const std::uint16_t bones[12] = {};
+    const float weights[12] = {1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0};
+    const float quarter[12] = {0, -1, 0, 5, 1, 0, 0, 0, 0, 0, 1, 0};
+    LIBERAFX_CHECK(moved.setSkin(bones, weights, 1) == Result::Ok);
+    LIBERAFX_CHECK(moved.setPose(quarter, 1) == Result::Ok);
+    LIBERAFX_CHECK(is(normal(moved, pointAt(0)), 0, 1, 0) && is(normal(moved, pointAt(1)), -1, 0, 0));
+    auto still = moved;
+    still.rest();
+    LIBERAFX_CHECK(is(normal(still, pointAt(0)), 1, 0, 0) && still.read(pointAt(0), 0, place) == Result::Ok && place[0] == 0);
+
+    // A new pose of the same mesh takes them over with the colours that the same rule made.
+    const float white[12] = {1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1};
+    auto ruled = other;
+    LIBERAFX_CHECK(ruled.setColors(white, 3) == Result::Ok && ruled.setNormals(written, 3) == Result::Ok);
+    LIBERAFX_CHECK(other.shareColors(ruled) && is(normal(other, pointAt(0)), 1, 0, 0));
+
+    // The GPU block: the written Normals, and no part of the morph that would move them.
+    const auto words = [](const PointSet& packed, std::uint32_t& block) {
+        auto out = std::vector<std::uint32_t>{};
+        const PointSet* sets[] = {&packed};
+        block = packGpu(sets, 1, out);
+        return out;
+    };
+    auto block = std::uint32_t{};
+    const auto gpu = words(ruled, block);
+    const auto lane = [&](const std::vector<std::uint32_t>& out, std::uint32_t at) { float value; std::memcpy(&value, &out[block + at], 4); return value; };
+    for (auto index = 0u; index < 9; ++index) LIBERAFX_CHECK(lane(gpu, gpu[block + 1 + 3] + index) == written[index]);
+    LIBERAFX_CHECK(lane(gpu, gpu[block + 1 + 18]) == 2 && lane(gpu, gpu[block + 1 + 18] + 3) == 0);
+    auto plain = untouched;
+    LIBERAFX_CHECK(plain.setMorphs(deltas, 1) == Result::Ok);
+    const auto before = words(plain, block);
+    LIBERAFX_CHECK(before.size() == gpu.size() && lane(before, before[block + 1 + 18] + 3) == 1);
+
+    // A new mesh clears them, and so does a set that is used again. A curve takes its Normal from its frame.
+    LIBERAFX_CHECK(set.configure(view(tri, {0, 1, 2})) == Result::Ok && is(normal(set, pointAt(0)), 0, 0, 1));
+    CurveKnot knots[2] = {};
+    for (auto& knot : knots) { knot.up[1] = 1; knot.scale[0] = knot.scale[1] = knot.scale[2] = 1; }
+    knots[1].position[0] = 1;
+    LIBERAFX_CHECK(set.configureCurve(knots, 2, CurveType::CatmullRom, false) == Result::Ok);
+    LIBERAFX_CHECK(set.setNormals(written, set.count(Domain::Point)) == Result::InvalidArgument);
+}
+
+// #513: what the converter makes a hit shape of: one set of a table, without an effect.
+void tableRead() {
+    const auto table = modelTable(model_packet::write(model_packet::simpleShape(LIBERA_SHAPE_SPHERE), {}));
+    auto floats = std::uint64_t{}, count = std::uint64_t{};
+    auto primitive = std::uint32_t{};
+    const auto read = [&](const std::vector<std::uint8_t>& bytes, std::uint32_t index, float* points, std::uint32_t* corners) {
+        return libera_point_set_table_read(bytes.data(), bytes.size(), index, points, floats, &floats, corners, count, &count, &primitive);
+    };
+    LIBERAFX_CHECK(read(table, 0, nullptr, nullptr) == LIBERA_INSUFFICIENT_WORK && floats == 9 * 5 * 12 && count % 3 == 0 && count > 0 && primitive == 2);
+    auto points = std::vector<float>(floats);
+    auto corners = std::vector<std::uint32_t>(count);
+    LIBERAFX_CHECK(read(table, 0, points.data(), corners.data()) == LIBERA_OK);
+    auto library = cpu_particle_detail::PointSetLibrary{};
+    auto expected = std::vector<float>{};
+    auto triangles = std::vector<std::uint32_t>{};
+    auto kind = std::uint8_t{};
+    LIBERAFX_CHECK(library.load(table) == Result::Ok && freeze(*library.sources[0]->set, expected, triangles, kind) == Result::Ok);
+    LIBERAFX_CHECK(points == expected && corners == triangles);
+    LIBERAFX_CHECK(read(table, 1, nullptr, nullptr) == LIBERA_INVALID_ARGUMENT);
+    LIBERAFX_CHECK(read({table.begin(), table.begin() + 20}, 0, nullptr, nullptr) == LIBERA_INVALID_BINARY);
+}
 }
 
 int main() {
     models();
+    tableRead();
     inside();
     movingSweepStartsAgain();
     pointsStay();
@@ -648,7 +815,8 @@ int main() {
         tri[2].position[1] = 1;
         PointSet user;
         LIBERAFX_CHECK(user.configure(view(tri, {0, 1, 2})) == Result::Ok && !user.hasUserColumn(0));
-        LIBERAFX_CHECK(user.width(kLbUserColumnBase) == 4 && isUserColumn(kLbUserColumnBase + 15) && !isUserColumn(kLbUserColumnBase + 16));
+        LIBERAFX_CHECK(user.width(kLbUserColumnBase) == 4 && isUserColumn(kLbUserColumnBase + 16) && !isUserColumn(kLbBoneIndicesAttribute) &&
+            !isUserColumn(kLbBoneWeightsAttribute) && !isUserColumn(kLbUserColumnBase + kLbMaxUserColumns));
         std::vector<std::vector<float>> columns(3);
         columns[2] = {1, 0, 0, 0, 3, 0, 0, 0, 5, 0, 0, 0};
         LIBERAFX_CHECK(user.setUserColumns(std::vector<std::vector<float>>{{1, 2}}) == Result::InvalidArgument); // wrong length
@@ -668,10 +836,25 @@ int main() {
         const PointSet* sets[] = {&user};
         const auto block = packGpu(sets, 1, words);
         const auto* header = &words[block + 1];
-        LIBERAFX_CHECK(header[24] != 0 && words[block + header[24]] == 0 && words[block + header[24] + 2] != 0 && header[25] == 0);
+        LIBERAFX_CHECK(header[24] != 0 && words[block + header[24]] == 3 && words[block + header[24] + 1] == 0 && words[block + header[24] + 3] != 0 && header[25] == 0);
         float third = 0;
-        std::memcpy(&third, &words[block + words[block + header[24] + 2] + 2 * 4], 4);
+        std::memcpy(&third, &words[block + words[block + header[24] + 3] + 2 * 4], 4);
         LIBERAFX_CHECK(third == 5);
+        {
+            // #356: as many as one wants. Column 299 reads back, and the GPU has an offset for each column up to it and no more.
+            auto many = std::vector<std::vector<float>>(300);
+            for (auto c = std::size_t{}; c < many.size(); ++c) many[c].assign(12, static_cast<float>(c));
+            LIBERAFX_CHECK(user.setUserColumns(many) == Result::Ok);
+            LIBERAFX_CHECK(user.read({0, Domain::Point, 1, 0, 0}, kLbUserColumnBase + 299, lanes) == Result::Ok && lanes[0] == 299);
+            auto wide = std::vector<std::uint32_t>{};
+            const auto at = packGpu(sets, 1, wide);
+            const auto table = at + wide[at + 1 + 24];
+            auto last = 0.0f;
+            std::memcpy(&last, &wide[at + wide[table + 300]], 4);
+            LIBERAFX_CHECK(wide[table] == 300 && last == 299 && wide.size() == words.size() + 297 + (300 - 1) * 12);
+        }
         LIBERAFX_CHECK(user.configure(view(tri, {0, 1, 2})) == Result::Ok && !user.hasUserColumn(2)); // a new mesh clears them
     }
+    writtenNormals();
+    manyPartColumns();
 }

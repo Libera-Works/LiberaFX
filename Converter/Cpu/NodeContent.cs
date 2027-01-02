@@ -45,7 +45,8 @@ public static class NodeContent
 
     /// <summary>A mistake at one of the nodes that were made, said at the card of the author; null for any other one.</summary>
     internal static InvalidDataException? Said(Exception error, Dictionary<Guid, Owner> owners) =>
-        (NodeAvailability.TryGetNode(error, out var id, out _) ? id : NodeAvailability.Marked(error)) is { } node && owners.TryGetValue(node, out var owner) ? At(owner, error.Message) : null;
+        NodeAvailability.TryGetNode(error, out var id, out _) && owners.TryGetValue(id, out var owner) ||
+        NodeAvailability.Marked(error) is { } node && owners.TryGetValue(node, out owner) ? At(owner, error.Message) : null; // a step may say it at the Particle: the node that failed is the marked one
 
     private static InvalidDataException At(Owner owner, string message) =>
         NodeAvailability.NodeError($"'{owner.CardName}' ({owner.Where}): {message}", owner.Card, owner.Path);
@@ -65,7 +66,7 @@ public static class NodeContent
         // The pins of a card are gone afterwards, and a line may take what its pin does not. So its wires are looked at now.
         var cards = nodes.Where(node => Is(node.Kind)).Select(node => node.Id).ToHashSet();
         if (edges.Any(wire => cards.Contains(wire.TargetNodeId)))
-            GraphTypeDiagnostics.Refuse([.. GraphTypeDiagnostics.Analyze(graph, includeChildren: false, outer: names).Where(wrong => cards.Contains(wrong.NodeId))]);
+            GraphTypeDiagnostics.Refuse([.. GraphTypeDiagnostics.Analyze(graph, includeChildren: false, outer: names).Where(wrong => cards.Contains(wrong.NodeId) && PackIsOn(graph, wrong.NodeId, path))]);
         // One round for the cards, and one more for each level of contents inside.
         while (nodes.Any(node => Is(node.Kind)))
         {
@@ -78,6 +79,8 @@ public static class NodeContent
                 var open = inside.GetValueOrDefault(node.Id) ?? [];
                 var owner = open.Count > 0 ? owners[node.Id] : null;
                 if (open.Contains(definition)) throw At(owner!, NeedEachOther(open, definition));
+                // The cards of the author were looked at before (UnknownNodes.RequireNone).
+                if (owner is not null && definition.NodePack is not null && PackNodes.Unlinked(definition) is { } gone) throw At(owner, gone);
                 var card = new Card(node, definition, path, owner, owners);
                 if (types is not null) card.Widen(now, types);
                 var made = card.Put(edges);
@@ -92,6 +95,11 @@ public static class NodeContent
         }
         return graph with { Nodes = nodes.ToArray(), Connections = edges.ToArray() };
     }
+
+    /// <summary>A card of a pack that is off says that first, and not what is wrong with its wires.</summary>
+    private static bool PackIsOn(GraphSnapshot graph, Guid card, IReadOnlyList<Guid> path) =>
+        graph.Nodes.First(node => node.Id == card) is var node && GraphNodeDefinition.Find(node.Kind) is { NodePack: not null } own && PackNodes.Unlinked(own) is { } gone
+            ? throw NodeAvailability.NodeError($"'{node.Name}': {gone}", card, path) : true;
 
     /// <summary>A line that nothing reads goes, and then those that only it read.</summary>
     private static void Drop(List<GraphNodeSnapshot> nodes, List<GraphConnectionSnapshot> edges, Dictionary<Guid, IReadOnlyList<GraphNodeDefinition>> made)

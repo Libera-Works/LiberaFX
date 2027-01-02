@@ -10,6 +10,7 @@ namespace LiberaFx.Unity
         internal float x, y, z, strength = 1, frequency = 1, roughness = .5f, animationSpeed;
         internal int seed, octaves = 3;
         internal int inputA, inputB; // 1-based earlier node, 0 = none.
+        internal uint eachPlay;
     }
 
     internal sealed class LiberaFluid3DSettings
@@ -34,6 +35,10 @@ namespace LiberaFx.Unity
         // The Field that pushes the fluid (its index in the Field table, -1 for none), and its place among the fluids of its effect.
         internal int pushedBy = -1;
         internal uint stepOrder, inLoop;
+        // Smoke with the shape of a Field (docs/design/fluid-fill.md): its index, -1 for none. still 1: it is only that shape.
+        internal int filledBy = -1;
+        internal float fillAmount = 1, fillErosion, fillErosionSize = .2f;
+        internal uint still;
 
         internal long CellCount => (long)width * height * depth;
 
@@ -57,6 +62,7 @@ namespace LiberaFx.Unity
                 foam = s.foam, publishThreshold = s.publishThreshold, exposureCompensation = s.exposureCompensation,
                 light = s.light, sourceSeconds = s.sourceSeconds,
                 pushedBy = s.pushedBy, stepOrder = s.stepOrder, inLoop = s.inLoop,
+                filledBy = s.filledBy, fillAmount = s.fillAmount, fillErosion = s.fillErosion, fillErosionSize = s.fillErosionSize, still = s.still,
                 forces = new LiberaFluid3DForceNode[s.forceCount]
             };
             var forces = &s.forces0;
@@ -68,7 +74,7 @@ namespace LiberaFx.Unity
                     kind = (int)w[0], x = LiberaFluid2DSettings.F(w[1]), y = LiberaFluid2DSettings.F(w[2]),
                     z = LiberaFluid2DSettings.F(w[3]), strength = LiberaFluid2DSettings.F(w[4]),
                     frequency = LiberaFluid2DSettings.F(w[5]), seed = (int)w[6], octaves = (int)w[7], inputA = (int)w[8],
-                    inputB = (int)w[9], roughness = LiberaFluid2DSettings.F(w[10]), animationSpeed = LiberaFluid2DSettings.F(w[11])
+                    inputB = (int)w[9], roughness = LiberaFluid2DSettings.F(w[10]), animationSpeed = LiberaFluid2DSettings.F(w[11]), eachPlay = w[12]
                 };
             }
             return settings;
@@ -78,7 +84,7 @@ namespace LiberaFx.Unity
         internal const int FieldCount = 8;
 
         /// <summary>The settings as Core reads them (Fields.h LiberaFluid3DSettings).</summary>
-        internal unsafe NativeFluid3DSettings Native()
+        internal unsafe NativeFluid3DSettings Native(uint instanceSeed = 0)
         {
             var forceNodes = forces ?? Array.Empty<LiberaFluid3DForceNode>();
             if (forceNodes.Length > 8)
@@ -99,7 +105,9 @@ namespace LiberaFx.Unity
                 maximumWaterSpeed = maximumWaterSpeed, colorR = colorR, colorG = colorG, colorB = colorB, colorA = colorA,
                 absorption = absorption, marchSteps = (uint)marchSteps, emission = emission, foam = foam,
                 publishThreshold = publishThreshold, exposureCompensation = exposureCompensation, light = light, sourceSeconds = sourceSeconds, forceCount = (uint)forceNodes.Length,
-                pushedBy = pushedBy, stepOrder = stepOrder, inLoop = inLoop
+                pushedBy = pushedBy, stepOrder = stepOrder, inLoop = inLoop,
+                filledBy = filledBy, fillAmount = fillAmount, fillErosion = fillErosion, fillErosionSize = fillErosionSize, still = still,
+                instanceSeed = instanceSeed
             };
             for (var index = 0; index < forceNodes.Length; ++index)
             {
@@ -109,7 +117,7 @@ namespace LiberaFx.Unity
                 w[3] = LiberaFluid2DSettings.U(node.z); w[4] = LiberaFluid2DSettings.U(node.strength);
                 w[5] = LiberaFluid2DSettings.U(node.frequency); w[6] = (uint)node.seed; w[7] = (uint)node.octaves;
                 w[8] = (uint)node.inputA; w[9] = (uint)node.inputB; w[10] = LiberaFluid2DSettings.U(node.roughness);
-                w[11] = LiberaFluid2DSettings.U(node.animationSpeed);
+                w[11] = LiberaFluid2DSettings.U(node.animationSpeed); w[12] = node.eachPlay;
             }
             return s;
         }

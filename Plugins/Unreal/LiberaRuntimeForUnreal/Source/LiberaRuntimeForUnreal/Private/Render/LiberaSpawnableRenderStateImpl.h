@@ -73,6 +73,8 @@
 #include "Render/LiberaDecalPool.h"
 #include "Transport/LiberaQualityContext.h"
 #include "LiberaLightCard.h"
+#include "liberafx/engine/Renderer/LbDrawnPlaces.h"
+#include "LiberaProjectDraws.h"
 #include "liberafx/engine/Renderer/LbLights.h"
 #include "liberafx/engine/Renderer/LbMetaballMemory.h"
 #include "liberafx/engine/Renderer/LbMetaballMesher.h"
@@ -112,6 +114,7 @@ namespace LiberaCpuParticleRendering
 struct FBatch
 {
     TMap<uint32,TUniquePtr<FBatch>> Frames;
+    uint64 Picture = 0; // #515: ScopePause::picture that it was built from, or 0
     TStrongObjectPtr<UMaterialInstanceDynamic> Material;
     TUniquePtr<FLiberaNativeInstancedMeshPrimitive> Primitive;
     TArray<FTransform> Transforms;
@@ -133,6 +136,9 @@ struct FBatch
     // sign of the Draw Matrix that was (0: not yet).
     bool bMirrored = false;
     int32 MirrorSign = 0;
+    // #573: this draw in the tables of its own primitive, and the places of models that the CPU writes.
+    liberafx::PlaceMember Places;
+    liberafx::DrawnPlaces ModelPlaces;
     TStrongObjectPtr<UStaticMesh> ModelMesh; // the model drawn: the definition's, or the scope's Procedural Model
     std::shared_ptr<liberafx::RenderGraphEvaluator> ModelEvaluator;
     // CPU Metaball Renderer: dynamic Marching Cubes mesh. The upload arrays and their fence come before the
@@ -147,6 +153,7 @@ struct FBatch
     // #171 CPU Decal Renderer: one engine decal per particle (LiberaSpawnableRenderCpuDecals.cpp).
     TUniquePtr<FLiberaDecalPool> Decals;
     FLiberaLightCard Light; // #150 CPU Light Renderer (LiberaSpawnableRenderCpuLights.cpp)
+    TUniquePtr<FLiberaProjectDrawOwner> Project; // #302 (LiberaSpawnableRenderProject.cpp)
     // #151 fix 2b: a CPU sprite drawn through the GPU sprite chain writes this compute primitive (capacity instances;
     // the CPU path's Primitive is hidden meanwhile, and the other way round).
     TUniquePtr<FLiberaNativeInstancedMeshPrimitive> GpuSpritePrimitive;
@@ -312,14 +319,15 @@ inline bool LiberaParticleDrawOrder(const liberafx::ParticleSortSettings& settin
     const TArray<double>& outputs, int32 stride, int32 positionOffset, const TArray<liberafx::RenderParticle>& particles,
     int32 count, TArray<float>& keys, TArray<uint32>& order)
 {
-    // Draws are evaluated on the game thread: one work scratch reused by every renderer.
-    static thread_local TArray<uint32> work;
-    order.SetNumUninitialized(count);
+    // The room that the sort works in lies behind the order, in the draw's own array.
+    const auto words = static_cast<int32>(liberafx::particleSortWorkWords(settings, static_cast<std::size_t>(count)));
+    order.SetNumUninitialized(count + words + 1, EAllowShrinking::No);
     keys.SetNumUninitialized(count);
-    work.SetNumUninitialized(static_cast<int32>(liberafx::particleSortWorkWords(settings, static_cast<std::size_t>(count))) + 1);
-    return count == 0 || liberafx::sortParticles(settings, view, outputs.GetData(), static_cast<std::size_t>(stride),
+    const auto sorted = count == 0 || liberafx::sortParticles(settings, view, outputs.GetData(), static_cast<std::size_t>(stride),
         static_cast<std::size_t>(positionOffset), particles.GetData(), static_cast<std::size_t>(count), keys.GetData(),
-        work.GetData(), order.GetData()) == liberafx::Result::Ok;
+        order.GetData() + count, order.GetData()) == liberafx::Result::Ok;
+    order.SetNum(count, EAllowShrinking::No);
+    return sorted;
 }
 
 // #285: whether a draw's render data differs per view beyond its LOD Fade (which has its own groups, LiberaLodViews).
@@ -382,13 +390,15 @@ struct FCpuParticleDraw
     float MetaballIsoLevel = 0.5f;
     float MetaballVoxelSize = 0.1f;
     int32 MetaballMaxGridResolution = 48;
-    int32 MetaballSlots[4]{};
+    int32 MetaballSlots[5]{}; // the last: where a shape starts, -1 for balls
     // #171 a CPU Decal Renderer: engine decals placed by its Render Graph (position, xAxis, yAxis, zAxis, size,
     // color); Material holds its Engine Material (the engine's default decal material when none).
     bool bDecal = false;
     int32 DecalSlots[6]{};
     // #150 a CPU Light Renderer: Core makes the list of lights from this description.
     TSharedPtr<const liberafx::draw::Draw> Light;
+    // #302 a renderer of the project; Material and SpriteMaterial hold its Engine Material.
+    TSharedPtr<const liberafx::draw::Draw> Project;
 };
 
 struct FRibbonDraw
@@ -407,23 +417,11 @@ struct FGeneratedDrawTexture
     liberafx::gpu_payload::GeneratedOutput Output = liberafx::gpu_payload::GeneratedOutput::Color;
 };
 
-// A fluid of an ancestor scope that this scope's GPU programs read (Local Field).
-// Container is the Spawnable Group that owns it; invalid = the effect root.
-struct FAncestorProducer
-{
-    FGuid NodeId;
-    FGuid Container;
-    bool bVolume = false;
-};
-
 struct FDefinition
 {
     TSharedPtr<FLiberaProceduralDefinition> Procedural;
-    FGuid ParentContainer; // invalid = the effect root (or this is the root)
-    TArray<FAncestorProducer> AncestorProducers;
     // Preview-only debug draws of the render configuration (Core's descriptions, configured per instance).
     std::vector<liberafx::draw::Draw> DebugDraws;
-    int32 MissingRenderers = 0; // #302: its draws whose renderer is not registered
     TArray<FCpuParticleDraw> CpuParticles;
     TArray<FRibbonDraw> Ribbons;
     bool bGpuParts = false; // GPU particles or a fluid, also where they do not run (#390)
@@ -524,7 +522,6 @@ struct FInstance
     TUniquePtr<ILiberaDebugDraw> Debug;
     FGuid Container;
     int64 Id = 0;
-    int64 ParentInstance = 0; // the spawning instance of the parent template (0 = the effect root)
     double Started = 0;
     FDefinition* Definition = nullptr;
     // #262 (instance-matrix.md): this instance's LOD scope (its own tokens; null when the levels limit nothing) and,
@@ -560,6 +557,8 @@ struct FInstance
         TUniquePtr<FLiberaNativeRibbonPrimitive> SurfacePrimitive; // after Surface: removed from the scene first
     };
     TMap<int32, TArray<FGpuFadeVariant>> GpuFadeVariants;
+    TMap<int32, uint64> GpuPictures; // #515: ScopePause::picture that an entry was written for, or 0
+    uint64 ProceduralPicture = 0;    // the same of its procedural resources
     TSet<int32> GpuPerView; // #285: the entries whose variants are one per view (LiberaDrawViews)
     // #175 GPU Decal Renderers, by Definition->GpuModels entry: the decals placed from the read-back rows.
     TMap<int32, TUniquePtr<FLiberaDecalPool>> GpuDecals;
@@ -637,7 +636,7 @@ struct FLiberaSpawnableRenderState::FImpl
     bool CheckInstancedUsage(FDraw& draw, const TCHAR* what);
     TArray<FString> NotDrawn;
     TArray<FString> Unmerged; // #300: Core's draw::Draw::unmerged of every scope (statistics)
-    TArray<FString> MissingRenderers; // #302: the project renderers of every scope that nobody registered
+    TArray<TPair<std::string, uint32>> PlainSlots; // #647: the slots of models without a material
 
     bool ValidateGpuScope(const FInstance& instance, bool registered = true);
 
@@ -699,6 +698,12 @@ struct FLiberaSpawnableRenderState::FImpl
     // #262 (instance-matrix.md): where the Instance Matrix has a Spawnable instance, in host world.
     void ReadAnchor(FInstance& instance) const;
     FLiberaHostAccess Host(const FInstance& instance) const { return Owner.AccessHost(instance.Container, instance.Id); }
+    // #515: whether a Paused pin can hold the instance, and what stands still.
+    liberafx::ScopePause ReadPause(const FInstance& instance) const
+    {
+        const auto host = Host(instance);
+        return host ? host->scopePause(host.Scope) : liberafx::ScopePause{};
+    }
     // The four rows of a Draw Matrix into the columns of matrix. False: a row is no finite FloatX4.
     bool ReadDrawRows(const FInstance& instance, const TArray<FGuid>& rows, FMatrix& matrix) const;
     // The particles [0, count) of a CPU system for a Render Graph; custom takes customStride numbers for each.
@@ -706,9 +711,7 @@ struct FLiberaSpawnableRenderState::FImpl
         int32 customStride) const;
     // #231 (quality-lod.md §8.1): a GPU Particle that is set to Stop and off at the host's quality tier is skipped and cleared.
     bool IsGpuSystemStopped(const FInstance& instance, const FGuid& node) const;
-    bool Spawn(FGuid container, int64 id, double time, uint64 seed, int64 parentInstance = 0);
-    // The live Fluid 2D runtime an ancestor scope of this instance owns, or null.
-    FLiberaGpuEffectRuntime* FindAncestorProducer(const FInstance& instance, const FGuid& producer) const;
+    bool Spawn(FGuid container, int64 id, double time, uint64 seed);
 
     bool ReadCpuModel(const liberafx::draw::Draw& description, const FDefinition& definition, FCpuParticleDraw& draw);
     bool ReadProceduralModelMaster(const FDefinition& definition, FCpuParticleDraw& draw);
@@ -773,6 +776,10 @@ struct FLiberaSpawnableRenderState::FImpl
     // draw context, basis and origin, the position box with the mesh box, projection, Draw scale, quality and LOD Fade.
     bool MakeCpuGpuFrame(const FInstance& instance, const FCpuParticleDraw& system, int32 count, FPreparedCpuSprite& packed,
         const double context[16], const double view[16], const double projection[4], FLiberaGpuCpuSpriteFrame& frame) const;
+    // #573: which particles the draw's count live ones are (SpawnableHost::cpuParticlePlaces). False and empty: no material of the draw has a
+    // velocity, or no view asks for it.
+    bool ReadPlaces(const FInstance& instance, const FCpuParticleDraw& system, const LiberaCpuParticleRendering::FBatch& batch, int32 count,
+        TArray<liberafx::CpuParticlePlace>& places) const;
     // The camera sprites face: the effect's camera override, the player camera, or the editor viewport.
     // The camera that draws this effect: location, rotation and its host projection (#124, Unreal units).
     // #128: the camera of a scope's Render View (LiberaReadRenderCamera).
@@ -824,6 +831,20 @@ struct FLiberaSpawnableRenderState::FImpl
     bool ReadCpuLight(const liberafx::draw::Draw& description, FCpuParticleDraw& draw);
     bool SpawnCpuLight(const FCpuParticleDraw& system, LiberaCpuParticleRendering::FBatch& batch);
     bool UpdateCpuLight(FInstance& instance, const FCpuParticleDraw& system, LiberaCpuParticleRendering::FBatch& batch);
+    // #302 a project's own renderer (LiberaSpawnableRenderProject.cpp).
+    bool ReadCpuProject(const liberafx::draw::Draw& description, FCpuParticleDraw& draw);
+    bool SpawnCpuProject(const FCpuParticleDraw& system, LiberaCpuParticleRendering::FBatch& batch);
+    bool UpdateCpuProject(FInstance& instance, const FCpuParticleDraw& system, LiberaCpuParticleRendering::FBatch& batch);
+    static int32 MissingDraws(const FDefinition& definition, TArray<const liberafx::draw::ProjectRenderer*>* each = nullptr);
+    // For a draw that is made once for every view (lights, a project's renderer): a Render Graph that reads the camera follows one, as a
+    // decal's. What Read gives points into this object.
+    struct FHostView
+    {
+        std::array<double, 16> Matrix{};
+        std::array<double, 4> Projection{};
+        liberafx::draw::RendererFrameView Read(const FImpl& state, const FInstance& instance, const FCpuParticleDraw& system);
+    };
+    static liberafx::SpawnableScope ScopeOf(const FInstance& instance);
     // The same for GPU particles, by index of Definition->GpuModels.
     bool SpawnGpuLights(FInstance& instance, int32 index, const FDefinition::FGpuModel& model);
     bool UpdateGpuLights(FInstance& instance, int32 index, FLiberaGpuEffectRuntime& runtime, bool visible, const FMatrix& inverseView,
@@ -845,7 +866,7 @@ struct FLiberaSpawnableRenderState::FImpl
     // #130 / #133: a renderer's draw order and bounds, in the scope's Render View.
     bool ReadPlacement(const liberafx::draw::Target& target, const std::optional<liberafx::draw::Bounds>& bounds,
         const FDefinition& definition, FLiberaDrawPlacement& placement);
-    TUniquePtr<FLiberaRenderTargetHandle> MakeRenderTargetHandle(FName slot, int8 blend = -1, int32 order = 0) const;
+    TUniquePtr<FLiberaRenderTargetHandle> MakeRenderTargetHandle(FName slot, int8 blend, const FLiberaDrawPlacement& placement) const;
     void SubmitCpuSpriteTarget(FInstance& instance, const FCpuParticleDraw& system, LiberaCpuParticleRendering::FBatch& batch,
         const FVector& origin, bool visible);
     // A CPU sprite's Procedural Material binding for its slot draw (its program, particle values and extra texture).

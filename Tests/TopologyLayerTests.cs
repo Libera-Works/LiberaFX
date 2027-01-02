@@ -26,6 +26,7 @@ public static partial class TopologyLayerTests
         VerifyParticleRibbonRenderer();
         VerifyParticleTopologyGraph();
         VerifyInterpolate();
+        VerifyGroups();
         TopologyDrawMatrixTests.Run();
         Console.WriteLine("Topology: ◆ names, lowering, errors, wired Point Lists, save/load, Add Node, particle Trail/Chain, GPU particle topologies and particle Topology Graphs passed.");
     }
@@ -235,6 +236,13 @@ public static partial class TopologyLayerTests
         topology = RibbonNode(Particles(chain)).GetProperty("ribbon").GetProperty("topology");
         Require(topology.GetProperty("rule").GetString() == "chain" && topology.GetProperty("maxSegment").GetDouble() == 2.5,
             "The Chain settings reach the engine.");
+        // Lines of N points: without them the text of the render configuration is that of a Chain of before.
+        GraphNodeSnapshot Lines(int points) => Node(TopologyLayer.ChainKind, new NodeParameterSnapshot("pointsPerLine", "int", JsonSerializer.SerializeToElement(points)));
+        topology = RibbonNode(Particles(Lines(32))).GetProperty("ribbon").GetProperty("topology");
+        Require(topology.GetProperty("rule").GetString() == "chain" && topology.GetProperty("trailPoints").GetInt32() == 32, "The points per line reach the engine.");
+        Require(RibbonNode(Particles(Lines(0))).GetProperty("ribbon").GetProperty("topology").GetRawText() == RibbonNode(Particles(Node(TopologyLayer.ChainKind))).GetProperty("ribbon").GetProperty("topology").GetRawText(),
+            "0 points per line is the Chain without them.");
+        foreach (var bad in new[] { -1, 1, 65537 }) Reject(() => EffectBinary.Compile(RibbonTestGraphs.Direct(Particles(Lines(bad)))), "2 to 65536 points per line");
         Reject(() => EffectBinary.Compile(RibbonTestGraphs.Direct(Particles(trail, withRule: false))), "put a Trail, Chain or Radial");
         Reject(() => EffectBinary.Compile(RibbonTestGraphs.Direct(Particles(trail, sourceName: "Other"))), "has that Source name");
         // Point lists are already lines: a rule there is an error.
@@ -536,6 +544,10 @@ public static partial class TopologyLayerTests
         var chain = Node(TopologyLayer.ChainKind, new NodeParameterSnapshot("maxSegment", "float", JsonSerializer.SerializeToElement(1.5)));
         draw = GpuTopologyDraws(GpuParticles(chain), out _).EnumerateArray().Single();
         Require(draw.GetProperty("rule").GetString() == "chain" && draw.GetProperty("maxSegment").GetDouble() == 1.5, "A GPU Chain reaches the program.");
+        GraphNodeSnapshot Lines(int points) => Node(TopologyLayer.ChainKind, new NodeParameterSnapshot("pointsPerLine", "int", JsonSerializer.SerializeToElement(points)));
+        draw = GpuTopologyDraws(GpuParticles(Lines(8), capacity: 256), out _).EnumerateArray().Single();
+        Require(draw.GetProperty("rule").GetString() == "chain" && draw.GetProperty("trailPoints").GetInt32() == 8, "The points per line of a GPU Chain reach the program.");
+        Reject(() => EffectBinary.Compile(RibbonTestGraphs.Direct(GpuParticles(Lines(48), capacity: 256))), "such as 288 instead of 256");
         var radial = Node(TopologyLayer.RadialKind, new NodeParameterSnapshot("center", "vector3", JsonSerializer.SerializeToElement(new[] { 0.0, 2.0, 0.0 })));
         draw = GpuTopologyDraws(GpuParticles(radial), out _).EnumerateArray().Single();
         Require(draw.GetProperty("rule").GetString() == "radial" && draw.GetProperty("center")[1].GetDouble() == 2, "A GPU Radial reaches the program.");
@@ -549,8 +561,8 @@ public static partial class TopologyLayerTests
         draw = GpuTopologyDraws(GpuParticles(Node(TopologyLayer.ShortestPathKind, Number("maxDistance", 9), Number("falloff", 1))), out _)
             .EnumerateArray().Single();
         Require(draw.GetProperty("rule").GetString() == "shortestPath" && draw.GetProperty("maxDistance").GetDouble() == 9 &&
-                draw.GetProperty("falloff").GetInt32() == 1 && draw.GetProperty("passes").GetInt32() == TopologyLayer.GpuShortestPathPasses,
-            "A GPU Shortest Path reaches the program with its relaxation passes.");
+                draw.GetProperty("falloff").GetInt32() == 1 && draw.GetProperty("passes").GetInt32() == 0,
+            "A GPU Shortest Path reaches the program; the number of its passes is Core's (#650).");
         draw = GpuTopologyDraws(GpuParticles(Node(TopologyLayer.PropagationKind, Number("passes", 3), Number("aggregate", 2))), out _)
             .EnumerateArray().Single();
         Require(draw.GetProperty("rule").GetString() == "propagation" && draw.GetProperty("passes").GetInt32() == 3 &&
@@ -711,6 +723,9 @@ public static partial class TopologyLayerTests
             File.AppendAllText(Path.Combine(directory, "gpu-ribbon-width.txt"),
                 $"{name} {graph.Nodes.Single(node => GraphLayers.IsParticle(node.Kind)).Id:D}" + Environment.NewLine);
         }
+        // #524 (Tests/Engines/ribbon_groups.py): which neighbours a Spatial joins.
+        foreach (var (name, graph) in MaterialParameterFixtures.RibbonGroups())
+            File.WriteAllBytes(Path.Combine(directory, name + ".lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(graph)));
         // Each particle rule of its own system in one effect (the native test of the topology backends).
         File.WriteAllBytes(Path.Combine(directory, "rules.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(LiberaFx.Tests.RouteFixtures.TopologyRibbons())));
         // W4 (Tests/Engines/field_tethers.py): the FieldTethers sample, and the same effect without its Ribbon renderer.

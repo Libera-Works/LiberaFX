@@ -719,7 +719,7 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateCpuSpriteOnGpu(FInstance& instanc
         batch.GpuSpritePrimitive.Reset();
         batch.GpuSpriteCapacity = 0;
         batch.Primitive.Reset();
-        if (!batch.RenderTarget) batch.RenderTarget = MakeRenderTargetHandle(system.TargetSlot, system.TargetBlend, system.Placement.Order);
+        if (!batch.RenderTarget) batch.RenderTarget = MakeRenderTargetHandle(system.TargetSlot, system.TargetBlend, system.Placement);
         if (!batch.RenderTarget) return true;
         auto source = visible && LiberaLodViews::DrawnAnywhere(instance.Lod, system.Placement.LodEntry) // #146/#185
             ? sprites.RenderTargetSource(frame) : FLiberaRenderTargetGpuSource{};

@@ -137,10 +137,11 @@ public static class Fluid3DTests
                 flat.Model + " at 30 frames per second loses time.");
 
         // Layouts.
-        var constants = Fluid3DCompiler.Constants(settings, .01f, 5, pushedBy: 6);
+        var constants = Fluid3DCompiler.Constants(settings with { FillAmount = 3, FillErosion = .5f }, .01f, 5, pushedBy: 6, filledBy: 2);
         Require(constants.Length == Fluid3DCompiler.ConstantFloats, "Constant count.");
         Require(constants[0] == 24 && constants[2] == 16 && constants[3] == .01f && constants[7] == 2.5f && constants[20] == 1 &&
-            constants[32] == 5 && constants[33] == 3 && constants[34] == 7 && constants[36] == 1 && constants[41] == 1,
+            constants[32] == 5 && constants[33] == 3 && constants[34] == 7 && constants[36] == 3 && constants[37] == 3 && constants[38] == .5f && constants[39] == .2f &&
+            constants[40] == 1 && constants[45] == 1,
             "Constant lanes.");
         var nodes = Fluid3DCompiler.Nodes(settings);
         Require(nodes.Length == Fluid3DCompiler.NodeVectors * 4, "Node buffer size.");
@@ -155,8 +156,9 @@ public static class Fluid3DTests
     {
         Require(!Fluid3DCompiler.Serialize(settings).Contains("light", StringComparison.OrdinalIgnoreCase) && !Fluid3DCompiler.Lit(settings) &&
             Fluid3DCompiler.LightResources(settings).Count == 0, "A fluid without a light has no light entry and no light grid.");
-        var light = new Fluid3DLight { Source = Fluid3DLightSource.Scene, ShadowB = .2f, Detail = Fluid3DLightDetail.Coarse };
+        var light = new Fluid3DLight { Source = Fluid3DLightSource.Scene, ShadowB = .2f, Detail = Fluid3DLightDetail.Coarse, EffectLights = false };
         Require(Fluid3DCompiler.Parse(Fluid3DCompiler.Serialize(settings with { Light = light })).Light == light, "The light round-trips.");
+        Require(new Fluid3DLight().EffectLights, "The lights of Light Renderers light a lit fluid from the start.");
         foreach (var (wrong, why) in new[]
         {
             (light with { ShadowStrength = 4.1f }, "Shadow strength above 4."), (light with { ShadowR = 1.1f }, "A shadow brighter than the light."),

@@ -18,10 +18,10 @@
       ],
       "layout": {
         "Shield dome": {"x":0,"y":0},
-        "shieldDraw": {"x":520,"y":170,"title":"Shield draw"},
+        "shieldDraw": {"x":520,"y":176,"title":"Shield draw"},
         "Shield material": {"x":0,"y":250},
         "ShieldHit": {"x":0,"y":650},
-        "Hit": {"x":520,"y":594},
+        "Hit": {"x":520,"y":576},
         "ownerMatrix": {"x":0,"y":512,"title":"Owner Matrix"}
       },
       "comments": [

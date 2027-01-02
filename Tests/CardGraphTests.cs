@@ -354,7 +354,7 @@ internal static class CardGraphTests
             Proof(view, "tornado-stack.png");
             LiberaFx.Views.Controls.CurveKeysEditor Curve(int index) => view.GetVisualDescendants().OfType<LiberaFx.Views.Controls.CurveKeysEditor>().ElementAt(index);
             Require(Curve(0).Curve.Keys.Count == 4 && Curve(1).Curve.Keys.Count == 2, "The curves of the radius and the twist.");
-            Curve(0).GetVisualDescendants().OfType<Button>().Last().RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+            Curve(0).GetVisualDescendants().OfType<Button>().Last(button => button.Name != "CurveFit").RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
             Pump(window, () => true);
             Require(Read()!.RadiusCurve.Keys.Select(key => key.Value).SequenceEqual([0d, 1, 0]) && Read()!.TwistCurve.Keys.Count == 2, "A ready curve of the radius.");
             Require(graph.History.Undo() && Read()!.RadiusCurve.Keys is { Count: 4 } keys && keys[3].Value == 1, "One undo brings the curve back.");

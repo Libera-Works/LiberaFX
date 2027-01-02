@@ -25,6 +25,9 @@ public sealed record Fluid3DForceNode
     public uint Octaves { get; init; } = 3;
     public float Roughness { get; init; } = .5f;
     public float AnimationSpeed { get; init; }
+    /// <summary>A noise: <see cref="Seed"/> is added to the seed of the play, so each play has its own pattern.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool EachPlay { get; init; }
 }
 
 public enum Fluid3DLightSource { None, Scene, Own }
@@ -65,6 +68,8 @@ public sealed record Fluid3DLight
     public float FireStrength { get; init; } = 3;
     /// <summary>How far it reaches: part of the shortest side of the box.</summary>
     public float FireReach { get; init; } = .4f;
+    /// <summary>The lights of Light Renderers near it light it too, at most 4 and without shadow.</summary>
+    public bool EffectLights { get; init; } = true;
 }
 
 public sealed record Fluid3DSettings
@@ -132,6 +137,19 @@ public sealed record Fluid3DSettings
     /// <summary>The light on smoke and fire; none: not lit.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public Fluid3DLight? Light { get; init; }
+    // Smoke with the shape of a Field (#528, docs/design/fluid-fill.md), which the pin Filled by names.
+    /// <summary>The density where the Field that fills it is 1; none: 1.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public float? FillAmount { get; init; }
+    /// <summary>How much noise eats from the edge of the shape, 0 to 1.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public float FillErosion { get; init; }
+    /// <summary>The size of that noise in metres; none: 0.2.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public float? FillErosionSize { get; init; }
+    /// <summary>Only that shape: nothing moves, and it is made again only when the shape changes.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool Still { get; init; }
 }
 
 public enum Fluid3DField
@@ -146,7 +164,7 @@ public enum Fluid3DPass
 {
     Clear, InitializeWater, AdvectVelocity, ApplyForces, Divergence, Jacobi, ProjectVelocity, AdvectState, Publish, Output,
     // The numbers of the kernels (liberafx::gpu::Fluid3DPass); the engines dispatch 10 to 12 themselves.
-    WaterSides = 13, MoveWater, WaterNormal, SharpenWater
+    WaterSides = 13, MoveWater, WaterNormal, SharpenWater, Fill
 }
 
 public sealed record Fluid3DDispatch(Fluid3DPass Pass, Fluid3DField? Read0 = null,
@@ -166,7 +184,7 @@ public static class Fluid3DCompiler
     public const int MaximumForceNodes = 8;
     // Nodes buffer: four float4 per force node.
     public const int NodeVectors = MaximumForceNodes * 4;
-    public const int ConstantFloats = 9 * 4 + 2 * 16;
+    public const int ConstantFloats = 10 * 4 + 2 * 16;
 
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
     {
@@ -206,7 +224,8 @@ public static class Fluid3DCompiler
             !Range(settings.Absorption, 0, 10000) || settings.MarchSteps is < 8 or > 512 ||
             !Range(settings.Emission, 0, 100) || !Range(settings.Foam, 0, 10) || !Range(settings.PublishThreshold, 0, 1000) ||
             !Range(settings.ExposureCompensation, 0, 1) || settings.Light is { } light && !Valid(light) ||
-            !Range(settings.SourceSeconds, 0, 10000))
+            !Range(settings.SourceSeconds, 0, 10000) || settings.Still && settings.Model != Fluid3DModel.Smoke ||
+            !Range(settings.FillAmount ?? 1, 0, 1000) || !Range(settings.FillErosion, 0, 1) || !Range(settings.FillErosionSize ?? .2f, .001f, 10000))
             throw new ArgumentException("Invalid or unsupported 3D fluid settings.", nameof(settings));
     }
 
@@ -366,10 +385,10 @@ public static class Fluid3DCompiler
 
     /// <summary>
     /// The module constants in declaration order: Grid, Domain, Motion, Source, SourceVelocity, Model,
-    /// Reaction, Color, Time (float4 each), then DomainToEffect and EffectToDomain (column-major float4x4).
+    /// Reaction, Color, Time, Fill (float4 each), then DomainToEffect and EffectToDomain (column-major float4x4).
     /// </summary>
     public static float[] Constants(Fluid3DSettings settings, float delta, double time = 0,
-        float[]? domainToEffect = null, float[]? effectToDomain = null, int pushedBy = -1)
+        float[]? domainToEffect = null, float[]? effectToDomain = null, int pushedBy = -1, int filledBy = -1)
     {
         Validate(settings);
         if (!Range(delta, 0, settings.MaximumStep)) throw new ArgumentOutOfRangeException(nameof(delta));
@@ -385,7 +404,8 @@ public static class Fluid3DCompiler
             (float)settings.Model, settings.Gravity, settings.InitialWaterLevel, settings.SourceTemperature,
             settings.FuelBurnRate, settings.IgnitionTemperature, settings.HeatYield, settings.CoolingRate,
             settings.ColorR, settings.ColorG, settings.ColorB, settings.ColorA,
-            (float)(time % 4096), settings.Forces?.Count ?? 0, pushedBy + 1, settings.MaximumWaterSpeed
+            (float)(time % 4096), settings.Forces?.Count ?? 0, pushedBy + 1, settings.MaximumWaterSpeed,
+            filledBy + 1, settings.FillAmount ?? 1, settings.FillErosion, settings.FillErosionSize ?? .2f
         ];
         return [.. values, .. domainToEffect ?? identity, .. effectToDomain ?? identity];
     }

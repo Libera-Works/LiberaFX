@@ -58,6 +58,7 @@ auto SpawnableHost::setNodeParameters(const host::ParameterDeltaUpdate *updates,
   {
     return Result::InvalidArgument;
   }
+  if (impl_->pauses) impl_->pauses->noteChanges(); // #515
   auto operation = OwnerOperation(impl_->operationActive);
   using TemplateState = Impl::TemplateState;
   struct StagedOverrides final
@@ -418,18 +419,23 @@ auto SpawnableHost::valuedSignalFiringsPerFrame() const noexcept -> std::uint32_
 }
 auto SpawnableHost::setSeed(std::uint32_t seed) -> Result {
   if (impl_->operationActive) return Result::Busy;
-  impl_->setSeeds(seed, seed);
+  impl_->setSeeds(seed, {seed, seed});
   return Result::Ok;
 }
 auto SpawnableHost::setTrulyRandomSeed(std::uint32_t seed) -> Result {
   if (impl_->operationActive) return Result::Busy;
-  impl_->setSeeds(impl_->rootSeed, seed);
+  impl_->setSeeds(impl_->rootSeed, {seed, impl_->drawnSeeds.shared});
+  return Result::Ok;
+}
+auto SpawnableHost::setSharedSeed(std::uint32_t seed) -> Result {
+  if (impl_->operationActive) return Result::Busy;
+  impl_->setSeeds(impl_->rootSeed, {impl_->drawnSeeds.trulyRandom, seed});
   return Result::Ok;
 }
 auto SpawnableHost::systemSeed(const std::uint8_t systemId[16], std::uint32_t instanceSeed) const noexcept -> std::uint32_t {
   auto id = std::array<std::uint8_t, 16>{};
   std::copy_n(systemId, id.size(), id.begin());
-  return math::receivedSeed(seedSourceOf(impl_->packageData.systemSeeds, id), instanceSeed, impl_->trulyRandomSeed);
+  return math::receivedSeed(seedSourceOf(impl_->packageData.systemSeeds, id), instanceSeed, impl_->drawnSeeds);
 }
 auto SpawnableHost::instanceSeed() const noexcept -> std::uint32_t { return impl_->rootSeed; }
 auto SpawnableHost::timeSnapshot() const noexcept -> EffectTimeSnapshot {
@@ -437,9 +443,9 @@ auto SpawnableHost::timeSnapshot() const noexcept -> EffectTimeSnapshot {
   // from); effect time and delta are the simulation's.
   // #419: the engine's time, without the warm-up that ran before it.
   if (impl_->packageData.fixedStepRate != 0 && impl_->fixedStarted)
-    return {ticks::secondsFromTicks(impl_->fixedInputTicks - impl_->warmedTicks), impl_->rootScope.age, impl_->fixedInputDelta, impl_->frameDelta,
+    return {ticks::secondsFromTicks(impl_->engineTicks(impl_->fixedInputTicks)), impl_->rootScope.age, impl_->fixedInputDelta, impl_->frameDelta,
         impl_->timeScale};
-  const auto real = impl_->warmedTicks ? ticks::secondsFromTicks(impl_->realTicks - impl_->warmedTicks) : impl_->realElapsed;
+  const auto real = impl_->warmedTicks ? ticks::secondsFromTicks(impl_->engineTicks(impl_->realTicks)) : impl_->realElapsed;
   return {real, impl_->rootScope.age, impl_->realFrameDelta, impl_->frameDelta, impl_->timeScale};
 }
 auto SpawnableHost::fixedStepInfo() const noexcept -> FixedStepInfo {
@@ -540,6 +546,14 @@ auto SpawnableHost::fireGameSignalImpl(NameId name, const double *values,
   const auto byName = port == kLbByName;
   if (byName) {
     if (const auto checked = host.gameIo->checkSignal(name, values, width); checked != Result::Ok) return checked;
+  }
+  if (host.warmupGoesOn) { // #630
+    if (host.warmupSignals.size() >= host.options.eventCapacity || (values && width > 16)) return Result::QueueRejected;
+    auto waiting = Impl::WaitingSignal{name, {}, values ? width : 0, port};
+    if (values) std::copy_n(values, width, waiting.values.begin());
+    try { host.warmupSignals.push_back(waiting); }
+    catch (const std::bad_alloc &) { return Result::InsufficientWork; }
+    return Result::Ok;
   }
   // The last Signal waits for room in the event queue: this one would take its value away.
   if (host.pendingPump && host.gameIo->signalsPending()) return Result::QueueRejected;
@@ -654,6 +668,7 @@ auto SpawnableHost::setInstanceProperty(const SpawnableDebugTarget &target,
         static_cast<std::uint8_t>(width == 16 ? lane % 4 : lane);
     captures[lane].value = values[lane];
   }
+  if (auto *const pause = host.pauseOf(target.scope)) host.pauses->noteChange(pause->scopeTag); // #515
   return state->pool->setLive(target.scope.instanceId, captures.data(), width);
 }
 

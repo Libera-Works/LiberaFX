@@ -115,7 +115,8 @@ namespace LiberaFx
         Knot = 23,
         EvenSphere = 24,
         EvenHemisphere = 25,
-        Count = 26,
+        RoundedBox = 26,
+        Count = 27,
     }
 
     public enum NativeProceduralModifierKind : int
@@ -156,6 +157,14 @@ namespace LiberaFx
     internal unsafe partial struct NativeScopeClock
     {
         internal double age, effectAge, realEffectAge, realAge, frameDelta, normalizedAge;
+    }
+
+    [StructLayout(LayoutKind.Sequential, Pack = 8)]
+    internal unsafe partial struct NativeScopePause
+    {
+        internal double start;
+        internal ulong picture;
+        internal uint canPause, reserved;
     }
 
     [StructLayout(LayoutKind.Sequential, Pack = 8)]
@@ -346,8 +355,8 @@ namespace LiberaFx
     internal unsafe partial struct NativeGpuParticleLayout
     {
         internal uint structSize, particleStrideBytes, uniformBufferBytes, instructionBytes, kernelThreadsX, maxRegisterWords;
-        internal uint maxParticlesPerPlayer, maxFlowSteps, maxTextureSlots, flowHeaderBytes, fieldMappingRowsPerSlot, discontinuityRow;
-        internal uint discontinuityRowCount, fieldMappingRowCount, packetVersion, metadataVersion, attributeCount;
+        internal uint maxParticlesPerPlayer, maxFlowSteps, discontinuityRow, discontinuityRowCount, fieldMappingRowCount, packetVersion;
+        internal uint metadataVersion, attributeCount;
         internal fixed uint attributeTypes[9];
         internal uint uniformCount;
         internal fixed uint uniformByteOffsets[10];
@@ -360,8 +369,7 @@ namespace LiberaFx
     [StructLayout(LayoutKind.Sequential, Pack = 8)]
     internal unsafe partial struct NativeGpuPayloadInfo
     {
-        internal uint structSize, containerCount, programCount, fluid2DCount, fluid3DCount, generatedDrawBindingCount;
-        internal uint ancestorProducerCount, parentScopeCount, sortGroupCount;
+        internal uint structSize, containerCount, programCount, fluid2DCount, fluid3DCount, generatedDrawBindingCount, sortGroupCount;
         internal fixed int sortGroupGlobalOrder[16];
     }
 
@@ -373,7 +381,7 @@ namespace LiberaFx
         internal uint capacity, particleLayout;
         internal double spawnRate;
         internal fixed byte spawnRateSource[16];
-        internal uint spawnRateComponent, resourceCount, rendererCount, topologyDrawCount, particleFieldCount, fieldSourceTagCount;
+        internal uint spawnRateComponent, sceneDepthStages, rendererCount, topologyDrawCount, particleFieldCount, fieldSourceTagCount;
         internal uint fieldSourceSlots, batchFallback;
         internal double fieldSourceCell;
         internal fixed byte drawMatrixRows[64];
@@ -388,13 +396,6 @@ namespace LiberaFx
     internal unsafe partial struct NativeGpuKernelInfo
     {
         internal uint structSize, instructions, registers, threadsX, dispatchGroupsX, packetBytes;
-    }
-
-    [StructLayout(LayoutKind.Sequential, Pack = 8)]
-    internal unsafe partial struct NativeGpuResourceInfo
-    {
-        internal uint structSize, kind, slot, flags, stages, output;
-        internal fixed byte producer[16];
     }
 
     [StructLayout(LayoutKind.Sequential, Pack = 8)]
@@ -466,6 +467,7 @@ namespace LiberaFx
         internal float x, y, z, strength, frequency;
         internal uint seed, octaves, inputA, inputB;
         internal float roughness, animationSpeed;
+        internal uint eachPlay;
     }
 
     [StructLayout(LayoutKind.Sequential, Pack = 8)]
@@ -475,7 +477,7 @@ namespace LiberaFx
         internal float domainWidth, domainHeight, maximumStep, velocityDissipation, densityDissipation, sourceX, sourceY, sourceRadius;
         internal float sourceDensity, sourceVelocityX, sourceVelocityY, buoyancy, vorticity, gravity, initialWaterDepth, maximumWaterSpeed;
         internal float fuelBurnRate, ignitionTemperature, heatYield, coolingRate, sourceTemperature, colorR, colorG, colorB, colorA;
-        internal float exposureCompensation, fieldDepth;
+        internal float exposureCompensation, fieldDepth, sourceRing, drainX, drainY, drainRadius, drainStrength;
         internal uint forceCount;
         internal int pushedBy;
         internal uint stepOrder, inLoop;
@@ -488,6 +490,7 @@ namespace LiberaFx
         internal uint source, coarse;
         internal float directionX, directionY, directionZ, colorR, colorG, colorB, strength, ambientR, ambientG, ambientB, shadowStrength;
         internal float shadowR, shadowG, shadowB, through, smokeR, smokeG, smokeB, fireStrength, fireReach;
+        internal uint effectLights;
     }
 
     [StructLayout(LayoutKind.Sequential, Pack = 8)]
@@ -506,6 +509,9 @@ namespace LiberaFx
         internal NativeGpuFluidForce forces0, forces1, forces2, forces3, forces4, forces5, forces6, forces7;
         internal NativeFluid3DLight light;
         internal float sourceSeconds;
+        internal int filledBy;
+        internal float fillAmount, fillErosion, fillErosionSize;
+        internal uint still;
     }
 
     [StructLayout(LayoutKind.Sequential, Pack = 8)]
@@ -537,21 +543,12 @@ namespace LiberaFx
         internal uint output;
     }
 
-    [StructLayout(LayoutKind.Sequential, Pack = 8)]
-    internal unsafe partial struct NativeGpuAncestorProducer
-    {
-        internal uint structSize;
-        internal fixed byte nodeId[16];
-        internal uint kind, hasContainer;
-        internal fixed byte container[16];
-    }
-
     // liberafx/Constraints.h
     [StructLayout(LayoutKind.Sequential, Pack = 8)]
     internal unsafe partial struct NativeGpuConstraints
     {
         internal uint structSize, iterations, substeps;
-        internal float compliance, bendCompliance, damping, breakStretch, collideRadius, collideFriction;
+        internal float compliance, bendCompliance, damping, breakStretch, collideRadius, collideFriction, tetherLength;
         internal uint shapeCount;
         internal fixed float shapes[64];
         internal uint idOffset, prevOffset, linkOffset, restOffset, invMassOffset, restScaleOffset, tensionOffset;
@@ -721,6 +718,14 @@ namespace LiberaFx
     }
 
     [StructLayout(LayoutKind.Sequential, Pack = 8)]
+    internal unsafe partial struct NativeBoundLibrary
+    {
+        internal byte* bytes;
+        internal ulong byteCount;
+        internal fixed byte key[16];
+    }
+
+    [StructLayout(LayoutKind.Sequential, Pack = 8)]
     internal unsafe partial struct NativeSpawnableHostOptions
     {
         internal uint structSize, maxActivePerTemplate;
@@ -861,6 +866,90 @@ namespace LiberaFx
         internal uint reusable, workerSafe, parallelPreparation, reserved;
     }
 
+    // liberafx/GameIo.h
+    [StructLayout(LayoutKind.Sequential, Pack = 8)]
+    internal unsafe partial struct NativeSpawnableSignalInputBinding
+    {
+        internal fixed byte containerId[16];
+        internal fixed byte signalTypeId[16];
+        internal ulong pool;
+        internal fixed byte proxyNodeId[16];
+        internal fixed byte signalNodeId[16];
+    }
+
+    [StructLayout(LayoutKind.Sequential, Pack = 8)]
+    internal unsafe partial struct NativeGameIoEvent
+    {
+        internal fixed byte containerId[16];
+        internal ulong instanceId;
+        internal uint portIndex;
+        internal byte kind, width, isColor, reserved;
+        internal fixed double values[16];
+        internal fixed double position[3];
+        internal uint properties, reserved2;
+        internal ulong effectId, instanceNumber;
+    }
+
+    [StructLayout(LayoutKind.Sequential, Pack = 8)]
+    internal unsafe partial struct NativeFrameInputSettings
+    {
+        internal uint structSize, detectReattach, cameraCutDiscontinuity, reserved;
+        internal double cameraCutDistance, teleportDistance;
+    }
+
+    [StructLayout(LayoutKind.Sequential, Pack = 8)]
+    internal unsafe partial struct NativeCameraSample
+    {
+        internal uint structSize, valid, engineCut, reserved;
+        internal ulong camera;
+        internal fixed double transform[16];
+        internal fixed double projection[4];
+    }
+
+    [StructLayout(LayoutKind.Sequential, Pack = 8)]
+    internal unsafe partial struct NativeSceneLight
+    {
+        internal uint known;
+        internal fixed float towards[3];
+        internal fixed float sun[3];
+        internal fixed float ambient[3];
+    }
+
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    internal unsafe delegate int NativeDrainEvents(IntPtr user);
+
+    [StructLayout(LayoutKind.Sequential, Pack = 8)]
+    internal unsafe partial struct NativeTagContainer
+    {
+        internal byte** tags;
+        internal uint count;
+    }
+
+    [StructLayout(LayoutKind.Sequential, Pack = 8)]
+    internal unsafe partial struct NativeInstanceOptions
+    {
+        internal uint size;
+        internal NativeTagContainer gameTags;
+        internal uint flags, seed;
+        internal double timeScale;
+        internal int budgetPriority;
+        internal uint reserved;
+    }
+
+    [StructLayout(LayoutKind.Sequential, Pack = 8)]
+    internal unsafe partial struct NativeTagQuery
+    {
+        internal NativeTagContainer tags;
+        internal uint matchAll;
+        internal NativeTagContainer exclude;
+    }
+
+    [StructLayout(LayoutKind.Sequential, Pack = 8)]
+    internal unsafe partial struct NativeGameTagResult
+    {
+        internal uint matched, killed, signalled;
+    }
+
     // liberafx/Particles.h
     [StructLayout(LayoutKind.Sequential, Pack = 8)]
     internal unsafe partial struct NativeCpuParticleSnapshot
@@ -869,13 +958,35 @@ namespace LiberaFx
         internal fixed float position[3];
         internal fixed float color[4];
         internal fixed float size[2];
-        internal float reserved;
+        internal float random;
     }
 
     [StructLayout(LayoutKind.Sequential, Pack = 8)]
     internal unsafe partial struct NativeCpuParticleTiming
     {
         internal double age, life;
+    }
+
+    [StructLayout(LayoutKind.Sequential, Pack = 8)]
+    internal unsafe partial struct NativeCpuParticlePlace
+    {
+        internal uint slot, mark;
+    }
+
+    [StructLayout(LayoutKind.Sequential, Pack = 8)]
+    internal unsafe partial struct NativeCpuParticlePlaceEntry
+    {
+        internal uint before, now, mark, reserved;
+    }
+
+    [StructLayout(LayoutKind.Sequential, Pack = 8)]
+    internal unsafe partial struct NativeCpuParticlePlaceMember
+    {
+        internal ulong frame;
+        internal uint salt;
+        internal fixed uint tables[2];
+        internal fixed uint first[2];
+        internal uint reserved;
     }
 
     // liberafx/Fields.h
@@ -917,6 +1028,7 @@ namespace LiberaFx
         internal float x, y, strength, frequency;
         internal uint seed, octaves, inputA, inputB;
         internal float roughness, animationSpeed;
+        internal uint eachPlay;
     }
 
     [StructLayout(LayoutKind.Sequential, Pack = 8)]
@@ -938,7 +1050,9 @@ namespace LiberaFx
         internal NativeFluid2DForceNode forces0, forces1, forces2, forces3, forces4, forces5, forces6, forces7;
         internal int pushedBy;
         internal uint stepOrder, inLoop;
-        internal float colorR, colorG, colorB, colorA, exposureCompensation, fieldDepth;
+        internal float colorR, colorG, colorB, colorA, exposureCompensation, fieldDepth, sourceRing, drainX, drainY, drainRadius;
+        internal float drainStrength;
+        internal uint instanceSeed;
     }
 
     [StructLayout(LayoutKind.Sequential, Pack = 8)]
@@ -948,6 +1062,7 @@ namespace LiberaFx
         internal float x, y, z, strength, frequency;
         internal uint seed, octaves, inputA, inputB;
         internal float roughness, animationSpeed;
+        internal uint eachPlay;
     }
 
     [StructLayout(LayoutKind.Sequential, Pack = 8)]
@@ -972,6 +1087,9 @@ namespace LiberaFx
         internal uint stepOrder, inLoop;
         internal NativeFluid3DLight light;
         internal float sourceSeconds;
+        internal int filledBy;
+        internal float fillAmount, fillErosion, fillErosionSize;
+        internal uint still, instanceSeed;
     }
 
     [StructLayout(LayoutKind.Sequential, Pack = 8)]
@@ -981,12 +1099,11 @@ namespace LiberaFx
     }
 
     [StructLayout(LayoutKind.Sequential, Pack = 8)]
-    internal unsafe partial struct NativeFluid3DSceneLight
+    internal unsafe partial struct NativeBoxLights
     {
-        internal uint known;
-        internal fixed float towards[3];
-        internal fixed float sun[3];
-        internal fixed float ambient[3];
+        internal uint count;
+        internal fixed float places[16];
+        internal fixed float colors[16];
     }
 
     [StructLayout(LayoutKind.Sequential, Pack = 8)]
@@ -994,8 +1111,9 @@ namespace LiberaFx
     {
         internal uint structSize, version;
         internal fixed uint cells[3];
-        internal uint embers;
+        internal uint embers, lights;
         internal fixed float grid[28];
+        internal fixed float points[32];
         internal fixed float draw[20];
     }
 
@@ -1068,81 +1186,6 @@ namespace LiberaFx
         internal fixed double size[3];
     }
 
-    // liberafx/GameIo.h
-    [StructLayout(LayoutKind.Sequential, Pack = 8)]
-    internal unsafe partial struct NativeSpawnableSignalInputBinding
-    {
-        internal fixed byte containerId[16];
-        internal fixed byte signalTypeId[16];
-        internal ulong pool;
-        internal fixed byte proxyNodeId[16];
-        internal fixed byte signalNodeId[16];
-    }
-
-    [StructLayout(LayoutKind.Sequential, Pack = 8)]
-    internal unsafe partial struct NativeGameIoEvent
-    {
-        internal fixed byte containerId[16];
-        internal ulong instanceId;
-        internal uint portIndex;
-        internal byte kind, width, isColor, reserved;
-        internal fixed double values[16];
-        internal fixed double position[3];
-        internal uint properties, reserved2;
-        internal ulong effectId, instanceNumber;
-    }
-
-    [StructLayout(LayoutKind.Sequential, Pack = 8)]
-    internal unsafe partial struct NativeFrameInputSettings
-    {
-        internal uint structSize, detectReattach, cameraCutDiscontinuity, reserved;
-        internal double cameraCutDistance, teleportDistance;
-    }
-
-    [StructLayout(LayoutKind.Sequential, Pack = 8)]
-    internal unsafe partial struct NativeCameraSample
-    {
-        internal uint structSize, valid, engineCut, reserved;
-        internal ulong camera;
-        internal fixed double transform[16];
-        internal fixed double projection[4];
-    }
-
-    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
-    internal unsafe delegate int NativeDrainEvents(IntPtr user);
-
-    [StructLayout(LayoutKind.Sequential, Pack = 8)]
-    internal unsafe partial struct NativeTagContainer
-    {
-        internal byte** tags;
-        internal uint count;
-    }
-
-    [StructLayout(LayoutKind.Sequential, Pack = 8)]
-    internal unsafe partial struct NativeInstanceOptions
-    {
-        internal uint size;
-        internal NativeTagContainer gameTags;
-        internal uint flags, seed;
-        internal double timeScale;
-        internal int budgetPriority;
-        internal uint reserved;
-    }
-
-    [StructLayout(LayoutKind.Sequential, Pack = 8)]
-    internal unsafe partial struct NativeTagQuery
-    {
-        internal NativeTagContainer tags;
-        internal uint matchAll;
-        internal NativeTagContainer exclude;
-    }
-
-    [StructLayout(LayoutKind.Sequential, Pack = 8)]
-    internal unsafe partial struct NativeGameTagResult
-    {
-        internal uint matched, killed, signalled;
-    }
-
     // liberafx/GlobalGameIo.h
     [StructLayout(LayoutKind.Sequential, Pack = 8)]
     internal unsafe partial struct NativeGlobalSignal
@@ -1204,7 +1247,7 @@ namespace LiberaFx
     [StructLayout(LayoutKind.Sequential, Pack = 8)]
     internal unsafe partial struct NativeProceduralModelModifier
     {
-        internal uint kind, axis, flags, count, seed, reserved0, reserved1, reserved2;
+        internal uint kind, axis, flags, count, seed, smoothBelow, reserved1, reserved2;
         internal fixed float values[16];
     }
 
@@ -1419,7 +1462,7 @@ namespace LiberaFx
         internal float blendWeight;
         internal uint includeSelf;
         internal float filterLength, maxLength;
-        internal uint closed, curve, loop;
+        internal uint closed, curve, loop, joinGroup;
     }
 
     [StructLayout(LayoutKind.Sequential, Pack = 8)]
@@ -1623,6 +1666,25 @@ namespace LiberaFx
     }
 
     [StructLayout(LayoutKind.Sequential, Pack = 8)]
+    internal unsafe partial struct NativeGpuWorkModelPlacesState
+    {
+        internal ulong frame;
+        internal uint started, follows, table, reserved;
+        internal fixed double origin[6];
+    }
+
+    [StructLayout(LayoutKind.Sequential, Pack = 8)]
+    internal unsafe partial struct NativeGpuWorkModelPlaces
+    {
+        internal uint structSize, owner, sort, particles, instances, placeEntries;
+        internal fixed uint tables[2];
+        internal uint places, count, particleBase, particleLayout, entries, discontinuity, groups, groupsOffset;
+        internal ulong frame;
+        internal fixed double origin[3];
+        internal NativeGpuWorkModelPlacesState* state;
+    }
+
+    [StructLayout(LayoutKind.Sequential, Pack = 8)]
     internal unsafe partial struct NativeGpuWorkParameters
     {
         internal uint structSize, owner, sort, outputs, groups, groupsOffset, blockCount, channels;
@@ -1641,7 +1703,7 @@ namespace LiberaFx
     internal unsafe partial struct NativeGpuWorkMetaballs
     {
         internal uint structSize, owner, particles, outputs, triangleTable, count, particleBase, particleLayout, outputStride, position;
-        internal uint right, up, color, maxGridResolution, maxVertices;
+        internal uint right, up, color, shape, maxGridResolution, maxVertices;
         internal float isoLevel, voxelSize;
         internal fixed float rows[12];
         internal uint vertices, drawArgs;
@@ -1671,6 +1733,14 @@ namespace LiberaFx
     }
 
     [StructLayout(LayoutKind.Sequential, Pack = 8)]
+    internal unsafe partial struct NativeGpuWorkMirrored
+    {
+        internal uint structSize, owner, instances, mirrored, count, turn;
+        internal float firstRow;
+        internal uint seen;
+    }
+
+    [StructLayout(LayoutKind.Sequential, Pack = 8)]
     internal unsafe partial struct NativeGpuWorkPointSet
     {
         internal uint structSize, owner, particles, points, segments, counters, region, scratch, slots, pointCapacity, primitiveCapacity;
@@ -1693,9 +1763,7 @@ namespace LiberaFx
     [StructLayout(LayoutKind.Sequential, Pack = 8)]
     internal unsafe partial struct NativeGpuWorkStepBuffers
     {
-        internal uint particles, registers, worldFields, spawnProgram, updateProgram;
-        internal fixed uint textures[4];
-        internal uint events, spawnState, fieldMappings;
+        internal uint particles, registers, worldFields, spawnProgram, updateProgram, sceneDepth, events, spawnState, fieldMappings;
     }
 
     [StructLayout(LayoutKind.Sequential, Pack = 8)]
@@ -1725,7 +1793,7 @@ namespace LiberaFx
         internal float alpha;
         internal uint previous, drawn;
         internal NativeGpuWorkStepBuffers buffers;
-        internal fixed ulong shows[4];
+        internal ulong shows;
         internal NativeGpuWorkStepValues step;
     }
 
@@ -1733,10 +1801,10 @@ namespace LiberaFx
     internal unsafe partial struct NativeGpuWorkTopology
     {
         internal uint structSize, owner, stage, capacity, particleLayout, builtCapacity, reset, rule, metric, falloff, aggregate, passes;
-        internal uint includeSelf, links, trailPoints, maxNeighbors, subdivisions, curve, crossRibbon, loop, valueRows, uvMode, particles;
-        internal uint drawn, pointRows, history, meta, points, segments, counters, drawnPoints, drawnSegments, drawnCounters, starts;
-        internal uint ranks, outputs, customProgram, customRegisters, customStride, customLinkTo, customWidth, customColor, customWrap;
-        internal uint customInputCount, pointValueCount;
+        internal uint includeSelf, links, trailPoints, maxNeighbors, subdivisions, curve, crossRibbon, loop, valueRows, uvMode, joinGroup;
+        internal uint particles, drawn, pointRows, history, meta, points, segments, counters, drawnPoints, drawnSegments, drawnCounters;
+        internal uint starts, ranks, outputs, customProgram, customRegisters, customStride, customLinkTo, customWidth, customColor;
+        internal uint customWrap, customInputCount, pointValueCount;
         internal float time, maxAge, minDistance, maxSegment, maxLength, tailWidth, tailAlpha, width, radius, maxDistance, blendWeight;
         internal float filterLength;
         internal fixed float uv[4];
@@ -1789,7 +1857,7 @@ namespace LiberaFx
     [StructLayout(LayoutKind.Sequential, Pack = 8)]
     internal unsafe partial struct NativeGpuWorkLinks
     {
-        internal uint points, segments, counters, segmentCapacity, pointCapacity, bend;
+        internal uint points, segments, counters, segmentCapacity, pointCapacity, kind;
     }
 
     [StructLayout(LayoutKind.Sequential, Pack = 8)]
@@ -1800,8 +1868,8 @@ namespace LiberaFx
         internal float deltaTime;
         internal uint iterations, substeps, idOffset, prevOffset, restOffset, invMassOffset, linkOffset, restScaleOffset, tensionOffset;
         internal uint shapeCount;
-        internal float compliance, bendCompliance, damping, breakStretch, collideRadius, collideFriction;
-        internal uint topologyCount, particleLayout;
+        internal float compliance, bendCompliance, damping, breakStretch, collideRadius, collideFriction, tetherLength;
+        internal uint topologyCount, particleLayout, unused;
         internal NativeGpuWorkLinks* topologies;
         internal IntPtr payload;
         internal uint program, reserved;
@@ -1830,8 +1898,9 @@ namespace LiberaFx
     [StructLayout(LayoutKind.Sequential, Pack = 8)]
     internal unsafe partial struct NativeGpuWorkFluid3DState
     {
-        internal uint started, steppedFrames, sprayed, reserved;
-        internal double time, discarded;
+        internal uint started, steppedFrames, sprayed, filled;
+        internal double time, discarded, owed;
+        internal ulong ticket;
     }
 
     [StructLayout(LayoutKind.Sequential, Pack = 8)]
@@ -1839,7 +1908,7 @@ namespace LiberaFx
     {
         internal uint set;
         internal float amount, fromSpeed;
-        internal uint records;
+        internal uint foam, records;
     }
 
     [StructLayout(LayoutKind.Sequential, Pack = 8)]
@@ -1862,7 +1931,9 @@ namespace LiberaFx
     internal unsafe partial struct NativeGpuWorkFluid2DState
     {
         internal uint started, served;
-        internal double time, discarded;
+        internal double time, discarded, owed;
+        internal ulong ticket;
+        internal uint partly, waited;
     }
 
     [StructLayout(LayoutKind.Sequential, Pack = 8)]
@@ -1955,6 +2026,9 @@ namespace LiberaFx
         internal uint fluid3DLightCount, proceduralCount;
         internal NativeGpuWorkFluid3DLight* fluid3DLights;
         internal NativeGpuWorkProcedural* procedurals;
+        internal uint mirroredCount, modelPlacesCount;
+        internal NativeGpuWorkMirrored* mirrored;
+        internal NativeGpuWorkModelPlaces* modelPlaces;
     }
 
     // liberafx/GpuFrame.h
@@ -2418,7 +2492,7 @@ namespace LiberaFx
         internal double unitsPerMetre;
         internal NativeRendererView* view;
         internal NativeLightRows* rows;
-        internal ulong ticket;
+        internal ulong ticket, world, play;
     }
 
     [StructLayout(LayoutKind.Sequential, Pack = 8)]
@@ -2762,16 +2836,13 @@ namespace LiberaFx
         internal const int LIBERA_GPU_BATCH_FALLBACK_EVENTS = 5;
         internal const int LIBERA_GPU_BATCH_FALLBACK_POINT_SET_PUBLISH = 6;
         internal const int LIBERA_GPU_BATCH_FALLBACK_PARTICLE_FIELDS = 7;
-        internal const int LIBERA_GPU_BATCH_FALLBACK_INSTANCE_FLUID = 8;
-        internal const int LIBERA_GPU_BATCH_FALLBACK_WORLD_FIELDS = 9;
+        internal const int LIBERA_GPU_BATCH_FALLBACK_WORLD_FIELDS = 8;
         internal const int LIBERA_PARTICLE_FIELD_WORDS_PER_CELL = 4;
         internal const int LIBERA_PARTICLE_FIELD_MAX_PARTICLES = 65536;
         internal const int LIBERA_PARTICLE_FIELD_MAX_AXIS_CELLS = 64;
         internal const int LIBERA_PARTICLE_FIELD_MAX_CELLS = 32768;
         internal const int LIBERA_GPU_STAGE_SPAWN = 0;
         internal const int LIBERA_GPU_STAGE_UPDATE = 1;
-        internal const int LIBERA_GPU_RESOURCE_TEXTURE2D = 0;
-        internal const int LIBERA_GPU_RESOURCE_SCENE_DEPTH = 1;
         internal const int LIBERA_GPU_OUTPUT_NONE = 0;
         internal const int LIBERA_GPU_OUTPUT_DYE = 1;
         internal const int LIBERA_GPU_OUTPUT_COLOR = 2;
@@ -2790,8 +2861,6 @@ namespace LiberaFx
         internal const int LIBERA_GPU_TOPOLOGY_SEQUENTIAL = 6;
         internal const int LIBERA_GPU_TOPOLOGY_CUSTOM = 7;
         internal const int LIBERA_GPU_TOPOLOGY_SURFACE_EDGES = 9;
-        internal const int LIBERA_GPU_PRODUCER_FLUID2D = 0;
-        internal const int LIBERA_GPU_PRODUCER_FLUID3D = 1;
         internal const int LIBERA_GPU_PROGRAM_HAS_SPAWN_RATE = 1;
         internal const int LIBERA_GPU_PROGRAM_DYNAMIC_SPAWN_RATE = 2;
         internal const int LIBERA_GPU_PROGRAM_HAS_FIELD_SOURCE = 8;
@@ -2800,7 +2869,6 @@ namespace LiberaFx
         internal const int LIBERA_GPU_PROGRAM_HAS_DISCONTINUITY = 64;
         internal const int LIBERA_GPU_PROGRAM_HAS_BURST_TRIGGER = 128;
         internal const int LIBERA_GPU_PROGRAM_HAS_EVENT_SPAWN = 256;
-        internal const int LIBERA_GPU_RESOURCE_GENERATED = 1;
         internal const int LIBERA_GPU_RENDERER_FRAME_BLEND = 1;
         internal const int LIBERA_GPU_RENDERER_HAS_SPRITE_ANIMATION = 2;
         internal const int LIBERA_GPU_RENDERER_HAS_PROCEDURAL_MATERIAL = 4;
@@ -2811,6 +2879,7 @@ namespace LiberaFx
         internal const int LIBERA_GPU_TOPOLOGY_INCLUDE_SELF = 1;
         internal const int LIBERA_GPU_TOPOLOGY_CAMERA_FACING = 2;
         internal const int LIBERA_GPU_TOPOLOGY_CROSS_RIBBON = 4;
+        internal const int LIBERA_GPU_TOPOLOGY_LINKS_TETHER = 8;
         internal const int LIBERA_GPU_TOPOLOGY_HAS_CUSTOM = 16;
         internal const int LIBERA_GPU_TOPOLOGY_CUSTOM_WRAP = 32;
         internal const int LIBERA_GPU_TOPOLOGY_HAS_RENDER_GRAPH = 64;
@@ -2823,6 +2892,7 @@ namespace LiberaFx
         internal const int LIBERA_GPU_TOPOLOGY_LINKS_BEND = 8192;
         internal const int LIBERA_GPU_TOPOLOGY_DIRECT = 16384;
         internal const int LIBERA_GPU_TOPOLOGY_HAS_LOOK = 32768;
+        internal const int LIBERA_GPU_TOPOLOGY_JOINS = 65536;
         internal const int LIBERA_GPU_FLUID_HAS_DRAW_MATRIX = 1;
         internal const int LIBERA_GPU_FLUID_AUTOMATIC_PLANE = 2;
         internal const int LIBERA_GPU_FLUID_HAS_FIELD_SOURCE = 4;
@@ -2830,8 +2900,6 @@ namespace LiberaFx
         internal const int LIBERA_GPU_STRING_PROGRAM_ID = 1;
         internal const int LIBERA_GPU_STRING_CONTENT_HASH = 2;
         internal const int LIBERA_GPU_STRING_KERNEL_ID = 4;
-        internal const int LIBERA_GPU_STRING_RESOURCE_ID = 6;
-        internal const int LIBERA_GPU_STRING_RESOURCE_PATH = 7;
         internal const int LIBERA_GPU_STRING_RENDERER_FLOW_ID = 9;
         internal const int LIBERA_GPU_STRING_RENDERER_MATERIAL = 10;
         internal const int LIBERA_GPU_STRING_RENDERER_TARGET_SLOT = 11;
@@ -2850,7 +2918,6 @@ namespace LiberaFx
         internal const int LIBERA_GPU_STRING_NODE_PACK_RUNNING = 25;
         internal const int LIBERA_GPU_STRING_FLUID2D_TEXTURE = 26;
         internal const int LIBERA_GPU_VALUES_CONTAINERS = 0;
-        internal const int LIBERA_GPU_VALUES_PARENT_SCOPES = 1;
         internal const int LIBERA_GPU_VALUES_KERNEL_PACKET = 2;
         internal const int LIBERA_GPU_VALUES_RENDERER_RENDER_GRAPH = 3;
         internal const int LIBERA_GPU_VALUES_RENDERER_SPRITE_ANIMATION = 4;
@@ -2941,29 +3008,6 @@ namespace LiberaFx
         internal const int LIBERA_CUSTOM_MAX_OUTPUTS = 8;
         internal const int LIBERA_CUSTOM_MAX_BRANCHES = 8;
 
-        // liberafx/Fields.h
-        internal const int LIBERA_FLUID_READ_BY_CPU = 1;
-        internal const int LIBERA_FLUID_READ_BY_GPU = 2;
-        internal const int LIBERA_FIELD_SOURCE_GPU_POINTS = 0;
-        internal const int LIBERA_FIELD_SOURCE_FLUID = 1;
-        internal const int LIBERA_FIELD_SOURCE_PARTICLE_GRID = 2;
-        internal const int LIBERA_FLUID_FIELD_NONE = -1;
-        internal const int LIBERA_FLUID_FIELD_VELOCITY = 0;
-        internal const int LIBERA_FLUID_FIELD_VELOCITY_SCRATCH = 1;
-        internal const int LIBERA_FLUID_FIELD_STATE = 2;
-        internal const int LIBERA_FLUID_FIELD_STATE_SCRATCH = 3;
-        internal const int LIBERA_FLUID_FIELD_DIVERGENCE = 4;
-        internal const int LIBERA_FLUID_FIELD_PRESSURE = 5;
-        internal const int LIBERA_FLUID_FIELD_PRESSURE_SCRATCH = 6;
-        internal const int LIBERA_FLUID_FIELD_PUBLISHED = 7;
-        internal const int LIBERA_FLUID3D_MAXIMUM_CELLS = 1864135;
-        internal const int LIBERA_FLUID_GRID_2D = 0;
-        internal const int LIBERA_FLUID_GRID_3D = 1;
-        internal const int LIBERA_FLUID_GRID_REUSED = 0;
-        internal const int LIBERA_FLUID_GRID_ALLOCATED = 1;
-        internal const int LIBERA_FLUID_GRID_DROPPED = 2;
-        internal const int LIBERA_FLUID_GRID_FAILED = 3;
-
         // liberafx/GameIo.h
         internal const uint LIBERA_SIGNAL_VALUE_NUMERIC = 4294967295;
         internal const int LIBERA_QUEUE_REJECTED_RETRIES = 16;
@@ -2989,6 +3033,29 @@ namespace LiberaFx
         internal const int LIBERA_GAME_STATE_ENDING = 16;
         internal const int LIBERA_GAME_STATE_FINISHED = 32;
 
+        // liberafx/Fields.h
+        internal const int LIBERA_FLUID_READ_BY_CPU = 1;
+        internal const int LIBERA_FLUID_READ_BY_GPU = 2;
+        internal const int LIBERA_FIELD_SOURCE_GPU_POINTS = 0;
+        internal const int LIBERA_FIELD_SOURCE_FLUID = 1;
+        internal const int LIBERA_FIELD_SOURCE_PARTICLE_GRID = 2;
+        internal const int LIBERA_FLUID_FIELD_NONE = -1;
+        internal const int LIBERA_FLUID_FIELD_VELOCITY = 0;
+        internal const int LIBERA_FLUID_FIELD_VELOCITY_SCRATCH = 1;
+        internal const int LIBERA_FLUID_FIELD_STATE = 2;
+        internal const int LIBERA_FLUID_FIELD_STATE_SCRATCH = 3;
+        internal const int LIBERA_FLUID_FIELD_DIVERGENCE = 4;
+        internal const int LIBERA_FLUID_FIELD_PRESSURE = 5;
+        internal const int LIBERA_FLUID_FIELD_PRESSURE_SCRATCH = 6;
+        internal const int LIBERA_FLUID_FIELD_PUBLISHED = 7;
+        internal const int LIBERA_FLUID3D_MAXIMUM_CELLS = 1864135;
+        internal const int LIBERA_FLUID_GRID_2D = 0;
+        internal const int LIBERA_FLUID_GRID_3D = 1;
+        internal const int LIBERA_FLUID_GRID_REUSED = 0;
+        internal const int LIBERA_FLUID_GRID_ALLOCATED = 1;
+        internal const int LIBERA_FLUID_GRID_DROPPED = 2;
+        internal const int LIBERA_FLUID_GRID_FAILED = 3;
+
         // liberafx/GlobalGameIo.h
         internal const int LIBERA_GLOBAL_INPUT_PROPERTY = 0;
         internal const int LIBERA_GLOBAL_INPUT_SIGNAL = 1;
@@ -3008,7 +3075,6 @@ namespace LiberaFx
         internal const int LIBERA_PROCEDURAL_WROTE_VERTICES = 1;
         internal const int LIBERA_PROCEDURAL_WROTE_TRIANGLES = 2;
         internal const int LIBERA_PROCEDURAL_VERSION = 1;
-        internal const int LIBERA_PROCEDURAL_MAX_MODIFIERS = 16;
         internal const int LIBERA_PROCEDURAL_MAX_VERTICES = 65536;
         internal const int LIBERA_PROCEDURAL_MAX_TRIANGLES = 131072;
         internal const int LIBERA_PROCEDURAL_MAX_ANIMATED_VERTICES = 16384;
@@ -3083,6 +3149,9 @@ namespace LiberaFx
         internal const int LIBERA_RIBBON_STRIP_CLOSED = 1;
         internal const int LIBERA_RIBBON_STRIP_FLAGS = 1;
         internal const int LIBERA_RIBBON_STRIP_TORN = 2;
+        internal const int LIBERA_RIBBON_JOIN_ALL = 0;
+        internal const int LIBERA_RIBBON_JOIN_OTHER_GROUP = 1;
+        internal const int LIBERA_RIBBON_JOIN_SAME_GROUP = 2;
         internal const int LIBERA_RIBBON_CURVE_CATMULL_ROM = 0;
         internal const int LIBERA_RIBBON_CURVE_B_SPLINE = 1;
         internal const int LIBERA_RIBBON_CURVE_LINEAR = 2;
@@ -3116,7 +3185,8 @@ namespace LiberaFx
         internal const int LIBERA_TOPOLOGY_KERNEL_NEIGHBORS = 1;
         internal const int LIBERA_TOPOLOGY_KERNEL_SEED = 2;
         internal const int LIBERA_TOPOLOGY_KERNEL_RELAX = 3;
-        internal const int LIBERA_TOPOLOGY_KERNEL_BUILD = 4;
+        internal const int LIBERA_TOPOLOGY_KERNEL_COUNT = 4;
+        internal const int LIBERA_TOPOLOGY_KERNEL_BUILD = 5;
         internal const int LIBERA_TOPOLOGY_COMPUTE_THREADS = 64;
         internal const int LIBERA_TOPOLOGY_COMPUTE_VERSION = 1;
 
@@ -3148,12 +3218,16 @@ namespace LiberaFx
         internal const int LIBERA_GPU_WORK_MODULE_REACH = 21;
         internal const int LIBERA_GPU_WORK_MODULE_PARTICLES = 22;
         internal const int LIBERA_GPU_WORK_MODULE_FAKE_LIGHT_ROWS = 24;
+        internal const int LIBERA_GPU_WORK_MODULE_TOPOLOGY_JOINED = 25;
+        internal const int LIBERA_GPU_WORK_MODULE_MIRRORED_MODELS = 26;
+        internal const int LIBERA_GPU_WORK_MODULE_MODEL_PLACES = 27;
         internal const int LIBERA_GPU_WORK_MODULE_FLUID3D = 32;
         internal const int LIBERA_GPU_WORK_MODULE_FLUID3D_SURFACE_EVENTS = 33;
         internal const int LIBERA_GPU_WORK_MODULE_FLUID3D_VOLUME_TEXTURE = 34;
         internal const int LIBERA_GPU_WORK_MODULE_FLUID2D = 35;
         internal const int LIBERA_GPU_WORK_MODULE_FLUID3D_LIGHT = 36;
         internal const int LIBERA_GPU_WORK_MODULE_PROCEDURAL = 37;
+        internal const int LIBERA_GPU_WORK_MODULE_FLUID3D_LIGHT_POINTS = 38;
         internal const int LIBERA_GPU_WORK_STEP_ALL = 0;
         internal const int LIBERA_GPU_WORK_STEP_SPAWN = 1;
         internal const int LIBERA_GPU_WORK_STEP_UPDATE = 2;
@@ -3242,6 +3316,15 @@ namespace LiberaFx
         internal const int LIBERA_GAME_CALL_SET_PROPERTY = 0;
         internal const int LIBERA_GAME_CALL_CLEAR_PROPERTY = 1;
         internal const int LIBERA_GAME_CALL_SEND_SIGNAL = 2;
+
+        // liberafx/PointSets.h
+        internal const int LIBERA_FILL_OK = 0;
+        internal const int LIBERA_FILL_NOT_CURVES = 1;
+        internal const int LIBERA_FILL_NOT_FINITE = 2;
+        internal const int LIBERA_FILL_TOO_MANY = 3;
+        internal const int LIBERA_FILL_NO_SURFACE = 4;
+        internal const int LIBERA_FILL_STRIP_CLOSED = 1;
+        internal const int LIBERA_FILL_STRIP_PART = 2;
 
         // liberafx/renderer/DrawBatches.h
         internal const int LIBERA_DRAW_BATCH_MEMBER_DREW = 1;
@@ -3490,6 +3573,8 @@ namespace LiberaFx
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern NativeResult libera_render_view_valid_name(byte* name, ulong length, out uint outValid);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern NativeResult libera_render_view_of_play(byte* scopeView, ulong scopeViewLength, byte* playView, ulong playViewLength, out uint outPlay);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern NativeResult libera_render_view_camera_draws(byte* scopeView, ulong scopeViewLength, byte* cameraViews, ulong cameraViewsLength, out uint outDraws);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern NativeResult libera_render_view_camera_names(byte* cameraViews, ulong cameraViewsLength, ulong* names, uint capacity, out uint outCount);
@@ -3528,8 +3613,6 @@ namespace LiberaFx
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern NativeResult libera_gpu_payload_kernel(IntPtr payload, uint program, uint stage, ref NativeGpuKernelInfo outInfo);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
-        internal static extern NativeResult libera_gpu_payload_resource(IntPtr payload, uint program, uint resource, ref NativeGpuResourceInfo outInfo);
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern NativeResult libera_gpu_payload_renderer(IntPtr payload, uint program, uint renderer, ref NativeGpuRendererInfo outInfo);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern NativeResult libera_gpu_payload_renderer_input(IntPtr payload, uint program, uint renderer, uint list, uint index, ref NativeDrawInput outInput);
@@ -3555,8 +3638,6 @@ namespace LiberaFx
         internal static extern NativeResult libera_gpu_payload_fluid3d_settings(IntPtr payload, uint fluid, ref NativeGpuFluid3DSettings outSettings);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern NativeResult libera_gpu_payload_generated_draw_binding(IntPtr payload, uint index, ref NativeGpuGeneratedDrawBinding outBinding);
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
-        internal static extern NativeResult libera_gpu_payload_ancestor_producer(IntPtr payload, uint index, ref NativeGpuAncestorProducer outProducer);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern NativeResult libera_gpu_payload_string(IntPtr payload, uint which, uint owner, uint index, uint part, byte* destination, ulong capacity, out ulong outByteCount);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
@@ -3680,6 +3761,8 @@ namespace LiberaFx
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern NativeResult libera_spawnable_host_set_truly_random_seed(ulong host, uint seed);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern NativeResult libera_spawnable_host_set_shared_seed(ulong host, uint seed);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern NativeResult libera_spawnable_host_system_seed(ulong host, byte* systemId, uint instanceSeed, out uint outSeed);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern NativeResult libera_spawnable_host_time_snapshot(ulong host, out NativeEffectTimeSnapshot outSnapshot);
@@ -3725,6 +3808,8 @@ namespace LiberaFx
         internal static extern NativeResult libera_spawnable_host_force_terminate(ulong host, uint scopeKind, byte* containerId, ulong instance);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern NativeResult libera_spawnable_host_scope_clock(ulong host, uint scopeKind, byte* containerId, ulong instance, out NativeScopeClock outClock);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern NativeResult libera_spawnable_host_scope_pause(ulong host, uint scopeKind, byte* containerId, ulong instance, out NativeScopePause outPause);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern NativeResult libera_spawnable_host_notify_end_request(ulong host, uint scopeKind, byte* containerId, ulong instance, byte* userSignalNodeId);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
@@ -3772,6 +3857,10 @@ namespace LiberaFx
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern void libera_effect_plan_release(IntPtr plan);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern NativeResult libera_effect_plan_bind(IntPtr plan, NativeBoundLibrary* libraries, uint count, out IntPtr outPlan, out uint outSlot);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern NativeResult libera_effect_plan_copy_bytes(IntPtr plan, byte* destination, ulong capacity, out ulong outByteCount);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern NativeResult libera_effect_plan_read_ahead(IntPtr plan, uint featureLevel, uint includePreview);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern NativeResult libera_spawnable_host_vertex_animation(ulong host, byte* key, out IntPtr outAnimation);
@@ -3780,13 +3869,13 @@ namespace LiberaFx
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern NativeResult libera_prepared_cache_release(ulong cache);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
-        internal static extern NativeResult libera_prepared_cache_prepare(ulong cache, byte* bytes, ulong byteCount, uint capacity, uint preparationWorkers, NativeSpawnableHostOptions* host);
+        internal static extern NativeResult libera_prepared_cache_prepare(ulong cache, IntPtr plan, uint capacity, uint preparationWorkers, NativeSpawnableHostOptions* host);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern byte* libera_prepared_cache_take_refusal(ulong cache);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
-        internal static extern NativeResult libera_prepared_cache_acquire(ulong cache, byte* bytes, ulong byteCount, uint capacity, uint preparationWorkers, NativeSpawnableHostOptions* host, out ulong outHost);
+        internal static extern NativeResult libera_prepared_cache_acquire(ulong cache, IntPtr plan, uint capacity, uint preparationWorkers, NativeSpawnableHostOptions* host, out ulong outHost);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
-        internal static extern NativeResult libera_prepared_cache_acquire_compatible(ulong cache, byte* bytes, ulong byteCount, NativeSpawnableHostOptions* host, out ulong outHost);
+        internal static extern NativeResult libera_prepared_cache_acquire_compatible(ulong cache, IntPtr plan, NativeSpawnableHostOptions* host, out ulong outHost);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern NativeResult libera_prepared_cache_clear(ulong cache);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
@@ -3811,6 +3900,10 @@ namespace LiberaFx
         internal static extern NativeResult libera_worker_threads_release(ulong threads);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern NativeResult libera_prepared_cache_set_threads(ulong cache, NativeThreads* threads);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern NativeResult libera_effect_read_at_load(byte* bytes, ulong byteCount, byte* name, uint imported, uint pictures, uint includePreview, byte* renderer, NativeThreads* threads, out IntPtr outHandle);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern void libera_effect_at_load_release(IntPtr handle);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern NativeResult libera_spawnable_host_pool_create_ex(byte* bytes, ulong byteCount, NativeSpawnableHostPoolOptions* options, NativeThreads* threads, out ulong outPool);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
@@ -3843,128 +3936,6 @@ namespace LiberaFx
         internal static extern NativeResult libera_custom_nodes_count(out uint outCount);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern NativeResult libera_spawnable_host_create_ex(byte* bytes, ulong byteCount, NativeSpawnableHostOptions* options, out ulong outHost);
-
-        // liberafx/Particles.h
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
-        internal static extern NativeResult libera_spawnable_host_scoped_cpu_particle_read(ulong host, byte* containerId, ulong instanceId, byte* systemId, uint first, NativeCpuParticleSnapshot* snapshots, NativeCpuParticleTiming* timings, uint capacity, out uint outWritten);
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
-        internal static extern NativeResult libera_spawnable_host_cpu_particle_count(ulong host, byte* systemId, out uint outCount);
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
-        internal static extern NativeResult libera_spawnable_host_cpu_particle_at(ulong host, byte* systemId, uint index, out NativeCpuParticleSnapshot @out);
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
-        internal static extern NativeResult libera_spawnable_host_scoped_cpu_particle_timing(ulong host, byte* containerId, ulong instanceId, byte* systemId, uint index, out double outAge, out double outLife);
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
-        internal static extern NativeResult libera_spawnable_host_scoped_cpu_particle_count(ulong host, byte* containerId, ulong instanceId, byte* systemId, out uint outCount);
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
-        internal static extern NativeResult libera_spawnable_host_scoped_cpu_particle_at(ulong host, byte* containerId, ulong instanceId, byte* systemId, uint index, out NativeCpuParticleSnapshot @out);
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
-        internal static extern NativeResult libera_spawnable_host_cpu_particle_drops(ulong host, out ulong outSpawns, out ulong outEvents, out ulong outSignals);
-
-        // liberafx/Fields.h
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
-        internal static extern NativeResult libera_effect_world_set_external_shape(ulong world, ulong id, byte** tags, uint tagCount, NativeExternalFieldShape* shape, NativeCoordinateBasis* basis, ulong* ignoredHosts, uint ignoredHostCount);
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
-        internal static extern NativeResult libera_effect_world_set_external_shape_by_id(ulong world, ulong id, ulong* tags, uint tagCount, NativeExternalFieldShape* shape, NativeCoordinateBasis* basis, ulong* ignoredHosts, uint ignoredHostCount);
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
-        internal static extern NativeResult libera_effect_world_query_fields_by_id(ulong world, ulong* tags, uint tagCount, uint mode, uint combine, double* position, NativeCoordinateBasis* basis, out NativeFieldQueryResult outResult);
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
-        internal static extern NativeResult libera_spawnable_host_set_gpu_field_source_by_id(ulong host, uint source, ulong* tags, uint tagCount, double* points, ulong* ids, uint count);
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
-        internal static extern NativeResult libera_spawnable_host_set_fluid_field_source_by_id(ulong host, uint source, ulong* tags, uint tagCount, double* domainToEffect, double* boxMin, double* boxSize, uint* dims, float* cells);
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
-        internal static extern NativeResult libera_effect_world_remove_external_shape(ulong world, ulong id);
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
-        internal static extern NativeResult libera_effect_world_query_fields(ulong world, byte** tags, uint tagCount, uint mode, uint combine, double* position, NativeCoordinateBasis* basis, out NativeFieldQueryResult outResult);
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
-        internal static extern NativeResult libera_effect_world_set_field_origin(ulong world, double* position, NativeCoordinateBasis* basis);
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
-        internal static extern NativeResult libera_effect_world_get_field_origin(ulong world, NativeCoordinateBasis* basis, double* position);
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
-        internal static extern NativeResult libera_effect_world_set_scene(ulong world, ulong scene);
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
-        internal static extern NativeResult libera_effect_world_physics_events(ulong world, NativeCoordinateBasis* basis, NativeFieldPhysicsEvent* events, uint capacity, out uint outCount);
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
-        internal static extern NativeResult libera_field_push(NativeFieldPhysicsEvent* @event, double* body, double* velocity);
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
-        internal static extern NativeResult libera_spawnable_host_world_field_sample(ulong host, uint field, double* positions, ulong count, double* @out);
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
-        internal static extern NativeResult libera_spawnable_host_world_field_grid(ulong host, uint field, uint* outDims, out double outCell, float* values, ulong capacity, out ulong outCount);
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
-        internal static extern NativeResult libera_spawnable_host_cpu_field_read(ulong host, byte* containerId, ulong instanceId, uint field, uint first, NativeCpuParticleSnapshot* @out, uint capacity, out uint outWritten);
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
-        internal static extern NativeResult libera_spawnable_host_world_field_gpu_data(ulong host, byte* containerId, ulong instanceId, int step, uint* @out, uint capacity, out uint outWords);
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
-        internal static extern NativeResult libera_spawnable_host_surface_rows(ulong host, byte* containerId, ulong instanceId, uint set, ulong known, float* @out, uint capacity, out ulong outRevision, out uint outPoints, out uint outCount);
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
-        internal static extern NativeResult libera_spawnable_host_set_gpu_field_source(ulong host, uint source, byte** tags, uint tagCount, double* points, ulong* ids, uint count);
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
-        internal static extern NativeResult libera_spawnable_host_gpu_field_source_collected(ulong host, uint source, out uint outCollected);
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
-        internal static extern NativeResult libera_spawnable_host_set_fluid_field_source(ulong host, uint source, byte** tags, uint tagCount, double* domainToEffect, double* boxMin, double* boxSize, uint* dims, float* cells);
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
-        internal static extern NativeResult libera_spawnable_host_fluid_field_source_readers(ulong host, uint source, out uint outReaders);
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
-        internal static extern NativeResult libera_spawnable_host_set_particle_field_source(ulong host, uint source, uint field, uint* dims, uint* cells);
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
-        internal static extern NativeResult libera_spawnable_host_particle_field_source_collected(ulong host, uint source, out uint outCollected);
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
-        internal static extern NativeResult libera_spawnable_host_set_gpu_field_source_draw_matrix(ulong host, uint source, double* values);
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
-        internal static extern NativeResult libera_spawnable_host_set_field_source_scope(ulong host, uint kind, uint source, byte* containerId, ulong instanceId);
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
-        internal static extern NativeResult libera_spawnable_host_field_origin(ulong host, byte* containerId, ulong instanceId, double* outOrigin);
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
-        internal static extern NativeResult libera_fluid2d_validate(NativeFluid2DSettings* settings);
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
-        internal static extern NativeResult libera_fluid3d_validate(NativeFluid3DSettings* settings);
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
-        internal static extern NativeResult libera_fluid3d_nodes(NativeFluid3DSettings* settings, out NativeFluid3DNodes outNodes);
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
-        internal static extern NativeResult libera_fluid3d_light(NativeFluid3DSettings* settings, NativeFluid3DSceneLight* scene, double* boxToWorld, ref NativeFluid3DLightPlan inOutPlan);
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
-        internal static extern NativeResult libera_fluid3d_draw(NativeFluid3DSettings* settings, NativeFluid3DDrawView* view, ref NativeFluid3DDraw outDraw);
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
-        internal static extern NativeResult libera_effect_memory_refusal(byte* effect, uint effectLength, ulong held, ulong wanted, byte* text, uint capacity, out uint outBytes);
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
-        internal static extern NativeResult libera_fluid2d_field_grid(NativeFluid2DSettings* settings, uint reader, ref NativeFluidFieldGrid outGrid);
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
-        internal static extern NativeResult libera_fluid3d_field_grid(NativeFluid3DSettings* settings, uint reader, ref NativeFluidFieldGrid outGrid);
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
-        internal static extern NativeResult libera_fluid_grid_bytes(NativeFluidGridKey* key, out ulong outBytes);
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
-        internal static extern NativeResult libera_fluid_grid_pool_create(IntPtr allocate, IntPtr destroy, IntPtr context, out IntPtr outPool);
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
-        internal static extern void libera_fluid_grid_pool_destroy(IntPtr pool);
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
-        internal static extern NativeResult libera_fluid_grid_pool_set_limits(IntPtr pool, ulong capacity, ulong idleLimit);
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
-        internal static extern NativeResult libera_fluid_grid_pool_acquire(IntPtr pool, NativeFluidGridKey* key, out ulong outGrid, out uint outOutcome);
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
-        internal static extern NativeResult libera_fluid_grid_pool_release(IntPtr pool, NativeFluidGridKey* key, ulong grid);
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
-        internal static extern NativeResult libera_fluid_grid_pool_forget(IntPtr pool, NativeFluidGridKey* key);
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
-        internal static extern NativeResult libera_fluid_grid_pool_prewarm(IntPtr pool, NativeFluidGridKey* key, uint count, out uint outIdle);
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
-        internal static extern NativeResult libera_fluid_grid_pool_trim(IntPtr pool);
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
-        internal static extern NativeResult libera_fluid_grid_pool_statistics(IntPtr pool, ref NativeFluidGridPoolStatistics outStatistics);
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
-        internal static extern NativeResult libera_particle_field_grid_dims(double* half, double cell, uint* dims);
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
-        internal static extern NativeResult libera_particle_field_scatter(float* g, float* value, uint* dims, uint* cells, ulong cellWordCount);
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
-        internal static extern NativeResult libera_particle_field_grid_from_simulation(double* drawMatrix, double* boxMin, double cell, float* rows);
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
-        internal static extern NativeResult libera_gpu_payload_particle_field(IntPtr payload, uint program, uint index, ref NativeGpuParticleField outField);
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
-        internal static extern NativeResult libera_world_field_set_consumer_matrix(uint* words, uint wordCount, double* matrix);
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
-        internal static extern NativeResult libera_world_field_fluid_grids(uint* words, uint wordCount, NativeWorldFieldFluidGrid* grids, uint capacity, out uint outCount, out uint outBlockWords);
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
-        internal static extern NativeResult libera_world_field_place_fluid_grid(uint* words, uint wordCount, uint index, double* domainToEffect, double* boxMin, double* boxSize, uint* dims);
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
-        internal static extern NativeResult libera_sdf_shapes_distance(NativeSdfShape* shapes, uint shapeCount, double* positions, ulong count, double* @out);
 
         // liberafx/GameIo.h
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
@@ -4044,6 +4015,8 @@ namespace LiberaFx
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern NativeResult libera_frame_inputs_set_owner(IntPtr inputs, double* transform, ulong parentIdentity);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern NativeResult libera_frame_inputs_set_light(IntPtr inputs, NativeSceneLight* light);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern NativeResult libera_frame_inputs_report_discontinuity(IntPtr inputs, int kind);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern NativeResult libera_frame_inputs_report_jump(IntPtr inputs, double* previous, double* next, int kind);
@@ -4056,7 +4029,11 @@ namespace LiberaFx
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern NativeResult libera_frame_inputs_needs_game_camera(ulong host, out uint outNeeded);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern NativeResult libera_frame_inputs_needs_light(ulong host, out uint outNeeded);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern NativeResult libera_frame_inputs_state(IntPtr inputs, byte* view, ulong viewLength, out uint outCut, out uint outDiscontinuity, out int outDiscontinuityKind);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern NativeResult libera_frame_inputs_put_elsewhere(IntPtr inputs, out uint outPutElsewhere);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern NativeResult libera_spawnable_host_emission_window(ulong host, uint scopeKind, byte* containerId, ulong instanceId, double stepStart, double scopeStart, double now, out uint outOpen, out double outSeconds);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
@@ -4109,6 +4086,144 @@ namespace LiberaFx
         internal static extern NativeResult libera_spawnable_host_fire_instance_signal_value_by_id(ulong host, ulong generation, byte* containerId, ulong instance, ulong nameId, uint kind, double* values, uint width);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern NativeResult libera_spawnable_host_stop_with_signal_by_id(ulong host, ulong signalId, out uint outOutcome);
+
+        // liberafx/Particles.h
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern NativeResult libera_spawnable_host_scoped_cpu_particle_read(ulong host, byte* containerId, ulong instanceId, byte* systemId, uint first, NativeCpuParticleSnapshot* snapshots, NativeCpuParticleTiming* timings, uint capacity, out uint outWritten);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern NativeResult libera_spawnable_host_cpu_particle_count(ulong host, byte* systemId, out uint outCount);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern NativeResult libera_spawnable_host_cpu_particle_at(ulong host, byte* systemId, uint index, out NativeCpuParticleSnapshot @out);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern NativeResult libera_spawnable_host_scoped_cpu_particle_timing(ulong host, byte* containerId, ulong instanceId, byte* systemId, uint index, out double outAge, out double outLife);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern NativeResult libera_spawnable_host_scoped_cpu_particle_count(ulong host, byte* containerId, ulong instanceId, byte* systemId, out uint outCount);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern NativeResult libera_spawnable_host_scoped_cpu_particle_at(ulong host, byte* containerId, ulong instanceId, byte* systemId, uint index, out NativeCpuParticleSnapshot @out);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern NativeResult libera_spawnable_host_cpu_particle_drops(ulong host, out ulong outSpawns, out ulong outEvents, out ulong outSignals);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern NativeResult libera_spawnable_host_scoped_cpu_particle_places(ulong host, byte* containerId, ulong instanceId, byte* systemId, uint first, NativeCpuParticlePlace* places, uint capacity, out uint outWritten);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern NativeResult libera_cpu_particle_place_entries(ref NativeCpuParticlePlaceMember inOutMember, uint tables, ulong frame, NativeCpuParticlePlace* places, uint count, NativeCpuParticlePlaceEntry* entries, ref uint inOutFirst);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern NativeResult libera_drawn_places_create(out IntPtr outPlaces);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern void libera_drawn_places_destroy(IntPtr places);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern NativeResult libera_drawn_places_frame(IntPtr places, ulong frame, uint discontinuity, NativeCpuParticlePlace* particles, double* ages, float* drawn, uint count, float* before);
+
+        // liberafx/Fields.h
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern NativeResult libera_effect_world_set_external_shape(ulong world, ulong id, byte** tags, uint tagCount, NativeExternalFieldShape* shape, NativeCoordinateBasis* basis, ulong* ignoredHosts, uint ignoredHostCount);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern NativeResult libera_effect_world_set_external_shape_by_id(ulong world, ulong id, ulong* tags, uint tagCount, NativeExternalFieldShape* shape, NativeCoordinateBasis* basis, ulong* ignoredHosts, uint ignoredHostCount);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern NativeResult libera_effect_world_query_fields_by_id(ulong world, ulong* tags, uint tagCount, uint mode, uint combine, double* position, NativeCoordinateBasis* basis, out NativeFieldQueryResult outResult);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern NativeResult libera_spawnable_host_set_gpu_field_source_by_id(ulong host, uint source, ulong* tags, uint tagCount, double* points, ulong* ids, uint count);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern NativeResult libera_spawnable_host_set_fluid_field_source_by_id(ulong host, uint source, ulong* tags, uint tagCount, double* domainToEffect, double* boxMin, double* boxSize, uint* dims, float* cells);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern NativeResult libera_effect_world_remove_external_shape(ulong world, ulong id);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern NativeResult libera_effect_world_query_fields(ulong world, byte** tags, uint tagCount, uint mode, uint combine, double* position, NativeCoordinateBasis* basis, out NativeFieldQueryResult outResult);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern NativeResult libera_effect_world_set_field_origin(ulong world, double* position, NativeCoordinateBasis* basis);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern NativeResult libera_effect_world_get_field_origin(ulong world, NativeCoordinateBasis* basis, double* position);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern NativeResult libera_effect_world_set_scene(ulong world, ulong scene);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern NativeResult libera_effect_world_physics_events(ulong world, NativeCoordinateBasis* basis, NativeFieldPhysicsEvent* events, uint capacity, out uint outCount);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern NativeResult libera_field_push(NativeFieldPhysicsEvent* @event, double* body, double* velocity);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern NativeResult libera_spawnable_host_world_field_sample(ulong host, uint field, double* positions, ulong count, double* @out);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern NativeResult libera_spawnable_host_world_field_grid(ulong host, uint field, uint* outDims, out double outCell, float* values, ulong capacity, out ulong outCount);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern NativeResult libera_spawnable_host_cpu_field_read(ulong host, byte* containerId, ulong instanceId, uint field, uint first, NativeCpuParticleSnapshot* @out, uint capacity, out uint outWritten);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern NativeResult libera_spawnable_host_world_field_gpu_data(ulong host, byte* containerId, ulong instanceId, int step, uint* @out, uint capacity, out uint outWords);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern NativeResult libera_spawnable_host_surface_rows(ulong host, byte* containerId, ulong instanceId, uint set, ulong known, float* @out, uint capacity, out ulong outRevision, out uint outPoints, out uint outCount);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern NativeResult libera_spawnable_host_set_gpu_field_source(ulong host, uint source, byte** tags, uint tagCount, double* points, ulong* ids, uint count);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern NativeResult libera_spawnable_host_gpu_field_source_collected(ulong host, uint source, out uint outCollected);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern NativeResult libera_spawnable_host_set_fluid_field_source(ulong host, uint source, byte** tags, uint tagCount, double* domainToEffect, double* boxMin, double* boxSize, uint* dims, float* cells);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern NativeResult libera_spawnable_host_fluid_field_source_readers(ulong host, uint source, out uint outReaders);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern NativeResult libera_spawnable_host_set_particle_field_source(ulong host, uint source, uint field, uint* dims, uint* cells);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern NativeResult libera_spawnable_host_particle_field_source_collected(ulong host, uint source, out uint outCollected);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern NativeResult libera_spawnable_host_set_gpu_field_source_draw_matrix(ulong host, uint source, double* values);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern NativeResult libera_spawnable_host_set_field_source_scope(ulong host, uint kind, uint source, byte* containerId, ulong instanceId);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern NativeResult libera_spawnable_host_field_origin(ulong host, byte* containerId, ulong instanceId, double* outOrigin);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern NativeResult libera_fluid2d_validate(NativeFluid2DSettings* settings);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern NativeResult libera_fluid3d_validate(NativeFluid3DSettings* settings);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern NativeResult libera_fluid3d_nodes(NativeFluid3DSettings* settings, out NativeFluid3DNodes outNodes);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern NativeResult libera_box_lights_create(out IntPtr outLights);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern void libera_box_lights_destroy(IntPtr lights);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern NativeResult libera_box_lights_update(IntPtr lights, ulong world, ulong without, double* boxToWorld, float* size, double time, out NativeBoxLights outLights);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern NativeResult libera_fluid3d_light(NativeFluid3DSettings* settings, NativeSceneLight* scene, NativeBoxLights* lights, double* boxToWorld, ref NativeFluid3DLightPlan inOutPlan);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern NativeResult libera_fluid3d_draw(NativeFluid3DSettings* settings, NativeFluid3DDrawView* view, ref NativeFluid3DDraw outDraw);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern NativeResult libera_effect_memory_refusal(byte* effect, uint effectLength, ulong held, ulong wanted, byte* text, uint capacity, out uint outBytes);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern NativeResult libera_fluid2d_field_grid(NativeFluid2DSettings* settings, uint reader, ref NativeFluidFieldGrid outGrid);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern NativeResult libera_fluid3d_field_grid(NativeFluid3DSettings* settings, uint reader, ref NativeFluidFieldGrid outGrid);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern NativeResult libera_fluid_grid_bytes(NativeFluidGridKey* key, out ulong outBytes);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern NativeResult libera_fluid_grid_pool_create(IntPtr allocate, IntPtr destroy, IntPtr context, out IntPtr outPool);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern void libera_fluid_grid_pool_destroy(IntPtr pool);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern NativeResult libera_fluid_grid_pool_set_limits(IntPtr pool, ulong capacity, ulong idleLimit);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern NativeResult libera_fluid_grid_pool_acquire(IntPtr pool, NativeFluidGridKey* key, out ulong outGrid, out uint outOutcome);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern NativeResult libera_fluid_grid_pool_release(IntPtr pool, NativeFluidGridKey* key, ulong grid);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern NativeResult libera_fluid_grid_pool_forget(IntPtr pool, NativeFluidGridKey* key);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern NativeResult libera_fluid_grid_pool_prewarm(IntPtr pool, NativeFluidGridKey* key, uint count, out uint outIdle);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern NativeResult libera_fluid_grid_pool_trim(IntPtr pool);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern NativeResult libera_fluid_grid_pool_statistics(IntPtr pool, ref NativeFluidGridPoolStatistics outStatistics);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern NativeResult libera_particle_field_grid_dims(double* half, double cell, uint* dims);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern NativeResult libera_particle_field_scatter(float* g, float* value, uint* dims, uint* cells, ulong cellWordCount);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern NativeResult libera_particle_field_grid_from_simulation(double* drawMatrix, double* boxMin, double cell, float* rows);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern NativeResult libera_gpu_payload_particle_field(IntPtr payload, uint program, uint index, ref NativeGpuParticleField outField);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern NativeResult libera_world_field_set_consumer_matrix(uint* words, uint wordCount, double* matrix);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern NativeResult libera_world_field_fluid_grids(uint* words, uint wordCount, NativeWorldFieldFluidGrid* grids, uint capacity, out uint outCount, out uint outBlockWords);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern NativeResult libera_world_field_place_fluid_grid(uint* words, uint wordCount, uint index, double* domainToEffect, double* boxMin, double* boxSize, uint* dims);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern NativeResult libera_sdf_shapes_distance(NativeSdfShape* shapes, uint shapeCount, double* positions, ulong count, double* @out);
 
         // liberafx/GlobalGameIo.h
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
@@ -4238,6 +4353,8 @@ namespace LiberaFx
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern NativeResult libera_render_description_procedural_asset_name(IntPtr description, uint index, byte* destination, ulong capacity, out ulong outByteCount);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern NativeResult libera_render_description_procedural_left_out(IntPtr description, uint index, byte* effect, byte* text, uint capacity, out uint outBytes);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern NativeResult libera_procedural_adapter_create(IntPtr description, uint index, out IntPtr outAdapter);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern void libera_procedural_adapter_destroy(IntPtr adapter);
@@ -4360,6 +4477,12 @@ namespace LiberaFx
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern NativeResult libera_ribbon_topology_set_values(IntPtr topology, float* values, uint count, uint stride);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern NativeResult libera_ribbon_topology_set_groups(IntPtr topology, float* groups, uint count);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern uint libera_ribbon_topology_reads_timing(IntPtr topology);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern NativeResult libera_ribbon_topology_set_timing(IntPtr topology, NativeCpuParticleTiming* timing, uint count);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern NativeResult libera_ribbon_topology_point_values(IntPtr topology, float* values, uint capacity, out uint outFloats);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern NativeResult libera_ribbon_topology_strips(IntPtr topology, out NativeRibbonPoint* outPoints, out uint outPointCount, out uint* outStarts, out uint outStripCount);
@@ -4431,6 +4554,16 @@ namespace LiberaFx
         internal static extern NativeResult libera_gpu_work_topology_sizes(NativeGpuWorkTopology* topology, ref NativeGpuWorkTopologySizes outSizes);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern NativeResult libera_gpu_work_fluid2d_needs_step(NativeFluid2DSettings* settings, ref NativeGpuWorkFluid2DState inOutState, uint readers, uint lost, out uint outNeeds);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern NativeResult libera_gpu_work_fluid2d_waits(NativeFluid2DSettings* settings, ref NativeGpuWorkFluid2DState inOutState, uint readers, uint whole, out uint outWaits);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern NativeResult libera_fluid2d_pace(NativeFluid2DSettings* settings, ref NativeGpuWorkFluid2DState inOutState, ulong picture, ref double inOutDelta, out uint outHeld);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern NativeResult libera_fluid3d_pace(NativeFluid3DSettings* settings, ref NativeGpuWorkFluid3DState inOutState, ulong picture, ref double inOutDelta, out uint outHeld);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern void libera_fluids_finished();
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern NativeResult libera_gpu_work_fluid3d_needs_step(NativeFluid3DSettings* settings, uint* words, uint wordCount, float* domainToEffect, ref ulong inOutShape, out uint outNeeds);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern NativeResult libera_gpu_work_create(out ulong outWork);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
@@ -4722,11 +4855,15 @@ namespace LiberaFx
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern NativeResult libera_spawnable_host_point_set_freeze(ulong host, uint index, float* points, ulong pointCapacity, out ulong outPointFloats, uint* indices, ulong indexCapacity, out ulong outIndexCount, out uint outPrimitive);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern NativeResult libera_point_set_table_read(byte* table, ulong tableBytes, uint index, float* points, ulong pointCapacity, out ulong outPointFloats, uint* indices, ulong indexCapacity, out ulong outIndexCount, out uint outPrimitive);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern NativeResult libera_spawnable_host_point_set_mesh_identities(ulong host, byte* buffer, uint capacity, out uint outBytes, out uint outCount);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern NativeResult libera_spawnable_host_set_point_set_mesh(ulong host, byte* identity, NativeProceduralModelVertex* vertices, uint vertexCount, uint* indices, uint indexCount);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern NativeResult libera_spawnable_host_point_set_message(ulong host, byte* buffer, uint capacity, out uint outBytes);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern NativeResult libera_spawnable_host_take_point_set_assets_turn(ulong host, out uint outNow);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern NativeResult libera_spawnable_host_point_set_texture_identities(ulong host, byte* buffer, uint capacity, out uint outBytes, out uint outCount);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
@@ -4734,7 +4871,11 @@ namespace LiberaFx
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern NativeResult libera_point_set_curve_preview(float* knots, uint count, uint type, uint closed, float* samples, uint capacity, out uint outFloats);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
-        internal static extern NativeResult libera_point_set_attributes_preview(byte* rule, uint ruleBytes, float* vertices, uint count, float* colors);
+        internal static extern NativeResult libera_point_set_curve_handles(float* knots, uint count, uint closed);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern NativeResult libera_point_set_fill_preview(float* knots, uint count, uint* stripKnots, byte* stripFlags, uint strips, uint type, uint everyInnerLine, float precision, float distance, uint* outResult);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern NativeResult libera_point_set_attributes_preview(byte* rule, uint ruleBytes, float* vertices, uint count, float* colors, float* normals);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern NativeResult libera_spawnable_host_point_set_skinned_mesh_identities(ulong host, byte* buffer, uint capacity, out uint outBytes, out uint outCount);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
@@ -4788,7 +4929,7 @@ namespace LiberaFx
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern NativeResult libera_gpu_payload_point_set_publish(IntPtr payload, uint program, uint index, ref NativeGpuPointSetPublish outPublish);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
-        internal static extern NativeResult libera_gpu_payload_fluid3d_events(IntPtr payload, uint fluid, uint index, ref NativeGpuPointSetPublish outPublish, out float outAmount, out float outFromSpeed);
+        internal static extern NativeResult libera_gpu_payload_fluid3d_events(IntPtr payload, uint fluid, uint index, ref NativeGpuPointSetPublish outPublish, out float outAmount, out float outFromSpeed, out uint outFoam);
 
         // liberafx/renderer/DrawBatches.h
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
@@ -4824,13 +4965,13 @@ namespace LiberaFx
 
         // liberafx/renderer/Metaball.h
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
-        internal static extern NativeResult libera_metaball_build(float* spheres, uint count, float isoLevel, float voxelSize, int maxGridResolution, float* vertices, uint vertexCapacity, out uint outVertexCount);
+        internal static extern NativeResult libera_metaball_build(float* spheres, float* shapes, uint count, float isoLevel, float voxelSize, int maxGridResolution, float* vertices, uint vertexCapacity, out uint outVertexCount);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern NativeResult libera_metaball_memory_create(out IntPtr outMemory);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern void libera_metaball_memory_destroy(IntPtr memory);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
-        internal static extern NativeResult libera_metaball_memory_must_build(IntPtr memory, float* spheres, uint count, float isoLevel, float voxelSize, int maxGridResolution, double* place, uint placeCount, out uint outMustBuild);
+        internal static extern NativeResult libera_metaball_memory_must_build(IntPtr memory, float* spheres, float* shapes, uint count, float isoLevel, float voxelSize, int maxGridResolution, double* place, uint placeCount, out uint outMustBuild);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern NativeResult libera_metaball_memory_built(IntPtr memory);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
@@ -4883,6 +5024,8 @@ namespace LiberaFx
         // liberafx/renderer/Decal.h
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern NativeResult libera_decal_boxes(NativeDecalRows* rows, NativeDecalBox* outBoxes, out uint outCount);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern int libera_decal_sort_order(int globalOrder, uint order);
 
         // liberafx/Statistics.h
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
@@ -4921,6 +5064,10 @@ namespace LiberaFx
         internal static extern NativeResult libera_spawnable_host_add_engine_count(ulong host, uint counter, ulong count);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern NativeResult libera_spawnable_host_fluid_left_out(ulong host, uint width, uint height, uint depth, ulong cap);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern NativeResult libera_spawnable_host_model_without_material(ulong host, byte* mesh, uint slot);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern NativeResult libera_spawnable_host_fluid_held_back(ulong host, uint width, uint height, uint depth);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern uint libera_limit_count();
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]

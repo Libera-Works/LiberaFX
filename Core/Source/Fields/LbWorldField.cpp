@@ -12,6 +12,8 @@
 #include <cstring>
 #include <limits>
 #include <new>
+#include <sstream>
+#include <string_view>
 #include <type_traits>
 
 namespace liberafx::world_field
@@ -123,7 +125,7 @@ void Frame::clear() noexcept
             for (auto &binding : it->second.bindings)
             {
                 binding.fluids.clear();
-                binding.sdfGrid.reset();
+                for (auto &shape : binding.sdfShapes) shape.grid.reset();
             }
         ++it;
     }
@@ -237,6 +239,7 @@ void Memory::clear() noexcept
     capturedPoints.clear();
     capturedAt.clear();
     capturedOrder.clear();
+    capturedColors.clear();
     velocity.clear();
     velocityDims = {};
     velocityTime = 0;
@@ -432,13 +435,14 @@ void remember(Memory &memory, const Definition &definition, BindScratch &scratch
             const auto key = MemoryKey{source->instance, source->system, source->ids[i]};
             auto [it, inserted] = memory.entries.try_emplace(key);
             auto &entry = it->second;
-            if (inserted || time - entry.lastSeen > definition.forget)
+            // One that the bind before found inside was never away, also when forget is shorter than a frame.
+            if (inserted || (entry.binding + 1 != memory.binding && time - entry.lastSeen > definition.forget))
             {
                 entry.capturedAt = time;
                 entry.order = memory.nextOrder++;
             }
             entry.lastSeen = time;
-            present.push_back({entry.capturedAt, p, &entry});
+            present.push_back({entry.capturedAt, p, &entry, i < source->colors.size() ? source->colors[i] : 0xFFFFFFFFu});
         }
     for (auto it = memory.entries.begin(); it != memory.entries.end();)
         it = time - it->second.lastSeen > definition.forget ? memory.entries.erase(it) : std::next(it);
@@ -446,10 +450,12 @@ void remember(Memory &memory, const Definition &definition, BindScratch &scratch
     memory.capturedPoints.resize(present.size() * 3);
     memory.capturedAt.resize(present.size());
     memory.capturedOrder.resize(present.size());
+    memory.capturedColors.resize(present.size());
     for (std::size_t rank = 0; rank < present.size(); ++rank)
     {
         transformPoint(inverse, present[rank].point, &memory.capturedPoints[rank * 3]);
         memory.capturedAt[rank] = present[rank].capturedAt;
+        memory.capturedColors[rank] = present[rank].color;
         auto &entry = *present[rank].entry;
         memory.capturedOrder[rank] = entry.order;
         if (entry.binding == memory.binding) continue; // the same particle twice: its first rank counts
@@ -467,15 +473,62 @@ auto capturedNow(const Memory &memory, const MemoryKey &key) noexcept -> const M
 } // namespace world_field_detail
 using namespace world_field_detail;
 
-// Whether a Collect Libera Particles definition of `instance` takes `source`; marks the source collected.
-static bool collects(const Definition &definition, const SourceSet &source, EffectId instance) noexcept
+// Whether a Collect Libera Particles definition of `instance` asks for `source`.
+static bool asksFor(const Definition &definition, const SourceSet &source, EffectId instance) noexcept
 {
     if (definition.excludeSelf && source.instance == instance) return false;
     if (definition.selfOnly && source.instance != instance) return false;
     if (!definition.selfOnly && source.tags->internalOnly()) return false;
-    if (!queryMatches(definition.mode, definition.queryTags, *source.tags)) return false;
+    return queryMatches(definition.mode, definition.queryTags, *source.tags);
+}
+
+// The same; marks the source collected.
+static bool collects(const Definition &definition, const SourceSet &source, EffectId instance) noexcept
+{
+    if (!asksFor(definition, source, instance)) return false;
     if (source.collected) *source.collected = true;
     return true;
+}
+
+auto crowdedSegments(const Binding &binding) noexcept -> std::size_t
+{
+    return binding.kind == Kind::CollectParticles && binding.shape == Shape::Ribbon ? binding.polyline.mostInReach(kLbMostSegmentsInReach) : 0;
+}
+
+// Writes the tags that an author chose, and Radius.
+static void writeSettings(std::ostringstream &text, const Definition &definition)
+{
+    auto named = false;
+    for (std::size_t index = 0; index < definition.queryTags.size(); ++index)
+    {
+        const auto *tag = sharedText(definition.queryTags[index]);
+        if (!tag || TagList{std::string_view(tag)}.internalOnly()) continue; // the converter's own, for a Derived Field
+        text << (named ? ", " : " the tag ") << tag;
+        named = true;
+    }
+    text << (named ? " and Radius " : " Radius ") << definition.radius;
+}
+
+auto crowdedText(const Definition &definition, std::size_t segments) -> std::string
+{
+    auto text = std::ostringstream{};
+    text << "The World Field that reads ribbons with";
+    writeSettings(text, definition);
+    text << " has " << segments
+         << " ribbon segments in reach of one place, and GPU particles read at most " << kLbMostSegmentsInReach
+         << ". The effect plays on: that Field does nothing there. Make Radius smaller, or let the ribbons have fewer points.";
+    return text.str();
+}
+
+auto leftOutText(const Definition &definition, std::size_t points) -> std::string
+{
+    auto text = std::ostringstream{};
+    text << "The World Field that reads particles or lines with";
+    writeSettings(text, definition);
+    text << " takes at most " << definition.maxSources << " points, and left " << points << " out. The effect plays on without them. "
+         << (!definition.queryTags.internalOnly() ? "Raise Max particles of that Collect Libera Particles, or give the tag to fewer particles."
+                      : "Use fewer particles, fewer points for each Trail, or fewer Pieces per link of an Interpolate.");
+    return text.str();
 }
 
 const View *Frame::bind(const void *consumer, EffectId instance, const std::vector<Definition> &definitions, const Matrix &world,
@@ -495,6 +548,12 @@ const View *Frame::bind(const void *consumer, EffectId instance, const std::vect
         matched.clear();
         for (std::size_t source = 0; source < sourceCount_; ++source)
             if (collects(definition, sources_[source], instance)) matched.push_back(&sources_[source]);
+    };
+    const auto pointsAsked = [&](const Definition &definition) {
+        std::size_t points = 0;
+        for (std::size_t source = 0; source < sourceCount_; ++source)
+            if (asksFor(definition, sources_[source], instance)) points += sources_[source].points.size() / 3;
+        return points;
     };
     for (std::size_t index = 0; index < definitions.size(); ++index)
     {
@@ -528,6 +587,7 @@ const View *Frame::bind(const void *consumer, EffectId instance, const std::vect
         {
             match(definition);
             buildRibbon(binding, bindScratch_, definition.maxSources, definition.lineVelocity);
+            if (binding.truncated) binding.leftOut = pointsAsked(definition) - binding.points.size() / 3;
         }
         else if (definition.kind == Kind::CollectParticles)
         {
@@ -553,6 +613,7 @@ const View *Frame::bind(const void *consumer, EffectId instance, const std::vect
                     break;
                 }
             }
+            if (binding.truncated) binding.leftOut = pointsAsked(definition) - binding.points.size() / 3;
             buildGrid(binding, bindScratch_);
         }
         else if (definition.kind == Kind::CollectFields)
@@ -649,11 +710,10 @@ using namespace world_field_detail;
 
 void pack(const View &view, std::vector<std::uint32_t> &out)
 {
-    out.clear();
     const auto count = view.bindings ? view.bindings->size() : 0;
-    out.resize(kLbPackHeaderWords + kLbPackFieldWords * count);
+    auto still = detail::packSdfGrids(view.bindings, kLbPackHeaderWords + kLbPackFieldWords * count, out);
     out[0] = kLbPackMagic;
-    out[1] = static_cast<std::uint32_t>(count);
+    out[1] = static_cast<std::uint32_t>(still != 0 ? count << 16 | count : count);
     for (auto i = 0; i < 12; ++i)
     {
         out[2 + i] = bits(view.world[i]);
@@ -782,7 +842,7 @@ void pack(const View &view, std::vector<std::uint32_t> &out)
             out[base + 15] = bits(binding.falloff);
         }
         else if (binding.kind == Kind::CollectFluids || binding.kind == Kind::Gather) detail::packFluids(binding, out, base, grids);
-        else if (binding.kind == Kind::Sdf) detail::packSdf(binding, out, base);
+        else if (binding.kind == Kind::Sdf) detail::packSdf(binding, out, base, still);
         else if (binding.kind == Kind::CollectExternal) detail::packExternals(binding, out, base);
     }
     detail::packFluidGrids(grids, out);
@@ -1004,8 +1064,7 @@ static Sample sampleField(const View &view, std::size_t definition, const double
         settings.radius = binding.radius;
         auto proximity = field::ProximityResult{};
         // Bounded work per particle: a dense ribbon fails loudly instead of stalling the frame.
-        constexpr std::size_t kSegmentBudget = 4096;
-        const auto queried = binding.polyline.query(p, settings, kSegmentBudget, proximity);
+        const auto queried = binding.polyline.query(p, settings, kLbMostSegmentsInReach, proximity);
         if (queried != Result::Ok) result.overBudget = true;
         else if (proximity.inside)
         {
@@ -1100,5 +1159,16 @@ static Sample sampleField(const View &view, std::size_t definition, const double
 Sample sample(const View &view, std::size_t definition, const double effectPosition[3], std::uint32_t needs) noexcept
 {
     return sampleField(view, definition, effectPosition, needs, nullptr);
+}
+
+Sample nothingNear(const View &view, std::size_t definition, const double effectPosition[3]) noexcept
+{
+    auto result = Sample{};
+    for (auto k = 0; k < 3; ++k) result.nearest[k] = effectPosition[k];
+    if (!view.bindings || definition >= view.bindings->size()) return result;
+    const auto &binding = (*view.bindings)[definition];
+    if (binding.kind != Kind::Composite) result.distance = binding.radius;
+    else if (binding.first < view.bindings->size()) result.distance = (*view.bindings)[binding.first].radius;
+    return result;
 }
 } // namespace liberafx::world_field

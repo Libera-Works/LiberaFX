@@ -38,7 +38,7 @@ INTERNAL_PREFIXES = ("MatrixRuntime", "LifecycleRuntime", "LogicRuntime", "MathR
 INTERNAL_KINDS = {"FinishStateActive", "FinishStateTime", "FinishStateProgress", "RuntimeEffectAge", "RealEffectAge", "RealInstanceAge", "RealDeltaTime",
                   "CpuParticleNeighborScalar", "CpuParticleNeighborVec3", "CpuParticleNeighborBool",
                   "CpuParticleReadByIdScalar", "CpuParticleReadByIdVec2", "CpuParticleReadByIdVec3", "CpuParticleReadByIdColor",
-                  "CpuParticleWorldFieldScalarAt", "CpuParticleWorldFieldVec3At", "CpuParticleWorldFieldColorAt",
+                  "CpuParticleWorldFieldValues",
                   # What a Particle card with Runs on = GPU becomes when it is compiled.
                   "GpuParticle", "GpuParticleSpriteRenderer", "GpuParticleModelRenderer", "GpuParticleMetaballRenderer", "GpuParticleRibbonRenderer",
                   "GpuParticleDecalRenderer", "GpuParticleLightRenderer",
@@ -120,7 +120,7 @@ def ports(node, field, strings, japanese):
         template = group["nameTemplate"]
         end_label = "∞" if max_count is None else str(max_count - 1)
         count_limit = "∞" if max_count is None else str(max_count)
-        name_range = template.replace("{0}", f"0–{end_label}").replace("{A}", "A, B, …")
+        name_range = template.replace("{0}", f"0–{end_label}").replace("{A}", "A, B, …").replace("{C}", "C, D, …")
         id_range = f"{prefix}0..{end_label}"
         port_type = group.get("portType", node["portType"])
         if japanese:

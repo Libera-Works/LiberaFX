@@ -2,8 +2,8 @@
   "asset": "ReferenceTrail",
   "load": {
     "problems": [],
-    "nodes": 292,
-    "connections": 297,
+    "nodes": 301,
+    "connections": 299,
     "historyEntries": 1
   },
   "compile": {

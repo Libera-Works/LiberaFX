@@ -92,7 +92,7 @@ LiberaParticle LiberaParticleFromRows(uvec4 row0, uvec4 row1, uvec4 row2, uvec4 
 #define LiberaParticle_LOAD(rows, index, shape) uint at = (index) * LiberaParticle_ROWS(shape); uvec4 row2 = uvec4(0u, 0u, 0u, 0u); if (((shape) & 64u) != 0u) row2 = rows[at + 2u]; uvec4 row3 = uvec4(0x3F800000u, 0x3F800000u, 0x3F800000u, 0x3F800000u); if (((shape) & 128u) != 0u) row3 = rows[at + 2u + (((shape) & 64u) != 0u ? 1u : 0u)]; return LiberaParticleFromRows(rows[at + 0u], rows[at + 1u], row2, row3, shape)
 #define LiberaParticle_STORE(rows, index, value, shape) uint at = (index) * LiberaParticle_ROWS(shape); rows[at + 0u] = uvec4(asuint((value).positionAge.x), asuint((value).positionAge.y), asuint((value).positionAge.z), asuint((value).positionAge.w)); rows[at + 1u] = uvec4(((value).seedAlive.y != 0u ? asuint((value).velocityLifetime.w) : 0u), (value).seedAlive.x, asuint((value).sizeRotation.x), asuint((value).sizeRotation.y)); if (((shape) & 64u) != 0u) rows[at + 2u] = uvec4(asuint((value).velocityLifetime.x), asuint((value).velocityLifetime.y), asuint((value).velocityLifetime.z), asuint((value).sizeRotation.z)); if (((shape) & 128u) != 0u) rows[at + 2u + (((shape) & 64u) != 0u ? 1u : 0u)] = uvec4(asuint((value).color.x), asuint((value).color.y), asuint((value).color.z), asuint((value).color.w))
 #endif
-// Spray from the water of a Fluid 3D (#399, docs/design/fluid-spray.md, section 4). One thread looks at a block of 4 x 4 x 4
+// Spray and foam from the water of a Fluid 3D (#399, docs/design/fluid-spray.md, section 4). One thread looks at a block of 4 x 4 x 4
 // cells and writes at most one point, so the points spread over the surface and their order never depends on the threads.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
 layout(set=0,binding=0,std430) readonly buffer PublishedBlock { vec4 _Published[]; };
@@ -317,6 +317,7 @@ void SprayMain(uvec3 id)
     float amount = pc.Rule.x;
     float from = pc.Domain.w;
     vec3 size = pc.Domain.xyz;
+    bool foam = pc.Rule.z > 0.5;
     vec3 cellSize = size / vec3(float(n.x), float(n.y), float(n.z));
     // The surface that one cell holds: the mean of its faces.
     float area = (cellSize.x * cellSize.y + cellSize.y * cellSize.z + cellSize.z * cellSize.x) / 3.0;
@@ -351,25 +352,30 @@ void SprayMain(uvec3 id)
         float air = (right < 0.5 ? 1.0 : 0.0) + (left < 0.5 ? 1.0 : 0.0) + (up < 0.5 ? 1.0 : 0.0) +
             (down < 0.5 ? 1.0 : 0.0) + (front < 0.5 ? 1.0 : 0.0) + (back < 0.5 ? 1.0 : 0.0);
         if (air < 0.5) continue;
+        // Foam lies on the water: not at the side of a jet, and not under a sheet.
+        if (foam && up >= 0.5) continue;
         // Out of the water: where the fraction falls, a metre.
         vec3 falling = vec3(left - right, down - up, back - front) / (cellSize * 2.0);
         vec3 outward = LiberaFluid3DSurfaceEventsUnit(falling);
         // Water breaks up where it meets other water: a jet that hits a pool, and the ring where it goes on through the surface. The
         // free tip of a jet and its source move fast too, but as one.
-        float hit = max(LiberaFluid3DSurfaceEventsApart(cell, here.xyz, ivec3(1, 0, 0), reach.x), LiberaFluid3DSurfaceEventsApart(cell, here.xyz, ivec3(-1, 0, 0), reach.x));
-        hit = max(hit, max(LiberaFluid3DSurfaceEventsApart(cell, here.xyz, ivec3(0, 1, 0), reach.y), LiberaFluid3DSurfaceEventsApart(cell, here.xyz, ivec3(0, -1, 0), reach.y)));
-        hit = max(hit, max(LiberaFluid3DSurfaceEventsApart(cell, here.xyz, ivec3(0, 0, 1), reach.z), LiberaFluid3DSurfaceEventsApart(cell, here.xyz, ivec3(0, 0, -1), reach.z)));
+        vec2 x = vec2(LiberaFluid3DSurfaceEventsApart(cell, here.xyz, ivec3(1, 0, 0), reach.x), LiberaFluid3DSurfaceEventsApart(cell, here.xyz, ivec3(-1, 0, 0), reach.x));
+        vec2 y = vec2(LiberaFluid3DSurfaceEventsApart(cell, here.xyz, ivec3(0, 1, 0), reach.y), LiberaFluid3DSurfaceEventsApart(cell, here.xyz, ivec3(0, -1, 0), reach.y));
+        vec2 z = vec2(LiberaFluid3DSurfaceEventsApart(cell, here.xyz, ivec3(0, 0, 1), reach.z), LiberaFluid3DSurfaceEventsApart(cell, here.xyz, ivec3(0, 0, -1), reach.z));
+        // A drop needs one hard blow. Foam needs water that is churned: another speed on many sides, so the mean of the six counts.
+        float hit = foam ? sqrt((dot(x, x) + dot(y, y) + dot(z, z)) / 6.0) : max(max(x.x, x.y), max(max(y.x, y.y), max(z.x, z.y)));
         if (!(hit > from)) continue;
         float above = clamp((hit - from) / from, 0.0, 1.0);
         // Squared, so that small differences fade out. A level surface has air on one side; a crest and a thin sheet on more: up to
         // twice as many points.
-        float strength = above * above * (1.0 + clamp((air - 1.0) / 4.0, 0.0, 1.0));
+        float strength = above * above * (foam ? 1.0 : 1.0 + clamp((air - 1.0) / 4.0, 0.0, 1.0));
         total += strength;
         if (LiberaRandomUnit(seed, block, 16u + item) * total >= strength) continue;
         over = above;
-        speed = hit;
-        // Up, against the box's gravity, and a little away from the water: a crown stands steep.
-        velocity = LiberaFluid3DSurfaceEventsUnit(LiberaFluid3DSurfaceEventsUnit(LiberaFluid3DSurfaceEventsAxis(vec3(0.0, 1.0, 0.0))) +
+        speed = foam ? moving : hit;
+        // Foam goes with the water. A drop goes up, against the box's gravity, and a little away from the water: a crown stands steep.
+        if (foam) velocity = here.xyz;
+        else velocity = LiberaFluid3DSurfaceEventsUnit(LiberaFluid3DSurfaceEventsUnit(LiberaFluid3DSurfaceEventsAxis(vec3(0.0, 1.0, 0.0))) +
             LiberaFluid3DSurfaceEventsNormal(outward) * 0.25) * hit;
         normal = outward;
         // How fast the fraction falls towards the air: a sharp surface lies half a cell away, a soft one where it reaches 0.5.

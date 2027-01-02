@@ -7,7 +7,8 @@ namespace LiberaFx.Converter.Ir;
 public static class IrAccount
 {
     /// <summary>What is wrong between a program before and after its passes; empty when every instruction still does what its own node said, and none is forgotten.</summary>
-    public static IReadOnlyList<string> Compare(IrProgram before, IrProgram after)
+    /// <param name="foldsAcrossCards">A picture: there a number may come from any node. Everywhere else a calculated number comes from one card (<see cref="IrPasses.IsOfOneCard"/>).</param>
+    public static IReadOnlyList<string> Compare(IrProgram before, IrProgram after, bool foldsAcrossCards = false)
     {
         var faults = new List<string>();
         var old = before.Instructions.ToDictionary(item => item.Id);
@@ -46,7 +47,7 @@ public static class IrAccount
             if (!old.TryGetValue(item.Id, out var was)) continue;
             if (item.Is(IrFlags.Constant) && !was.Is(IrFlags.Constant))
             {
-                if (item.Type != was.Type || was.Inputs.Count == 0 || !was.Inputs.All(input => IsConstant(input.Value, old, now, after.Fates))) Fault(item, "became a constant, but not all that it reads is one");
+                if (item.Type != was.Type || was.Inputs.Count == 0 || !IrPasses.MayBeANumber(was) || !was.Inputs.All(input => IsConstant(input.Value, old, now, after.Fates))) Fault(item, "became a constant, but it does more than calculate, or not all that it reads is one");
                 continue;
             }
             if (!IrPasses.SameValue.SameWork(was, item)) { Fault(item, $"does something else than its node said ({was.Operation.Op})"); continue; }
@@ -65,7 +66,7 @@ public static class IrAccount
             switch (fate.Why)
             {
                 // That nobody reads it is proved above: every instruction that is left reads what its node said.
-                case IrNodeState.Unread when !was.Is(IrFlags.HasEffect): break;
+                case IrNodeState.Unread when !was.Is(IrFlags.HasEffect) || IrPasses.MayGoUnread(was): break;
                 case IrNodeState.Place when was.Is(IrFlags.Lane): break;
                 // That the value is this input's is the target's knowledge; here only that it is no other one.
                 case IrNodeState.Place when was.Is(IrFlags.PassesOn) && fate.By is { } input && was.Inputs.Any(of => of.Lane == IrOperand.Whole && First(of.Value, after.Fates, old) == First(input, after.Fates, old)): break;
@@ -86,6 +87,28 @@ public static class IrAccount
         foreach (var item in after.Instructions.Where(item => old.ContainsKey(item.Id)))
             if (!item.SharedBy.ToHashSet().SetEquals(shared.GetValueOrDefault(item.Id, []).Where(node => node != item.Node)))
                 Fault(item, "names further nodes that are not those that calculate the same");
+        if (foldsAcrossCards) return faults;
+
+        // The instruction that stands for a value, through equal ones and lanes.
+        IrInstruction Stands(IrInstruction value)
+        {
+            for (var steps = 0; steps <= old.Count; steps++)
+            {
+                if (!after.Fates.TryGetValue(value.Id, out var fate) || !old.TryGetValue(value.Id, out var gone)) break;
+                if (fate is { Why: IrNodeState.Shared or IrNodeState.Place, By: { } by }) value = by;
+                else if (fate.Why == IrNodeState.Place && gone.Is(IrFlags.Lane)) value = gone.Inputs[0].Value;
+                else break;
+            }
+            return value;
+        }
+        IEnumerable<IrNode> Owners(IrInstruction value)
+        {
+            var stands = Stands(value);
+            return shared.GetValueOrDefault(stands.Id, []).Prepend(stands.Node);
+        }
+        foreach (var was in before.Instructions.Where(item => after.Folded.ContainsKey(item.Id)))
+            if (!IrPasses.IsOfOneCard(Owners(was), was.Inputs.Select(input => Owners(input.Value))))
+                Fault(was, "became a number, but not from numbers of its own card alone");
         return faults;
     }
 
@@ -122,7 +145,7 @@ public static class IrAccount
     private static bool IsConstant(IrInstruction value, Dictionary<int, IrInstruction> old, Dictionary<int, IrInstruction> now, IReadOnlyDictionary<int, IrFate> fates) =>
         fates.TryGetValue(value.Id, out var fate) && fate is { Why: IrNodeState.Place, By: { } by } ? IsConstant(by, old, now, fates) :
         value.Is(IrFlags.Constant) || now.TryGetValue(value.Id, out var stays) && stays.Is(IrFlags.Constant) ||
-        old.TryGetValue(value.Id, out var was) && was.Inputs.Count > 0 && !was.Is(IrFlags.ReadsOutside | IrFlags.ReadsParticle | IrFlags.HasEffect) &&
+        old.TryGetValue(value.Id, out var was) && was.Inputs.Count > 0 && IrPasses.MayBeANumber(was) &&
         was.Inputs.All(input => IsConstant(input.Value, old, now, fates));
 
     // Two inputs are the same when they are the same value, or when one was shared with the other or passed it on.

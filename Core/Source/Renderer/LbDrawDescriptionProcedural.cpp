@@ -7,6 +7,8 @@
 #include <cmath>
 #include <cstring>
 #include <map>
+#include <mutex>
+#include <set>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -19,20 +21,27 @@ using detail::BlockReader;
 // Values the adapters write into program registers: within ±1e6 (a block has only finite numbers).
 auto bounded(double value) noexcept -> bool { return std::abs(value) <= 1000000; }
 
-// A model lists its connected inputs only: the Modifier or Sweep step (marked as animated) and the block of four numbers each writes.
+// A model lists its connected inputs only: the Modifier or Sweep step (marked as animated) and the block of four numbers each writes,
+// or, after the last step, a value from outside that its rules read (procedural_adapter::ModelTarget).
 auto modelTarget(const BlockReader& in, const blocks::DrawProceduralInputRecord& item, const std::string& path, procedural_adapter::Definition& definition) -> bool
 {
-    if (item.step < 0 || static_cast<std::size_t>(item.step) >= definition.steps.size() || !detail::within(item.block, 0, 3))
+    const auto steps = static_cast<std::int32_t>(definition.steps.size());
+    const auto outer = item.step >= steps;
+    if (!detail::within(item.step, 0, steps + static_cast<std::int32_t>(definition.outerValues) / 4) || !detail::within(item.block, 0, 3) ||
+        (outer && (item.step - steps) * 4 + item.block >= static_cast<std::int32_t>(definition.outerValues)))
         return in.fail(path, "needs a step of the model and a block 0..3");
     auto target = procedural_adapter::ModelTarget{};
     target.step = static_cast<std::uint32_t>(item.step);
     target.block = static_cast<std::uint32_t>(item.block);
-    const auto& step = definition.steps[target.step];
-    const auto sweep = step.operation == geometry_plan::Operation::Sweep;
-    if (sweep ? step.sweep.animated == 0 :
-            step.operation != geometry_plan::Operation::Modifier || (step.modifier.flags & LIBERA_MOD_ANIMATED) == 0)
-        return in.fail(path + ".step", "not a modifier or a sweep marked as animated");
-    if (sweep && target.block != 0) return in.fail(path + ".block", "a sweep has one block");
+    if (!outer)
+    {
+        const auto& step = definition.steps[target.step];
+        const auto sweep = step.operation == geometry_plan::Operation::Sweep;
+        if (sweep ? step.sweep.animated == 0 :
+                step.operation != geometry_plan::Operation::Modifier || (step.modifier.flags & LIBERA_MOD_ANIMATED) == 0)
+            return in.fail(path + ".step", "not a modifier or a sweep marked as animated");
+        if (sweep && target.block != 0) return in.fail(path + ".block", "a sweep has one block");
+    }
     for (const auto& previous : definition.targets)
         if (previous.step == target.step && previous.block == target.block)
             return in.fail(path, "two inputs write the same block");
@@ -100,8 +109,8 @@ auto inputs(const BlockReader& in, blocks::Rows<blocks::DrawProceduralInputRecor
 auto pointSets(const BlockReader& in, const blocks::DrawProceduralRecord& item, const std::string& where, procedural_adapter::Definition& definition) -> bool
 {
     const auto list = in.rows(item.pointSets);
-    if (!list.empty() && (definition.kind != 0 || list.size() > geometry_plan::kLbMaxGeometryPointSets))
-        return in.fail(where + ".pointSets", "expected 1 to 8 Point Sets of a model");
+    if (!list.empty() && definition.kind != 0)
+        return in.fail(where + ".pointSets", "only a model reads Point Sets");
     for (const auto& entry : list)
     {
         auto set = procedural_adapter::PointSetInput{};
@@ -147,6 +156,21 @@ auto engineTexture(const BlockReader& in, const blocks::DrawProceduralRecord& it
         return in.fail(where + ".path", "the Engine Texture '" + out.definition.name + "' needs the path of a texture, of at most 1024 bytes");
     out.identity.assign(out.path.begin(), out.path.end());
     return true;
+}
+
+// #423: a bit for each texture slot that the program of a material reads as a normal map.
+auto normalMaps(const procedural_adapter::Definition& definition) -> std::uint32_t
+{
+    auto slots = 0u;
+    for (auto step = std::size_t{}; step < definition.pixel.stepCount; ++step)
+    {
+        const auto* first = definition.rows.data() + step * procedural::kPixelStepRows * 4;
+        if (first[0] != static_cast<float>(procedural::PixelOperation::TextureSample) &&
+            first[0] != static_cast<float>(procedural::PixelOperation::SpriteFlipbook)) continue;
+        const auto* how = definition.rows.data() + (definition.pixel.stepCount * procedural::kPixelStepRows + static_cast<std::size_t>(-1 - first[3])) * 4;
+        if ((static_cast<std::uint32_t>(how[1]) & 2u) != 0) slots |= 1u << static_cast<std::uint32_t>(how[0]);
+    }
+    return slots;
 }
 
 auto resource(const BlockReader& in, const blocks::DrawProceduralRecord& item, const std::string& where, ProceduralResource& out) -> bool
@@ -195,6 +219,7 @@ auto resource(const BlockReader& in, const blocks::DrawProceduralRecord& item, c
             : texture.output == blocks::DrawTextureOutput::FieldOutput ? TextureOutput::FluidField : TextureOutput::ProceduralTexture;
         definition.textureMask |= 1u << slot;
     }
+    if (out.kind == ProceduralKind::Material) out.normalMaps = normalMaps(definition);
     // A texture's RGBA16F pixels; a material has only its program (#341: it runs in the pixels of what it is on).
     out.retainedBytes = out.kind == ProceduralKind::Model ? definition.counts.retainedBytes
         : textureBytes(out) + definition.rows.size() * sizeof(float) + 16384;
@@ -270,6 +295,21 @@ auto assetName(const ProceduralResource& resource) -> std::string
     for (auto& letter : out)
         if (static_cast<unsigned char>(letter) < ' ' || letter == 0x7F || kLbRefused.find(letter) != std::string_view::npos) letter = '_';
     return out;
+}
+
+auto pictureLeftOut(std::string_view effect, std::string_view node, std::string_view card, bool changes) -> std::string
+{
+    {
+        static auto lock = std::mutex{};
+        static auto told = std::set<std::string, std::less<>>{};
+        const auto guard = std::lock_guard{lock};
+        if (!told.emplace(node).second) return {};
+    }
+    return std::string(effect) + ": the Procedural Texture '" + std::string(card.empty() ? std::string_view{"Texture"} : card) +
+        "' is left out: this renderer cannot make a picture while the game runs. Its materials read black, fully transparent, in its place, "
+        "and the rest of the effect plays. " + (changes
+            ? "A texture without time and without connected inputs gets a file when the effect is imported, and plays from it."
+            : "Import the effect again: that makes a file for this texture, and it plays from it.");
 }
 
 auto findProcedural(const RenderDescription& description, const Id& nodeId) -> const ProceduralResource*

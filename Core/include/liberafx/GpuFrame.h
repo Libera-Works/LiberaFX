@@ -120,8 +120,8 @@ typedef struct LiberaGpuFrameStep {
     uint32_t worldFields;         /* first in words. Steps of one system with the same number have the same words: upload them once */
     uint32_t worldFieldWords;     /* 0: it reads no World Fields */
     uint32_t worldFieldUpload;    /* only so many change: the graphics card writes those behind them. A new buffer takes all */
-    uint32_t mappings;            /* first in mappings: 35 rows of four. The first 16 are zeros for you to fill in: the scene depth of each
-                                     texture slot, which only you have (libera_gpu_frame_depth). A fluid has none */
+    uint32_t mappings;            /* first in mappings: 28 rows of four. The first 4 are zeros for you to fill in: the scene depth, which
+                                     only you have (libera_gpu_frame_depth). A fluid has none */
     LiberaGpuWorkStepValues values; /* for LiberaGpuWorkStep: only particleBase is yours. A fluid: deltaTime, time and
                                      worldFieldWords, and emitterSeed for LiberaGpuWorkFluid3D.seed. worldFieldWords is the size of the buffer,
                                      with the places of the fluid grids */
@@ -194,7 +194,7 @@ typedef struct LIBERA_INTEROP_ALIGN(8) LiberaGpuFrameDepth {
     uint32_t orthographic;    /* 1: without perspective */
     uint32_t width;           /* in texels */
 } LiberaGpuFrameDepth;
-/* The four rows of a texture slot that shows it, for LiberaGpuFrameStep.mappings (row slot * 4). draw: LiberaGpuFrameSystem.draw.
+/* The four rows that say how to read it, the first ones of LiberaGpuFrameStep.mappings. draw: LiberaGpuFrameSystem.draw.
    INVALID_ARGUMENT: that is no picture, and the rows are zeros, with which nothing collides. Any thread. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_gpu_frame_depth(const LiberaCoordinateBasis* basis, const double* effectOrigin,
     const float* draw, const LiberaGpuFrameDepth* picture, float* outRows);

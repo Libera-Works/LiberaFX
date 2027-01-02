@@ -245,6 +245,17 @@ void submit(const std::shared_ptr<Member>& member)
     member->serial = ++state.serial;
 }
 
+auto known(const std::shared_ptr<const liberafx::draw::CpuSpriteGpuProgram>& program) -> bool
+{
+    static auto programs = std::vector<std::weak_ptr<const liberafx::draw::CpuSpriteGpuProgram>>{};
+    if (!program) return false;
+    for (const auto& one : programs)
+        if (!one.owner_before(program) && !program.owner_before(one)) return true;
+    programs.erase(std::remove_if(programs.begin(), programs.end(), [](const auto& one) { return one.expired(); }), programs.end());
+    programs.push_back(program);
+    return false;
+}
+
 void touch(Member& member)
 {
     auto& state = registry();
@@ -576,6 +587,7 @@ void flush(const void* worldKey)
         server->multimesh_set_custom_aabb(batch.multiMesh.get(), box);
         server->multimesh_set_visible_instances(batch.multiMesh.get(), static_cast<std::int32_t>(total * parts));
         server->instance_set_transform(batch.instance.get(), godot::Transform3D(godot::Basis(), centroid));
+        draw_order::jumped(batch.instance.get());
         draw_order::applyInstance(batch.instance.get(), first.sort, first.unitsPerMetre, &centroid, first.tier);
         if (first.cameraMask != 0) server->instance_set_layer_mask(batch.instance.get(), first.cameraMask);
         server->instance_set_visible(batch.instance.get(), true);

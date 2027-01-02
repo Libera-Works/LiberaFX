@@ -12,6 +12,7 @@
 #include "UObject/StrongObjectPtr.h"
 #include "LiberaDrawPlacement.h"
 #include "liberafx/LiberaFX.h"
+#include "liberafx/engine/Renderer/LbDrawnPlaces.h"
 #include "UObject/WeakObjectPtr.h"
 #include "UObject/WeakObjectPtrTemplates.h"
 
@@ -79,6 +80,7 @@ struct FLiberaCpuSpriteBatchMember
     const LiberaParticleMaterialValues* Values() const { return MaterialData ? MaterialData->Values() : nullptr; }
     TArray<float> Extras;
     uint32 ExtraCount = 0;
+    liberafx::PlaceMember Places; // #573: its slots in the tables of the batch primitive that draws it
     // The batch primitive that drew this member at the last flush (null when none), for the #135 skip and the sort
     // info of tests. Game thread.
     FLiberaNativeInstancedMeshPrimitive* DrawnBy = nullptr;

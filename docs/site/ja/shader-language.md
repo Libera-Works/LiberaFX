@@ -121,10 +121,11 @@ Vela（ヴェラ）は、船の帆という意味です。竜骨の [Carina](car
   - `inserts`：バックエンド固有の `LIBERA_INSERT(name)` 上書き（エンジン固有言語で書けるため、ポータブル検査の対象外）。
   - `loads` / `samples`：非 compute プロファイルで `LIBERA_LOAD` / `LIBERA_SAMPLE_LEVEL` を `{0}`（`samples` は `{1}` も使用）のテンプレートで上書きします。
   - `gradients`：`LIBERA_SAMPLE_GRAD` の上書きです。`{1}` が UV、`{2}` と `{3}` がその差です。
+  - `sizes`：`LIBERA_TEXTURE_SIZE` の代わりに書く式です。
   - `constants`：非 compute プロファイルで `LIBERA_CONST` と `LIBERA_TRANSFORM` の行列を置き換える式。
   - `imports`：特定バックエンドの出力にだけ差し込む `.lsl` ファイル。
 - `outputs.<id>`：
-  - `path`：バックエンドの `PluginRoot` からの相対出力パス。Godot 出力は `.h` で終わる必要があります。`material` だけは `.gdshaderinc` でも構いません。そのときは、プロジェクトのシェーダーから使うインクルードファイルそのものになります。GLSL にない HLSL の関数（`saturate`、`fmod`、`asuint`、`asint`、`asfloat`）の代わりは入りません。
+  - `path`：バックエンドの `PluginRoot` からの相対出力パス。Godot 出力は `.h` で終わる必要があります。`material` だけは `.gdshaderinc` でも構いません。そのときは、プロジェクトのシェーダーから使うインクルードファイルそのものになります。GLSL にない HLSL の関数（`saturate`、`fmod`、`asuint`、`asint`、`asfloat`、`isfinite`）の代わりは入らず、それを呼ぶモジュールは生成時にエラーになります。`clamp(x, 0.0, 1.0)` のように書き下してください。
   - `direct3D12Path`：任意。Unity の compute 出力用です。同じシェーダーに `#pragma use_dxc` を付けた 2 つ目のファイルを、Direct3D 12 用に書き出します。どちらを使うかは、シェーダーを読み込むコードがグラフィックス API で選びます。
   - `guard`：任意の `#ifndef <guard> / #define <guard> ... #endif` インクルードガード。
   - `cppNamespace` / `cppSymbol`：Godot で必須（`cppSymbol` の既定値は `"source"`、定数名は `kLb<PascalCaseSymbol>`）。
@@ -157,7 +158,6 @@ Vela（ヴェラ）は、船の帆という意味です。竜骨の [Carina](car
 - **エンジン側のバインディング上限**：
   - **Unreal SM5**：1 カーネルあたり **SRV 最大 64 本**・**UAV 最大 8 本**。
   - **Unity D3D11**：1 カーネルあたり **UAV 最大 8 本**・**SRV 最大 128 本**。
-  - **GPU パーティクルのテクスチャスロット**：1 プログラムあたり **最大 4 枚**（`gpu-texture-slots`）。
 
 ## 定数・パッキング規則・128 バイト閾値
 
@@ -202,6 +202,7 @@ Vela（ヴェラ）は、船の帆という意味です。竜骨の [Carina](car
 | `LIBERA_LAYOUT(Buffer)` | `rows` の付いたバッファーのレイアウトの語（`uint`）です。 |
 | `LIBERA_SAMPLE_LEVEL(Resource, uv, lod)` | HLSL は `Resource.SampleLevel(Sampler, uv, lod)`、GLSL は `textureLod(Resource, uv, float(lod))`。 |
 | `LIBERA_SAMPLE_GRAD(Resource, uv, acrossX, acrossY)` | 隣のピクセルとの UV の差からミップマップを選んで読みます。HLSL は `Resource.SampleGrad(Sampler, uv, acrossX, acrossY)`、GLSL は `textureGrad(Resource, uv, acrossX, acrossY)`。 |
+| `LIBERA_TEXTURE_SIZE(Resource)` | `texture2D` の一番大きいミップマップのテクセル数（`float2`）。HLSL は `GetDimensions` の補助関数、GLSL は `textureSize` です。 |
 | `LIBERA_CONST(Name)` | 各バックエンドの定数参照（Unreal は `<Prefix><Name>`、Unity は `_<Name>`、Godot は `pc.<Name>` または `_<Name>`）に展開します。 |
 | `LIBERA_COUNT(Buffer)` | バッファーの要素数（`uint`）。HLSL は `GetDimensions` 補助関数、GLSL は `uint(<buffer>.length())`。 |
 | `LIBERA_SPLAT4(scalar)` | スカラーを 4 成分へ拡張（HLSL は `((float4)(scalar))`、GLSL は `vec4(scalar)`）。 |

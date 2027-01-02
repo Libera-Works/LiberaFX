@@ -24,7 +24,7 @@ Shader "Hidden/LiberaFx/RenderTargetSprite"
 // instance, drawn into a render target slot's per-view texture. The quad's uv has a top-left origin (u along
 // Right, v against Up), as the engine sprite quads. The slot's depth test discards fragments behind the scene.
 // The shade function (LiberaRenderTargetSpriteShade) comes from the backend's snippet: the engine's procedural
-// material evaluator, or the instance colour when the renderer has no procedural program.
+// material evaluator. Every such sprite has a Procedural Material; the host draws nothing until its program is there.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
 struct SpriteVaryings
 {
@@ -51,7 +51,6 @@ SamplerState sampler_point_clamp;
 float4x4 _ViewProjection;
 float4 _Origin;
 float4 _Info;
-float4 _ProgramInfo;
 float4 _Options;
 float4 _DepthMap;
 uint LiberaCount__Instances() { uint count, stride; _Instances.GetDimensions(count, stride); return count; }
@@ -74,8 +73,6 @@ StructuredBuffer<float4> _LiberaSpriteMaterial;
 
 float4 LiberaRenderTargetSpriteShade(SpriteVaryings varyings)
 {
-    uint4 program = (uint4)_ProgramInfo;
-    if (program.x == 0u) return varyings.color;
     ParticleMaterialValues particle;
     // Channels 16-19 are (age, normalized age, lifetime, random); the material reads (normalized age, age, lifetime, random).
     particle.standard = float4(varyings.misc.y, varyings.misc.x, varyings.misc.z, varyings.misc.w);

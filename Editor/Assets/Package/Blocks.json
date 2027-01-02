@@ -10,7 +10,6 @@
   "enums": {
     "GpuStage": ["Spawn", "Update"],
     "GpuFlowKind": ["Spawn", "Update", "RenderSprite"],
-    "GpuResourceKind": ["Texture2D", "SceneDepth"],
     "GpuFluidOutput": ["DyeOutput", "ColorOutput", "FieldOutput"],
     "GpuRendererKind": ["builtin:sprite", "builtin:model", "builtin:metaball", "builtin:decal", "builtin:light"],
     "GpuSortMode": ["none", "viewDepth", "distance", "oldestFirst", "youngestFirst"],
@@ -26,7 +25,6 @@
     "GpuLightSource": ["None", "Scene", "Own"],
     "GpuLightDetail": ["Fine", "Coarse"],
     "GpuForceKind": ["Acceleration", "Noise", "CurlNoise", "CellPosition", "Time", "Density", "Temperature", "Add", "Multiply", "Sine", "Smoothstep", "SourcePush"],
-    "GpuProducerKind": ["Fluid2D", "Fluid3D"],
     "DrawKind": ["", "model", "metaball", "ribbon", "decal", "light", "project", "radialBlur"],
     "DrawNodeKind": ["debugText", "debugModel"],
     "DrawValueType": ["float", "int", "bool", "string"],
@@ -60,9 +58,7 @@
             {"name": "programs", "type": "rows:GpuProgram", "max": 16},
             {"name": "fluids2D", "type": "rows:GpuFluid2D", "json": "fluidPrograms", "optional": true, "max": 16},
             {"name": "fluids3D", "type": "rows:GpuFluid3D", "json": "fluid3DPrograms", "optional": true, "max": 16},
-            {"name": "generatedDrawBindings", "type": "rows:GpuGeneratedDrawBinding", "optional": true, "max": 64},
-            {"name": "ancestorProducers", "type": "rows:GpuAncestorProducer", "optional": true},
-            {"name": "parentScopes", "type": "rows:GpuParentScope", "optional": true, "max": 128}
+            {"name": "generatedDrawBindings", "type": "rows:GpuGeneratedDrawBinding", "optional": true, "max": 64}
           ]},
         {"name": "GpuContainer", "about": "A GPU card of the scope, in the order of the graph.", "value": "id",
           "fields": [
@@ -73,8 +69,6 @@
             {"name": "nodeId", "type": "id"},
             {"name": "metadata", "type": "row:GpuMetadata"},
             {"name": "registerKernels", "type": "rows:GpuKernel", "max": 2},
-            {"name": "resourceAssetPaths", "type": "rows:GpuResourcePath", "max": 4},
-            {"name": "generatedResources", "type": "rows:GpuGeneratedResource", "optional": true, "max": 4},
             {"name": "rendererBindings", "type": "rows:GpuRenderer", "max": 64},
             {"name": "topologyDraws", "type": "rows:GpuTopologyDraw", "optional": true, "max": 8},
             {"name": "fieldSource", "type": "row:GpuFieldSource", "optional": true},
@@ -93,7 +87,6 @@
             {"name": "dynamicSpawnRate", "type": "bool"},
             {"name": "kernels", "type": "rows:GpuKernelInfo", "max": 2},
             {"name": "flow", "type": "rows:GpuFlowStep", "max": 256},
-            {"name": "resources", "type": "rows:GpuResource", "max": 4},
             {"name": "constraints", "type": "rows:GpuConstraint", "optional": true, "max": 8}
           ]},
         {"name": "GpuKernel", "about": "A simulation kernel: its LGPK packet and the names of its operators.",
@@ -110,30 +103,13 @@
             {"name": "stage", "type": "enum:GpuStage"},
             {"name": "dispatchGroupsX", "type": "u32"}
           ]},
-        {"name": "GpuFlowStep", "about": "A step of the program: Spawn, Update, then one for each renderer.", "constant": {"resourceId": null},
+        {"name": "GpuFlowStep", "about": "A step of the program: Spawn, Update, then one for each renderer.",
           "fields": [
             {"name": "id", "type": "name", "max": 128},
             {"name": "kind", "type": "enum:GpuFlowKind"},
             {"name": "kernelId", "type": "name", "absent": "", "max": 128}
           ]},
-        {"name": "GpuResource", "about": "A texture slot of the kernels.", "unread": ["width", "height"],
-          "fields": [
-            {"name": "id", "type": "name", "max": 128},
-            {"name": "kind", "type": "enum:GpuResourceKind"},
-            {"name": "register", "type": "u32", "cpp": "slot"}
-          ]},
-        {"name": "GpuResourcePath", "about": "The engine texture of a slot.", "key": "id", "value": "path",
-          "fields": [
-            {"name": "id", "type": "name", "max": 128},
-            {"name": "path", "type": "name"}
-          ]},
-        {"name": "GpuGeneratedResource", "about": "The fluid that a slot shows.", "key": "id",
-          "fields": [
-            {"name": "id", "type": "name", "max": 128},
-            {"name": "producerNodeId", "type": "id"},
-            {"name": "outputId", "type": "enum:GpuFluidOutput"}
-          ]},
-        {"name": "GpuConstraint", "about": "A Constraint of the system, in the order they run.", "constant": {"scratchFloat4PerParticle": 5, "linkWordsPerParticle": 9}, "unread": ["stretchTopology", "bendTopology"],
+        {"name": "GpuConstraint", "about": "A Constraint of the system, in the order they run.", "constant": {"scratchFloat4PerParticle": 5, "linkWordsPerParticle": 9}, "unread": ["stretchTopology", "bendTopology", "tetherTopology"],
           "fields": [
             {"name": "iterations", "type": "u32"},
             {"name": "substeps", "type": "u32"},
@@ -143,6 +119,7 @@
             {"name": "breakStretch", "type": "f32"},
             {"name": "collideRadius", "type": "f32"},
             {"name": "collideFriction", "type": "f32"},
+            {"name": "tetherLength", "type": "f32"},
             {"name": "shapes", "type": "rows:GpuConstraintShape", "max": 8},
             {"name": "idOffset", "type": "u32"},
             {"name": "prevOffset", "type": "u32"},
@@ -236,7 +213,10 @@
             {"name": "constraint", "type": "u32", "absent": 0},
             {"name": "group", "type": "u32", "absent": 0},
             {"name": "loop", "type": "bool", "absent": false},
-            {"name": "viewDependent", "type": "u32", "absent": 0}
+            {"name": "viewDependent", "type": "u32", "absent": 0},
+            {"name": "joinGroup", "type": "u32", "absent": 0},
+            {"name": "joinSlot", "type": "u32", "absent": 0},
+            {"name": "joinType", "type": "u32", "absent": 0}
           ]},
         {"name": "GpuPointValue", "about": "A particle value that the points of a ribbon hold: a scalar attribute, or a word of a named one.",
           "fields": [
@@ -439,7 +419,12 @@
             {"name": "colorB", "type": "f32"},
             {"name": "colorA", "type": "f32"},
             {"name": "exposureCompensation", "type": "f32", "absent": 0},
-            {"name": "fieldDepth", "type": "f32", "absent": 0}
+            {"name": "fieldDepth", "type": "f32", "absent": 0},
+            {"name": "sourceRing", "type": "f32", "absent": 0},
+            {"name": "drainX", "type": "f32", "absent": 0.5},
+            {"name": "drainY", "type": "f32", "absent": 0.5},
+            {"name": "drainRadius", "type": "f32", "absent": 0.1},
+            {"name": "drainStrength", "type": "f32", "absent": 0}
           ]},
         {"name": "GpuFluidLook", "about": "How the plane of a Fluid 2D is drawn.",
           "fields": [
@@ -451,6 +436,7 @@
             {"name": "nodeId", "type": "id"},
             {"name": "settings", "type": "row:GpuFluid3DSettings"},
             {"name": "pushedBy", "type": "i32", "absent": -1},
+            {"name": "filledBy", "type": "i32", "absent": -1},
             {"name": "stepOrder", "type": "u32", "absent": 0},
             {"name": "inLoop", "type": "bool", "absent": false},
             {"name": "fieldSource", "type": "row:GpuFieldSource", "optional": true},
@@ -508,6 +494,10 @@
             {"name": "foam", "type": "f32"},
             {"name": "exposureCompensation", "type": "f32", "absent": 0},
             {"name": "publishThreshold", "type": "f32"},
+            {"name": "fillAmount", "type": "f32", "absent": 1},
+            {"name": "fillErosion", "type": "f32", "absent": 0},
+            {"name": "fillErosionSize", "type": "f32", "absent": 0.2},
+            {"name": "still", "type": "bool", "absent": false},
             {"name": "forces", "type": "rows:GpuForce", "optional": true, "max": 8},
             {"name": "light", "type": "row:GpuFluidLight", "optional": true}
           ]},
@@ -534,7 +524,8 @@
             {"name": "smokeG", "type": "f32"},
             {"name": "smokeB", "type": "f32"},
             {"name": "fireStrength", "type": "f32"},
-            {"name": "fireReach", "type": "f32"}
+            {"name": "fireReach", "type": "f32"},
+            {"name": "effectLights", "type": "bool"}
           ]},
         {"name": "GpuForce", "about": "A node of a fluid's forces; its inputs are earlier nodes.",
           "fields": [
@@ -550,7 +541,8 @@
             {"name": "seed", "type": "u32"},
             {"name": "octaves", "type": "u32"},
             {"name": "roughness", "type": "f32"},
-            {"name": "animationSpeed", "type": "f32"}
+            {"name": "animationSpeed", "type": "f32"},
+            {"name": "eachPlay", "type": "bool", "absent": false}
           ]},
         {"name": "GpuFluidGrid", "about": "The coarse grid of a fluid that is a Field.",
           "fields": [
@@ -563,7 +555,8 @@
             {"name": "set", "type": "u32"},
             {"name": "points", "type": "u32"},
             {"name": "amount", "type": "f32"},
-            {"name": "fromSpeed", "type": "f32"}
+            {"name": "fromSpeed", "type": "f32"},
+            {"name": "foam", "type": "bool", "absent": false}
           ]},
         {"name": "GpuTag", "about": "A tag.", "value": "tag",
           "fields": [
@@ -576,16 +569,6 @@
             {"name": "slot", "type": "i32"},
             {"name": "name", "type": "name", "max": 256},
             {"name": "outputId", "type": "enum:GpuFluidOutput"}
-          ]},
-        {"name": "GpuAncestorProducer", "about": "A fluid of a scope above this one.",
-          "fields": [
-            {"name": "nodeId", "type": "id"},
-            {"name": "containerId", "type": "id", "optional": true},
-            {"name": "kind", "type": "enum:GpuProducerKind"}
-          ]},
-        {"name": "GpuParentScope", "about": "A scope above this one; no id: the root.", "value": "id",
-          "fields": [
-            {"name": "id", "type": "id", "optional": true}
           ]}
       ]
     },
@@ -802,6 +785,8 @@
             {"name": "closed", "type": "u32", "absent": 0},
             {"name": "tear", "type": "u32", "absent": 0},
             {"name": "surface", "type": "i32", "absent": -1},
+            {"name": "joinGroup", "type": "u32", "absent": 0},
+            {"name": "joinSlot", "type": "u32", "absent": 0},
             {"name": "program", "type": "data", "absent": ""}
           ]},
         {"name": "DrawMaterial", "about": "An engine material on a slot.",
@@ -857,7 +842,7 @@
             {"name": "name", "type": "name", "absent": ""},
             {"name": "definition", "type": "data", "absent": ""},
             {"name": "inputs", "type": "rows:DrawProceduralInput", "optional": true, "max": 4096},
-            {"name": "pointSets", "type": "rows:DrawPointSet", "optional": true, "max": 8},
+            {"name": "pointSets", "type": "rows:DrawPointSet", "optional": true},
             {"name": "textures", "type": "rows:DrawProceduralTexture", "optional": true},
             {"name": "animation", "type": "id", "json": "animationFrames", "optional": true},
             {"name": "path", "type": "name", "absent": ""},

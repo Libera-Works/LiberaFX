@@ -37,6 +37,9 @@ internal sealed record GeometryCopyRule
     public float[] Scale { get; init; } = [1, 1];
     public float[] RotationFrom { get; init; } = [0, 0, 0];
     public float[] RotationTo { get; init; } = [0, 0, 0];
+    /// <summary>The user columns that get the number of each copy and the place of its point, or -1.</summary>
+    public int CopyColumn { get; init; } = -1;
+    public int CenterColumn { get; init; } = -1;
 }
 
 /// <summary>How a Sweep step makes its skin; the numbers are those of SweepRule in LbGeometryPlan.h.</summary>
@@ -78,6 +81,8 @@ internal sealed record GeometryStep(GeometryOperation Operation, params uint[] I
     public GeometrySweepRule? Sweep { get; init; }
     /// <summary>PointSet: which of the Point Sets of the model has the triangles. Its counts are known when it is there.</summary>
     public uint MeshSlot { get; init; }
+    /// <summary>PointSet: the set has lines, and the mesh is the surface inside them.</summary>
+    public GeometryFill? Fill { get; init; }
 }
 
 /// <summary>
@@ -88,7 +93,7 @@ internal static class GeometryPlanWriter
 {
     internal const uint Magic = 0x5047464c; // LFGP
     internal const uint Version = 1;
-    internal const int MaximumSteps = 64, MaximumInputs = 8, MaximumGroups = 16, MaximumBytes = 12 * 1024;
+    internal const int MaximumInputs = 8, MaximumGroups = 16;
     private const uint Tangents = 2, AnimatedBase = 8, AnimatedModifier = 16;
 
     /// <summary>The steps of a geometry graph, one for each row; <paramref name="wired"/> has a bit for each connected value of a node.</summary>
@@ -96,14 +101,19 @@ internal static class GeometryPlanWriter
     {
         var sets = ProceduralGeometryGraph.PointSetRows(rows).Select(row => row.PointSet).ToArray();
         uint Slot(GeometryRow row) => row.PointSet is null ? 0u : (uint)Array.IndexOf(sets, row.PointSet);
-        return [.. rows.Select(row =>
+        var selected = GeometryPart.Selected(rows);
+        return [.. rows.Select((row, index) =>
         {
             var inputs = row.Inputs.Select(input => (uint)input).ToArray();
             if (row.Shape is { } shape) return new GeometryStep(GeometryOperation.Shape) { Shape = shape };
             if (row.Modifier is { } modifier) return new GeometryStep(GeometryOperation.Modifier, inputs)
             {
-                Modifier = wired(row.Id) != 0 ? modifier with { Flags = modifier.Flags | AnimatedModifier } : modifier
+                Modifier = wired(row.Id) != 0 ? modifier with { Flags = modifier.Flags | AnimatedModifier } : modifier,
+                // One that is off goes past the part: it may be one that adds points.
+                Group = GeometryBudget.Enabled(modifier) ? GroupOf(rows, selected[index]) : -1
             };
+            if (row.Part is { } part) return new GeometryStep(GeometryOperation.Group, inputs) { Group = part.OnTriangles ? 1 : 0, Rule = Rule(part) };
+            if (row.Keeps) return new GeometryStep(GeometryOperation.Keep, inputs) { Group = GroupOf(rows, selected[row.Inputs[0]]), InvertGroup = row.Rest };
             if (row.Sweep is { } sweep) return new GeometryStep(GeometryOperation.Sweep)
             {
                 Sweep = new GeometrySweepRule
@@ -115,17 +125,32 @@ internal static class GeometryPlanWriter
                     RadiusCurve = [.. Samples(sweep.RadiusCurve).Select(value => sweep.RadiusScale(value))], TwistCurve = Samples(sweep.TwistCurve)
                 }
             };
-            if (row.Mesh is not null) return new GeometryStep(GeometryOperation.PointSet) { MeshSlot = Slot(row) };
+            if (row.Mesh is { } mesh) return new GeometryStep(GeometryOperation.PointSet) { MeshSlot = Slot(row), Fill = mesh.Fill };
             if (row.Copies is not { } copies) return new GeometryStep(GeometryOperation.Merge, inputs);
             return new GeometryStep(GeometryOperation.CopyToPoints, inputs)
             {
                 // A count of 0: as many as the Point Set has when the runtime hands its points over.
                 Copies = new GeometryCopyRule { Source = copies.PointSet is null ? 0u : 1u,
                     Slot = Slot(row), Align = copies.Align, Seed = copies.Seed, Scale = [copies.ScaleFrom, copies.ScaleTo],
-                    RotationFrom = copies.RotationFrom, RotationTo = copies.RotationTo }
+                    RotationFrom = copies.RotationFrom, RotationTo = copies.RotationTo,
+                    CopyColumn = copies.CopyColumn, CenterColumn = copies.CenterColumn }
             };
         })];
     }
+
+    // A part is selected up to the next one, so two groups are enough: one of points and one of triangles. A group never has both, which a Merge refuses.
+    private static int GroupOf(IReadOnlyList<GeometryRow> rows, int part) => part < 0 ? -1 : rows[part].Part!.OnTriangles ? 1 : 0;
+
+    private static GeometryGroupRule Rule(GeometryPart part) => new()
+    {
+        Domain = part.OnTriangles ? 1u : 0u, Invert = part.Rest,
+        Test = part.By switch { GeometryPart.Box => 0u, GeometryPart.ByDirection => 1u, GeometryPart.Uv => 2u, _ => 3u },
+        Minimum = part.By == GeometryPart.Uv ? [.. part.UvFrom, 0] : [.. part.Center.Zip(part.Size, (center, size) => center - size / 2)],
+        Maximum = part.By == GeometryPart.Uv ? [.. part.UvTo, 0] : [.. part.Center.Zip(part.Size, (center, size) => center + size / 2)],
+        Direction = part.Direction, AngleDegrees = part.Angle,
+        First = part.By == GeometryPart.EveryFew ? (uint)part.First : 0, Every = part.By == GeometryPart.EveryFew ? (uint)part.Every : 1,
+        Run = part.By == GeometryPart.EveryFew ? (uint)part.Run : 1
+    };
 
     // Core reads no curve: it goes straight between these.
     private static float[] Samples(GpuCurveData curve) => [.. Enumerable.Range(0, GeometrySweepRule.CurveSamples)
@@ -133,8 +158,7 @@ internal static class GeometryPlanWriter
 
     internal static byte[] Encode(IReadOnlyList<GeometryStep> steps)
     {
-        if (steps.Count is 0 or > MaximumSteps)
-            throw new InvalidDataException($"A procedural model needs 1 to {MaximumSteps} steps.");
+        if (steps.Count == 0) throw new InvalidDataException("A procedural model needs a step.");
         using var stream = new MemoryStream();
         using var writer = new BinaryWriter(stream, Encoding.UTF8, true);
         writer.Write(Magic);
@@ -142,8 +166,6 @@ internal static class GeometryPlanWriter
         writer.Write((uint)steps.Count);
         writer.Write(0u); // the size, below
         for (var index = 0; index < steps.Count; index++) Write(writer, steps[index], index);
-        if (stream.Length > MaximumBytes)
-            throw new InvalidDataException($"A procedural model's steps take more than {MaximumBytes} bytes.");
         writer.Seek(12, SeekOrigin.Begin);
         writer.Write((uint)stream.Length);
         return stream.ToArray();
@@ -168,6 +190,11 @@ internal static class GeometryPlanWriter
             case GeometryOperation.PointSet:
                 writer.Write(step.MeshSlot);
                 for (var count = 0; count < 6; count++) writer.Write(0u); // points, triangles, columns, edges, boundary, places
+                writer.Write(step.Fill is null ? 0u : 1u);
+                writer.Write(step.Fill?.EveryInnerLine == true ? 1u : 0u);
+                writer.Write(step.Fill?.Flipped == true ? 1u : 0u);
+                writer.Write(step.Fill?.Precision ?? 0);
+                writer.Write(step.Fill?.RuleDistance ?? 0);
                 break;
         }
     }
@@ -187,7 +214,7 @@ internal static class GeometryPlanWriter
     private static void Write(BinaryWriter writer, ProceduralModifier modifier)
     {
         writer.Write((uint)modifier.Kind); writer.Write((uint)modifier.Axis); writer.Write(modifier.Flags); writer.Write(modifier.Count);
-        writer.Write(modifier.Seed); writer.Write(0u); writer.Write(0u); writer.Write(0u);
+        writer.Write(modifier.Seed); writer.Write(modifier.SmoothBelow); writer.Write(0u); writer.Write(0u);
         Write(writer, modifier.Values, 16);
     }
 
@@ -206,6 +233,7 @@ internal static class GeometryPlanWriter
         writer.Write(rule.Moving ? 1u : 0u); writer.Write(rule.Align ? 1u : 0u); writer.Write(rule.Animated ? 1u : 0u);
         writer.Write(rule.Seed);
         Write(writer, rule.Scale, 2); Write(writer, rule.RotationFrom, 3); Write(writer, rule.RotationTo, 3);
+        writer.Write(rule.CopyColumn); writer.Write(rule.CenterColumn);
     }
 
     private static void Write(BinaryWriter writer, GeometrySweepRule rule)

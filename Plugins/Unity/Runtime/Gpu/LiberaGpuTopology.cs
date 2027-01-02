@@ -27,7 +27,8 @@ namespace LiberaFx.Unity
         public bool cameraFacing, crossRibbon;
         // #140: built only to publish Topology Points (LIBERA_GPU_TOPOLOGY_PUBLISH_ONLY); never drawn.
         public bool publishOnly;
-        // #193: a Constraint Solver link topology (publish-only): 1 Stretch, 2 Bend; built with the identify bit.
+        internal bool joins; // #524: its lists have kernels of gpu-topology-joined (LIBERA_GPU_TOPOLOGY_JOINS)
+        // #193: a Constraint Solver link topology (publish-only): 1 Stretch, 2 Bend, 3 Tether; built with the identify bit.
         public uint links;
         public uint constraint, group; // #469: of one, the Constraint it feeds, and the Constraints that run before it is built
         public int surfaceSet = -1; // #479 Surface Edges: the Point Set of the scope whose edges join the particles
@@ -95,7 +96,7 @@ namespace LiberaFx.Unity
         uint[] zeroCounters;
         readonly Material material;
         readonly MaterialPropertyBlock properties = new MaterialPropertyBlock();
-        GraphicsBuffer history, meta, points, segments, counters, args, pointRows;
+        GraphicsBuffer history, meta, points, segments, counters, args, eyeArgs, pointRows;
         readonly Vector4[] pointRowValues = new Vector4[3];
         int capacity;
         // #92: from simulation space to effect world, where topologies live.
@@ -126,6 +127,7 @@ namespace LiberaFx.Unity
             (Width, Tint) = (draw.width, new Vector4(draw.tint[0], draw.tint[1], draw.tint[2], draw.tint[3]));
             // The shaders of its lists: here, not in the first step.
             LiberaGpuModules.Topology.Load();
+            if (draw.joins) LiberaGpuModules.TopologyJoined.Load();
             if (draw.Custom) LiberaGpuModules.TopologyCustom.Load();
             if (draw.subdivisions > 1) LiberaGpuModules.TopologyInterpolate.Load();
             if (pinned != null && pinned.Procedural) (look = pinned).Apply(properties);
@@ -143,6 +145,7 @@ namespace LiberaFx.Unity
                 new LiberaFxSharedMaterials.Constant(DstBlendId, destination),
                 new LiberaFxSharedMaterials.Constant(SrcBlendAlphaId, (float)BlendMode.SrcAlpha),
                 new LiberaFxSharedMaterials.Constant(DstBlendAlphaId, destination));
+            material.renderQueue = (int)RenderQueue.Transparent; // the shader names no queue, and only a translucent draw is sorted (LiberaFxDrawSort)
         }
 
         // Core makes room for as many points as segments.
@@ -289,7 +292,9 @@ namespace LiberaFx.Unity
             // The generated shader takes clip space from _ViewProjection (column vectors), not Unity's built-ins.
             var viewProjection = LiberaFxDrawView.Of(camera, out var preViewTranslation);
             Bind(camera, effectToWorld, viewProjection, preViewTranslation, draw.exposureCompensation);
-            Graphics.DrawProceduralIndirect(drawMaterial ? drawMaterial : Material, bounds, MeshTopology.Triangles, args, 16, camera, properties,
+            // The shader of a ribbon without a material has one matrix, so it shows one eye.
+            var eyes = look != null && LiberaFxEyes.InOneDraw(camera);
+            Graphics.DrawProceduralIndirect(drawMaterial ? drawMaterial : Material, bounds, MeshTopology.Triangles, eyes ? LiberaFxEyes.OfTheGpu("Ribbon", counters, ref eyeArgs) : args, eyes ? 0 : 16, camera, properties,
                 ShadowCastingMode.Off, false, layer);
         }
 
@@ -413,9 +418,9 @@ namespace LiberaFx.Unity
             ReleaseFurtherViews();
             interpolate?.Dispose();
             interpolate = null;
-            history?.Release(); meta?.Release(); points?.Release(); segments?.Release(); counters?.Release(); args?.Release();
+            history?.Release(); meta?.Release(); points?.Release(); segments?.Release(); counters?.Release(); args?.Release(); eyeArgs?.Release();
             customProgram?.Release(); ranks?.Release(); outputs?.Release();
-            history = meta = points = segments = counters = args = null;
+            history = meta = points = segments = counters = args = eyeArgs = null;
             customProgram = ranks = outputs = null;
             built = stepped = false;
         }

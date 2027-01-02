@@ -410,7 +410,7 @@ bool FLiberaMaterialsOnDemandTest::RunTest(const FString&)
 
         // The engine's default decal, which Unreal draws in place of one that is not ready, once its own shaders are there.
         {
-            FLiberaDecalPool standard(*NewEffect(*world)->GetOwner());
+            FLiberaDecalPool standard(*NewEffect(*world)->GetOwner(), 0);
             auto* decal = standard.At(0, UMaterial::GetDefaultMaterial(MD_DeferredDecal));
             if (!TestNotNull(TEXT("The engine's default decal"), decal)) return false;
             decal->SetWorldLocationAndRotation(FVector::ZeroVector, FRotator(0, 90, 0));
@@ -432,7 +432,7 @@ bool FLiberaMaterialsOnDemandTest::RunTest(const FString&)
         material->PostEditChange();
         LiberaCompilingMaterials::PrepareMaster(*material);
         const TStrongObjectPtr<UMaterialInstanceDynamic> instance(UMaterialInstanceDynamic::Create(material.Get(), GetTransientPackage())); // as MakeDecalMaterial
-        FLiberaDecalPool decals(*NewEffect(*world)->GetOwner());
+        FLiberaDecalPool decals(*NewEffect(*world)->GetOwner(), 0);
         auto* decal = decals.At(0, instance.Get());
         if (!TestNotNull(TEXT("A decal"), decal)) return false;
         decal->SetWorldLocationAndRotation(FVector::ZeroVector, FRotator(0, 90, 0)); // along +Y, into the wall

@@ -606,6 +606,10 @@ namespace LiberaFx.Unity
             return parsedGuid.ToString("D") + ":" + localId.ToString(CultureInfo.InvariantCulture);
         }
 
+        /// <summary>The asset of a reference that CreateAssetBinding made; null when the text is none, or the asset is gone.</summary>
+        internal static UnityEngine.Object FindAsset(string binding) =>
+            TryParseAssetBinding(binding, out var guid, out var localId) && FindAsset(guid, localId, out var asset) == null ? asset : null;
+
         private static LiberaFxUnityResourceProbeResult FindAsset(string guid, long localId, out UnityEngine.Object asset)
         {
             asset = null;

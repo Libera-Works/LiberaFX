@@ -21,6 +21,7 @@ public sealed record LiberaFxMcpPlanNode(string Key, string Kind, string Name, d
     [property: Description("For kind GraphGroup: the text of a Code node (libera_graph_set_code). Connections name its pins as the text does.")] string? Code = null);
 public sealed record LiberaFxMcpPlanChange(string NodeId, IReadOnlyDictionary<string, JsonElement> Parameters);
 public sealed record LiberaFxMcpPlanBlock(string Key, string Title, string? Text = null);
+public sealed record LiberaFxMcpGraphBlock(string Title, IReadOnlyList<string> NodeIds, string? Text = null);
 public sealed record LiberaFxMcpPlanConnection(
     string SourceKey, string TargetKey, string? TargetPortId = null, string? SourcePortId = null);
 
@@ -232,8 +233,8 @@ public sealed partial class LiberaFxMcpTools
             }
             var parsed = ParseKind(kind, graph);
             var polymorphic = isPolymorphic ?? GraphPolymorphism.TryFamily(parsed, out _);
-            if (name is null && parameters is not { Count: > 0 }) return SerializeNode(graph, graph.CreateNode(parsed, x, y, polymorphic).Id);
-            try { return SerializeNode(graph, graph.CreateNodeWithValues(parsed, x, y, polymorphic, name, parameters)); }
+            if (name is null && parameters is not { Count: > 0 }) return WithDivideHint(graph, SerializeNode(graph, graph.CreateNode(parsed, x, y, polymorphic).Id));
+            try { return WithDivideHint(graph, SerializeNode(graph, graph.CreateNodeWithValues(parsed, x, y, polymorphic, name, parameters))); }
             catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or InvalidDataException) { throw new McpException(ex.Message); }
         });
 
@@ -287,6 +288,7 @@ public sealed partial class LiberaFxMcpTools
                     template.Inputs,
                     template.CapturedInputs,
                     template.LiveInputs,
+                    template.PausedBy,
                     template.Outputs,
                     template.SignalInputs,
                     template.SignalOutputs,
@@ -830,6 +832,34 @@ public sealed partial class LiberaFxMcpTools
                 throw new McpException(ex.Message);
             }
         });
+
+    [McpServerTool(Name = "libera_graph_divide", Destructive = false, OpenWorld = false)]
+    [Description("Divide the open graph into named parts, for a graph that has grown large: each block becomes a comment frame around its cards, a value that another frame uses goes there by name (a Named Reroute) and not by a wire, and all cards are placed anew. One undoable edit; what the graph calculates stays the same. Without blocks the frames that the graph has already are the parts.")]
+    public static async Task<string> DivideGraph(
+        ActiveGraphProvider activeGraph,
+        [Description("The parts, in the order in which the effect shows them: title, a text of one or two lines that says what the part does, and the IDs of its cards. A card that is in no block stays in the frame it is in; without one it keeps its wires.")] IReadOnlyList<LiberaFxMcpGraphBlock>? blocks = null) =>
+        await ChatMcpExecution.InvokeAsync(() =>
+        {
+            if (blocks?.Any(block => block?.NodeIds is null) == true) throw new McpException("Every block needs nodeIds.");
+            var graph = activeGraph.Graph;
+            try
+            {
+                var made = graph.DivideIntoBlocks(blocks?.Select(block => new GraphWorkspaceViewModel.GraphBlock(block.Title, block.Text ?? "",
+                    block.NodeIds.Select(id => FindNode(graph, id).Id).ToArray())).ToArray());
+                return JsonSerializer.Serialize(new { frames = made.Frames.Select(id => new { id, title = graph.GetNode(id).Name }), values = made.Names, outside = made.Outside }, JsonOptions);
+            }
+            catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or InvalidDataException) { throw new McpException(ex.Message); }
+        });
+
+    // #358: a graph that grows card by card is never refused, so it is told. Once at 15 cards, then every 10.
+    private static string WithDivideHint(GraphWorkspaceViewModel graph, string answer)
+    {
+        var cards = graph.Nodes.Count(node => !node.IsComment && !node.IsExpressionNode);
+        if (cards < 15 || cards % 10 != 5 || graph.Nodes.Any(node => node.IsComment) || !graph.CanCreateNode(new("NamedRerouteUsage"), out _)) return answer;
+        var node = System.Text.Json.Nodes.JsonNode.Parse(answer)!.AsObject();
+        node["hint"] = $"The graph has {cards} cards in one piece. libera_graph_divide puts them into named blocks, one task each, so that a person can read it.";
+        return node.ToJsonString(JsonOptions);
+    }
 
     private static GraphNodeKind ParseKind(string kind, GraphWorkspaceViewModel graph)
     {

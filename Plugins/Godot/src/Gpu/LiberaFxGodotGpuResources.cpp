@@ -18,6 +18,7 @@ namespace
 {
 std::atomic<std::uint64_t> gpuLists{0}, gpuDispatches{0}, gpuUploads{0}; // #274
 std::atomic<std::uint64_t> gpuGroups{0}; // #309
+std::atomic<std::uint64_t> gpuGraphs{0}; // #303
 std::atomic<bool> liveOnlyEnabled{true};
 }
 
@@ -31,6 +32,11 @@ auto gpuLiveOnly() noexcept -> bool
     return liveOnlyEnabled.load();
 }
 
+void countGpuGraph() noexcept
+{
+    ++gpuGraphs;
+}
+
 void countGpuDispatch(std::uint64_t lists, std::uint64_t dispatches, std::uint64_t uploads, std::uint64_t groups) noexcept
 {
     gpuGroups += groups;
@@ -41,7 +47,7 @@ void countGpuDispatch(std::uint64_t lists, std::uint64_t dispatches, std::uint64
 
 auto takeGpuDispatchCounts() noexcept -> GpuDispatchCounts
 {
-    return {gpuLists.exchange(0), gpuDispatches.exchange(0), gpuUploads.exchange(0), gpuGroups.exchange(0)};
+    return {gpuLists.exchange(0), gpuDispatches.exchange(0), gpuUploads.exchange(0), gpuGroups.exchange(0), gpuGraphs.exchange(0)};
 }
 using namespace godot;
 using namespace gpu_detail;
@@ -211,7 +217,7 @@ auto uploadWorldFields(RenderingDevice& device, EmitterResources& resourceOwner)
         if (tail != 0 && tail < upload) upload = tail;
     }
     return uploadWorldFieldWords(device, resourceOwner.worldFields, resourceOwner.worldFieldBytes, resourceOwner.worldFieldUpload, upload,
-        resourceOwner.worldFieldFrame, false);
+        resourceOwner.worldFieldFrame, false, resourceOwner.worldFieldSent);
 }
 
 // What the draws of an emitter need besides its particles.
@@ -394,7 +400,7 @@ static auto setupPresentation(RenderingDevice& device, const RID& publishShader,
     bindings.append(imageUniform(1, resourceOwner.output));
     bindings.append(storageUniform(5, resourceOwner.renderOutputs));
     bindings.append(imageUniform(6, resourceOwner.renderOutput));
-    resourceOwner.publishUniforms = device.uniform_set_create(bindings, publishShader, 0);
+    resourceOwner.publishUniforms = raster::uniformSet(device, bindings, publishShader);
     if (!resourceOwner.publishUniforms.is_valid())
     {
         return fail(error, "Could not bind GPU particle presentation texture", Result::NotReady);
@@ -408,19 +414,15 @@ static auto setupPresentation(RenderingDevice& device, const RID& publishShader,
 
 auto updateFieldMappings(Emitter& emitter, const SpawnableHost& host, Node3D* root, String& error) -> Result
 {
-    if (std::none_of(emitter.sceneDepthSlots.begin(), emitter.sceneDepthSlots.end(), [](bool slot) { return slot; })) return Result::Ok;
+    if (!emitter.readsSceneDepth) return Result::Ok;
     auto& resourceOwner = emitter.particleResources();
     if (resourceOwner.fieldMappingData.size() < static_cast<std::int64_t>(kLbFieldMappingBytes)) return fail(error, "GPU field mappings are not allocated", Result::NotReady);
-    // Scene Depth slots (W7c): the captured depth texture and Core's rows for it.
+    // W7c: the captured depth texture and Core's rows for it.
     ensureSceneDepthCapture(root ? root->get_viewport() : nullptr);
     float rows[16];
-    const auto texture = sceneDepthRows(host, emitter.renderRows.data() + 16, rows) ? kLbSceneDepth().texture : RID{};
-    for (auto slot = 0u; slot < kLbMaxFlowResources; ++slot)
-    {
-        if (!emitter.sceneDepthSlots[slot]) continue;
-        std::memcpy(resourceOwner.fieldMappingData.ptrw() + slot * sizeof rows, rows, sizeof rows);
-        if (resourceOwner.flowMaps[slot] != texture) resourceOwner.flowMaps[slot] = texture;
-    }
+    resourceOwner.sceneDepth = sceneDepthRows(host, emitter.renderRows.data() + 16, rows) ? kLbSceneDepth().texture : RID{};
+    static_assert(sizeof rows == liberafx::gpu::kLbGpuSceneDepthRowCount * 16u);
+    std::memcpy(resourceOwner.fieldMappingData.ptrw(), rows, sizeof rows);
     return Result::Ok;
 }
 
@@ -487,8 +489,7 @@ auto stepBuffers(const EmitterResources& resources, const GpuStepContext& contex
     auto given = std::array<RID, GivenStepBuffers>{resources.particles, resources.registers,
         resources.worldFields.is_valid() ? resources.worldFields : context.emptyWorldFields, resources.kernelResources[0].storage,
         resources.kernelResources[1].storage};
-    for (auto slot = 0u; slot < kLbMaxFlowResources; ++slot)
-        given[GivenTextures + slot] = resources.flowMaps[slot].is_valid() ? resources.flowMaps[slot] : context.emptyField;
+    given[GivenSceneDepth] = resources.sceneDepth.is_valid() ? resources.sceneDepth : context.emptyField;
     given[GivenEvents] = resources.events;
     given[GivenSpawnState] = resources.spawnState;
     given[GivenFieldMappings] = resources.fieldMappingStorage;
@@ -505,7 +506,7 @@ auto recordParticleStep(RenderingDevice& device, std::int64_t& list, const GpuSt
     const gpu_work::ParticleStepInput& input, gpu_work::ParticleStepPart part) -> bool
 {
     auto& resources = emitter.particleResources();
-    static thread_local auto builder = gpu_work::Builder{};
+    auto& builder = perThread<gpu_work::Builder>([] {});
     builder.reset();
     gpu_work::addParticleStep(builder, input, kLbStepBuffers, part);
     const auto work = builder.view();

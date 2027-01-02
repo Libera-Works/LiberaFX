@@ -179,27 +179,11 @@ class CopyReady:
     left_out: tuple[str, ...] = ()
 
 
-COPY_READY = {
-    'Unity': CopyReady(
-        'works.libera.liberafx', ('package.json', 'Runtime', 'Editor', 'Samples~', 'USAGE.txt', 'GPU-USAGE.txt'),
-        # The live preview library is for the editor only: a game has liberafx_native alone (#574).
-        {'win-x64/liberafx_native.dll': 'Runtime/Plugins/x86_64/liberafx_native.dll',
-         'win-x64/liberafx_live_preview.dll': 'Editor/Plugins/x86_64/liberafx_live_preview.dll'},
-        {'linux-x64/libliberafx_native.so': 'Runtime/Plugins/Linux/x86_64/libliberafx_native.so',
-         'osx-arm64/libliberafx_native.dylib': 'Runtime/Plugins/macOS/libliberafx_native.dylib',
-         'linux-x64/libliberafx_live_preview.so': 'Editor/Plugins/Linux/x86_64/libliberafx_live_preview.so',
-         'osx-arm64/libliberafx_live_preview.dylib': 'Editor/Plugins/macOS/libliberafx_live_preview.dylib'}, metas=True, left_out=('Editor/Tests',)),
-    # THIRD-PARTY-NOTICES.txt: godot-cpp is linked into bin/liberafx_godot.* (#222).
-    'Godot': CopyReady(
-        'liberafx', ('samples', 'USAGE.txt', 'LIVE_PREVIEW.txt', 'THIRD-PARTY-NOTICES.txt', 'plugin.cfg', 'icon.png',
-                     *(f'liberafx_{name}.gd' for name in ('editor_plugin', 'import_plugin', 'bundle_import_plugin', 'library_import', 'import_record', 'texture_assets', 'export_plugin', 'package',
-                                                          'record_repair', 'record_dialog', 'renderer_check', 'globals_inspector', 'preview_pictures',
-                                                          'live_preview', 'package_preview', 'parameter_node', 'resource_adapter', 'statistics_overlay')),
-                     *(f'shaders/{name}.gdshaderinc' for name in ('libera_color', 'libera_sprite', 'libera_metaball', 'params/exposure', 'params/lodfade', 'params/parameters')), 'shaders/post_process'),
-        {'win-x64/liberafx.gdextension': 'liberafx.gdextension', 'win-x64/bin/liberafx_godot.dll': 'bin/liberafx_godot.dll',
-         'win-x64/bin/liberafx_godot.release.dll': 'bin/liberafx_godot.release.dll'},   # release exports take it: no live preview (#574)
-        {'linux-x64/bin/libliberafx_godot.so': 'bin/libliberafx_godot.so', 'osx-arm64/bin/libliberafx_godot.dylib': 'bin/libliberafx_godot.dylib',
-         'linux-x64/bin/libliberafx_godot.release.so': 'bin/libliberafx_godot.release.so', 'osx-arm64/bin/libliberafx_godot.release.dylib': 'bin/libliberafx_godot.release.dylib'})}
+# The editor reads the same file when it installs a plugin from a checkout (Editor/Services/EnginePlugins). What is not seen there:
+# - liberafx_live_preview and liberafx_godot without .release are for the engine's editor only: a game has neither (#574).
+# - THIRD-PARTY-NOTICES.txt of Godot: godot-cpp is linked into bin/liberafx_godot.* (#222).
+COPY_READY = {engine: CopyReady(ready['folder'], tuple(ready['items']), ready['required'], ready['optional'], ready['metas'], tuple(ready['leftOut']))
+              for engine, ready in json.loads((Path(__file__).parents[1] / 'Packaging/copy-ready.json').read_text(encoding='utf-8')).items()}
 
 
 def stage_copy_ready(repository: Path, engine: str, artifact: Path) -> None:

@@ -46,6 +46,7 @@ auto constraint(const BlockReader& in, const blocks::GpuConstraintRecord& values
         shapesOk = shapesOk && (kind == 0 || kind == 1 || kind == 2 || kind == 5 || kind == 6);
     }
     if (!shapesOk || !real(values.collideRadius, 0, maxFloat, c.collideRadius) || !real(values.collideFriction, 0, 1, c.collideFriction) ||
+        !real(values.tetherLength, 0, maxFloat, c.tetherLength) || c.tetherLength == 0 ||
         !whole(values.iterations, 1, 32, c.iterations) || !whole(values.substeps, 1, 8, c.substeps) ||
         !real(values.compliance, 0, maxFloat, c.compliance) || !real(values.bendCompliance, 0, maxFloat, c.bendCompliance) ||
         !real(values.damping, 0, 1, c.damping) || !real(values.breakStretch, 0, maxFloat, c.breakStretch) ||
@@ -53,7 +54,7 @@ auto constraint(const BlockReader& in, const blocks::GpuConstraintRecord& values
         !words(values.linkOffset, 8, c.linkOffset) || !words(values.restOffset, 8, c.restOffset) || !words(values.invMassOffset, 1, c.invMassOffset) ||
         !optional(values.restScaleOffset, c.restScaleOffset) || !optional(values.tensionOffset, c.tensionOffset))
         return in.fail(where, "1-32 iterations, 1-8 substeps, damping 0-1, break stretch 0 or above 1, at "
-            "most 8 shapes, collide radius 0 or more, collide friction 0-1, and solver words inside the particle");
+            "most 8 shapes, collide radius 0 or more, collide friction 0-1, tether length above 0, and solver words inside the particle");
     out = c;
     return true;
 }
@@ -95,20 +96,13 @@ auto contentHash(const BlockReader& in, const blocks::GpuProgramRecord& record, 
                 text(in.text(item.name));
             }
         }
-    const auto resources = in.rows(metadata.resources);
-    number(static_cast<std::uint32_t>(resources.size()));
-    for (const auto& resource : resources)
-    {
-        text(in.text(resource.id));
-        text(resource.kind == blocks::GpuResourceKind::SceneDepth ? "SceneDepth" : "Texture2D");
-    }
     const auto constraints = in.rows(metadata.constraints);
     number(static_cast<std::uint32_t>(constraints.size()));
     for (const auto& item : constraints)
     {
         number(item.iterations);
         number(item.substeps);
-        for (const auto value : {item.compliance, item.bendCompliance, item.damping, item.breakStretch, item.collideRadius, item.collideFriction}) real(value);
+        for (const auto value : {item.compliance, item.bendCompliance, item.damping, item.breakStretch, item.collideRadius, item.collideFriction, item.tetherLength}) real(value);
         const auto shapes = in.rows(item.shapes);
         number(static_cast<std::uint32_t>(shapes.size()));
         for (const auto& shape : shapes)
@@ -144,7 +138,7 @@ auto constraints(const BlockReader& in, const blocks::GpuMetadataRecord& metadat
     return true;
 }
 
-// #193: every Constraint has Stretch link topologies (Bend ones are optional); link topologies belong to a program with
+// #193: every Constraint has Stretch link topologies (Bend and Tether ones are optional); link topologies belong to a program with
 // constraints only, and none of them is also a Point Set publish.
 auto constraintLinks(Reader& reader, const std::string& where, const Program& program) -> bool
 {
@@ -323,8 +317,6 @@ auto program(const BlockReader& in, const blocks::GpuProgramRecord& record, cons
 {
     auto& reader = in.reader;
     const auto& metadata = *in.row(record.metadata);
-    const auto paths = in.rows(record.resourceAssetPaths);
-    const auto generated = in.rows(record.generatedResources);
     const auto packets = in.rows(record.registerKernels);
     const auto renderers = in.rows(record.rendererBindings);
     const auto meta = path(where, "metadata");
@@ -418,67 +410,8 @@ auto program(const BlockReader& in, const blocks::GpuProgramRecord& record, cons
         renderSteps.emplace_back(id);
     }
 
-    // Resources: declared in register order; each bound by an engine path or generated from a fluid output.
-    const auto resources = in.rows(metadata.resources);
-    if (resources.size() > kLbMaxResources) return reader.fail(meta + ".resources", "at most 4 resources");
-    if (paths.size() + generated.size() != resources.size())
-        return reader.fail(where + ".resourceAssetPaths", "missing or unexpected resource bindings");
-    const auto named = [&](const auto& list, std::string_view id) {
-        return std::find_if(list.begin(), list.end(), [&](const auto& item) { return in.text(item.id) == id; });
-    };
-    for (const auto& item : paths)
-        if (named(generated, in.text(item.id)) != generated.end())
-            return reader.fail(where + ".resourceAssetPaths", "doubly bound resource " + in.string(item.id));
-    auto resourceIds = std::unordered_set<std::string_view>{};
-    for (auto slot = 0u; slot < kLbMaxResources; ++slot)
-    {
-        const auto depthRead = uses[0].sceneDepth[slot] || uses[1].sceneDepth[slot];
-        if (slot >= resources.size())
-        {
-            if (depthRead) return reader.fail(where, "an instruction reads an undeclared resource slot");
-            continue;
-        }
-        const auto& entry = resources[slot];
-        const auto at = path(meta + ".resources", slot);
-        out.resources.emplace_back();
-        auto& resource = out.resources.back();
-        resource.slot = slot;
-        resource.id = in.string(entry.id);
-        if (!token(resource.id) || !resourceIds.insert(in.text(entry.id)).second || entry.slot != slot)
-            return reader.fail(at, "invalid or duplicate resource id or register");
-        for (auto stage = 0u; stage < 2u; ++stage)
-            if (uses[stage].sceneDepth[slot]) resource.stages |= 1u << stage;
-        resource.kind = static_cast<ResourceKind>(entry.kind);
-        if (depthRead && resource.kind != ResourceKind::SceneDepth)
-            return reader.fail(at, "the kernels sample this slot as another kind");
-        if (const auto* reference = named(generated, resource.id); reference != generated.end())
-        {
-            resource.output = generatedOutput(reference->outputId);
-            resource.producer = reference->producerNodeId;
-        }
-        else
-        {
-            const auto* bound = named(paths, resource.id);
-            if (bound != paths.end()) resource.path = in.string(bound->path);
-            if (!identity(resource.path)) return reader.fail(where + ".resourceAssetPaths", "missing engine texture for " + resource.id);
-            if (resource.path.rfind("builtin:", 0) == 0 && resource.path != "builtin:white" && resource.path != "builtin:sceneDepth")
-                return reader.fail(where + ".resourceAssetPaths", "unknown builtin texture " + resource.path);
-            if ((resource.path == "builtin:sceneDepth") != (resource.kind == ResourceKind::SceneDepth))
-                return reader.fail(where + ".resourceAssetPaths", "only a SceneDepth slot binds builtin:sceneDepth");
-        }
-        switch (resource.kind)
-        {
-        case ResourceKind::SceneDepth:
-            if (resource.producer) return reader.fail(at, "a Scene Depth slot is not generated");
-            break;
-        case ResourceKind::Texture2D:
-            // A texture slot bound to the program but sampled by no instruction (sprites sample through materials).
-            if (resource.stages != 0) return reader.fail(at, "no instruction samples a Texture2D slot");
-            break;
-        }
-    }
-    for (const auto& item : generated)
-        if (!resourceIds.count(in.text(item.id))) return reader.fail(where + ".generatedResources", "undeclared generated resource " + in.string(item.id));
+    out.sceneDepthStages = (uses[0].sceneDepth ? 1u : 0u) | (uses[1].sceneDepth ? 2u : 0u);
+
     // Renderer bindings, in RenderSprite flow order.
     if (renderers.size() != renderSteps.size())
         return reader.fail(where + ".rendererBindings", "every RenderSprite step needs exactly one renderer binding");

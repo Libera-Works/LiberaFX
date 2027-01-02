@@ -11,7 +11,6 @@ namespace LiberaFx.Converter.Gpu;
 public enum GpuType { Float = 0, Int = 1, UInt = 2, Bool = 3, Float2 = 4, Float3 = 5, Float4 = 6, Quaternion = 7, Matrix = 8 }
 public enum KernelStage { Spawn, Update, Render }
 public enum FlowKind { Spawn, Update, RenderSprite, RenderStartTexture, ComputePass }
-public enum ResourceKind { Texture2D, StorageTexture2D, Buffer, SceneDepth }
 public enum GpuSpawnShapeKind { Point, Box, Sphere, Circle }
 
 public sealed record GpuProgram
@@ -35,7 +34,6 @@ public sealed record GpuProgram
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public uint? Seed { get; init; }
     public List<AttributeDeclaration> Attributes { get; init; } = ParticleAbi.Attributes.ToList();
-    public List<ResourceDeclaration> Resources { get; init; } = [];
     /// <summary>
     /// The effect's Field table (#82 W6-1), set when the effect is compiled: World Field reads lower
     /// to an index in it. Null while authoring (reads then index the Fields they use, in order).
@@ -62,13 +60,6 @@ public sealed record AttributeDeclaration(string Id, GpuType Type)
 {
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public Guid Key { get; init; }
-}
-public sealed record ResourceDeclaration
-{
-    public string Id { get; init; } = "";
-    public ResourceKind Kind { get; init; }
-    public uint Width { get; init; }
-    public uint Height { get; init; }
 }
 public sealed record KernelGraph
 {
@@ -164,12 +155,18 @@ public sealed record GpuNode
     /// <summary>#360, Graph Group: the pin of the group that each input is, as the editor names it (GroupBoundarySchema).</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public List<string>? GroupPins { get; init; }
+    /// <summary>#523, World Field: the node of the graph that reads this output. Its outputs with the same inputs come from one search; null: a search of its own.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Search { get; init; }
     /// <summary>#395: the node that this one was made from; an author's node is its own. Not saved (<see cref="GpuOwners"/>).</summary>
     [JsonIgnore]
     public IrNode? Owner { get; init; }
     /// <summary>Further nodes that asked for the same value and got this one.</summary>
     [JsonIgnore]
     public IReadOnlyList<IrNode>? AlsoFor { get; init; }
+    /// <summary>#648: <see cref="IrNode.Cards"/> of its owners. A Graph Group's operators go into the kernel as text while a package is made, so it is written; no package has it.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<string>? Cards { get; init; }
 }
 public sealed record AttributeWrite(string Id, string Attribute, string Value, TextSpan? SourceSpan = null)
 {
@@ -182,7 +179,6 @@ public sealed record FlowStep
     public string Id { get; init; } = "";
     public FlowKind Kind { get; init; }
     public string? Kernel { get; init; }
-    public string? Resource { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public GpuSpawnShapeSettings? SpawnShape { get; init; }
 }
@@ -220,15 +216,9 @@ public sealed record GpuLimits
     public int MaxPropertiesPerObject { get; init; } = 32;
     public int MaxKernels { get; init; } = 64;
     public int MaxNodesPerKernel { get; init; } = 4096;
-    /// <summary>
-    /// Texture slots per program: authored textures and Scene Depth take one each
-    /// (GpuSceneDepth.Resources). The kernel binds 4 (kGpuMaxFlowResources; limit gpu-texture-slots).
-    /// </summary>
-    public int MaxTextureSlots { get; init; } = 4;
     public int MaxFlowSteps { get; init; } = 128;
     public int MaxAttributes { get; init; } = 1024;
     public ulong MaxParticleBytes { get; init; } = 256UL * 1024 * 1024;
-    public ulong MaxResourceTexels { get; init; } = 64UL * 1024 * 1024;
 }
 
 /// <summary>Constant-buffer ABI, 48 bytes. Count bounds Update; Spawn uses start/count within capacity.
@@ -271,7 +261,7 @@ public static class ParticleAbi
             ["qualityTier"] = GpuType.Float,
             // #290 Finish State: 1 while the effect is finishing (else 0), effect seconds since Finish, progress 0..1.
             ["isFinishing"] = GpuType.Float, ["timeSinceFinish"] = GpuType.Float, ["finishProgress"] = GpuType.Float,
-            // #128: Owner Discontinuity, per frame through the GPU Particle's discontinuity inputs (FieldMappings rows 16-21,
+            // #128: Owner Discontinuity, per frame through the GPU Particle's discontinuity inputs (FieldMappings rows 4-9,
             // docs/design/camera-views.md "Owner discontinuity"): Happened (1 on the frame, else 0), Kind, Distance,
             // Offset (new - previous position) and the Delta Matrix (new x previous^-1), effect space. Spawn and Update only.
             ["discontinuity"] = GpuType.Float, ["discontinuityKind"] = GpuType.Float,
@@ -305,7 +295,7 @@ public static class ParticleAbi
         return MatrixRows.Values.Any(rows => rows.Contains(uniform, StringComparer.Ordinal));
     }
 
-    /// <summary>#128: the uniforms that read the GPU Particle's Owner Discontinuity inputs (FieldMappings rows 16-21).</summary>
+    /// <summary>#128: the uniforms that read the GPU Particle's Owner Discontinuity inputs (FieldMappings rows 4-9).</summary>
     public static bool IsDiscontinuityUniform(string? uniform) =>
         uniform?.StartsWith("discontinuity", StringComparison.Ordinal) == true;
 

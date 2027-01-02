@@ -28,6 +28,7 @@ void SpawnableHost::Impl::recordGpuBirths(std::uint32_t step) noexcept {
     std::uint64_t instance;
     std::uint32_t step;
     const std::uint8_t *container; // null: the root
+    bool rested = false;           // #515: it stood still, and its emitters are elsewhere now
   };
   const auto record = [](void *pointer, Instance &instance) noexcept -> Result {
     auto &scope = *static_cast<Scope *>(pointer);
@@ -56,7 +57,7 @@ void SpawnableHost::Impl::recordGpuBirths(std::uint32_t step) noexcept {
         }
         auto births = birth_spread::Births{};
         auto previous = birth_spread::Matrix{};
-        if (track.advance(current, total, whole, scope.host->ownerJumped, births, previous))
+        if (track.advance(current, total, whole, scope.host->ownerJumped || scope.rested, births, previous))
           scope.host->gpuBirthRows.push_back({system.node, scope.instance, scope.step,
               birth_spread::pack(birth_spread::makeWay(previous, current), births)});
       }
@@ -73,19 +74,27 @@ void SpawnableHost::Impl::recordGpuBirths(std::uint32_t step) noexcept {
     if (state->gpuBirths.empty()) continue;
     for (auto &instance : state->instances) {
       auto scope = Scope{this, &state->gpuBirths, &instance.gpuBirths, instance.id, step, state->data->containerId.data()};
+      // While it is held nothing of it moves and nothing is born, so its tracks stay as they are.
+      if (auto *const pause = pauses ? pauses->find(instance.scopeTag) : nullptr) scope.rested = std::exchange(pause->birthsJumped, false);
       (void)state->pool->withInstance(instance.id, record, &scope);
     }
   }
 }
 
 SpawnableHost::Impl::OwnerWay::OwnerWay(Impl &value) : host(value), owner(value.ownerMatrix) {
-  if (!host.started || host.ownerJumped) host.passedOwner = owner;
-  moved = host.gameIo && host.readsOwner() && owner != host.passedOwner;
+  if (!host.started || host.ownerJumped) {
+    host.passedOwner = host.frameOwner = owner;
+    host.passedOwnerAhead = host.fixedPendingTicks;
+  }
+  begin = host.passedOwner;
+  before = host.packageData.fixedStepRate ? host.frameOwner : begin;
+  moved = host.gameIo && host.readsOwner() && (owner != begin || owner != before);
   host.ownerWay = this;
 }
 
 SpawnableHost::Impl::OwnerWay::~OwnerWay() {
   if (host.ownerMatrix != owner) put(owner);
+  host.frameOwner = owner;
   host.ownerWay = nullptr;
 }
 
@@ -97,14 +106,16 @@ void SpawnableHost::Impl::OwnerWay::put(const std::array<double, 16> &matrix) no
 void SpawnableHost::Impl::OwnerWay::place(double at) noexcept {
   if (!moved) return;
   constexpr auto kLbEnd = 1 - 1e-9; // times are sums
-  const auto part = to > from ? (at - from) / (to - from) : 1.0;
-  if (part >= kLbEnd) {
+  const auto now = (to > from ? (at - from) / (to - from) : 1.0) * endTime;
+  if (now >= ownerTime * kLbEnd) {
     if (host.ownerMatrix != owner) put(owner);
   } else {
-    if (!made) way = birth_spread::makeWay(host.passedOwner, owner);
-    made = true;
+    const auto late = now >= beforeTime;
+    const auto start = late ? beforeTime : beginTime, end = late ? ownerTime : beforeTime;
+    auto &way = ways[late];
+    if (!std::exchange(made[late], true)) way = late ? birth_spread::makeWay(before, owner) : birth_spread::makeWay(begin, before);
     auto matrix = owner;
-    const auto rows = way.at(std::max(part, 0.0));
+    const auto rows = way.at(end > start ? std::max((now - start) / (end - start), 0.0) : 0.0);
     std::copy(rows.begin(), rows.end(), matrix.begin());
     put(matrix);
   }

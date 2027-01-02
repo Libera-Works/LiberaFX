@@ -36,6 +36,8 @@ public sealed record WorldFieldSimulation(WorldFieldSolver Solver, double Cell, 
 public sealed partial record WorldFieldTable
 {
     public const string CompositeKind = "WorldFieldComposite";
+    /// <summary>The pins for more than two Fields of a Composite Field: more0 (C), more1 (D) …</summary>
+    public const string CompositeMore = "more";
     /// <summary>#455 (docs/design/fluid-fields.md): a Field moved by the velocity of another. A row of the kind Composite.</summary>
     public const string CarryKind = "WorldFieldCarry";
     public const double MaxCarrySeconds = 60;
@@ -289,16 +291,28 @@ public sealed partial record WorldFieldTable
             if (weight is { } w && fields[w].Kind == WorldFieldKind.Composite)
                 throw new InvalidDataException($"Composite Field '{field.Name}': Weight is the {(IsCarry(fields[w]) ? "Carry" : "Composite")} Field '{fields[w].Name}'. Wire a plain Field.");
             if (a == row || b == row || weight == row) throw new InvalidDataException($"Composite Field '{field.Name}' feeds back into itself. Remove the loop.");
-            return Finish(a, step with { B = b, Weight = weight ?? -1 });
+            // The third Field and the next ones (C, D …): one more reading each, in their order. One without a wire adds nothing.
+            var steps = new List<WorldFieldCompositeStep> { step with { B = b, Weight = weight ?? -1 } };
+            for (var index = 0; index < MaxCompositeSteps; index++)
+            {
+                if (Input(node, CompositeMore + index) is not { } more) continue;
+                if (step.Operation == WorldFieldCompositeOperation.Blend)
+                    throw new InvalidDataException($"Composite Field '{field.Name}': Blend mixes two Fields, A and B. Disconnect the others, or choose another Operation.");
+                if (more == row) throw new InvalidDataException($"Composite Field '{field.Name}' feeds back into itself. Remove the loop.");
+                if (fields[more].Kind == WorldFieldKind.Composite)
+                    throw new InvalidDataException($"Composite Field '{field.Name}': {(char)('C' + index)} is the {(IsCarry(fields[more]) ? "Carry" : "Composite")} Field '{fields[more].Name}'. Chain Composite and Carry Fields through A.");
+                steps.Add(step with { B = more });
+            }
+            return Finish(a, [.. steps]);
 
-            // The readings of the chain behind `chain`, then this one.
-            WorldFieldComposite Finish(int chain, WorldFieldCompositeStep own)
+            // The readings of the chain behind `chain`, then these.
+            WorldFieldComposite Finish(int chain, params WorldFieldCompositeStep[] own)
             {
                 if (chain == row) throw new InvalidDataException($"Field '{field.Name}' feeds back into itself. Remove the loop.");
                 var inner = fields[chain].Kind == WorldFieldKind.Composite ? Resolve(chain) : new WorldFieldComposite(chain, []);
-                var result = new WorldFieldComposite(inner.First, [.. inner.Steps, own]);
+                var result = new WorldFieldComposite(inner.First, [.. inner.Steps, .. own]);
                 if (result.Steps.Count > MaxCompositeSteps)
-                    throw new InvalidDataException($"Composite Field '{field.Name}' chains {result.Steps.Count} Composites; at most {MaxCompositeSteps}." + LimitRegistry.Cite("composite-field-steps"));
+                    throw new InvalidDataException($"Composite Field '{field.Name}' joins {result.Steps.Count + 1} Fields with its chain; at most {MaxCompositeSteps + 1}." + LimitRegistry.Cite("composite-field-steps"));
                 if (result.Steps.Count(item => item.Operation == WorldFieldCompositeOperation.Carry) > 1)
                     throw new InvalidDataException($"Field '{field.Name}': two Carry Fields are in one chain; at most one. Everything before a Carry is read twice.");
                 visiting.Remove(row);

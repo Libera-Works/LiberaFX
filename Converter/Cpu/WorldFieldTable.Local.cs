@@ -178,7 +178,8 @@ public sealed partial record WorldFieldTable
                 foreach (var collide in state.Program.Kernels.SelectMany(kernel => kernel.Nodes)
                              .Where(item => item.Op == GpuOp.SceneCollide && item.Resource is { Length: > 0 } and not GpuSceneDepth.SlotId))
                     yield return (node.Name, collide.Resource!);
-                if (state.IsFluid && FluidPushes.Name(node) is { Length: > 0 } pushing) yield return (node.Name, pushing);
+                if (state.IsFluid)
+                    foreach (var read in FluidPushes.Pins.Select(pin => FluidPushes.Name(node, pin)).Where(read => read.Length > 0)) yield return (node.Name, read);
             }
             if (node.ChildGraph is { } child)
                 foreach (var read in Reads(child, owner ?? (CpuParticleSchema.IsContainer(node.Kind) ? node.Name : null))) yield return read;

@@ -191,6 +191,13 @@ output Picture = r * wave * (1, 0.7, 0.3, 1)
 - The values of some nodes are fixed numbers, for example the limits of `clamp`. To mix by a calculated part, write `a + (b - a) * x` instead of `lerp`.
 - Beside a line stands "–" when each pixel has its own value.
 
+## A figure from a formula {#figure}
+
+**File → New from template** has two effects to start from: **Figure from a formula (dots)** and **(lines)**. In both, the Code node **Figure** in the card's **Update** gives each point its place and its colour, from its number and the time. Change a line, and the figure follows at once.
+
+- **The number of a point** is `particle.id() - 1`: 0, 1, 2 and so on. In the line figure, 128 points with following numbers are one line.
+- **For more points**, change the numbers that the guide beside the cards names: **Burst**, **Capacity** and the input of **Figure**.
+
 ## What stays outside {#outside}
 
 Signals, F-Curves, tables, pictures and nodes with a graph inside do not go into the text. Put their cards beside the Code node and bring the value in by an input. A text has at most 400 lines.

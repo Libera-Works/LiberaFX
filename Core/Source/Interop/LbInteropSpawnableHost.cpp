@@ -6,13 +6,17 @@
 #include "liberafx/engine/Live/LbPackagePreviewContract.h"
 #include "liberafx/engine/Host/LbEffectPlan.h"
 #include "liberafx/engine/Host/LbProjectNodes.h"
+#include "liberafx/engine/Package/LbLibraries.h"
 #include "liberafx/engine/Procedural/LbVertexAnimation.h"
 
-struct LiberaEffectPlan final {
-  std::shared_ptr<const liberafx::host::EffectPlan> plan; // #394
-};
-
 using namespace liberafx::interop_detail;
+
+static auto heldPlan(std::shared_ptr<const liberafx::host::EffectPlan> plan, LiberaEffectPlanHandle *outPlan) -> LiberaResult {
+  auto pools = liberafx::host::PreparedPools::of(plan);
+  if (!pools) return LIBERA_OUT_OF_MEMORY;
+  *outPlan = new LiberaEffectPlan{std::move(plan), std::move(pools)};
+  return LIBERA_OK;
+}
 
 static auto createSpawnableHostWith(const uint8_t *bytes, uint64_t byteCount,
     liberafx::SpawnableHostOptions options, LiberaSpawnableHostHandle *outHost) -> LiberaResult {
@@ -798,6 +802,22 @@ LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_scope_clock(
   });
 }
 
+LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_scope_pause(
+    LiberaSpawnableHostHandle host, uint32_t scopeKind,
+    const uint8_t containerId[16], LiberaGeneratorInstance instance, LiberaScopePause* outPause) {
+  auto scope = liberafx::SpawnableScope{};
+  if (!outPause || !readSpawnableScope(scopeKind, containerId, instance, scope))
+    return LIBERA_INVALID_ARGUMENT;
+  *outPause = {};
+  return guardedSpawnable(host, [&]() -> LiberaResult {
+    const auto native = findSpawnableHost(host);
+    if (!native) return LIBERA_INVALID_HANDLE;
+    const auto pause = native->scopePause(scope);
+    *outPause = {pause.start, pause.picture, pause.can ? 1u : 0u, 0u};
+    return LIBERA_OK;
+  });
+}
+
 LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_notify_end_request(
     LiberaSpawnableHostHandle host, uint32_t scopeKind,
     const uint8_t containerId[16], LiberaGeneratorInstance instance,
@@ -917,8 +937,7 @@ LiberaResult LIBERA_INTEROP_CALL libera_effect_plan_hold(const uint8_t *bytes, u
     auto plan = std::shared_ptr<const liberafx::host::EffectPlan>{};
     const auto result = liberafx::host::processEffectPlans().get(bytes, static_cast<std::size_t>(byteCount), plan);
     if (result != liberafx::Result::Ok) return toLiberaResult(result);
-    *outPlan = new LiberaEffectPlan{std::move(plan)};
-    return LIBERA_OK;
+    return heldPlan(std::move(plan), outPlan);
   } catch (...) {
     return LIBERA_OUT_OF_MEMORY;
   }
@@ -940,8 +959,7 @@ LiberaResult LIBERA_INTEROP_CALL libera_effect_plan_hold_imported(const uint8_t 
       if (capacity) text[problem.copy(text, capacity - 1)] = '\0';
       return toLiberaResult(result);
     }
-    *outPlan = new LiberaEffectPlan{std::move(plan)};
-    return LIBERA_OK;
+    return heldPlan(std::move(plan), outPlan);
   } catch (...) {
     return LIBERA_OUT_OF_MEMORY;
   }
@@ -949,12 +967,85 @@ LiberaResult LIBERA_INTEROP_CALL libera_effect_plan_hold_imported(const uint8_t 
 
 void LIBERA_INTEROP_CALL libera_effect_plan_release(LiberaEffectPlanHandle plan) { delete plan; }
 
+LiberaResult LIBERA_INTEROP_CALL libera_effect_plan_bind(LiberaEffectPlanHandle plan, const LiberaBoundLibrary *libraries, uint32_t count,
+    LiberaEffectPlanHandle *outPlan, uint32_t *outSlot) {
+  if (outSlot) *outSlot = 0;
+  if (!outPlan) return LIBERA_INVALID_ARGUMENT;
+  *outPlan = nullptr;
+  if (!plan) return LIBERA_INVALID_HANDLE;
+  if (!libraries && count != 0) return LIBERA_INVALID_ARGUMENT;
+  try {
+    auto given = std::vector<liberafx::BoundLibrary>(count);
+    for (auto index = 0u; index < count; ++index) {
+      if (libraries[index].byteCount > SIZE_MAX) return LIBERA_INVALID_ARGUMENT;
+      given[index].bytes = libraries[index].bytes;
+      given[index].size = static_cast<std::size_t>(libraries[index].byteCount);
+      std::memcpy(given[index].key.data(), libraries[index].key, given[index].key.size());
+    }
+    auto bound = std::shared_ptr<const liberafx::host::EffectPlan>{};
+    auto slot = std::size_t{};
+    const auto result = liberafx::host::processEffectPlans().bind(plan->plan, given.data(), given.size(), bound, &slot);
+    if (outSlot) *outSlot = static_cast<uint32_t>(slot);
+    if (result != liberafx::Result::Ok) return toLiberaResult(result);
+    return heldPlan(std::move(bound), outPlan);
+  } catch (...) {
+    return LIBERA_OUT_OF_MEMORY;
+  }
+}
+
+LiberaResult LIBERA_INTEROP_CALL libera_effect_plan_copy_bytes(LiberaEffectPlanHandle plan, uint8_t *destination, uint64_t capacity, uint64_t *outByteCount) {
+  if (!outByteCount) return LIBERA_INVALID_ARGUMENT;
+  *outByteCount = 0;
+  if (!plan) return LIBERA_INVALID_HANDLE;
+  try {
+    const auto bytes = liberafx::host::processEffectPlans().bytes(*plan->plan);
+    *outByteCount = bytes.size();
+    if (!destination) return LIBERA_OK;
+    if (capacity < bytes.size()) return LIBERA_INVALID_ARGUMENT;
+    std::memcpy(destination, bytes.data(), bytes.size());
+    return LIBERA_OK;
+  } catch (...) {
+    return LIBERA_OUT_OF_MEMORY;
+  }
+}
+
 LiberaResult LIBERA_INTEROP_CALL libera_effect_plan_read_ahead(LiberaEffectPlanHandle plan, uint32_t featureLevel, uint32_t includePreview) {
   if (!plan) return LIBERA_INVALID_HANDLE;
   if (featureLevel > liberafx::levels::kLbMaxFeatureLevel) return LIBERA_INVALID_ARGUMENT;
   plan->plan->readAhead(featureLevel, includePreview != 0);
   return LIBERA_OK;
 }
+
+struct LiberaEffectAtLoad final {
+  std::shared_ptr<const void> reading;
+};
+
+LiberaResult LIBERA_INTEROP_CALL libera_effect_read_at_load(const uint8_t *bytes, uint64_t byteCount, const char *name, uint32_t imported, uint32_t pictures,
+    uint32_t includePreview, const char *renderer, const LiberaThreads *threads, LiberaEffectAtLoadHandle *outHandle) {
+  if (!outHandle) return LIBERA_INVALID_ARGUMENT;
+  *outHandle = nullptr;
+  if (!bytes || byteCount == 0 || byteCount > SIZE_MAX) return LIBERA_INVALID_ARGUMENT;
+  auto converted = liberafx::Threads{};
+  auto nodes = std::vector<liberafx::CustomNodeDescriptor>{};
+  const auto asked = guarded([&]() -> LiberaResult {
+    const auto registry = customNodeRegistry();
+    nodes.assign(registry.descriptors, registry.descriptors + registry.count);
+    return toThreads(threads, converted);
+  });
+  if (asked != LIBERA_OK) return asked;
+  try { // not under the lock of the handles: without threads the whole reading is here
+    auto handle = std::make_unique<LiberaEffectAtLoad>();
+    handle->reading = liberafx::host::processEffectPlans().readAtLoad(bytes, static_cast<std::size_t>(byteCount),
+        {name ? name : "", imported != 0, pictures != 0, includePreview != 0, renderer ? renderer : "", nodes.data(), nodes.size()}, converted);
+    if (!handle->reading) return LIBERA_OUT_OF_MEMORY;
+    *outHandle = handle.release();
+    return LIBERA_OK;
+  } catch (...) {
+    return LIBERA_OUT_OF_MEMORY;
+  }
+}
+
+void LIBERA_INTEROP_CALL libera_effect_at_load_release(LiberaEffectAtLoadHandle handle) { delete handle; }
 
 LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_deliveries(
     LiberaSpawnableHostHandle host, uint32_t *outMarks) {

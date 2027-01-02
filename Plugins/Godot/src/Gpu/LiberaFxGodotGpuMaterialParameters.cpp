@@ -74,7 +74,7 @@ struct ParameterStore final {
         auto bindings = TypedArray<RDUniform>{};
         bindings.append(storageUniform(0, source));
         bindings.append(imageUniform(1, image));
-        return device->uniform_set_create(bindings, copyShader, 0);
+        return raster::uniformSet(*device, bindings, copyShader);
     }
 
     // One scratch buffer for every draw: each one's passes are done with it before the next one's write it.
@@ -185,7 +185,7 @@ auto recordMaterialParameters(RenderingDevice& device, GpuParameterPass& pass, c
         from.ordered = draw.ordered;
         from.effectToHost = draw.axes.data();
         from.effectToHostStride = 3;
-        static thread_local auto builder = gpu_work::Builder{};
+        auto& builder = perThread<gpu_work::Builder>([] {});
         builder.reset();
         const auto live = draw.live && draw.live->enabled;
         const auto made = gpu_work::addInstanceParameters(builder, from, 0, 1,

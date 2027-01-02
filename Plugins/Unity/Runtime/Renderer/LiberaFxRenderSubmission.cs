@@ -309,6 +309,7 @@ namespace LiberaFx.Unity
         internal Transform owner;
         // With an Engine Material, which may be lit: shadows and light probes reach it. LIBERA FX's own materials take no light.
         internal bool useMeshRendererLighting, castShadows;
+        internal LiberaModelVelocity velocity; // #573: this is the draw into the motion vectors of a card's models
         // > 0: the mesh is drawn this many times by procedural instancing (sprite quads, sprite-materials.md);
         // the material's shader places each instance (LiberaSprite.hlsl), so the submission matrix is unused.
         internal int proceduralInstances { get; private set; }
@@ -327,6 +328,7 @@ namespace LiberaFx.Unity
             }
         }
         private LiberaFxDrawSort sortValue = LiberaFxDrawSort.None;
+        internal LiberaFxName? renderView; // of a draw without a sort (the plane of a Fluid 2D); null: the sort's
         private LiberaFxRenderTargetMeshDraw slotDraw;
         internal Matrix4x4 effectToWorld = Matrix4x4.identity;
 
@@ -373,6 +375,19 @@ namespace LiberaFx.Unity
                 statistics?.Register();
                 EnsureCallbacks();
             }
+        }
+
+        /// <summary>#388: nothing is drawn until the next Configure, which starts as a new submission does.</summary>
+        internal void Rest()
+        {
+            enabled = seen = false;
+            postponed = null;
+            viewGroup = -1;
+            proceduralInstances = 0;
+            if (!registered) return;
+            registered = false;
+            submissions.Remove(this);
+            statistics?.Unregister();
         }
 
         internal void SetMatrix(Matrix4x4 value)
@@ -455,6 +470,7 @@ namespace LiberaFx.Unity
 
         // Both pipelines, each callback asks which one renders: a project can change its pipeline while effects play, and
         // activeRenderPipelineTypeChanged does not tell every change (none from URP to the built-in pipeline).
+        // They stay when the last draw goes: a game with one effect at a time would bind them anew for each play.
         private static void EnsureCallbacks()
         {
             if (callbacksRegistered || submissions.Count == 0)
@@ -503,11 +519,12 @@ namespace LiberaFx.Unity
             }
             LiberaFxLodViews.NoteRendering(camera); // #285 the cameras per-camera cards build for
             GeometryUtility.CalculateFrustumPlanes(camera, frustum);
+            var moves = LiberaModelVelocity.Asks(camera);
             BuildPostponed(camera);
             foreach (var submission in submissions)
             {
                 if (submission.slotDraw == null && submission.enabled && submission.mesh && submission.material &&
-                    IsVisibleTo(submission, camera))
+                    (submission.velocity == null || moves && submission.velocity.IsCurrent) && IsVisibleTo(submission, camera))
                 {
                     // #135: what Unity's culling will test with the same box.
                     if (!submission.seen && GeometryUtility.TestPlanesAABB(frustum, submission.CullBoundsFor(camera))) submission.seen = true;
@@ -579,7 +596,7 @@ namespace LiberaFx.Unity
                 return false;
             }
             // #128: only cameras that draw the scope's Render View.
-            if (!LiberaFxRenderViewFilter.Draws(camera, submission.sort.renderView))
+            if (!LiberaFxRenderViewFilter.Draws(camera, submission.renderView ?? submission.sort.renderView))
             {
                 return false;
             }
@@ -675,6 +692,11 @@ namespace LiberaFx.Unity
         {
             // Draw order (#130): bounds per camera from the anchor, Global Order on a per-group material copy.
             var bounds = submission.BoundsFor(camera);
+            if (submission.velocity != null)
+            {
+                submission.velocity.Draw(camera, submission.mesh, submission.submesh, submission.properties, bounds, submission.layer);
+                return;
+            }
             var material = submission.sort.Prioritized(submission.material);
             LiberaFxLodFade.Apply(submission.properties, submission.material, camera, submission.sort, submission.owner); // #285
             Issued?.Invoke(submission, camera, bounds, material.renderQueue);
@@ -773,19 +795,9 @@ namespace LiberaFx.Unity
                 return;
             }
             disposed = true;
-            enabled = false;
+            Rest();
             slotDraw?.Dispose();
             slotDraw = null;
-            if (registered)
-            {
-                registered = false;
-                submissions.Remove(this);
-                statistics?.Unregister();
-                if (submissions.Count == 0)
-                {
-                    RemoveCallbacks();
-                }
-            }
             mesh = null;
             expandedFrom = null;
             material = null;

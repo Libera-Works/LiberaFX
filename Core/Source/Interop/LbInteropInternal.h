@@ -41,6 +41,11 @@
 #include <unordered_map>
 #include <vector>
 
+struct LiberaEffectPlan final {
+    std::shared_ptr<const liberafx::host::EffectPlan> plan; // #394
+    std::shared_ptr<liberafx::host::PreparedPools> pools;
+};
+
 namespace liberafx::interop_detail {
 template <class T> struct AlignedAllocator {
   using value_type = T;

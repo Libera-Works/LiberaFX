@@ -101,6 +101,17 @@ CPU, the shader's own text plus the new kernels, 60 frames a second. *Before* in
 - The amount and the edge also hold with 15 frames a second (long steps), with cells that are not cubes, and with 128 pressure steps.
 - A jet that never stops fills the box: 3D at 16³ stops at 92 % of the box and 2D at 32² at 87 %, after 60 s; no cell gets overfull.
 
+**The same runs with the built shaders** (2027-01-02, CPU, the shader's text). The amount of water is the same in every row from the end of the source on, to the last digit that was written.
+
+| Scene | Cells | Time | Water | Edge, the highest and the last | Fullest cell |
+| --- | --- | --- | --- | --- | --- |
+| 3D, jet for 2.5 s | 32³ | 12 s | 11,082.66 cells from 2.5 s to 12 s | 1.3, 1.1 | |
+| 3D, rocking tank, 2.5 m/s² | 32³ | 12 s | 9,830.40 cells | 2.4, 2.3 | |
+| 2D, rocking tank, 0.8 m/s² | 128² | 30 s | 5,734.40 cells | 1.5, 1.2 | 1.00 |
+| 2D, rocking tank, 1.5 m/s² | 128² | 30 s | 5,734.40 cells | 1.5, 1.4 | 1.00 |
+| 2D, rocking tank, 2.5 m/s² | 128² | 30 s | 5,734.40 cells | 1.7, 1.5 | 1.00 |
+| The same, without the sharpening step | 128² | 30 s | 5,734.40 cells | **72, 72** | **0.78** |
+
 **Cost (a count, not a time).** Reads of a cell in one step of 3D: about 285 today with 30 pressure steps, about 75 more with the new passes. That is about a quarter more, and about 14 % more with the 60 pressure steps of the water preset. In 2D, with 128 pressure steps, about 4 % more. The time on a graphics card has to be measured with the repair.
 
 ## 4. The look

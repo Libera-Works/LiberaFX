@@ -149,6 +149,44 @@ auto surface() -> void
     }
 }
 
+// Foam lies where water is churned, and goes with it.
+auto foam() -> void
+{
+    const auto s = water(16);
+    const auto cell = 2.0f / 16;
+    const auto run = [&](const std::vector<float4>& field, float from, std::uint32_t kind) {
+        return fluid3d_events::spray(s, constants(s, {0, 1000000, from, kind}, 1, 0), field, 1);
+    };
+    LIBERAFX_CHECK(!gpu::validFluid3DEvents(s, {0, 1, 1, 2}));
+    // Still water, and water that flows as one: none.
+    LIBERAFX_CHECK(alive(run(pool(s, 6, float3(0, 0, 0)), .01f, 1)) == 0 && alive(run(pool(s, 6, float3(3, 0, 0), 6), .01f, 1)) == 0);
+    // A sheet over standing water: on the surface, with the velocity of the sheet.
+    const auto sheet = pool(s, 6, float3(3, 0, 0));
+    const auto records = run(sheet, 1, 1);
+    LIBERAFX_CHECK(alive(records) == 16);
+    for (const auto& p : records)
+    {
+        if (!LiberaParticleGetAlive(p)) continue;
+        const auto velocity = LiberaParticleGetVelocity(p);
+        LIBERAFX_CHECK(velocity.x == 3 && velocity.y == 0 && velocity.z == 0 && LiberaParticleGetSize(p).x == 3);
+        LIBERAFX_CHECK(std::fabs(LiberaParticleGetPosition(p).y - 6 * cell) < 1e-5f);
+    }
+    // One side alone is a sixth of the whole: 3 m/s count as 1.22 m/s. A drop takes the hardest blow, and foam the mean.
+    LIBERAFX_CHECK(alive(run(sheet, 1.3f, 1)) == 0 && alive(run(sheet, 1.3f, 0)) == 16);
+    // Every cell moves against those beside it: the whole speed counts.
+    auto churned = pool(s, 6, float3(0, 0, 0));
+    for (auto z = 0u; z < 16; ++z)
+        for (auto y = 0u; y < 6; ++y)
+            for (auto x = 0u; x < 16; ++x) churned[x + 16 * (y + 16 * z)].x = (x + y + z) % 2 == 0 ? 1.0f : -1.0f;
+    LIBERAFX_CHECK(alive(run(churned, 1.3f, 1)) == 16);
+    // A wall of churned water has its air at the side: drops, but no foam.
+    auto wall = std::vector<float4>(std::size_t(gpu::fluid3DCellCount(s)) * 2);
+    for (auto z = 0u; z < 16; ++z)
+        for (auto y = 0u; y < 16; ++y)
+            for (auto x = 0u; x < 8; ++x) wall[x + 16 * (y + 16 * z)] = float4(0, (x + y + z) % 2 == 0 ? 2.0f : -2.0f, 0, 1);
+    LIBERAFX_CHECK(alive(run(wall, 1, 0)) > 0 && alive(run(wall, 1, 1)) == 0);
+}
+
 // The water of the simulation: a pool with nothing falling in gives no point from the first frame on; a jet that falls into
 // it does, and every point lies where the water's fraction goes from water to air.
 auto simulated() -> void
@@ -172,8 +210,11 @@ auto simulated() -> void
         return fluid3d_events::spray(run.settings, constants(run.settings, {}, double(plan.stepDelta) * plan.substeps, frame),
             run.fields[std::size_t(gpu::Fluid3DField::Published)], 4);
     };
+    const auto foamOf = [&](const fluid3d_simulation::Simulation& run, std::uint32_t frame) { // as Add foam sets it
+        return fluid3d_events::spray(run.settings, constants(run.settings, {0, 3000, .3f, 1}, 1.0 / 60, frame), run.fields[std::size_t(gpu::Fluid3DField::Published)], 4);
+    };
     start(quiet);
-    for (auto frame = 0u; frame < 30; ++frame) LIBERAFX_CHECK(alive(advance(quiet, frame)) == 0);
+    for (auto frame = 0u; frame < 30; ++frame) LIBERAFX_CHECK(alive(advance(quiet, frame)) == 0 && alive(foamOf(quiet, frame)) == 0);
 
     s.sourceEnabled = true;
     s.sourceY = 0.8f;
@@ -182,12 +223,13 @@ auto simulated() -> void
     auto jet = fluid3d_simulation::Simulation(s, 4);
     start(jet);
     // The jet falls 0.8 m, about a quarter of a second, before it meets the pool: neither its source nor its tip throws anything.
-    auto total = 0, first = -1;
+    auto total = 0, first = -1, foams = 0;
     auto lowest = 2.0f, highest = 0.0f, widest = 0.0f, steepest = 1.0f;
     for (auto frame = 0u; frame < 120; ++frame)
     {
         const auto records = advance(jet, frame);
         const auto& field = jet.fields[std::size_t(gpu::Fluid3DField::Published)];
+        foams += alive(foamOf(jet, frame));
         for (const auto& p : records)
         {
             if (!LiberaParticleGetAlive(p)) continue;
@@ -218,6 +260,8 @@ auto simulated() -> void
     LIBERAFX_CHECK(first > 8);
     LIBERAFX_CHECK(highest < 0.85f && widest < 0.4f);
     LIBERAFX_CHECK(total > 25);
+    std::printf("foam of the same jet: %d points\n", foams);
+    LIBERAFX_CHECK(foams > 25);
 }
 
 } // namespace fluid3d_events_tests
@@ -226,6 +270,7 @@ int main()
 {
     fluid3d_events_tests::rules();
     fluid3d_events_tests::surface();
+    fluid3d_events_tests::foam();
     fluid3d_events_tests::simulated();
     return 0;
 }

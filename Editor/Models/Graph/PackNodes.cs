@@ -12,15 +12,22 @@ namespace LiberaFx.Models.Graph;
 public static class PackNodes
 {
     /// <summary>
-    /// #411: the nodes of the packs in use that no definition file describes, made from the pack's file: call it after
-    /// <see cref="ProjectNodePacks.Use"/> with the definitions that the node folders gave. A written one wins. Nothing is saved, so the
-    /// pack's file is the only place that says what the node has.
+    /// The nodes of the packs in use: call it after <see cref="ProjectNodePacks.Use"/> with the definitions that the node folders gave. First those with a file in the pack's
+    /// folder (#648). Then those of formulas that no definition file describes, made from the pack's file (#411): a written one wins, and nothing is saved, so the pack's file is the
+    /// only place that says what the node has.
     /// </summary>
     public static IReadOnlyList<GraphNodeDefinition> Load(IEnumerable<GraphNodeDefinition> written, out IReadOnlyList<string> warnings)
     {
-        var (names, loaded, errors) = (written.Select(item => item.QualifiedName).ToHashSet(StringComparer.OrdinalIgnoreCase), new List<GraphNodeDefinition>(), new List<string>());
+        var (known, loaded, errors) = (written.ToList(), new List<GraphNodeDefinition>(), new List<string>());
         // Not ProjectNodePacks.Usable: that may run a DLL, and no formula needs one.
-        foreach (var pack in ProjectNodePacks.Found.Select(item => item.Pack).OfType<NodePackFile>().Where(pack => ProjectNodePacks.IsUsed(pack.Id)))
+        var packs = ProjectNodePacks.Found.Select(item => item.Pack).OfType<NodePackFile>().Where(pack => ProjectNodePacks.IsUsed(pack.Id)).ToArray();
+        foreach (var pack in packs)
+            foreach (var file in pack.Nodes)
+                try { loaded.Add(FromFile(pack.Id, file, packs, known)); known.Add(loaded[^1]); }
+                catch (Exception error) when (error is InvalidDataException or JsonException) { errors.Add($"{file.File} (node pack '{pack.Id}'): {error.Message}"); }
+        // A file with a mistake has its name too: the formula must not take its place.
+        var names = known.Select(item => item.QualifiedName).Concat(packs.SelectMany(pack => pack.Nodes, (_, file) => file.Name)).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        foreach (var pack in packs)
             foreach (var item in pack.Operators)
                 foreach (var node in item.RenderNodes)
                 {
@@ -30,6 +37,18 @@ public static class PackNodes
                 }
         warnings = errors;
         return loaded;
+    }
+
+    private static GraphNodeDefinition FromFile(string pack, NodePackNodeFile file, IEnumerable<NodePackFile> packs, IEnumerable<GraphNodeDefinition> known)
+    {
+        var made = GraphNodeDefinition.ReadProjectFile(new MemoryStream(file.Bytes)) with { NodePack = pack, SourceFile = file.File };
+        // The same file twice too: switching the pack off would take the node away for one of them only.
+        if (known.FirstOrDefault(item => item.TypeId == made.TypeId || item.QualifiedName.Equals(made.QualifiedName, StringComparison.OrdinalIgnoreCase) ||
+                made.Renderer is not null && item.Renderer == made.Renderer) is { } twin)
+            throw new InvalidDataException($"The same {(twin.TypeId == made.TypeId ? "\"typeId\"" : twin.Renderer is not null && twin.Renderer == made.Renderer ? "\"renderer\"" : "name")} is in {twin.SourceFile}. Each node needs its own.");
+        if (made.Content is not null && packs.Any(item => item.Operators.Any(own => own.RenderNodes.Any(node => node.Node.Equals(made.QualifiedName, StringComparison.OrdinalIgnoreCase)))))
+            throw new InvalidDataException("The node has a \"content\", and a formula or another operator of a pack is the same node. Remove one of the two.");
+        return GraphNodeDefinition.RegisterProject(made);
     }
 
     /// <summary>The id of a node made from a pack: of its name alone, so a saved graph finds it on every computer.</summary>
@@ -59,11 +78,14 @@ public static class PackNodes
     /// <summary>Why a node of a pack, made from it or written in a file of its own, does nothing now: its DLL is not allowed, or the pack is switched off or gone since.
     /// Null for every other node.</summary>
     internal static string? Unlinked(GraphNodeDefinition definition) => PackOf(definition) is { } pack && Link(definition) is null
-        ? ProjectNodePacks.Found.Select(item => item.Pack).FirstOrDefault(item => item?.Id == pack)?.Operators
+        && !(ProjectNodePacks.IsUsed(pack) && Found(pack) is { } here && here.Nodes.Any(node => node.TypeId == definition.TypeId) && here.Operators.All(item => item.RenderNodes.All(node => node.Node != definition.QualifiedName)))
+        ? Found(pack)?.Operators
             .FirstOrDefault(item => item.RenderNodes.Any(node => string.Equals(node.Node, definition.QualifiedName, StringComparison.OrdinalIgnoreCase))) is { } item &&
             !GpuOperatorNames.TryParse(item.Descriptor.FullName, out _, out var problem) ? problem
         : $"it is a node of the node pack '{pack}', which is {(ProjectNodePacks.IsUsed(pack) ? "not in the project's node folder now, or no longer has it" : "switched off in the project settings")}.{Refused(pack)}"
         : null;
+
+    private static NodePackFile? Found(string pack) => ProjectNodePacks.Found.Select(item => item.Pack).FirstOrDefault(item => item?.Id == pack);
 
     /// <summary>The same where the CPU computes: the C++ version of a node with a file of its own runs without the pack.</summary>
     internal static string? UnlinkedOnCpu(GraphNodeDefinition definition) => definition is { NodePack: null, Runtime: not null } ? null : Unlinked(definition);
@@ -124,7 +146,7 @@ public static class PackNodes
     internal static (IReadOnlyList<(string Port, GpuType Type)> Inputs, (string Port, GpuType Type) Output) Ports(GraphNodeDefinition definition, PackNodeLink link)
     {
         // A definition stays as it was made until the program starts again, like one from a file.
-        var from = definition.NodePack is null ? Path.GetFileName(definition.SourceFile) : "made from the pack's file as it was before; start the editor again";
+        var from = definition.SourceFile is not null ? Path.GetFileName(definition.SourceFile) : "made from the pack's file as it was before; start the editor again";
         InvalidDataException Wrong(string what) => new($"The node '{definition.QualifiedName}' ({from}) does not fit '{link.Name}' in {link.File}: {what}");
         GpuType Type(string port, string? type) => (type ?? definition.PortType) switch
         {

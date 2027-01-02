@@ -35,9 +35,10 @@ namespace LiberaFx.Unity
                     lent = true;
                     GC.SuppressFinalize(this);
                 }
-                private LiberaFxPackageNames names = new LiberaFxPackageNames();
+                private LiberaFxPackageNames ownNames;
+                private LiberaFxPackageNames names => ownNames ??= new LiberaFxPackageNames();
                 /// <summary>#593: for a host that was made without the bytes: it shares the texts of this package.</summary>
-                internal void UseNamesOf(byte[] package) => names = LiberaFxPackageNames.Of(package);
+                internal void UseNamesOf(byte[] package) => ownNames = LiberaFxPackageNames.Of(package);
                 // Every host option (libera_spawnable_host_create_ex), e.g. the topology backend (#88).
                 internal NativeSpawnableHostBase(byte[] compiledPackage, NativeSpawnableHostOptions options)
                 {
@@ -94,6 +95,9 @@ namespace LiberaFx.Unity
                 // Scalability / Quality Tier follow the same tier as the simulation (LiberaFxRenderGraph.SetQuality).
                 internal HostQualitySnapshot HostQuality { get; private set; }
 
+                /// <summary>#573: the game put the effect somewhere else in this frame: what is drawn has not moved.</summary>
+                internal bool PutElsewhere { get; set; }
+
                 /// <summary>#290: what the effect's Finish State nodes read, as of the last advance.</summary>
                 public HostFinishState FinishState
                 {
@@ -111,6 +115,13 @@ namespace LiberaFx.Unity
                 {
                     NativeInstance.Check(Core.ScopeClock(containerId == null ? 0u : 1u, containerId, containerId == null ? 0 : instance, out var clock));
                     return clock;
+                }
+
+                // #515: canPause 0: a Paused pin never holds the scope, or the scope is over.
+                internal NativeScopePause ScopePause(byte[] containerId, ulong instance)
+                {
+                    NativeInstance.Check(Core.ScopePause(containerId == null ? 0u : 1u, containerId, containerId == null ? 0 : instance, out var pause));
+                    return pause;
                 }
 
                 public NativeResult SetHostQuality(HostQualitySnapshot snapshot)
@@ -228,12 +239,12 @@ namespace LiberaFx.Unity
                 public NativeResult SignalValuesPerFrame(out uint limit) => Core.SignalValuesPerFrame(out limit);
                 // #213: the root instance's seed (set before the first advance; until then the effect's own) and the seed in use.
                 public NativeResult SetSeed(uint seed) => Core.SetSeed(seed);
-                // #416: the number drawn for the systems set to Truly Random, after SetSeed; and what the GPU program of a system gets.
+                // #416: the numbers drawn for what is set to Truly Random and to Shared, after SetSeed; and what the GPU program of a system gets.
                 public NativeResult SetTrulyRandomSeed(uint seed) => Core.SetTrulyRandomSeed(seed);
+                public NativeResult SetSharedSeed(uint seed) => Core.SetSharedSeed(seed);
                 public NativeResult SystemSeed(byte[] systemId, uint instanceSeed, out uint seed) => Core.SystemSeed(systemId, instanceSeed, out seed);
                 public NativeResult InstanceSeed(out uint seed) => Core.InstanceSeed(out seed);
 
-                // #103 Engine Mesh Point Sets: the mesh identities the package's Point Sets need.
                 // #192: why a Point Set is empty: the next text, given once; false when there is none.
                 public bool NextPointSetMessage(out string text)
                 {
@@ -242,6 +253,10 @@ namespace LiberaFx.Unity
                     return given;
                 }
 
+                /// <summary>#581: whether to try again, before this step, to give the meshes and textures that are still missing.</summary>
+                public bool TakePointSetAssetsTurn() => Core.TakePointSetAssetsTurn(out var now) == NativeResult.Ok && now != 0;
+
+                // #103 Engine Mesh Point Sets: the mesh identities the package's Point Sets need and have no mesh for yet.
                 public NativeResult GetPointSetMeshIdentities(out string[] identities) => Names(Core.PointSetMeshIdentities(out var bytes, out _), bytes, out identities);
                 public NativeResult GetPointSetSkinnedMeshIdentities(out string[] identities) =>
                     Names(Core.PointSetSkinnedMeshIdentities(out var bytes, out _), bytes, out identities);
@@ -349,6 +364,7 @@ namespace LiberaFx.Unity
 
                 private static string[] SplitNames(byte[] buffer)
                 {
+                    if (buffer.Length == 0) return Array.Empty<string>(); // most packages have none, and each start asks
                     var names = new List<string>();
                     for (int start = 0, end; start < buffer.Length; start = end + 1)
                     {
@@ -589,6 +605,20 @@ namespace LiberaFx.Unity
                     fixed (double* values = custom)
                         return LiberaNative.libera_spawnable_host_scoped_cpu_particle_read_render(Alive, container, instance, system, first,
                             output + offset, (uint)capacity, out written, customStride == 0 ? null : values + (long)offset * customStride, customStride);
+                }
+                // #573: which particles the reads give, for what was drawn in the frame before. written may be less than capacity.
+                internal NativeResult CpuParticlePlaces(byte[] containerId, ulong instance, byte[] systemId, uint first,
+                    NativeCpuParticlePlace[] places, int offset, int capacity, out uint written)
+                {
+                    written = 0;
+                    var scope = containerId ?? RootScope;
+                    if (scope.Length != 16 || systemId == null || systemId.Length != 16 || capacity < 1 || offset + capacity > places.Length)
+                        return NativeResult.InvalidArgument;
+                    fixed (byte* container = scope)
+                    fixed (byte* system = systemId)
+                    fixed (NativeCpuParticlePlace* output = places)
+                        return LiberaNative.libera_spawnable_host_scoped_cpu_particle_places(Alive, container, instance, system, first, output + offset,
+                            (uint)capacity, out written);
                 }
                 internal NativeResult CpuParticleRead(byte[] containerId, ulong instance, byte[] systemId, uint first,
                     NativeCpuParticleSnapshot[] snapshots, NativeCpuParticleTiming[] timings, out uint written)

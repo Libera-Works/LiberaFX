@@ -53,7 +53,9 @@ struct Buffers final
     float4 Grid, Domain, Source, Force, Color, Model, Reaction;
     std::array<float4, 25> ForceNodes;
     std::array<float4, 5> Placement;
+    float4 Drain;
     uint WorldFieldWordCount = 0;
+    float SourceRing = 0;
     float4* Read0 = nullptr;
     float4* Read1 = nullptr;
     float4* Write0 = nullptr;
@@ -120,6 +122,8 @@ struct Simulation final
         bound.Color = vector(c.color);
         bound.Model = vector(c.model);
         bound.Reaction = vector(c.reaction);
+        bound.Drain = vector(c.drain);
+        bound.SourceRing = c.sourceRing;
         for (auto row = std::size_t{0}; row < c.forceNodes.size(); ++row) bound.ForceNodes[row] = vector(c.forceNodes[row]);
         for (auto row = std::size_t{0}; row < c.placement.size(); ++row) bound.Placement[row] = vector(c.placement[row]);
     }

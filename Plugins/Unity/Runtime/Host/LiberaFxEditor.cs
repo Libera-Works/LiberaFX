@@ -33,6 +33,9 @@ namespace LiberaFx.Unity
         bool IsPreviewScene(Scene scene);
         void AddSceneViewCameras(List<Camera> cameras);
 
+        /// <summary>The updates of the editor so far. Outside play mode they play an effect, and Time.frameCount may stand still.</summary>
+        ulong Updates { get; }
+
         // Edit mode: Unity calls neither OnDisable nor OnDestroy there, and no frames follow.
         void PlaysInEditMode(LiberaFxEffect effect);
         void ReleasedInEditMode(LiberaFxEffect effect);

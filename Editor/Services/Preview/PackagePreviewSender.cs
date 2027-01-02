@@ -14,7 +14,6 @@ namespace LiberaFx.Services.Preview;
 // and JSON of the bindings, and the package. The engines read all of it with one part of Core (LbLivePreviewSession).
 internal sealed class PackagePreviewSender(string signalControl = "godot_preview_signals", bool withBindings = false)
 {
-    private const int MaxPayloadBytes = 16 * 1024 * 1024 - CompiledPreviewProtocol.HeaderSize;
     private static readonly JsonSerializerOptions BindingsJson = new(JsonSerializerDefaults.Web);
     private const int MaxSignalRequests = 32;
     private PreviewPublication? _good;
@@ -86,6 +85,7 @@ internal sealed class PackagePreviewSender(string signalControl = "godot_preview
                 prev.DocumentId == publication.DocumentId &&
                 _lastTransport is not null && CompiledPreviewProtocol.SamePlayback(_lastTransport, publication) &&
                 prev.IncludePreviewDebugDraw == publication.IncludePreviewDebugDraw &&
+                prev.Lines == publication.Lines &&
                 prev.HiddenPreviewNodeIds.SetEquals(publication.HiddenPreviewNodeIds) &&
                 prev.Playback?.DebugDrawStopped == publication.Playback?.DebugDrawStopped &&
                 PackageParameterDelta.TryCreatePayload(prev.Graph, publication.Graph, publication.Sequence, out var deltaBytes, supportsCurveDelta))
@@ -98,15 +98,15 @@ internal sealed class PackagePreviewSender(string signalControl = "godot_preview
                 {
                     IncludePreviewDebugDraw = publication.IncludePreviewDebugDraw &&
                         publication.Playback?.DebugDrawStopped != true,
-                    HiddenPreviewNodeIds = publication.HiddenPreviewNodeIds
+                    HiddenPreviewNodeIds = publication.HiddenPreviewNodeIds,
+                    Lines = publication.Lines
                 }, resourceContext: resources);
             // An automatic end does not wait for GPU particles without a known longest lifetime (#290): engines refuse it.
             if (package.RootGpuLifetime is { Known: false }) package = package with { AutoDestroyWhenIdle = false };
             if (engine is not null) package = package.WithRendererLevels(engine); // #391: the preview shows what the engine's export does
             var bytes = SpawnableGroupPackageBinary.Serialize(package);
             if (withBindings) bytes = WithBindings(bytes, resources);
-            if (bytes.Length > MaxPayloadBytes)
-                throw new InvalidDataException("The preview package exceeds the 16 MiB packet limit.");
+            if (TooLarge(bytes.Length) is { } reason) throw new InvalidDataException(reason);
             return CompiledPreviewProtocol.CreatePayload(publication, CompiledPreviewKind.Program, bytes, 0);
         }
         catch (Exception ex) when (ex is not OutOfMemoryException and not StackOverflowException and not OperationCanceledException)
@@ -131,7 +131,13 @@ internal sealed class PackagePreviewSender(string signalControl = "godot_preview
         else _failed = null;
     }
 
-    private static byte[] WithBindings(byte[] package, ResourceIdentityRenderContext? resources)
+    /// <summary>Why a package of this size cannot be shown, or null. Every engine takes the same size (#647).</summary>
+    internal static string? TooLarge(long byteCount) => byteCount <= CompiledPreviewProtocol.MaxProgramBytes ? null
+        : $"The effect has {(byteCount + (1 << 20) - 1) >> 20} MiB; the live preview shows at most {CompiledPreviewProtocol.MaxProgramBytes >> 20} MiB." +
+            LimitRegistry.Cite("live-preview-size");
+
+    /// <summary>The package as an engine with the framing "packageWithBindings" takes it.</summary>
+    internal static byte[] WithBindings(byte[] package, ResourceIdentityRenderContext? resources)
     {
         var bindings = JsonSerializer.SerializeToUtf8Bytes(resources?.UnityPreviewBindings(), BindingsJson);
         if (bindings.Length > CompiledPreviewProtocol.MaxSceneBytes) throw new InvalidDataException("The resource bindings of the preview are too large.");
@@ -145,7 +151,7 @@ internal sealed class PackagePreviewSender(string signalControl = "godot_preview
 
     private static bool SameGraph(PreviewPublication a, PreviewPublication b) =>
         a.DocumentId == b.DocumentId && ReferenceEquals(a.Graph, b.Graph) &&
-        a.IncludePreviewDebugDraw == b.IncludePreviewDebugDraw &&
+        a.IncludePreviewDebugDraw == b.IncludePreviewDebugDraw && a.Lines == b.Lines &&
         a.Playback?.DebugDrawStopped == b.Playback?.DebugDrawStopped;
 
     private static double PlaybackTime(PreviewPublication publication)

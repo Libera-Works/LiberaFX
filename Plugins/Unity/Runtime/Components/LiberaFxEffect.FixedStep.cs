@@ -6,7 +6,6 @@ namespace LiberaFx.Unity
     {
         // #147 (docs/design/time-determinism.md, "Fixed step"): a fixed-step effect's GPU programs run once per step of
         // the advance with the inputs Core recorded after that step (LiberaFxRenderScope.RunSteps).
-        private LiberaFxPreparedScope rootDefinition;
         private bool? renderInterpolation;
 
         /// <summary>#250: a fixed-step effect draws between its last two steps (one step behind, no stutter); false draws

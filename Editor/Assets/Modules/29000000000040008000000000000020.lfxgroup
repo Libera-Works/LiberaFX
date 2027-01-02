@@ -45,18 +45,18 @@
         "output Rotation2 = rotationStep"
       ],
       "layout": {
-        "Rotation": {"x":1810,"y":105},
-        "Rate (deg/s)": {"x":700,"y":105},
+        "Rotation": {"x":1810,"y":96},
+        "Rate (deg/s)": {"x":700,"y":87},
         "Rate Random (deg/s)": {"x":0,"y":344},
-        "Delta": {"x":1440,"y":348},
+        "Delta": {"x":1440,"y":339},
         "particleSeed": {"x":330,"y":0,"title":"Particle Seed"},
         "random": {"x":330,"y":348,"title":"-Random"},
-        "randomRate": {"x":700,"y":243,"title":"Random Rate"},
-        "rateRadS": {"x":1440,"y":162,"title":"Rate (rad/s)"},
-        "rateRandom": {"x":1070,"y":162,"title":"Rate + Random"},
-        "rateDelta": {"x":1810,"y":243,"title":"Rate × Delta"},
-        "rotationStep": {"x":2180,"y":162,"title":"Rotation + Step"},
-        "Rotation2": {"x":2550,"y":162,"title":"Rotation"}
+        "randomRate": {"x":700,"y":225,"title":"Random Rate"},
+        "rateRadS": {"x":1440,"y":153,"title":"Rate (rad/s)"},
+        "rateRandom": {"x":1070,"y":153,"title":"Rate + Random"},
+        "rateDelta": {"x":1810,"y":234,"title":"Rate × Delta"},
+        "rotationStep": {"x":2180,"y":153,"title":"Rotation + Step"},
+        "Rotation2": {"x":2550,"y":153,"title":"Rotation"}
       },
       "ids": {
         "Rotation": "5df76322-80ac-d50a-950c-975b2e47cb7d",

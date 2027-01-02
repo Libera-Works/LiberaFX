@@ -290,7 +290,7 @@ public static partial class CpuParticleCompilation
                 // #270: distribution builds (bound inputs included: their nodes are pinned) run the converter IR passes.
                 var irPasses = options?.OptimizeCpuParticleKernels != false && options?.IncludePreviewDebugDraw != true;
                 var bytes = program.ToPackageBinary(new VfxEncodeOptions(ShareValues: irPasses && io.Count == 0,
-                    PinnedNodes: io.Select(port => port.NodeId).ToHashSet(), Optimize: irPasses));
+                    PinnedNodes: io.Select(port => port.NodeId).ToHashSet(), Optimize: irPasses, Cards: ContentCards.Of(lowered)));
                 writer.Write(bytes.Length);
                 writer.Write(bytes);
                 writer.Write(io.Count);
@@ -323,70 +323,6 @@ public static partial class CpuParticleCompilation
 
     private static bool ContainsPointSetCount(GraphSnapshot graph) => graph.Nodes.Any(node =>
         node.Kind.Value == PointSetCountBinding.Kind || node.ChildGraph is { } child && ContainsPointSetCount(child));
-
-    // World Field (#82 W2): reads a Field of this effect's World Field graph by name.
-    // Each connected output becomes one hidden runtime read carrying the Field's
-    // table index and which value it wants (vectors use the Vector3 read).
-    private static GraphSnapshot LowerWorldFields(GraphSnapshot graph, WorldFieldTable world)
-    {
-        var fields = graph.Nodes.Where(node => CpuParticleSchema.Name(node.Kind) == "CpuParticleWorldField").ToArray();
-        if (fields.Length == 0) return graph;
-        var nodes = graph.Nodes.Where(node => !fields.Contains(node)).ToList();
-        var connections = graph.Connections.ToList();
-        var scalar = GraphNodeDefinition.Find(new("CpuParticleWorldFieldScalar"))!;
-        var vector = GraphNodeDefinition.Find(new("CpuParticleWorldFieldVec3"))!;
-        var color = GraphNodeDefinition.Find(new("CpuParticleWorldFieldColor"))!;
-        // #562: the same reads at a place that the graph gives.
-        var at = new[] { scalar, vector, color }.ToDictionary(item => item, item => GraphNodeDefinition.Find(new(item.TypeName + "At"))!);
-        var toVector4 = GraphNodeDefinition.Find(new("ColorToVector4"))!;
-        foreach (var field in fields)
-        {
-            var name = field.Parameters?.FirstOrDefault(parameter => parameter.Id == "field")?.Value is { ValueKind: JsonValueKind.String } value
-                ? value.GetString()?.Trim() ?? "" : "";
-            if (name.Length == 0) throw new InvalidDataException($"World Field '{field.Name}' needs the name of a Field from this effect's World Field graph.");
-            var index = world.IndexOf(name, field.Name);
-            var readers = new Dictionary<string, Guid>(StringComparer.Ordinal);
-            var place = connections.FirstOrDefault(edge => edge.TargetNodeId == field.Id && edge.TargetPortId == "position");
-            foreach (var edge in connections.Where(edge => edge.SourceNodeId == field.Id).ToArray())
-            {
-                var port = edge.SourcePortId ?? "influence";
-                if (!readers.TryGetValue(port, out var reader))
-                {
-                    // Color (#103) and Channels (#100) use the four-lane Color read; Channels then becomes a Vector4.
-                    var (kind, isVector) = port == "color" ? (23, true) : port == "channels" ? (27, true) : port switch
-                    {
-                        "influence" => (0, false), "inside" => (1, false), "distance" => (2, false), "count" => (3, false),
-                        "direction" => (4, true), "nearest" => (7, true), "force" => (10, true),
-                        "along" => (13, false), "tangent" => (14, true),
-                        "captured" => (17, false), "sinceCaptured" => (18, false), "captureOrder" => (19, false),
-                        "velocity" => (20, true), "density" => (31, false), "temperature" => (32, false),
-                        _ => throw new InvalidDataException($"Unknown World Field output '{port}'.")
-                    };
-                    var definition = port is "color" or "channels" ? color : isVector ? vector : scalar;
-                    if (place is not null) definition = at[definition];
-                    reader = new Guid(SHA256.HashData(Encoding.UTF8.GetBytes($"LiberaFx.Cpu.WorldField.v1:{field.Id:D}:{port}")).AsSpan(0, 16), true);
-                    nodes.Add(new GraphNodeSnapshot(reader, definition.Kind, definition.Name, field.X, field.Y,
-                        definition.PortType, definition.PortCategory, Parameters:
-                        [
-                            new("kind", "int", JsonSerializer.SerializeToElement(kind)),
-                            new("field", "int", JsonSerializer.SerializeToElement(index))
-                        ]));
-                    if (place is not null) connections.Add(place with { TargetNodeId = reader, TargetPortId = "position" });
-                    if (port == "channels")
-                    {
-                        var conversion = new Guid(SHA256.HashData(Encoding.UTF8.GetBytes($"LiberaFx.Cpu.WorldField.v1:{field.Id:D}:channels-vector")).AsSpan(0, 16), true);
-                        nodes.Add(new GraphNodeSnapshot(conversion, toVector4.Kind, toVector4.Name, field.X, field.Y, toVector4.PortType, toVector4.PortCategory));
-                        connections.Add(new GraphConnectionSnapshot(reader, conversion, "a", "value"));
-                        reader = conversion;
-                    }
-                    readers[port] = reader;
-                }
-                connections[connections.IndexOf(edge)] = edge with { SourceNodeId = reader, SourcePortId = port == "channels" ? null : "value" };
-            }
-            connections.RemoveAll(edge => edge.SourceNodeId == field.Id || edge.TargetNodeId == field.Id);
-        }
-        return graph with { Nodes = nodes, Connections = connections };
-    }
 
     private static GraphSnapshot LowerBoundaries(GraphSnapshot graph)
     {

@@ -1,25 +1,31 @@
 #include "LbPointRule.h"
 #include "../Fields/LbFieldNoise.h"
 #include "../Procedural/LbPixelInterpreter.h"
+#include "liberafx/engine/Procedural/LbGeometryPlan.h"
 #include "liberafx/engine/Renderer/LbRenderGraph.h"
 #include "liberafx/engine/Procedural/LbProceduralAdapter.h"
+#include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <optional>
 
 namespace liberafx::point_rule {
 namespace point_rule_detail {
 
 constexpr std::uint32_t Magic = 0x4150464c; // "LFPA"
 constexpr std::uint16_t Version = 2;
-constexpr std::uint32_t MaximumSlots = 32;
 constexpr std::size_t SlotBytes = 16;
 constexpr std::uint32_t MaximumTextures = 4, MaximumIdentityBytes = 1024, MaximumDefinitionBytes = static_cast<std::uint32_t>(procedural::kPixelMaximumPacketBytes);
 
 // Matches SlotKind in Converter/Cpu/PointAttributeCompilation.cs.
-enum class SlotKind : std::uint8_t { Index = 0, Count = 1, Fraction = 2, U = 3, V = 4, Noise = 5, Texture = 6 };
+enum class SlotKind : std::uint8_t { Index = 0, Count = 1, Fraction = 2, U = 3, V = 4, Noise = 5, Texture = 6, Column = 7, Outer = 8 };
+
+// A rule of rows runs in blocks of this size, as the evaluator does.
+constexpr std::uint32_t RowBlock = 32, RowValues = 16, MaximumOuter = 128;
 
 // Noise: octaves, seed, frequency. Texture (#102): octaves = lane (bits 0-1) | UV1 (bit 2) | clamp (bit 3), seed = the
-// texture's index in the rule's texture table, frequency 0.
+// texture's index in the rule's texture table, frequency 0. Column: octaves = lane, seed = the column (geometry_plan::Step::rowColumns).
+// Outer: octaves = lane, seed = the number of the value from outside.
 struct Slot final {
     SlotKind kind = SlotKind::Index;
     std::uint8_t octaves = 0;
@@ -59,18 +65,73 @@ struct Rule final {
     std::shared_ptr<const RenderGraphProgram> program;
     std::unique_ptr<RenderGraphEvaluator> evaluator;
     std::uint32_t colorOffset = 0;
+    // Reads::Rows: for each slot its place in a row or in the values from outside, and the memory of one block.
+    RowInputs inputs;
+    std::vector<std::uint32_t> places;
+    std::vector<RenderParticle> particles;
+    std::vector<double> custom, outputs;
+    // #491: where the rule writes Normal; none when nothing is connected to it.
+    std::optional<std::uint32_t> normalOffset;
 };
 
-auto load(const void* bytes, std::size_t size) -> std::shared_ptr<Rule>
+// Finds the place of each slot in a row and takes the memory that runRows needs.
+static auto prepareRows(Rule& rule) -> bool
+{
+    if (!rule.textures.empty() || rule.columns.empty())
+    {
+        return false;
+    }
+    for (const auto& column : rule.columns)
+    {
+        if (column.width != 1 || column.column >= RowValues)
+        {
+            return false;
+        }
+        rule.inputs.writes |= 1u << column.column;
+    }
+    auto columns = std::vector<std::uint16_t>{};
+    for (const auto& slot : rule.slots)
+    {
+        if (slot.kind == SlotKind::Column)
+        {
+            columns.push_back(static_cast<std::uint16_t>(slot.seed));
+        }
+        else
+        {
+            rule.inputs.outer = std::max(rule.inputs.outer, slot.seed + 1);
+        }
+    }
+    std::sort(columns.begin(), columns.end());
+    columns.erase(std::unique(columns.begin(), columns.end()), columns.end());
+    if (columns.empty() || columns.size() > geometry_plan::kLbMaxRowColumns)
+    {
+        return false;
+    }
+    auto& reads = rule.inputs.reads;
+    reads.count = static_cast<std::uint32_t>(columns.size());
+    std::copy(columns.begin(), columns.end(), reads.columns);
+    for (const auto& slot : rule.slots)
+    {
+        const auto place = slot.kind == SlotKind::Outer ? slot.seed :
+            static_cast<std::uint32_t>(std::lower_bound(reads.begin(), reads.end(), slot.seed) - reads.begin());
+        rule.places.push_back(place * 4 + slot.octaves);
+    }
+    rule.particles.resize(RowBlock);
+    rule.custom.resize(RowBlock * rule.slots.size());
+    rule.outputs.resize(RowBlock * rule.program->stride());
+    return true;
+}
+
+auto load(const void* bytes, std::size_t size, Reads reads) -> std::shared_ptr<Rule>
 {
     if (!bytes) return nullptr;
     const auto* cursor = static_cast<const std::uint8_t*>(bytes);
     const auto* end = cursor + size;
     std::uint32_t magic = 0, programSize = 0;
     std::uint16_t version = 0;
-    std::uint8_t slotCount = 0;
+    std::uint16_t slotCount = 0;
     if (!read(cursor, end, magic) || magic != Magic || !read(cursor, end, version) || version != Version ||
-        !read(cursor, end, slotCount) || slotCount > MaximumSlots ||
+        !read(cursor, end, slotCount) ||
         static_cast<std::size_t>(end - cursor) < slotCount * SlotBytes)
         return nullptr;
     auto rule = std::make_shared<Rule>();
@@ -81,13 +142,16 @@ auto load(const void* bytes, std::size_t size) -> std::shared_ptr<Rule>
         Slot slot;
         if (!read(cursor, end, kind) || !read(cursor, end, octaves) || !read(cursor, end, reserved) ||
             !read(cursor, end, slot.seed) || !read(cursor, end, slot.frequency) ||
-            kind > static_cast<std::uint8_t>(SlotKind::Texture) || reserved != 0 || !std::isfinite(slot.frequency))
+            kind > static_cast<std::uint8_t>(SlotKind::Outer) || (kind >= static_cast<std::uint8_t>(SlotKind::Column)) != (reads == Reads::Rows) || reserved != 0 || !std::isfinite(slot.frequency))
             return nullptr;
         slot.kind = static_cast<SlotKind>(kind);
         slot.octaves = octaves;
         const auto valid = slot.kind == SlotKind::Noise
             ? octaves >= 1 && octaves <= 8 && slot.frequency > 0 && slot.frequency <= 1e6
             : slot.kind == SlotKind::Texture ? octaves < 16 && slot.seed < MaximumTextures && slot.frequency == 0
+            : slot.kind == SlotKind::Column ? octaves < 4 && (slot.seed < point_set::kLbMaxUserColumns || (slot.seed >= geometry_plan::kLbRowUv0 && slot.seed <= geometry_plan::kLbRowColor)) &&
+                slot.frequency == 0
+            : slot.kind == SlotKind::Outer ? octaves < 4 && slot.seed < MaximumOuter && slot.frequency == 0
             : octaves == 0 && slot.seed == 0 && slot.frequency == 0;
         if (!valid) return nullptr;
         rule->slots.push_back(slot);
@@ -96,12 +160,13 @@ auto load(const void* bytes, std::size_t size) -> std::shared_ptr<Rule>
     if (RenderGraphProgram::load(cursor, programSize, rule->program) != Result::Ok) return nullptr;
     cursor += programSize;
     const auto& program = *rule->program;
-    // #107 user columns: u8 count, then u8 column, u8 width, u32 offset each; nothing may follow.
-    std::uint8_t columnCount = 0;
-    if (!read(cursor, end, columnCount) || columnCount > point_set::kLbMaxUserColumns) return nullptr;
+    // #107 user columns: u16 count, then u16 column, u8 width, u32 offset each; nothing may follow.
+    std::uint16_t columnCount = 0;
+    if (!read(cursor, end, columnCount)) return nullptr;
     for (auto index = 0u; index < columnCount; ++index)
     {
-        std::uint8_t column = 0, width = 0;
+        std::uint16_t column = 0;
+        std::uint8_t width = 0;
         std::uint32_t offset = 0;
         if (!read(cursor, end, column) || !read(cursor, end, width) || !read(cursor, end, offset) ||
             column >= point_set::kLbMaxUserColumns || width < 1 || width > 4 || std::size_t{offset} + width > program.stride())
@@ -146,12 +211,53 @@ auto load(const void* bytes, std::size_t size) -> std::shared_ptr<Rule>
     const auto color = program.find("color");
     if (color < 0 || program.output(static_cast<std::size_t>(color))->width != 4) return nullptr;
     rule->colorOffset = program.output(static_cast<std::size_t>(color))->offset;
+    if (const auto normal = program.find("normal"); normal >= 0)
+    {
+        const auto* output = program.output(static_cast<std::size_t>(normal));
+        if (output->width != 3) return nullptr;
+        rule->normalOffset = output->offset;
+    }
     if (RenderGraphEvaluator::create(rule->program, rule->evaluator) != Result::Ok) return nullptr;
     // Points are in effect space already: the draw matrix is the identity and sizes are not scaled.
     const double identity[16]{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
     if (rule->evaluator->setContext(identity, 1) != Result::Ok || rule->evaluator->setView(identity, kLbDefaultRenderProjection) != Result::Ok)
         return nullptr;
-    return rule;
+    return reads == Reads::Rows && !prepareRows(*rule) ? nullptr : rule;
+}
+
+auto rowInputs(const Rule& rule) noexcept -> RowInputs { return rule.inputs; }
+
+auto runRows(Rule& rule, const float* rows, std::uint32_t count, const float* outer, float* values) noexcept -> bool
+{
+    const auto slots = rule.slots.size();
+    const auto stride = rule.program->stride();
+    const auto width = std::size_t{rule.inputs.reads.count} * 4;
+    std::fill_n(values, std::size_t{count} * RowValues, 0.0f);
+    for (auto first = std::uint32_t{}; first < count; first += RowBlock)
+    {
+        const auto size = std::min(RowBlock, count - first);
+        for (auto index = std::size_t{}; index < size; ++index)
+        {
+            const auto* row = rows + (first + index) * width;
+            for (auto slot = std::size_t{}; slot < slots; ++slot)
+            {
+                rule.custom[index * slots + slot] = (rule.slots[slot].kind == SlotKind::Column ? row : outer)[rule.places[slot]];
+            }
+        }
+        if (rule.evaluator->evaluate(rule.particles.data(), size, rule.custom.data(), slots, rule.outputs.data()) != Result::Ok)
+        {
+            return false;
+        }
+        for (auto index = std::size_t{}; index < size; ++index)
+        {
+            for (const auto& column : rule.columns)
+            {
+                const auto value = rule.outputs[index * stride + column.offset];
+                values[(first + index) * RowValues + column.column] = std::isfinite(value) && std::abs(value) < 3.0e38 ? static_cast<float>(value) : 0.0f;
+            }
+        }
+    }
+    return true;
 }
 
 auto columnCount(const Rule& rule) noexcept -> std::uint32_t { return static_cast<std::uint32_t>(rule.columns.size()); }
@@ -212,10 +318,23 @@ private:
     double rgba_[MaximumTextures * 4][4]; // written before it is read
 };
 static_assert(MaximumTextures * 4 <= 32);
+
+// #491 the Normal that the rule gives, at length 1; the point's own one where the result has no direction.
+void writeNormal(const double* value, const float* own, float* out) noexcept
+{
+    std::copy_n(own, 3, out);
+    if (!std::isfinite(value[0]) || !std::isfinite(value[1]) || !std::isfinite(value[2])) return;
+    // The largest lane first, so that the square of a large value stays finite.
+    const auto largest = std::max({std::abs(value[0]), std::abs(value[1]), std::abs(value[2])});
+    if (largest < 1e-12) return;
+    const double lanes[3] = {value[0] / largest, value[1] / largest, value[2] / largest};
+    const auto length = std::sqrt(lanes[0] * lanes[0] + lanes[1] * lanes[1] + lanes[2] * lanes[2]);
+    for (auto lane = 0; lane < 3; ++lane) out[lane] = static_cast<float>(lanes[lane] / length);
+}
 } // namespace point_rule_detail
 using namespace point_rule_detail;
 
-auto run(Rule& rule, const float* vertices, std::uint32_t count, float* colors, float* user) -> bool
+auto run(Rule& rule, const float* vertices, std::uint32_t count, float* colors, float* user, float* normals) -> bool
 {
     if (count == 0) return true;
     if (!vertices || !colors) return false;
@@ -253,6 +372,7 @@ auto run(Rule& rule, const float* vertices, std::uint32_t count, float* colors, 
                 case SlotKind::U: value = v[10]; break;
                 case SlotKind::V: value = v[11]; break;
                 case SlotKind::Texture: value = pointTextures.lane(s); break;
+                case SlotKind::Column: case SlotKind::Outer: break; // load refused them
                 case SlotKind::Noise:
                 {
                     // The Procedural Field's FBM (LbFieldNoise.h), mapped from -1..1 to 0..1.
@@ -279,6 +399,12 @@ auto run(Rule& rule, const float* vertices, std::uint32_t count, float* colors, 
                 const auto own = vertices[index * kLbVertexFloats + 14 + lane];
                 colors[index * 4 + lane] = std::isfinite(value[lane]) && std::abs(value[lane]) < 3.0e38
                     ? static_cast<float>(value[lane]) : own;
+            }
+            if (normals)
+            {
+                const auto* own = vertices + index * kLbVertexFloats + 3;
+                if (rule.normalOffset) writeNormal(outputs.data() + index * stride + *rule.normalOffset, own, normals + index * 3);
+                else std::copy_n(own, 3, normals + index * 3);
             }
             // User columns: 4 floats a point a column (unused lanes and non-finite results are 0).
             if (!user) continue;
@@ -311,27 +437,35 @@ auto apply(Rule& rule, point_set::PointSet& set, const Textures* textures) -> Re
     }
     const auto count = set.count(point_set::Domain::Point);
     if (count == 0) return Result::Ok;
+    // A curve makes its Normal from its frame at every place, so there is no column to write.
+    if (rule.normalOffset && set.curve()) return Result::InvalidArgument;
     try
     {
         std::vector<float> vertices(std::size_t{count} * kLbVertexFloats, 0.0f), colors(std::size_t{count} * 4);
         constexpr std::uint32_t offsets[] = {0, 3, 6, 10, 12, 14};
         double lanes[4];
+        // The pose and the morphs are added to what the rule writes, so it reads the points without them.
+        auto rest = set;
+        rest.rest();
         for (auto index = 0u; index < count; ++index)
             for (auto attribute = 0u; attribute < static_cast<std::uint32_t>(Attribute::BuiltInCount); ++attribute)
             {
-                if (set.read(point_set::Location{0, point_set::Domain::Point, index, 0, 0}, attribute, lanes) != Result::Ok) continue;
+                if (rest.read(point_set::Location{0, point_set::Domain::Point, index, 0, 0}, attribute, lanes) != Result::Ok) continue;
                 const auto width = set.width(attribute);
                 for (auto lane = 0u; lane < width; ++lane)
                     vertices[std::size_t{index} * kLbVertexFloats + offsets[attribute] + lane] = static_cast<float>(lanes[lane]);
             }
         std::vector<float> user(rule.columns.size() * std::size_t{count} * 4);
-        if (!run(rule, vertices.data(), count, colors.data(), user.empty() ? nullptr : user.data())) return Result::InvalidBinary;
+        std::vector<float> normals(rule.normalOffset ? std::size_t{count} * 3 : 0);
+        if (!run(rule, vertices.data(), count, colors.data(), user.empty() ? nullptr : user.data(), normals.empty() ? nullptr : normals.data()))
+            return Result::InvalidBinary;
         if (const auto status = set.setColors(colors.data(), count); status != Result::Ok) return status;
+        if (!normals.empty())
+            if (const auto status = set.setNormals(normals.data(), count); status != Result::Ok) return status;
         if (rule.columns.empty()) return Result::Ok;
-        std::vector<std::vector<float>> columns(point_set::kLbMaxUserColumns);
         // #201: columns the set already has (a shared Point Set's attributes) stay unless the rule writes them.
-        if (const auto* existing = set.userColumns())
-            for (auto c = std::size_t{}; c < existing->size() && c < columns.size(); ++c) columns[c] = (*existing)[c];
+        auto columns = set.userColumns() ? *set.userColumns() : std::vector<std::vector<float>>{};
+        for (const auto& column : rule.columns) columns.resize(std::max(columns.size(), column.column + std::size_t{1}));
         for (auto c = std::size_t{}; c < rule.columns.size(); ++c)
         {
             const auto* first = user.data() + c * std::size_t{count} * 4;

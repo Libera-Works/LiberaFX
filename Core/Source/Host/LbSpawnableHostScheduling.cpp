@@ -38,7 +38,8 @@ auto SpawnableHost::Impl::nextChildDeferredTime(double &out) -> Result {
       if (result != Result::Ok) {
         return result;
       }
-      if (pending) {
+      // #515: what waits in a scope that stands still does not cut the frame, but a Delay of 0 seconds after a Signal is due.
+      if (pending && !(due > rootScope.age && isHeld(instance))) {
         out = std::min(out, due);
       }
     }
@@ -473,6 +474,10 @@ auto SpawnableHost::Impl::finishIfQuiescent(FinishCursor &cursor, bool &nestedFi
       break;
     }
     case Phase::FinishLifecycle: {
+      if (!rootScope.timeOver() && waitsForTrails()) { // #654
+        cursor.phase = Phase::Done;
+        break;
+      }
       const auto result = lifecycle->finish();
       if (result != Result::Ok) {
         return result;
@@ -492,8 +497,17 @@ auto SpawnableHost::Impl::finishIfQuiescent(FinishCursor &cursor, bool &nestedFi
 // dispatch can still precede a failure. The enclosing scan owns its order.
 auto SpawnableHost::Impl::finishRetiredInstance(
     TemplateState &state, const InstanceInfo &instance, RetirementCursor &cursor) -> Result {
-  if (!instance.ending) {
+  if (!instance.ending || instance.left) {
     return Result::Ok;
+  }
+  if (instance.trailEnd >= 0) { // #654: nothing of it is left but what it draws
+    if (rootScope.age < instance.trailEnd) {
+      return Result::Ok;
+    }
+    auto *const trail = findInstance(state, instance.id);
+    const auto result = trail ? endTrail(state, *trail) : Result::InvalidHandle;
+    cursor.finalized = cursor.finalized || result == Result::Ok;
+    return result == Result::QueueRejected ? Result::Ok : result;
   }
   const auto costScope = cost_timing::Scope{cost_timing::Section::Children}; // #271
   const auto hasContinuations = std::any_of(
@@ -547,6 +561,11 @@ auto SpawnableHost::Impl::finishRetiredInstance(
       return result;
     }
     mutableInstance->endSent = true;
+    if (state.data->trailSeconds > 0) {
+      beginTrail(state, *mutableInstance);
+      cursor.finalized = true; // what its Destroy started begins now, and its owner may be over
+      return Result::Ok;
+    }
   }
   result = state.pool->finalize(instance.id);
   if (result == Result::QueueRejected) {

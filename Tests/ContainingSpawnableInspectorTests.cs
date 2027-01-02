@@ -16,6 +16,9 @@ using LiberaFx.Views.Panels;
 
 internal static class ContainingSpawnableInspectorTests
 {
+    // The published Life Time: every group has the other rows too.
+    private static bool IsOwn(NodeParameterEditorViewModel item) => item.Id is not (InstanceMatrixLowering.BindingParameterId or SystemSeedSetting.ParameterId or "seed");
+
     public static void Run()
     {
         var graph = new GraphWorkspaceViewModel(new UndoRedoManager());
@@ -49,7 +52,7 @@ internal static class ContainingSpawnableInspectorTests
             if (graph.SelectedNode is not null || !pane.IsInspectingContainingSpawnable ||
                 pane.CanManageGroup || pane.CanConfigureGroupItems || graph.ContainingSpawnable?.Id != ownerId)
                 throw new InvalidOperationException("Background click did not inspect the containing Spawnable separately from selection.");
-            var parameter = pane.Parameters.Single(item => item.Id != InstanceMatrixLowering.BindingParameterId);
+            var parameter = pane.Parameters.Single(IsOwn);
             var stale = parameter;
             var box = inspector.GetVisualDescendants().OfType<ParameterEditorHost>()
                 .Where(host => ReferenceEquals(host.DataContext, parameter))
@@ -69,17 +72,17 @@ internal static class ContainingSpawnableInspectorTests
                 !graph.History.Redo())
                 throw new InvalidOperationException("Containing Spawnable editing did not undo and redo.");
             AssertValue(graph, container.Id, ownerId, itemId, 3);
-            pane.Parameters.Single(item => item.Id != InstanceMatrixLowering.BindingParameterId).ResetCommand.Execute(null);
+            pane.Parameters.Single(IsOwn).ResetCommand.Execute(null);
             if (graph.ContainingSpawnable?.GroupOverrides is { Count: > 0 } ||
-                pane.Parameters.Single(item => item.Id != InstanceMatrixLowering.BindingParameterId).NumericValue != 1.5 || !graph.History.Undo())
+                pane.Parameters.Single(IsOwn).NumericValue != 1.5 || !graph.History.Undo())
                 throw new InvalidOperationException("Containing Spawnable reset did not restore the template default undoably.");
             AssertValue(graph, container.Id, ownerId, itemId, 3);
-            var selectedStale = pane.Parameters.Single(item => item.Id != InstanceMatrixLowering.BindingParameterId);
+            var selectedStale = pane.Parameters.Single(IsOwn);
             graph.SelectNode(graph.GetNode(life.Id));
             selectedStale.NumericValue = 99;
             AssertValue(graph, container.Id, ownerId, itemId, 3);
             graph.SelectNode(null);
-            var documentStale = pane.Parameters.Single(item => item.Id != InstanceMatrixLowering.BindingParameterId);
+            var documentStale = pane.Parameters.Single(IsOwn);
             provider.SetGraph(new GraphWorkspaceViewModel(new UndoRedoManager()));
             documentStale.NumericValue = 99;
             AssertValue(graph, container.Id, ownerId, itemId, 3);

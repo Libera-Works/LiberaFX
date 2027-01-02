@@ -37,10 +37,13 @@ enum {
     LIBERA_GPU_WORK_MODULE_TOPOLOGY_RENDER = 17, LIBERA_GPU_WORK_MODULE_TOPOLOGY_SURFACE = 18,
     LIBERA_GPU_WORK_MODULE_METABALL = 19, LIBERA_GPU_WORK_MODULE_PARTICLE_BLEND = 20, LIBERA_GPU_WORK_MODULE_REACH = 21,
     LIBERA_GPU_WORK_MODULE_PARTICLES = 22, LIBERA_GPU_WORK_MODULE_FAKE_LIGHT_ROWS = 24,
+    LIBERA_GPU_WORK_MODULE_TOPOLOGY_JOINED = 25,
+    LIBERA_GPU_WORK_MODULE_MIRRORED_MODELS = 26,
+    LIBERA_GPU_WORK_MODULE_MODEL_PLACES = 27,
     /* The fluids. */
     LIBERA_GPU_WORK_MODULE_FLUID3D = 32, LIBERA_GPU_WORK_MODULE_FLUID3D_SURFACE_EVENTS = 33, LIBERA_GPU_WORK_MODULE_FLUID3D_VOLUME_TEXTURE = 34,
     LIBERA_GPU_WORK_MODULE_FLUID2D = 35, LIBERA_GPU_WORK_MODULE_FLUID3D_LIGHT = 36,
-    LIBERA_GPU_WORK_MODULE_PROCEDURAL = 37
+    LIBERA_GPU_WORK_MODULE_PROCEDURAL = 37, LIBERA_GPU_WORK_MODULE_FLUID3D_LIGHT_POINTS = 38
 };
 
 /* A structured buffer. external is the index of a buffer the engine has, or UNBOUND: then the executor makes it. What it held before
@@ -162,6 +165,32 @@ typedef struct LIBERA_INTEROP_ALIGN(4) LiberaGpuWorkInstances {
     uint32_t channels, drawnSlots;     /* out, sprites: the resources with four float4 and one uint for each instance; else UNBOUND */
 } LiberaGpuWorkInstances;
 
+/* Where a draw of models was in the frame before. The engine keeps it, zero at first and after new tables, and does not read it. */
+typedef struct LIBERA_INTEROP_ALIGN(8) LiberaGpuWorkModelPlacesState {
+    uint64_t frame;
+    uint32_t started, follows, table, reserved;
+    double origin[6];
+} LiberaGpuWorkModelPlacesState;
+
+/* Where each model of a draw was in the frame before, for motion vectors (#573). Ask for it only while a camera wants them, and never for a draw
+   whose materials all blend. They come after all instances. */
+typedef struct LIBERA_INTEROP_ALIGN(8) LiberaGpuWorkModelPlaces {
+    uint32_t structSize;
+    uint32_t owner;                    /* as in LiberaGpuWorkInstances */
+    uint32_t sort;                     /* as in LiberaGpuWorkInstances */
+    uint32_t particles, instances;     /* external, as in LiberaGpuWorkInstances */
+    uint32_t placeEntries;             /* external, CPU particles: a LiberaCpuParticlePlaceEntry for each; GPU particles: UNBOUND */
+    uint32_t tables[2];                /* external: four uint4 for each entry. The draw keeps both; they have the same size */
+    uint32_t places;                   /* external: three float4 for each instance are written here, the rows of its matrix in the frame before */
+    uint32_t count, particleBase, particleLayout; /* as in LiberaGpuWorkInstances */
+    uint32_t entries;                  /* in each table: no particle has a slot past them */
+    uint32_t discontinuity;            /* 1: the draw was put somewhere else, or began again: nothing has moved in this frame */
+    uint32_t groups, groupsOffset;     /* as in LiberaGpuWorkInstances */
+    uint64_t frame;                    /* of the engine: one more for each */
+    double origin[3];                  /* that the instances are relative to */
+    LiberaGpuWorkModelPlacesState* state; /* in and out */
+} LiberaGpuWorkModelPlaces;
+
 /* The material parameters of every instance of a draw. They come after all instances. */
 typedef struct LiberaGpuWorkParameters {
     uint32_t structSize;
@@ -194,6 +223,7 @@ typedef struct LIBERA_INTEROP_ALIGN(4) LiberaGpuWorkMetaballs {
     uint32_t count;                    /* particles */
     uint32_t particleBase, particleLayout, outputStride; /* as in LiberaGpuWorkSort */
     uint32_t position, right, up, color; /* places in the output row */
+    uint32_t shape;                    /* where the 14 floats of a shape start in it (renderSlots[4]); 0: all are balls */
     uint32_t maxGridResolution;        /* taken as 8 to 96 */
     uint32_t maxVertices;              /* 1 or more; the surface is cut off there */
     float isoLevel, voxelSize;
@@ -229,6 +259,20 @@ typedef struct LIBERA_INTEROP_ALIGN(4) LiberaGpuWorkReach {
                                           second has the bits of the longest offset. UNBOUND: count is 0 */
 } LiberaGpuWorkReach;
 
+/* The models of a draw that mirror their mesh (#631). All instances of a draw have one front side, and only the GPU knows which ones are mirrored:
+   until the first one is seen a list looks for it, and then they are moved to a second draw with the other front side. They come after all boxes and
+   reaches, which want every instance. */
+typedef struct LIBERA_INTEROP_ALIGN(4) LiberaGpuWorkMirrored {
+    uint32_t structSize;
+    uint32_t owner;
+    uint32_t instances;                /* external: four float4 each */
+    uint32_t mirrored;                 /* external: as many for the second draw, zeros at first; UNBOUND: only look */
+    uint32_t count;                    /* instances */
+    uint32_t turn;                     /* looking: counts the lists of this draw from 0 on; most of them do not look */
+    float firstRow;                    /* 1, or -1 when the second draw stands in a space that is mirrored along its x axis */
+    uint32_t seen;                     /* out: one word to read back, 1 when a model is mirrored; UNBOUND: this list does not look */
+} LiberaGpuWorkMirrored;
+
 /* A Point Set source of the GPU (#140): the particles, or the points and segments of a topology, written into the source's region. region and
    scratch are zeros at first, live as long as the source and have LiberaGpuPointSetPublish.regionWords and scratchWords. */
 typedef struct LiberaGpuWorkPointSet {
@@ -263,13 +307,13 @@ typedef struct LIBERA_INTEROP_ALIGN(4) LiberaGpuWorkEventsClear {
     uint32_t copies;                   /* particles in it, an even number */
 } LiberaGpuWorkEventsClear;
 
-/* The external buffers and textures of a step. particles and events have elements of 16 bytes, however many rows a particle keeps. */
+/* The external buffers and the texture of a step. particles and events have elements of 16 bytes, however many rows a particle keeps. */
 typedef struct LIBERA_INTEROP_ALIGN(4) LiberaGpuWorkStepBuffers {
     uint32_t particles;
     uint32_t registers;                /* as many words as the program has registers, for each particle; UNBOUND in a batch: made */
     uint32_t worldFields;              /* zeros without any */
     uint32_t spawnProgram, updateProgram; /* the words of the two packets */
-    uint32_t textures[4];              /* all four, a black one where the program has none. Linear and clamped */
+    uint32_t sceneDepth;               /* a texture, a black one when the program does not read Scene Depth. Linear and clamped */
     uint32_t events, spawnState;       /* UNBOUND: made, with zeros that nobody reads */
     uint32_t fieldMappings;            /* UNBOUND: made from the values */
 } LiberaGpuWorkStepBuffers;
@@ -289,7 +333,7 @@ typedef struct LiberaGpuWorkStepValues {
     uint32_t remembers;                /* bit 0 the Spawn, bit 1 the Update packet reads other particles by their ID: bit 1 of its header word 14 */
     float deltaTime, time;             /* time: after the step */
     float emitterPosition[3], emitterRows[16]; /* 4 x 4 row-major */
-    const float* fieldMappings;        /* 35 rows of four floats; NULL: zeros */
+    const float* fieldMappings;        /* 28 rows of four floats; NULL: zeros */
 } LiberaGpuWorkStepValues;
 
 enum { LIBERA_GPU_WORK_STEP_ALL = 0, LIBERA_GPU_WORK_STEP_SPAWN = 1, LIBERA_GPU_WORK_STEP_UPDATE = 2 };
@@ -322,7 +366,7 @@ typedef struct LIBERA_INTEROP_ALIGN(8) LiberaGpuWorkPooled {
     float alpha;                       /* BLEND: 1 or more: a copy of the particles, and previous is not read */
     uint32_t previous, drawn;          /* external, COPY and BLEND: buffers of the system alone */
     LiberaGpuWorkStepBuffers buffers;  /* STEP: registers and fieldMappings are not read, the list makes them. Else particles alone */
-    uint64_t shows[4];                 /* STEP: numbers of what the texture slots show now: systems step together when theirs are the same */
+    uint64_t shows;                    /* STEP: a number of the Scene Depth texture: systems step together when theirs is the same */
     LiberaGpuWorkStepValues step;      /* COPY and BLEND: capacity alone. particleBase is not read */
 } LiberaGpuWorkPooled;
 
@@ -342,6 +386,7 @@ typedef struct LiberaGpuWorkTopology {
     uint32_t rule, metric, falloff, aggregate, passes, includeSelf, links, trailPoints, maxNeighbors;
     uint32_t subdivisions, curve;      /* 1 or more: the pieces of a link (Interpolate) */
     uint32_t crossRibbon, loop, valueRows, uvMode;
+    uint32_t joinGroup;                /* rules 3 to 5 (#524): 0 all; else slot | type << 16 of a scalar attribute | LIBERA_RIBBON_JOIN_... << 18 */
     /* External. drawn: the particles that the points show. pointRows: the rows of toEffect, then the surface of rule 9. counters are all zero
        before a step, and the first two before a frame. */
     uint32_t particles, drawn, pointRows, history, meta, points, segments, counters;
@@ -419,7 +464,7 @@ typedef struct LIBERA_INTEROP_ALIGN(4) LiberaGpuWorkTopologySurface {
 typedef struct LIBERA_INTEROP_ALIGN(4) LiberaGpuWorkLinks {
     uint32_t points, segments, counters; /* external */
     uint32_t segmentCapacity, pointCapacity;
-    uint32_t bend;                     /* 1: Bend links, 0: Stretch links */
+    uint32_t kind;                     /* 0: Stretch links, 1: Bend links, 2: Tethers */
 } LiberaGpuWorkLinks;
 
 enum { LIBERA_GPU_WORK_CONSTRAINT_BEGIN = 0, LIBERA_GPU_WORK_CONSTRAINT_LINKS = 1, LIBERA_GPU_WORK_CONSTRAINT_SOLVE = 2 };
@@ -442,12 +487,12 @@ typedef struct LiberaGpuWorkConstraint {
     uint32_t iterations, substeps;
     uint32_t idOffset, prevOffset, restOffset, invMassOffset, linkOffset, restScaleOffset, tensionOffset;
     uint32_t shapeCount;
-    float compliance, bendCompliance, damping, breakStretch, collideRadius, collideFriction;
+    float compliance, bendCompliance, damping, breakStretch, collideRadius, collideFriction, tetherLength;
     uint32_t topologyCount;            /* Links */
-    uint32_t particleLayout;           /* as in LiberaGpuWorkSort */
+    uint32_t particleLayout, unused;   /* particleLayout as in LiberaGpuWorkSort */
     const LiberaGpuWorkLinks* topologies;
     LiberaGpuPayloadHandle payload;    /* not NULL: Core reads this Constraint of the program in the payload. breakEvents, everything from iterations to
-                                          collideFriction are then not read */
+                                          tetherLength are then not read */
     uint32_t program, reserved;
 } LiberaGpuWorkConstraint;
 
@@ -485,15 +530,18 @@ typedef struct LIBERA_INTEROP_ALIGN(8) LiberaGpuWorkFluid3DState {
     uint32_t started;
     uint32_t steppedFrames;            /* that threw spray */
     uint32_t sprayed;                  /* the records hold points: the next frame writes them again */
-    uint32_t reserved;
+    uint32_t filled;                   /* the Field that fills it was read */
     double time;                       /* of the simulation, seconds */
     double discarded;                  /* time that was longer than the steps of a frame may take, in all */
+    double owed;                       /* seconds that wait for room on the graphics card (libera_fluid2d_pace, libera_fluid3d_pace) */
+    uint64_t ticket;                   /* its place among those that wait */
 } LiberaGpuWorkFluid3DState;
 
-/* A Point Set that takes the spray of the water (#399). records: external, a particle for each block of cells. */
+/* A Point Set that takes the spray (foam 0) or the foam (1) of the water (#399). records: external, a particle for each block of cells. */
 typedef struct LIBERA_INTEROP_ALIGN(4) LiberaGpuWorkFluid3DSpray {
     uint32_t set;
     float amount, fromSpeed;
+    uint32_t foam;
     uint32_t records;
 } LiberaGpuWorkFluid3DSpray;
 
@@ -533,6 +581,10 @@ typedef struct LIBERA_INTEROP_ALIGN(8) LiberaGpuWorkFluid2DState {
     uint32_t served;                   /* a Flow Map: the readers that have its grid */
     double time;                       /* of the simulation, seconds */
     double discarded;                  /* time that was longer than the steps of a frame may take, in all */
+    double owed;                       /* seconds that wait for room on the graphics card (libera_fluid2d_pace, libera_fluid3d_pace) */
+    uint64_t ticket;                   /* its place among those that wait */
+    uint32_t partly;                   /* a Flow Map: the readers that have a grid of a texture of which some was missing */
+    uint32_t waited;                   /* steps in which it waited for the rest of its texture (libera_gpu_work_fluid2d_waits) */
 } LiberaGpuWorkFluid2DState;
 
 /* The frame of a Fluid 2D, as LiberaGpuWorkFluid3D. */
@@ -547,7 +599,7 @@ typedef struct LIBERA_INTEROP_ALIGN(8) LiberaGpuWorkFluid2D {
     uint32_t dye, raw, color;          /* textures to write: rgba16f premultiplied; rgba32f velocity, density, temperature; rgba16f straight */
     uint32_t worldFields, worldFieldWords; /* of the Fields that push it, with the grids behind them */
     uint32_t sourceMap;                /* the texture of a Flow Map */
-    uint32_t sourceMapWhole;           /* 0: some of it comes in later, so its readers are not served yet */
+    uint32_t sourceMapWhole;           /* 0: some of it comes in later (libera_gpu_work_fluid2d_waits) */
     uint32_t sourceMapFromBottom;      /* 1: the first row of the texture is the last of the picture */
     uint32_t cpuGrid, cpuGridTag;      /* 1: the coarse grid for the CPU, which is read back */
     uint32_t gpuGrid;                  /* 1: the coarse grid for the GPU; the Divergence field holds it after the list */
@@ -648,6 +700,9 @@ typedef struct LiberaGpuWorkInputs {
     uint32_t fluid3DLightCount, proceduralCount;
     const LiberaGpuWorkFluid3DLight* fluid3DLights; /* these two last */
     const LiberaGpuWorkProcedural* procedurals;
+    uint32_t mirroredCount, modelPlacesCount;
+    LiberaGpuWorkMirrored* mirrored;
+    const LiberaGpuWorkModelPlaces* modelPlaces; /* after all instances */
 } LiberaGpuWorkInputs;
 
 /* Of the record only what decides the sizes is read: no buffers and no values of the step. */
@@ -658,6 +713,31 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_gpu_work_topology_siz
    frame needs no step. readers: now (LIBERA_FLUID_READ_BY_*); lost: 1: a read-back for the CPU did not arrive. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_gpu_work_fluid2d_needs_step(const LiberaFluid2DSettings* settings,
     LiberaGpuWorkFluid2DState* inOutState, uint32_t readers, uint32_t lost, uint32_t* outNeeds);
+
+/* After that said 1, for an engine that brings the large copies of a texture in later. *outWaits 1: the frame makes no step. Each reader of a Flow Map
+   gets its grid once, from the whole texture. When the rest of it does not come, the readers get, once, the flow of what there is after
+   120 steps. whole: 1: all of the texture is there now; ask the engine for it as long as you call this. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_gpu_work_fluid2d_waits(const LiberaFluid2DSettings* settings,
+    LiberaGpuWorkFluid2DState* inOutState, uint32_t readers, uint32_t whole, uint32_t* outWaits);
+
+/* Before the step of a fluid: how far it goes for this picture (#622). All fluids of the process share one limit for the work of a picture, so that a
+   slow graphics card is not taken away by the operating system; below it nothing changes. inOutDelta: in, the seconds since the last call; out,
+   the delta of the step, which is 0 while the fluid waits for room. Its time is kept in the state, and a later picture makes up for it. picture: any
+   number that is another one for each picture that you show; 0: nothing is limited, as for a sequence of pictures that is not shown in real time. It must
+   always be the same, so wait for the graphics card after each of its steps. outHeld 1: the limit took effect; tell it once
+   (libera_spawnable_host_fluid_held_back). Any thread, and each state from one at a time. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_fluid2d_pace(const LiberaFluid2DSettings* settings, LiberaGpuWorkFluid2DState* inOutState,
+    uint64_t picture, double* inOutDelta, uint32_t* outHeld);
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_fluid3d_pace(const LiberaFluid3DSettings* settings, LiberaGpuWorkFluid3DState* inOutState,
+    uint64_t picture, double* inOutDelta, uint32_t* outHeld);
+/* You waited until the graphics card had done all that was sent: the picture has its full room again. */
+LIBERA_INTEROP_API void LIBERA_INTEROP_CALL libera_fluids_finished(void);
+
+/* Before a step of a Fluid 3D that has a delta. *outNeeds 0: a smoke that stands still (LiberaFluid3DSettings.still) has its shape already, so the
+   frame needs no step, no words and no light. words: of libera_spawnable_host_world_field_gpu_data for its scope; domainToEffect: row-major.
+   inOutShape: the engine keeps it with the fluid, 0 for one that has not started. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_gpu_work_fluid3d_needs_step(const LiberaFluid3DSettings* settings,
+    const uint32_t words[], uint32_t wordCount, const float domainToEffect[16], uint64_t* inOutShape, uint32_t* outNeeds);
 
 /* A maker of lists. It keeps its memory, so a frame like the one before allocates nothing. Use one handle from one thread at a time. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_gpu_work_create(LiberaGpuWorkHandle* outWork);

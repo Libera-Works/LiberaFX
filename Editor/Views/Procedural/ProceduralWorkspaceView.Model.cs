@@ -2,6 +2,7 @@ using System.Globalization;
 using Avalonia.Controls;
 using LiberaFx.Converter.Gpu;
 using LiberaFx.Models.Graph;
+using LiberaFx.Services.PointSets;
 using LiberaFx.Services.Settings;
 using LiberaFx.Views.Controls;
 
@@ -11,7 +12,7 @@ namespace LiberaFx.Views.Procedural;
 // (GeometryGraphEdits): branches and the nodes that the stack does not show stay as they are.
 public sealed partial class ProceduralWorkspaceView
 {
-    private static readonly string[] GeometryChoices = [.. ProceduralResourceSchema.ModifierNames, "Merge", "CopyToPoints"];
+    private static readonly string[] GeometryChoices = [.. ProceduralResourceSchema.ModifierNames, "Merge", "CopyToPoints", "Part", "KeepPart"];
 
     private int StageCount(ProceduralRecipe r) => Model ? _rows.Count - 1 : r.Operations.Length;
     private Guid StageId(ProceduralRecipe r, int index) => Model ? _rows[index + 1].Id : r.Operations[index].Id;
@@ -33,7 +34,7 @@ public sealed partial class ProceduralWorkspaceView
         var row = _rows[index];
         if (row.Shape is { } shape) return ShapeSummary(shape);
         if (row.Sweep is { } sweep) return SweepSummary(sweep);
-        if (row.Mesh is { } mesh) return $"{PointSetName(mesh.PointSet)}\n{StageDescription("GeometryPointSetDesc")}";
+        if (row.Mesh is { } mesh) return $"{PointSetName(mesh.PointSet)}\n{StageDescription(DescriptionKey(KindKey(row)))}";
         var description = StageDescription(DescriptionKey(KindKey(row)));
         var reads = row.Inputs.Select(StepName).ToList();
         if (row.Copies?.PointSet is { } set) reads.Add(PointSetName(set));
@@ -97,11 +98,67 @@ public sealed partial class ProceduralWorkspaceView
             Choice(parent, "GeometrySource", sources.Select(source => T(KindKey(source))), Array.FindIndex(sources, source => source.Kind == current.Kind),
                 kind => Save(GeometryGraphEdits.SetSource(_node.ChildGraph!, current.Id, sources[kind].Kind)));
         }
-        if (current.Mesh is { } mesh) PointSetChoice(parent, mesh.PointSet, set => EditRow(index, row => row with { Mesh = new(set) }));
+        if (current.Mesh is { } mesh) PointSetChoice(parent, mesh.PointSet, set => EditRow(index, row => row with { Mesh = row.Mesh! with { PointSet = set } }), mesh.Fill is null ? null : T("FillLines"));
+        if (current.Mesh?.Fill is { } fill) FillInspector(parent, index, fill);
         if (current.Shape is not null) ShapeInspector(index);
         if (current.Sweep is { } sweep) SweepInspector(parent, index, sweep);
         if (current.Modifier is { } modifier) ModifierInspector(parent, index - 1, modifier);
         if (current.Copies is { } copies) CopiesInspector(parent, index, copies);
+        if (current.Part is { } part) PartInspector(parent, index, part);
+        if (current.Keeps) Toggle(parent, "PartRest", current.Rest, b => EditRow(index, row => row with { Rest = b }));
+    }
+
+    private void PartInspector(Panel parent, int index, GeometryPart part)
+    {
+        void Edit(Func<GeometryPart, GeometryPart> edit) => EditRow(index, row => row with { Part = edit(row.Part!) });
+        void Uv(string key, float[] value, Func<GeometryPart, float[], GeometryPart> set)
+        {
+            Number(parent, T(key) + " U", value[0], v => Edit(x => set(x, [v, value[1]])));
+            Number(parent, T(key) + " V", value[1], v => Edit(x => set(x, [value[0], v])));
+        }
+        Choice(parent, "PartBy", [.. GeometryPart.Rules.Select(rule => T("PartBy." + Capital(rule)))], part.By, by => Edit(x => x with { By = by }));
+        switch (part.By)
+        {
+            case GeometryPart.Box:
+                Vector(parent, "PartCenter", part.Center, v => Edit(x => x with { Center = v }));
+                Vector(parent, "PartSize", part.Size, v => Edit(x => x with { Size = v }));
+                break;
+            case GeometryPart.ByDirection:
+                Vector(parent, "PartDirection", part.Direction, v => Edit(x => x with { Direction = v }));
+                Number(parent, T("PartAngle"), part.Angle, v => Edit(x => x with { Angle = v }));
+                break;
+            case GeometryPart.Uv:
+                Uv("PartUvFrom", part.UvFrom, (x, v) => x with { UvFrom = v });
+                Uv("PartUvTo", part.UvTo, (x, v) => x with { UvTo = v });
+                break;
+            case GeometryPart.EveryFew:
+                Number(parent, T("PartFirst"), part.First, v => Edit(x => x with { First = (int)v }), whole: (0, 1000000));
+                Number(parent, T("PartRun"), part.Run, v => Edit(x => x with { Run = (int)v }), whole: (1, 1000000));
+                Number(parent, T("PartEvery"), part.Every, v => Edit(x => x with { Every = (int)v }), whole: (1, 1000000));
+                break;
+        }
+        if (part.By != GeometryPart.Everything) Toggle(parent, "PartRest", part.Rest, b => Edit(x => x with { Rest = b }));
+    }
+
+    private void FillInspector(Panel parent, int index, GeometryFill fill)
+    {
+        void Edit(Func<GeometryFill, GeometryFill> edit) => EditRow(index, row => row with { Mesh = row.Mesh! with { Fill = edit(row.Mesh!.Fill!) } });
+        Choice(parent, "FillHoles", [.. GeometryFill.HoleRules.Select(rule => T("FillHoles." + Capital(rule)))], fill.EveryInnerLine ? 1 : 0, rule => Edit(x => x with { EveryInnerLine = rule == 1 }));
+        Number(parent, T("FillPrecision"), fill.Precision, v => Edit(x => x with { Precision = v }));
+        Toggle(parent, "FillInnerPoints", fill.InnerPoints, b => Edit(x => x with { InnerPoints = b }));
+        if (fill.InnerPoints) Number(parent, T("FillDistance"), fill.Distance, v => Edit(x => x with { Distance = v }));
+        Toggle(parent, "FillFlipped", fill.Flipped, b => Edit(x => x with { Flipped = b }));
+        ShowFillNote(parent, new(_rows[index].Id, _rows[index].Name, _rows[index].Mesh!.PointSet, fill));
+    }
+
+    // The same quiet line as on the card. Core fills the lines for it, so it comes a moment later.
+    private async void ShowFillNote(Panel parent, SurfaceFillNotes.Request request)
+    {
+        var line = new TextBlock { Name = "FillNote", TextWrapping = Avalonia.Media.TextWrapping.Wrap, IsVisible = false };
+        parent.Children.Add(line);
+        var document = _workspace.Document.CreateSnapshot();
+        line.Text = await Task.Run(() => SurfaceFillNotes.Of(document, request));
+        line.IsVisible = line.Text is { Length: > 0 };
     }
 
     private void CopiesInspector(Panel parent, int index, GeometryCopies copies)
@@ -119,10 +176,10 @@ public sealed partial class ProceduralWorkspaceView
         Number(parent, T("Seed"), copies.Seed, v => Edit(x => x with { Seed = Whole(v, 1000000, true) }), whole: (0, 1000000));
     }
 
-    private void PointSetChoice(Panel parent, string chosen, Action<string> choose)
+    private void PointSetChoice(Panel parent, string chosen, Action<string> choose, string? label = null)
     {
         string[] names = [.. _workspace.Document.PointSetNames().Append(chosen).Prepend("").Distinct(StringComparer.Ordinal)]; // one that is gone stays in sight
-        ChoiceText(parent, LocalizationService.Shared.Get("PointSet.PointSet"), names.Select(PointSetName), Array.IndexOf(names, chosen), item => choose(names[item]));
+        ChoiceText(parent, label ?? LocalizationService.Shared.Get("PointSet.PointSet"), names.Select(PointSetName), Array.IndexOf(names, chosen), item => choose(names[item]));
     }
 
     private void SweepInspector(Panel parent, int index, GeometrySweep sweep)
@@ -202,6 +259,7 @@ public sealed partial class ProceduralWorkspaceView
         if (m.Kind is 10 or 11) Number(stage, T("Count"), m.Count, v => Modify(row, x => x with { Count = Whole(v, 64) }), whole: (1, 64));
         if (m.Kind == 5) Number(stage, T("Parameter.Octaves"), m.Count, v => Modify(row, x => x with { Count = Whole(v, 8) }), whole: (1, 8));
         if (m.Kind == 5) Number(stage, T("Seed"), m.Seed, v => Modify(row, x => x with { Seed = Whole(v, 1000000, true) }), whole: (0, 1000000));
+        if (m.Kind == 12) Number(stage, T("SmoothBelow"), m.SmoothBelow, v => Modify(row, x => x with { SmoothBelow = Whole(v, 180, true) }), whole: (0, 180));
         Toggle(stage, "CustomPivot", (m.Flags & 2) != 0, b => Modify(row, x => x with { Flags = b ? x.Flags | 2u : x.Flags & ~2u }));
         if (m.Kind == 9) Toggle(stage, "KeepOriginal", (m.Flags & 8) != 0, b => Modify(row, x => x with { Flags = b ? x.Flags | 8u : x.Flags & ~8u }));
         if (m.Kind == 10) Toggle(stage, "RadialArray", (m.Flags & 4) != 0, b => Modify(row, x => x with { Flags = b ? x.Flags | 4u : x.Flags & ~4u }));
@@ -222,7 +280,7 @@ public sealed partial class ProceduralWorkspaceView
         Number(parent, T("InnerRadius"), shape.InnerRadius, v => Edit(shape => shape with { InnerRadius = v }));
         Number(parent, T("Sweep"), shape.SweepDegrees, v => Edit(shape => shape with { SweepDegrees = v }));
         Number(parent, T("Turns"), shape.Turns, v => Edit(shape => shape with { Turns = v }));
-        Number(parent, T("TubeRadius"), shape.TubeRadius, v => Edit(shape => shape with { TubeRadius = v }));
+        Number(parent, T(ProceduralResourceSchema.ShapeNames[shape.Shape] == "RoundedBox" ? "CornerRadius" : "TubeRadius"), shape.TubeRadius, v => Edit(shape => shape with { TubeRadius = v }));
         Toggle(parent, "Capped", shape.Capped, b => Edit(shape => shape with { Capped = b }));
         Choice(parent, "Pivot", new[] { "Center", "Base", "Tip", "Origin", "Custom", "Start", "End", "Vertex" }.Select(n => T("Pivot." + n)),
             (int)shape.PivotMode, i => Edit(shape => shape with { PivotMode = (uint)i }));

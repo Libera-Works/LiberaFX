@@ -195,7 +195,7 @@ internal static partial class PointSetCompilationTests
     private static GraphSnapshot Update(GraphSnapshot graph, Func<GraphSnapshot, GraphSnapshot> map) =>
         MapStages(graph, (name, stage) => name == "CpuParticleUpdate" ? map(stage) : stage);
 
-    private static GraphSnapshot WithRate(GraphSnapshot graph, double rate) => graph with
+    internal static GraphSnapshot WithRate(GraphSnapshot graph, double rate) => graph with
     {
         Nodes = graph.Nodes.Select(node => node.Kind.Value != "CpuParticle" ? node : TestGraphs.Emitting(node, rate: rate)).ToArray()
     };

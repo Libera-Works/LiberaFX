@@ -132,9 +132,9 @@ policy:
   Discontinuity node; a connected one wins (the snow's far-jump gate). After matrix lowering the values are composed into
   six FloatX4 rows (row 0 = Happened, Kind, Distance; row 1 = Offset; rows 2-5 = Delta Matrix, identity when unwired)
   listed in the render configuration, `gpuDiscontinuity` {nodeId, rowNodeIds[6]} (effect-package playback only). Engines read the six
-  effect values each frame and write them to rows 16-21 of the GpuParticle module's `FieldMappings` buffer, after the
-  4 × 4 texture-slot rows (`LiberaGpuDiscontinuityRow()`; the buffer holds 35 rows, then five #182 Emitter Delta rows and eight #437 birth rows; always six rows, zeros + identity
-  when the effect has none). They share FieldMappings rather than adding a buffer, which keeps the kernel at 8 SRVs and
+  effect values each frame and write them to rows 4-9 of the GpuParticle module's `FieldMappings` buffer, after the
+  four rows of Scene Depth (`LiberaGpuDiscontinuityRow()`; the buffer holds 28 rows: then come five #182 Emitter Delta rows, eight #437 birth rows, and five #632 rows for the Emitter Delta of Spawn; always six rows, zeros + identity
+  when the effect has none). They share FieldMappings rather than adding a buffer, which keeps the kernel at 5 SRVs and
   4 UAVs (docs/design/limits-and-costs.md). Born-this-step: Update ages a particle by dt before its
   packet, so a newborn has `Age == dt`; programs gate with `greaterthan(@Age, dt)`. The test graph `TwinFixtures.GpuCameraDustAhead` wires the anchor's change (Camera Anchor(New) × Camera Anchor(Previous)⁻¹) into
   Delta Matrix; on a jump frame that equals the CPU twin's emitter delta. It and the sample
@@ -171,11 +171,27 @@ the view is evaluated again.
 - A camera with no view list draws `Game` only. A camera with a list draws exactly the views it names (`Game` may be
   one of them). Names are case-sensitive; separators in a list are `,` `;` and white space.
 - A camera's views are its tags plus every view an effect maps it to (`SetCameraView`).
+- In a frame a view is a number, not a text (`LbSharedName.h`, #593). Unity makes its lists of cameras again only after a list or a
+  mapping changed (#388); an effect that maps no camera is not asked when it starts or ends. `LiberaFxRenderViews.Views` gives a copy:
+  set it to change the list.
 - A scope (effect root or Spawnable Group) draws only into cameras that draw its `renderView`. A view no camera draws
   is drawn nowhere and logged once (after 5 s without a camera).
 - The scope's view-dependent parts (Render Graph `Render View` rows and projection, ribbon Camera facing, Camera
   Wrap, Camera bounds) evaluate for the camera that draws its view: for `Game` the effect's Game camera, for another
   view the camera mapped to it, else the first tagged camera.
+
+**The view of a play (#580).** Split screen asks for "this one to that player only", which the author of an effect cannot know. The game sets a view
+name on the component or node before Play (`RenderView`, Godot `render_view`), and it takes the place of `Game` in that play:
+`render_views::ofPlay(scopeView, playView)`, in C `libera_render_view_of_play`. A scope whose author named another view keeps it.
+
+- It is one name and no list of cameras: a list would be a second way to say which camera draws what, with its own answer for cameras that come and go.
+  "All but these" is a name on the others.
+- Each engine reads it where it reads `renderView`, once for a play, so every filter, bounds box and camera below works without knowing of it, and an
+  effect that does not use it costs nothing. A change while it plays would have to move each renderer, and no one has asked for it.
+- The Game camera of such a play (`__LFX_CAMERA`, Camera Anchor) is the first camera of the chosen view, unless the game gave the effect a camera.
+- Godot did this already for an effect in a View Place (#125), whose name wins over the one of the game.
+- A slot is drawn by a pass for each camera. Unreal tests the token there; Godot's pass has no cull mask, so `render_views::layersOf` keeps which layers
+  a camera was given.
 
 **Tagging a camera.** Unreal: the **Libera Render Views** component (`Views`) on the camera's actor; a player view
 finds it through the view's `ViewActor`, a Scene Capture view through its render target (below). Unity: `LiberaFxRenderViews` (`Views`) on the `Camera`. Godot: the camera joins the group
@@ -211,7 +227,8 @@ Unreal can face each eye where the pass already runs per view (GPU particles): `
 
 **Limitations.** Godot keeps `Game` draws on their nodes' layers, so a view camera also sees `Game` effects unless its
 cull mask leaves those layers out; at most four non-`Game` views per process (a fifth draws into `Game`, logged).
-Render Texture slot draws filter per view in Unity only. Fluid 2D / 3D volumes ignore the scope's view so far. The columns
+Decals filter per view in Godot only, the lights of the engine nowhere. In Godot a layer of a slot (models, ribbons, metaballs) is one picture of
+all its draws for a camera, so it does not filter per view. The columns
 "Evaluated ..." of the table above are the state before #285: now sprites, models, ribbons and metaballs that depend on
 the camera are evaluated for each camera that draws them, in every engine, and only decals and Render Texture slots for
 one camera per scope (below).
@@ -410,6 +427,35 @@ also serves CPU cards under a Render Texture slot. Scene Depth captures the same
   card's copies draw the particles its first camera's build read, so a second camera reads nothing again (#303).
   Tests: `LiberaPerViewVerification`, `LiberaSplitScreenVerification` (the work per camera, counted).
 - CPU ribbons and metaballs: done 2026-12-18 (above).
+
+### The second view (#303, 2027-01-02)
+
+The question was whether the second view's Render Graph and sort dispatches can go in one pass for all effects, not one set for each effect.
+**They do, since the shared stages of #336** ([gpu-small-systems.md](gpu-small-systems.md)). The figures that opened the question (Unreal, 16 effects of GPU
+particles, two views: 5.86 to 8.48 ms) were taken two days before those.
+
+| GPU sprites and models | The dispatches of a second view | Read in |
+|---|---|---|
+| Unreal | A view's copy is a pending write like any other. The first scene write of an update builds all pending ones of its scene in shared passes, up to 65,536 instances a group and 16 dispatches a pass, whatever view they are for | `TakeLiberaGpuInstances`, `FLiberaGpuStages` |
+| Unity | The first system that a camera calls does the stages of every system that draws for it, so a second camera costs one wait a stage, not one an effect. The cameras cannot share: the instance buffers are written again for each | `LiberaGpuDrawStages` |
+| Godot | Compute lists for each effect and camera; the engine orders them by what they depend on | `recordViewVariants` |
+
+**Found in Godot, and changed:** a draw that reads the camera ran its Render Graph once too often when two cameras drew it: for its own camera, for the
+second, and for its own again, so that later passes read the right rows. Now the further cameras run first and the draw's own camera last, so two
+cameras are two Render Graphs, not three. One camera does exactly the work of before.
+
+**What a second view still pays,** and why it stays:
+
+- The Render Graph, the sort and the instances of each effect run again: they depend on the camera.
+- CPU ribbons and metaballs that read the camera are built again on the CPU, and a GPU ribbon's points in compute. These are not in the stages. With 16 CPU
+  ribbons Unreal paid 1.3 ms more for two views after #285.
+- The engine's own work for the further view: 0.95 ms in Unreal with no effect at all.
+- Working out once what does not depend on the view ("Compiler split" above) is the only step left that would take work away. The shared passes came
+  first; it is worth a look only if the timing below still shows a large second view.
+
+**Not proved yet:** the time. `Libera.Runtime.Benchmark.PerView` times one and two views; `-LiberaStagesApart` takes the stages away, so the same build
+gives both sides. Its output also counts the passes, and it fails when a second view brings passes for each system. For Godot,
+`second_view_smoke` counts the Render Graphs with one and two cameras.
 
 ### Open questions (answered above)
 

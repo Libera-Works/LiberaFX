@@ -11,6 +11,7 @@ namespace LiberaFx.Unity
     // with no readback. A material's shader reads the instances through LiberaGpuModel.hlsl
     // (instancing_options procedural:LiberaGpuModelSetup); the color is its custom data
     // (LiberaGpuModelCustomData(), the GPU form of _LiberaCustomData). Dead slots are all-zero rows.
+    // A shader that does not read them: LiberaGpuParticleRuntime.Copies.cs.
     internal sealed partial class LiberaGpuParticleRuntime
     {
         static readonly int ModelDrawInstancesId = Shader.PropertyToID("_LiberaGpuModelInstances"),
@@ -20,6 +21,8 @@ namespace LiberaFx.Unity
         Material[] ownedModelMaterials;
         MaterialPropertyBlock[] modelProperties;
         ComputeBuffer modelInstances, modelArgs;
+        LiberaModelVelocityViews modelVelocity; // #573: of each camera that draws motion vectors
+        internal bool PutElsewhere { get; set; }   // the game put the effect somewhere else in this frame
 
         internal int ModelDrawCount { get; private set; }
 
@@ -51,6 +54,7 @@ namespace LiberaFx.Unity
                     inputs = engine.inputs, materialParameterPropertyNames = engine.materialParameterPropertyNames
                 });
                 proceduralModelDraw = true;
+                modelProducer = producer;
                 proceduralModelIndexCount = producer.mesh.GetIndexCount(0);
                 return;
             }
@@ -89,6 +93,7 @@ namespace LiberaFx.Unity
             }
             if (modelId == null) return;
             proceduralModelDraw = true;
+            modelProducer = producer;
             proceduralModelIndexCount = mesh.GetIndexCount(0);
         }
 
@@ -103,7 +108,7 @@ namespace LiberaFx.Unity
             var indices = modelMesh.GetIndexCount(0);
             if (indices == proceduralModelIndexCount) return;
             proceduralModelIndexCount = indices;
-            modelArgs.SetData(new[] { indices, (uint)program.capacity, modelMesh.GetIndexStart(0), modelMesh.GetBaseVertex(0), 0u });
+            modelArgs.SetData(LiberaFxEyes.Arguments(indices, (uint)program.capacity, modelMesh.GetIndexStart(0), modelMesh.GetBaseVertex(0), 0));
         }
 
         // Material pin inputs wired to graph values (their source resolved), set every frame by the scope.
@@ -138,12 +143,13 @@ namespace LiberaFx.Unity
             if (!IsConfigured || !gpuProgram.IsModel) throw new InvalidOperationException("Configure a GPU model program first.");
             if (model?.mesh == null || model.materials == null || model.materials.Length == 0)
                 throw new ArgumentException("A GPU model renderer needs a Unity Mesh and its materials.");
+            LiberaGpuModules.Mirrored.Load(); // #631
             LiberaGpuModules.Model.Load(); // here, not in the first frame that draws
             ReleaseModel();
             var subMeshes = Math.Min(model.mesh.subMeshCount, model.materials.Length);
             modelInstances = new ComputeBuffer(program.capacity * LiberaGpuLayout.InstanceRows, LiberaGpuLayout.RowStride);
             modelInstances.SetData(new Vector4[program.capacity * LiberaGpuLayout.InstanceRows]);
-            modelArgs = new ComputeBuffer(subMeshes * 5, sizeof(uint), ComputeBufferType.IndirectArguments);
+            modelArgs = new ComputeBuffer(subMeshes * 10, sizeof(uint), ComputeBufferType.IndirectArguments);
             var args = new uint[subMeshes * 5];
             for (var slot = 0; slot < subMeshes; ++slot)
             {
@@ -152,7 +158,7 @@ namespace LiberaFx.Unity
                 args[slot * 5 + 2] = model.mesh.GetIndexStart(slot);
                 args[slot * 5 + 3] = model.mesh.GetBaseVertex(slot);
             }
-            modelArgs.SetData(args);
+            modelArgs.SetData(LiberaFxEyes.Arguments(args));
             modelMesh = model.mesh;
             modelMaterials = new Material[subMeshes];
             ownedModelMaterials = new Material[subMeshes];
@@ -190,6 +196,7 @@ namespace LiberaFx.Unity
                 driven.Add(item);
                 drivenProperties.Add(model.materialParameterPropertyNames[input]);
             }
+            modelReads = Array.ConvertAll(modelMaterials, ReadsModelRows);
             ConfigureParameters(modelMaterials); // #300
             modelInputs = driven.ToArray();
             modelInputProperties = drivenProperties.ToArray();
@@ -208,13 +215,44 @@ namespace LiberaFx.Unity
                 : new Bounds(emitterPosition, boundsSize);
             for (var slot = 0; slot < modelMaterials.Length; ++slot)
             {
+                modelProperties[slot].SetBuffer(ModelDrawInstancesId, modelInstances);
                 LiberaFxLodFade.Apply(modelProperties[slot], modelMaterials[slot], camera, drawSort, transform); // #285
-                Graphics.DrawMeshInstancedIndirect(modelMesh, slot, drawSort.Prioritized(modelMaterials[slot]),
-                    SortedBounds(drawSort, bounds, camera, modelMaterials[slot]), modelArgs,
-                    slot * 5 * sizeof(uint), modelProperties[slot], ShadowMode, true, gameObject.layer, camera);
+                var box = SortedBounds(drawSort, bounds, camera, modelMaterials[slot]);
+                if (!modelReads[slot])
+                {
+                    if (modelCopies)
+                        DrawCopies(modelCopies, slot, drawSort.Prioritized(modelMaterials[slot]), box, modelProperties[slot], ShadowMode, gameObject.layer, camera);
+                    continue;
+                }
+                Draw(modelMesh);
+                if (!mirroredMesh) continue;
+                modelProperties[slot].SetBuffer(ModelDrawInstancesId, mirroredInstances);
+                Draw(mirroredMesh);
+
+                void Draw(Mesh mesh) => LiberaFxEyes.Draw(mesh, slot, drawSort.Prioritized(modelMaterials[slot]), box, modelArgs, slot, modelProperties[slot],
+                    ShadowMode, gameObject.layer, camera);
             }
+            if (modelVelocity?.Current(camera) is { } velocity)
+                for (var slot = 0; slot < modelMaterials.Length; ++slot)
+                {
+                    if (!LiberaModelVelocity.Solid(modelMaterials[slot])) continue;
+                    var box = SortedBounds(drawSort, bounds, camera, modelMaterials[slot]);
+                    modelProperties[slot].SetBuffer(ModelDrawInstancesId, modelInstances);
+                    velocity.Draw(camera, modelMesh, slot, modelProperties[slot], box, gameObject.layer);
+                    if (!mirroredMesh) continue;
+                    modelProperties[slot].SetBuffer(ModelDrawInstancesId, mirroredInstances); // #631: it draws both sides, so the model itself will do
+                    velocity.Draw(camera, modelMesh, slot, modelProperties[slot], box, gameObject.layer);
+                }
             DrawCount++;
             ModelDrawCount++;
+        }
+
+        Mesh modelCopies; // of this frame, for the slots whose shader does not read the rows; null: every one does, or there can be none
+
+        Mesh ModelCopies()
+        {
+            var unread = Array.IndexOf(modelReads, false);
+            return unread < 0 ? null : Copies(modelMesh, modelInstances, program.capacity, modelMaterials[unread]);
         }
 
         // Under a Render Texture target: every submesh into the slot with its slot-blended material (after DispatchModel).
@@ -222,8 +260,22 @@ namespace LiberaFx.Unity
         {
             if (ModelIsEmpty) return;
             for (var slot = 0; slot < modelMaterials.Length; ++slot)
-                commands.DrawMeshInstancedIndirect(modelMesh, slot, draw.Blended(modelMaterials[slot]), draw.Pass(modelMaterials[slot]),
+            {
+                if (!modelReads[slot])
+                {
+                    if (slotCopies)
+                        commands.DrawMesh(slotCopies, Matrix4x4.identity, draw.Blended(modelMaterials[slot]), slot, draw.Pass(modelMaterials[slot]), modelProperties[slot]);
+                    continue;
+                }
+                modelProperties[slot].SetBuffer(ModelDrawInstancesId, modelInstances);
+                Record(modelMesh);
+                if (!mirroredMesh) continue;
+                modelProperties[slot].SetBuffer(ModelDrawInstancesId, mirroredInstances);
+                Record(mirroredMesh);
+
+                void Record(Mesh mesh) => commands.DrawMeshInstancedIndirect(mesh, slot, draw.Blended(modelMaterials[slot]), draw.Pass(modelMaterials[slot]),
                     modelArgs, slot * 5 * sizeof(uint), modelProperties[slot]);
+            }
             ModelDrawCount++;
         }
 
@@ -249,14 +301,34 @@ namespace LiberaFx.Unity
             item.color = gpuProgram.modelSlots[5];
             item.SetRows(0, effectToWorld);
             item.SetRows(3, basisInverse);
+            AddModelVelocity(state);
             AddParameters(1);
+            if (Array.IndexOf(modelReads, true) >= 0) LookForMirrored(); // #631
             state.MarkSubmitted();
+        }
+
+        // #573: only for a camera that draws motion vectors, never into a Render Texture and never for materials that all blend.
+        void AddModelVelocity(LiberaGpuParticleResources state)
+        {
+            var asks = slotRenderer == null && !ModelIsEmpty && LiberaModelVelocity.Asks(graphCamera) && LiberaModelVelocity.AnySolid(modelMaterials);
+            if (!asks && modelVelocity == null) return;
+            modelVelocity ??= new LiberaModelVelocityViews();
+            if (!asks)
+            {
+                modelVelocity.Rest();
+                return;
+            }
+            ref var item = ref modelVelocity.For(graphCamera, modelMovement).Add(work, DrawParticles(state), modelInstances, program.capacity, program.capacity, PutElsewhere);
+            item.particleBase = (uint)DrawBase(state);
+            item.particleLayout = program.particleLayout;
         }
 
         // After LiberaGpuWork.Run.
         void FinishModel()
         {
             MeasureParticles(modelInstances, program.capacity, modelMesh, modelMovement?.bounds); // #413
+            modelCopies = ModelIsEmpty ? null : ModelCopies(); // of all instances: a copy turns its triangles itself
+            SplitMirrored(); // #631
             if (parameterRows != null)
                 foreach (var block in modelProperties) parameterRows.Bind(block);
         }
@@ -277,6 +349,11 @@ namespace LiberaFx.Unity
             modelInstances?.Release();
             modelArgs?.Release();
             modelInstances = modelArgs = null;
+            ReleaseCopies();
+            modelCopies = null;
+            ReleaseMirrored();
+            modelVelocity?.Dispose();
+            modelVelocity = null;
             parameterRows?.Dispose();
             parameterRows = null;
             foreach (var material in ownedModelMaterials ?? Array.Empty<Material>())

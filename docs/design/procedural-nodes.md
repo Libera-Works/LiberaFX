@@ -204,7 +204,7 @@ without a copy or a second model of a mesh.
 
 | Part | Content |
 | --- | --- |
-| Points | Position, Normal, Tangent, UV0, UV1, Color, and up to 16 named columns |
+| Points | Position, Normal, Tangent, UV0, UV1, Color, and named columns |
 | Primitives | Triangles. Curves are lists of points in order, as in [curve Point Sets](spline-point-sets.md) |
 | Groups | A named 0/1 column on points or primitives. Modifiers take an optional group name |
 | Two change numbers | One for **shape of the mesh** (which points join), one for **values**. A bend changes only values |
@@ -407,13 +407,15 @@ as pin" (P1). Its graph has these nodes. All wires between them are of a new typ
 
 | Node | Inputs | Values |
 | --- | --- | --- |
-| **Shape** | None | What the first card has today: one of 24 shapes, segments, size, caps, pivot |
+| **Shape** | None | What the first card has today: one of 27 shapes, segments, size, caps, pivot |
 | **13 modifiers** (Twist to Solidify) | Geometry | As today. Each is its own node. Noise also shows its Octaves: without it, its Roughness does nothing |
 | **Merge** | Geometry 1 to 8; a new input appears when the last one is wired | None. The pivot is the first input's |
 | **Copy to Points** | Geometry, Points | Along normals, Scale from and to, Rotation from and to, Seed. Points from: *Geometry* or *Point Set* (then a name, and the Points input goes away) |
 | **Geometry Result** | Geometry | None |
 
-Groups (Group and Keep in Core) get no nodes in this version.
+**Geometry Part** and **Geometry Keep Part** (#192) are Group and Keep of Core. They have no group names, and the modifiers have
+no setting for a group: a Part selects, and the nodes after it in the same line change only that part, up to the next Part or a
+node that joins, copies or keeps. So a stack reads from top to bottom, and no name can be wrong. `GeometryPart.Selected` has the rule.
 
 **In the stack,** a model of one line looks as it does today. Nodes that do not reach the result stay in the graph and are
 shown in Nodes only. A Merge or a Copy to Points is a card that names the steps it
@@ -442,12 +444,12 @@ that must be wired first. The editor hides the port until then. The converter re
 | Nothing is wired to the result | Wire a geometry node to 'Geometry Result'. |
 | An input is empty | 'Copy to Points' needs a geometry in its 'Points' input. |
 | A circle | 'Bend' reads its own value: the geometry nodes are wired in a circle. |
-| Too many steps | The graph of a Procedural Model can have 64 nodes; it has 70. |
+| Too much memory | The 90 nodes of the model keep 33.9 MiB, most of it the points that change while playing; a model can keep 32 MiB. Use fewer segments or fewer nodes. |
 | Too many vertices | 'Copy to Points' makes 81,920 vertices; a model that changes while playing can have 16,384. |
 | No Point Set chosen | 'Copy to Points' needs a Point Set: choose one from the Attribute Graph. |
 | Unknown Point Set | 'Copy to Points' reads the Point Set 'Ring', which this effect does not have. |
 | Point Set that moves or changes | 'Copy to Points' cannot read the Point Set 'Sparks': its points are particles, and their number changes. The end says why: also for events, topology, a skeleton, a Constraint, points from the game or from another effect, and a model that changes while playing |
-| A Point Set node on points without triangles | 'Point Set' cannot start from the Point Set 'Path': it is a spline and has no triangles. Use a Sweep or a Revolve. For a Skeletal Mesh: a skeleton moves it. Draw the engine's model instead; an emitter can follow it |
+| A Point Set node on points without triangles | 'Point Set' cannot start from the Point Set 'Path': it is a spline and has no triangles. Use a Fill, a Sweep or a Revolve. For a Skeletal Mesh: a skeleton moves it. Draw the engine's model instead; an emitter can follow it |
 | Point Sets whose models read each other | The Point Sets 'Petals' and 'Leaves' are in a circle: each needs the other one first. |
 | A Point Set whose model reads itself | Point Set 'Petals': its Procedural Model reads 'Petals' itself. |
 
@@ -622,6 +624,11 @@ In Core it is a section of the Sweep step ([geometry plan](geometry-plan.md#revo
 
 **Sample: dome burst** (`DirectDomeBurst`). A flat wave with a crest, and an upright dome that End lets rise. The model `SweepShapes` of the engine
 tests has one Revolve of each profile.
+
+#### Fill (#651)
+
+**Fill** makes a flat surface inside closed lines and starts a branch, as a Sweep does: [design](fill.md). In Core it is the step of a Point Set whose mesh is made from
+lines, and in the editor the record of the Point Set node with one part more (`GeometryMesh.Fill`).
 
 ## 7. Considered and refused
 

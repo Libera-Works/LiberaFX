@@ -244,8 +244,18 @@
           "slot": -1
         },
         {
+          "name": "Drain",
+          "engineName": "_Drain",
+          "slot": -1
+        },
+        {
           "name": "WorldFieldWordCount",
           "engineName": "_WorldFieldWordCount",
+          "slot": -1
+        },
+        {
+          "name": "SourceRing",
+          "engineName": "_SourceRing",
           "slot": -1
         }
       ]
@@ -299,6 +309,122 @@
         {
           "name": "Forward",
           "engineName": "_Forward",
+          "slot": -1
+        }
+      ]
+    },
+    {
+      "module": "fluid-3d-light-points",
+      "moduleVersion": 1,
+      "profile": "compute",
+      "path": "Runtime/Resources/LiberaFluid3DLightPoints.compute",
+      "sources": [
+        "Runtime/Gpu/Modules/LiberaFluid3DLightPointsModule.generated.cs"
+      ],
+      "bindings": [
+        {
+          "name": "Fields",
+          "engineName": "_Fields",
+          "slot": -1
+        },
+        {
+          "name": "Heat",
+          "engineName": "_Heat",
+          "slot": -1
+        },
+        {
+          "name": "Embers",
+          "engineName": "_Embers",
+          "slot": -1
+        },
+        {
+          "name": "Linear",
+          "engineName": "_Linear_linear_clamp",
+          "slot": -1
+        },
+        {
+          "name": "EmbersOut",
+          "engineName": "_EmbersOut",
+          "slot": -1
+        },
+        {
+          "name": "LightGrid",
+          "engineName": "_LightGrid",
+          "slot": -1
+        },
+        {
+          "name": "Grid",
+          "engineName": "_Grid",
+          "slot": -1
+        },
+        {
+          "name": "Domain",
+          "engineName": "_Domain",
+          "slot": -1
+        },
+        {
+          "name": "LightCells",
+          "engineName": "_LightCells",
+          "slot": -1
+        },
+        {
+          "name": "LightDirection",
+          "engineName": "_LightDirection",
+          "slot": -1
+        },
+        {
+          "name": "Look",
+          "engineName": "_Look",
+          "slot": -1
+        },
+        {
+          "name": "FireColor",
+          "engineName": "_FireColor",
+          "slot": -1
+        },
+        {
+          "name": "Glow",
+          "engineName": "_Glow",
+          "slot": -1
+        },
+        {
+          "name": "Place0",
+          "engineName": "_Place0",
+          "slot": -1
+        },
+        {
+          "name": "Place1",
+          "engineName": "_Place1",
+          "slot": -1
+        },
+        {
+          "name": "Place2",
+          "engineName": "_Place2",
+          "slot": -1
+        },
+        {
+          "name": "Place3",
+          "engineName": "_Place3",
+          "slot": -1
+        },
+        {
+          "name": "Color0",
+          "engineName": "_Color0",
+          "slot": -1
+        },
+        {
+          "name": "Color1",
+          "engineName": "_Color1",
+          "slot": -1
+        },
+        {
+          "name": "Color2",
+          "engineName": "_Color2",
+          "slot": -1
+        },
+        {
+          "name": "Color3",
+          "engineName": "_Color3",
           "slot": -1
         }
       ]
@@ -752,6 +878,11 @@
           "slot": -1
         },
         {
+          "name": "Fill",
+          "engineName": "_Fill",
+          "slot": -1
+        },
+        {
           "name": "DomainToEffect",
           "engineName": "_DomainToEffect",
           "slot": -1
@@ -1001,8 +1132,8 @@
           "slot": -1
         },
         {
-          "name": "Reserved1",
-          "engineName": "_Reserved1",
+          "name": "TetherLength",
+          "engineName": "_TetherLength",
           "slot": -1
         },
         {
@@ -1375,6 +1506,52 @@
           "name": "Rows",
           "engineName": "_Rows",
           "slot": -1
+        },
+        {
+          "name": "ShapeSlot",
+          "engineName": "_ShapeSlot",
+          "slot": -1
+        },
+        {
+          "name": "ShapeCore",
+          "engineName": "_ShapeCore",
+          "slot": -1
+        }
+      ]
+    },
+    {
+      "module": "gpu-mirrored-models",
+      "moduleVersion": 1,
+      "profile": "compute",
+      "path": "Runtime/Resources/LiberaGpuMirroredModels.compute",
+      "sources": [
+        "Runtime/Gpu/Modules/LiberaGpuMirroredModelsModule.generated.cs"
+      ],
+      "bindings": [
+        {
+          "name": "Instances",
+          "engineName": "_Instances",
+          "slot": -1
+        },
+        {
+          "name": "Mirrored",
+          "engineName": "_Mirrored",
+          "slot": -1
+        },
+        {
+          "name": "Seen",
+          "engineName": "_Seen",
+          "slot": -1
+        },
+        {
+          "name": "InstanceCount",
+          "engineName": "_InstanceCount",
+          "slot": -1
+        },
+        {
+          "name": "FirstRow",
+          "engineName": "_FirstRow",
+          "slot": -1
         }
       ]
     },
@@ -1440,6 +1617,82 @@
         {
           "name": "Rows",
           "engineName": "_Rows",
+          "slot": -1
+        }
+      ]
+    },
+    {
+      "module": "gpu-model-places",
+      "moduleVersion": 1,
+      "profile": "compute",
+      "path": "Runtime/Resources/LiberaGpuModelPlaces.compute",
+      "sources": [
+        "Runtime/Gpu/Modules/LiberaGpuModelPlacesModule.generated.cs"
+      ],
+      "bindings": [
+        {
+          "name": "Particles",
+          "engineName": "_Particles",
+          "slot": -1
+        },
+        {
+          "name": "Instances",
+          "engineName": "_Instances",
+          "slot": -1
+        },
+        {
+          "name": "Order",
+          "engineName": "_Order",
+          "slot": -1
+        },
+        {
+          "name": "Entries",
+          "engineName": "_Entries",
+          "slot": -1
+        },
+        {
+          "name": "Before",
+          "engineName": "_Before",
+          "slot": -1
+        },
+        {
+          "name": "Now",
+          "engineName": "_Now",
+          "slot": -1
+        },
+        {
+          "name": "Places",
+          "engineName": "_Places",
+          "slot": -1
+        },
+        {
+          "name": "Capacity",
+          "engineName": "_Capacity",
+          "slot": -1
+        },
+        {
+          "name": "ParticleBase",
+          "engineName": "_ParticleBase",
+          "slot": -1
+        },
+        {
+          "name": "ParticleLayout",
+          "engineName": "_ParticleLayout",
+          "slot": -1
+        },
+        {
+          "name": "TableEntries",
+          "engineName": "_TableEntries",
+          "slot": -1
+        },
+        {
+          "name": "Options",
+          "engineName": "_Options",
+          "slot": -1
+        },
+        {
+          "name": "Shift",
+          "engineName": "_Shift",
           "slot": -1
         }
       ]
@@ -1566,7 +1819,7 @@
       "moduleVersion": 10,
       "profile": "compute",
       "path": "Runtime/Resources/LiberaGpuParticle.compute",
-      "textHash": "681436afba07bad735197deaf23a4fa471e6e3c97f61419fa2a45c9ca7921b77",
+      "textHash": "a9421f5be431239713fa522b972a6dd3046a3e7ebbc0db06a4bc7ceb18081be6",
       "sources": [
         "Runtime/Resources/LiberaGpuParticleD3D12.compute",
         "Runtime/Gpu/Modules/LiberaGpuParticleModule.generated.cs"
@@ -1608,28 +1861,13 @@
           "slot": -1
         },
         {
-          "name": "FlowMapSampler",
-          "engineName": "_FlowMapSampler_linear_clamp",
+          "name": "SceneDepthSampler",
+          "engineName": "_SceneDepthSampler_linear_clamp",
           "slot": -1
         },
         {
-          "name": "FlowMap0",
-          "engineName": "_FlowMap0",
-          "slot": -1
-        },
-        {
-          "name": "FlowMap1",
-          "engineName": "_FlowMap1",
-          "slot": -1
-        },
-        {
-          "name": "FlowMap2",
-          "engineName": "_FlowMap2",
-          "slot": -1
-        },
-        {
-          "name": "FlowMap3",
-          "engineName": "_FlowMap3",
+          "name": "SceneDepth",
+          "engineName": "_SceneDepth",
           "slot": -1
         },
         {
@@ -2171,6 +2409,11 @@
           "slot": -1
         },
         {
+          "name": "Places",
+          "engineName": "_Places",
+          "slot": -1
+        },
+        {
           "name": "Capacity",
           "engineName": "_Capacity",
           "slot": -1
@@ -2708,6 +2951,172 @@
         {
           "name": "PointValues",
           "engineName": "_PointValues",
+          "slot": -1
+        },
+        {
+          "name": "Places",
+          "engineName": "_Places",
+          "slot": -1
+        },
+        {
+          "name": "Capacity",
+          "engineName": "_Capacity",
+          "slot": -1
+        },
+        {
+          "name": "Rule",
+          "engineName": "_Rule",
+          "slot": -1
+        },
+        {
+          "name": "TrailPoints",
+          "engineName": "_TrailPoints",
+          "slot": -1
+        },
+        {
+          "name": "PointCapacity",
+          "engineName": "_PointCapacity",
+          "slot": -1
+        },
+        {
+          "name": "SegmentCapacity",
+          "engineName": "_SegmentCapacity",
+          "slot": -1
+        },
+        {
+          "name": "Planes",
+          "engineName": "_Planes",
+          "slot": -1
+        },
+        {
+          "name": "UvMode",
+          "engineName": "_UvMode",
+          "slot": -1
+        },
+        {
+          "name": "Reset",
+          "engineName": "_Reset",
+          "slot": -1
+        },
+        {
+          "name": "Time",
+          "engineName": "_Time",
+          "slot": -1
+        },
+        {
+          "name": "MaxAge",
+          "engineName": "_MaxAge",
+          "slot": -1
+        },
+        {
+          "name": "MinDistance",
+          "engineName": "_MinDistance",
+          "slot": -1
+        },
+        {
+          "name": "MaxSegment",
+          "engineName": "_MaxSegment",
+          "slot": -1
+        },
+        {
+          "name": "TailWidth",
+          "engineName": "_TailWidth",
+          "slot": -1
+        },
+        {
+          "name": "TailAlpha",
+          "engineName": "_TailAlpha",
+          "slot": -1
+        },
+        {
+          "name": "WidthScale",
+          "engineName": "_WidthScale",
+          "slot": -1
+        },
+        {
+          "name": "ParticleLayout",
+          "engineName": "_ParticleLayout",
+          "slot": -1
+        },
+        {
+          "name": "Uv",
+          "engineName": "_Uv",
+          "slot": -1
+        },
+        {
+          "name": "Tint",
+          "engineName": "_Tint",
+          "slot": -1
+        },
+        {
+          "name": "Center",
+          "engineName": "_Center",
+          "slot": -1
+        },
+        {
+          "name": "Neighbors",
+          "engineName": "_Neighbors",
+          "slot": -1
+        }
+      ]
+    },
+    {
+      "module": "gpu-topology-joined",
+      "moduleVersion": 1,
+      "profile": "compute",
+      "path": "Runtime/Resources/LiberaGpuTopologyJoined.compute",
+      "sources": [
+        "Runtime/Gpu/Modules/LiberaGpuTopologyJoinedModule.generated.cs"
+      ],
+      "bindings": [
+        {
+          "name": "Particles",
+          "engineName": "_Particles",
+          "slot": -1
+        },
+        {
+          "name": "History",
+          "engineName": "_History",
+          "slot": -1
+        },
+        {
+          "name": "Meta",
+          "engineName": "_Meta",
+          "slot": -1
+        },
+        {
+          "name": "Points",
+          "engineName": "_Points",
+          "slot": -1
+        },
+        {
+          "name": "Segments",
+          "engineName": "_Segments",
+          "slot": -1
+        },
+        {
+          "name": "Counters",
+          "engineName": "_Counters",
+          "slot": -1
+        },
+        {
+          "name": "PointRows",
+          "engineName": "_PointRows",
+          "slot": -1
+        },
+        {
+          "name": "Drawn",
+          "engineName": "_Drawn",
+          "slot": -1
+        },
+        {
+          "name": "PointValues",
+          "engineName": "_PointValues",
+          "slot": -1
+        },
+        {
+          "name": "Places",
+          "engineName": "_Places",
           "slot": -1
         },
         {

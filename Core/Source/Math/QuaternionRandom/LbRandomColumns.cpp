@@ -47,12 +47,12 @@ public:
         if (p == 0 || nodeSeeds_[p] != nodeSeeds_[p - 1]) // the same for all of them, as a rule
         {
             auto number = std::uint32_t{};
-            if (!wholeSeed(nodeSeeds_[p], number) || number >= 3 * math::kLbNodeSeedSourceUnit) return false;
+            if (!wholeSeed(nodeSeeds_[p], number) || number >= math::kLbNodeSeedInputEnd) return false;
             const auto source = number / math::kLbNodeSeedSourceUnit, nodeSeed = number % math::kLbNodeSeedSourceUnit;
             if (nodeSeed > math::kLbNodeSeedMax || (source != 0 && call_.instanceSeed == nullptr)) return false;
             stream_ = math::nodeSeedStream(nodeSeed);
             if (call_.instanceSeed != nullptr)
-                received_ = math::receivedSeed(static_cast<math::SystemSeedSource>(source), *call_.instanceSeed, call_.trulyRandomSeed);
+                received_ = math::receivedSeed(static_cast<math::SystemSeedSource>(source), *call_.instanceSeed, call_.drawnSeeds);
         }
         if (call_.instanceSeed != nullptr) seed = math::instanceSystemSeed(seed, received_);
         stream = stream_;

@@ -38,7 +38,7 @@ struct Pass {
 
 auto madeBuilder() -> gpu_work::Builder&
 {
-    static thread_local auto builder = gpu_work::Builder{};
+    auto& builder = perThread<gpu_work::Builder>([] {});
     builder.reset();
     return builder;
 }
@@ -48,7 +48,7 @@ auto record(RenderingDevice& device, std::int64_t list, const GpuWorkPrograms& p
     GpuConstraintResources& resources, const std::vector<RID>& topologies = {}) -> bool
 {
     if (builder.dispatches.empty()) return true;
-    static thread_local auto given = std::vector<RID>{};
+    auto& given = perThread<std::vector<RID>>([] {});
     given.assign({resources.particles, resources.positions, resources.links, resources.emptyPoints, resources.emptyWords,
         resources.events, resources.shapes[index]});
     given.insert(given.end(), topologies.begin(), topologies.end());
@@ -144,7 +144,7 @@ auto recordConstraintLinks(RenderingDevice& device, std::int64_t& list, const Gp
         if (!feeds(draws[draw])) continue;
         const auto& topology = topologies[draw];
         const auto first = static_cast<std::uint32_t>(7 + buffers.size());
-        gathers.push_back({first, first + 1, first + 2, topology.pointCapacity, topology.pointCapacity, draws[draw].links == 2 ? 1u : 0u});
+        gathers.push_back({first, first + 1, first + 2, topology.pointCapacity, topology.pointCapacity, draws[draw].links - 1});
         buffers.insert(buffers.end(), {topology.points, topology.segments, topology.counters});
     }
     const auto pass = Pass(program, index, resources, step);

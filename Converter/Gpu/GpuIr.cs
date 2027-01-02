@@ -32,6 +32,18 @@ internal static class GpuIr
     /// <summary>For the tests: sees every kernel that this flow of control compiles.</summary>
     public static IGpuIrWatch? Watch { get => Watching.Value; set => Watching.Value = value; }
 
+    /// <summary>#648: an operation with known inputs, in exact bits, or null where drivers may differ. Core has it, which this library does not know: whoever names cards
+    /// (<see cref="IrNode.Cards"/>) sets it.</summary>
+    internal static Func<IrInstruction, uint[]?>? Calculate { get; set; }
+
+    /// <summary>The fixed part of a card's own content is a number. A kernel without such a card stays as it is.</summary>
+    public static void FoldContents(IrProgram program)
+    {
+        if (program.Instructions.All(item => item.Node.Cards.Count == 0)) return;
+        IrPasses.FoldConstants(program, Operation(GpuInstructionOpcode.Constant), Calculate ?? throw new InvalidOperationException("A kernel names the card of a content, but nothing here can calculate for the GPU."), withinCard: true);
+        IrPasses.RemoveUnread(program);
+    }
+
     public static IrOperation Operation(GpuInstructionOpcode opcode) =>
         // An operator of a project is only its result.
         (uint)opcode < GpuBuiltInPack.Instructions.Length ? GpuBuiltInPack.Instructions[(uint)opcode] : new(IrOp.None, (uint)opcode, IrFlags.None);
@@ -47,6 +59,7 @@ internal static class GpuIr
         var values = new Dictionary<string, IrInstruction>(StringComparer.Ordinal);
         foreach (var node in GpuCompiler.Topological(filled.Nodes.ToDictionary(node => node.Id, StringComparer.Ordinal)))
         {
+            if (values.ContainsKey(node.Id)) continue; // it stands behind the search of its World Field
             if (node.Op == GpuOp.Reroute)
             {
                 values.Add(node.Id, values[node.Inputs[0]]);
@@ -54,10 +67,20 @@ internal static class GpuIr
                 continue;
             }
             var (opcode, type) = GpuNodePacks.Table.Instruction(node.Op)?.Instruction ?? ((GpuInstructionOpcode)(uint)node.Op, node.Type);
-            var item = program.Add(Operation(opcode), TypeOf(type), node.Inputs.Select(input => new IrOperand(values[input])),
-                node.Owner ?? new(node.Id, kernel.Id), node, uses: [.. Uses(node, kernel.Stage)]);
+            var item = Add(node, opcode, type, node.Inputs.Select(input => new IrOperand(values[input])));
+            // #523: one search for each node. Its other outputs stand right behind, because they take theirs from what that search left.
+            if (node is { Op: GpuOp.WorldField, Search: { } search })
+                foreach (var output in filled.Nodes.Where(other => other.Op == GpuOp.WorldField && other.Id != node.Id && other.Search == search && other.Resource == node.Resource &&
+                             other.Inputs.SequenceEqual(node.Inputs, StringComparer.Ordinal)))
+                    Add(output, GpuInstructionOpcode.WorldFieldOutput, output.Type, [new(item)]);
+        }
+
+        IrInstruction Add(GpuNode node, GpuInstructionOpcode opcode, GpuType type, IEnumerable<IrOperand> inputs)
+        {
+            var item = program.Add(Operation(opcode), TypeOf(type), inputs, node.Owner ?? new(node.Id, kernel.Id), node, uses: [.. Uses(node, kernel.Stage)]);
             values.Add(node.Id, item);
             foreach (var other in node.AlsoFor ?? []) program.AddTwin(item, other);
+            return item;
         }
         var types = filled.Nodes.ToDictionary(node => node.Id, node => node.Type, StringComparer.Ordinal);
         foreach (var write in filled.Writes)

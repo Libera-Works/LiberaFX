@@ -182,26 +182,26 @@
         "toColor = vector4ToColor(composeVector4)"
       ],
       "layout": {
-        "update": {"x":3969,"y":151,"title":"Update"},
-        "write": {"x":4299,"y":166,"title":"Update output"},
+        "update": {"x":4042,"y":151,"title":"Update"},
+        "write": {"x":4372,"y":166,"title":"Update output"},
         "particleAttributes": {"x":0,"y":215,"title":"Particle attributes"},
-        "break": {"x":3229,"y":220,"title":"Break"},
-        "toVector4": {"x":2859,"y":220,"title":"To Vector4"},
-        "fluid2DSmoke": {"x":1415,"y":131,"title":"Fluid 2D smoke"},
+        "break": {"x":3302,"y":220,"title":"Break"},
+        "toVector4": {"x":2932,"y":220,"title":"To Vector4"},
+        "fluid2DSmoke": {"x":1452,"y":131,"title":"Fluid 2D smoke"},
         "fluid2DSmoke2": {"x":342,"y":0,"title":"Fluid 2D smoke"},
-        "multiply": {"x":675,"y":203,"title":"Multiply"},
+        "multiply": {"x":712,"y":203,"title":"Multiply"},
         "toVector3": {"x":342,"y":306,"title":"To Vector3"},
-        "add": {"x":1045,"y":179,"title":"Add"},
-        "multiply2": {"x":1749,"y":269,"title":"Multiply"},
-        "clamp": {"x":2119,"y":269,"title":"Clamp"},
-        "multiply3": {"x":2489,"y":221,"title":"Multiply"},
-        "clamp2": {"x":2489,"y":407,"title":"Clamp"},
-        "multiply4": {"x":2859,"y":361,"title":"Multiply"},
-        "subtract": {"x":2489,"y":641,"title":"Subtract"},
-        "clamp3": {"x":2859,"y":523,"title":"Clamp"},
-        "multiply5": {"x":3229,"y":430,"title":"Multiply"},
-        "composeVector4": {"x":3599,"y":289,"title":"Compose Vector4"},
-        "toColor": {"x":3969,"y":289,"title":"To Color"}
+        "add": {"x":1082,"y":179,"title":"Add"},
+        "multiply2": {"x":1822,"y":269,"title":"Multiply"},
+        "clamp": {"x":2192,"y":269,"title":"Clamp"},
+        "multiply3": {"x":2562,"y":221,"title":"Multiply"},
+        "clamp2": {"x":2562,"y":407,"title":"Clamp"},
+        "multiply4": {"x":2932,"y":361,"title":"Multiply"},
+        "subtract": {"x":2562,"y":641,"title":"Subtract"},
+        "clamp3": {"x":2932,"y":523,"title":"Clamp"},
+        "multiply5": {"x":3302,"y":430,"title":"Multiply"},
+        "composeVector4": {"x":3672,"y":289,"title":"Compose Vector4"},
+        "toColor": {"x":4042,"y":289,"title":"To Color"}
       },
       "ids": {
         "update": "7d1f7c80-69eb-acad-0356-a22fc303554a",
@@ -299,7 +299,6 @@
             "gpuState": {
               "type": "gpuState",
               "value": {
-                "resourceAssetPaths": {},
                 "rendererSettings": {},
                 "fluid2D": {
                   "version": 1,

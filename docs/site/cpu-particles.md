@@ -117,7 +117,7 @@ A fast sword or projectile moves far in one frame. Particles of an **Emitter Rat
 
 * An emitter that **stands still** spreads its births over the time of the frame, as soon as two or more fall in one frame. Without this, all particles of a long frame would appear at once and end at once. Their place is the same; only their age differs.
 * A **Burst** belongs to one moment: its particles stay together.
-* Nothing is spread in the first step, in the first one after a stop (**When off: Stop**, or the budget), and in a frame in which the owner teleports.
+* Nothing is spread in the first step, in the first one after a stop (**When off: Stop**, or the budget), and in a frame in which the owner teleports. Births of that frame get no velocity from **Inherit Velocity** either.
 * Nor is anything spread over the way that the owner went while the effect stood still (a pause, a time scale of 0, frames of 0 seconds). <a id="births-after-an-engine-pause"></a>When the whole engine is paused and the effect gets no frame at all, LIBERA FX cannot see the pause. If your game moves the owner meanwhile, pause the effect itself too and resume it afterwards, or report the move as an [Owner Discontinuity](game-io.md#owner-discontinuity-cuts-switches-teleports).
 * The births follow the **Emitter Matrix** pin. When it is not connected, or Spawn does not use it, the emitter counts as standing still.
 * The place goes straight from frame to frame and the rotation turns evenly. When a graph moves the matrix with a jump (a curve that starts over, for example), the births lie on the way of that jump.
@@ -145,7 +145,7 @@ A particle whose Emission graph is only Emitter Rate and Initial Burst knows whe
 
 ### Particles that are already there at the start (Warmup) {#warmup}
 
-A particle system starts empty: with a rate of 30 a second and a life of 2 s, the full 60 particles are there only after 2 seconds. To start with all of them, set **Effect Warmup** in the Inspector of the root (click empty space there). **Warmup time (s)** is how many seconds of the effect are computed before its first picture. A good value is the longest **Life** in the effect; more changes nothing for a steady stream, and it costs time in the first frame.
+A particle system starts empty: with a rate of 30 a second and a life of 2 s, the full 60 particles are there only after 2 seconds. To start with all of them, set **Effect Warmup** in the Inspector of the root (click empty space there). **Warmup time (s)** is how many seconds of the effect are computed before its first picture. A good value is the longest **Life** in the effect; more changes nothing for a steady stream, and it costs time at the start.
 
 The warmup belongs to the whole effect. A particle has none of its own, fluids do not take part, and an effect that is lit or thrown in front of the player needs none. See [Effect Warmup](time-and-determinism.md#effect-warmup).
 
@@ -161,7 +161,7 @@ Use these nodes in Spawn and Update:
 
 Each particle has its own **Seed**, made from the **Particle** card's **Seed** and the particle's ID, so the same graph and seed give the same result each time it plays. A Random node placed in Spawn or Update needs no wiring: an unconnected Seed is the particle's Seed, and each node gets its own Sample Index (see [seeded random nodes](quaternion-random.md#unconnected-seed)). Connect a constant to Seed when every particle should get the same value. A particle on the GPU born in the same order with the same Seed draws the same random numbers (see [random numbers on the GPU](gpu-particles.md#random)). Each instance of the effect also mixes its own instance seed into the Seed, so placed and spawned copies vary; the same instance seed repeats ([looks that repeat, looks that vary](time-and-determinism.md#seeds)). A Random node's **Node Seed** gives it its own sequence (see [Node Seed](quaternion-random.md#node-seed)).
 
-To make particles follow a moving emitter, connect a transform to **Particle → Emitter Matrix** and use the **Follow Emitter** module in Update (or connect **Emitter Input → Delta Matrix** yourself). On the first step, on the first one after a stop (**When off: Stop**, or the budget), or with no Emitter Matrix, nothing moves. When the emitter goes elsewhere while the effect is frozen, the particles follow it in the first step after that, but **Inherit Velocity** gives new particles none of that way. In its first Update a new particle gets only what the emitter moved since that particle was born, which is nothing for a Burst.
+To make particles follow a moving emitter, connect a transform to **Particle → Emitter Matrix** and use the **Follow Emitter** module in Update (or connect **Emitter Input → Delta Matrix** yourself). On the first step, on the first one after a stop (**When off: Stop**, or the budget), or with no Emitter Matrix, nothing moves. When the emitter goes elsewhere while the effect is frozen, the particles follow it in the first step after that, but **Inherit Velocity** gives new particles none of that way. With a fixed step, when a long frame leaves time out (**Max steps per frame**), it gives them the speed that the emitter really had. In its first Update a new particle gets only what the emitter moved since that particle was born, which is nothing for a Burst.
 
 Inside Spawn and Update:
 
@@ -183,6 +183,63 @@ For lights, letters or a shield that should open and then stand, select the **Pa
 
 <a id="standard-modules"></a>
 
+### Sway of its own, and one wind for all {#sway-and-wind}
+
+Snow, petals, dust and embers need two movements. Each particle sways at its own pace, and one wind blows through all of them.
+
+**The sway** is one [Code](code-node.md) node in **Update**:
+
+```text
+Amount : input Scalar = 0.45
+own   = particle.read()
+aside = own.age * randomScalar(sampleIndex: 11, min: 1.1, max: 2.4) + randomScalar(sampleIndex: 12, max: 6.283)
+front = own.age * randomScalar(sampleIndex: 13, min: 0.9, max: 2) + randomScalar(sampleIndex: 14, max: 6.283)
+output Sway = vector3(sin(aside), 0, sin(front) * 0.7) * Amount
+```
+
+Each Random node gives a particle the same number all its life, so every particle has its own pace and its own start. **Amount** is the largest speed in metres a second.
+
+**The wind** is one Code node in the **Effect Graph**, outside the particles:
+
+```text
+now = time()
+output Wind = vector3(0.42 + 0.28 * sin(now * 0.8), 0, 0)
+```
+
+1. In **Update**, add a **Particle Input Vector3** with the name `Wind`. The **Particle** card gets a pin with this name.
+2. Wire the wind into that pin of every Particle card that it blows through. Now you change the wind in one place.
+3. In **Update**, add **Velocity** + **Sway** + `Wind` and wire the sum into the **Velocity** of **Integrate Motion**. Do not write the sum back to the particle's Velocity: then the wind would be added again in each step.
+
+The sample `WeatherSnow` is made like this. For a wind that swirls, or that is different from place to place, use a [Field](field.md) or the **Noise Force** module.
+
+### The same particles in several layers {#layers}
+
+Rain, snow and dust look deep when a few large particles are near and many small ones are far away. That does not need three Particle cards. Let each particle choose its layer when it is born. This Code node in **Spawn** holds the layers as a table:
+
+```text
+Place : input Vector3 = (0, 0, 0)
+at    = breakVector3(Place)
+pick  = randomScalar(sampleIndex: 21)
+near  = pick < 0.04
+mid   = pick < 0.32
+//      near          middle       far
+wide  = near ? 6    : mid ? 14   : 40
+deep  = near ? -6   : mid ? 0    : 12
+big   = near ? 0.16 : mid ? 0.09 : 0.06
+clear = near ? 0.9  : mid ? 0.8  : 0.4
+output Position = vector3(at.x * wide, at.y * 7, at.z * 5 + deep)
+output Size     = vector2(big, big)
+output Color    = vector4ToColor(vector4(0.9, 0.95, 1, clear))
+```
+
+1. Wire a random place from −0.5 to 0.5 into **Place**: a **Random Vector3**.
+2. Wire **Position** into the particle, and **Size** and **Color** into **Initialize Particle**.
+3. Set the **Rate** of the Emission to the sum of all layers. The numbers behind **pick** are their shares: here 4 % are near, 28 % in the middle and 68 % far.
+
+For one more value of a layer, such as its speed, add a line. All layers have one card, one material and one Update, so you change them together.
+
+**When the layers need different materials or Updates,** right-click the Effect Graph, choose **New Graph** and make the **Particle** card inside that group. Give the group pins for what differs, and [save it to the library](groups.md#reuse-it-in-other-effects). Place it once for each layer. When you change the group in the library, **Update all without conflicts** brings the change to all of them.
+
 ## Standard modules: the usual module stack
 
 Most layers need the same few steps. They are standard modules (locked Graph Groups of ordinary nodes, see [Groups](groups.md)): insert one from the node list, wire the particle values (Position, Velocity, Life, Delta) and set its **settings** in the Inspector (they are Group instance values, so no constant nodes are needed). Curves such as **Alpha Curve** are edited the same way.
@@ -203,6 +260,7 @@ Most layers need the same few steps. They are standard modules (locked Graph Gro
 | Update | **Point Attraction Force** | Pulls toward Point by Strength (m/s²), fading to zero at Radius when Radius is above 0 |
 | Update | **Kill in Sphere** / **Kill in Box** | Sets Life to 0 inside the volume (outside with Invert 1), so the particle is removed |
 | Update | **End in Water** | Sets Life to 0 when the particle is in the water of a Fluid 3D: wire the **Density** of a World Field that reads the water; see [Spray of water](point-sets.md#spray-of-water) |
+| Update | **Stay on Water** | Lets a particle float: it goes with the water of a Fluid 3D, and up or down to its surface; wire the **Velocity** and the **Density** of a World Field that reads the water; see [Foam of water](point-sets.md#foam-of-water) |
 | Emission | **Spawn per Unit Distance** | Per Metre particles for each metre the emitter moves (at most Max Rate per second); add its Emitted Total into Spawn requests |
 | Render Graph | **Camera Offset** | Moves the drawn Position toward the camera; see [Render Graph](render-graph.md) |
 | Update | **Keep Height** | Takes the vertical part out of the velocity, for smoke that stays low; put it after the forces |

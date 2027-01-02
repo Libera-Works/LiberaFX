@@ -51,13 +51,14 @@ func run() -> void:
 		var record := {"error": "", "reads": {}, "frames": {}, "answers": {}}
 		var warnings := Warnings.new()
 		OS.add_logger(warnings)
-		record["error"] = await play(scene, fixtures, record)
+		var wrong: Variant = await play(scene, fixtures, record)
+		record["error"] = wrong if wrong is String else "the script of the player stopped in this scene; its error is in the log"
 		OS.remove_logger(warnings)
 		record["told"] = warnings.told
 		record["errors"] = errors
 		if players:
 			players[0]._test_lose_fluid_readbacks(0)
-			players[0]._test_clear_prepared_pools()   # they stay as long as the game, and there is room for 64
+			players[0]._test_clear_prepared_pools()   # the packages of a scene may stay
 		Engine.physics_ticks_per_second = 60
 		for node in holders + sources.values() + bodies.values() + receivers.values().map(func(item: Array) -> Node: return item[0]):
 			node.queue_free()
@@ -74,8 +75,11 @@ func run() -> void:
 		camera.make_current()
 		ClassDB.class_call_static("LiberaFxQuality", "set_tier", -1)
 		var file := FileAccess.open(output.path_join(scene["name"] + ".json"), FileAccess.WRITE)
-		file.store_string(JSON.stringify(record, "", true, true))
-		file.close()
+		if file: # else this scene has no record and is red by itself; the others still play
+			file.store_string(JSON.stringify(record, "", true, true))
+			file.close()
+		else:
+			push_error("FAIL: the record of %s cannot be written: %s" % [scene["name"], error_string(FileAccess.get_open_error())])
 	print("PASS: ", scenes.size(), " scenes played")
 	quit(0)
 
@@ -133,12 +137,12 @@ func play(scene: Dictionary, fixtures: String, record: Dictionary) -> String:
 		for texture in effect["textures"]:
 			var texels: Array = texture["texels"]
 			var width := int(texture["width"])
-			var image := Image.create_empty(width, texels.size() / 4 / width, false, Image.FORMAT_RGBAF)
+			var image := Image.create_empty(width, texels.size() / 4 / width, false, Image.FORMAT_RGBA8 if texture["numbers"] else Image.FORMAT_RGBAF)
 			for index in texels.size() / 4:
 				var texel := Color(texels[index * 4], texels[index * 4 + 1], texels[index * 4 + 2], texels[index * 4 + 3])
 				# Compatibility takes the numbers of every texture for sRGB, also of one with floats
-				image.set_pixel(index % width, index / width, texel.linear_to_srgb() if RenderingServer.get_current_rendering_method() == "gl_compatibility" else texel)
-			if texture["mips"]:
+				image.set_pixel(index % width, index / width, texel.linear_to_srgb() if not texture["numbers"] and RenderingServer.get_current_rendering_method() == "gl_compatibility" else texel)
+			if texture["mips"] or texture["streamed"]:
 				image.generate_mipmaps()
 			var picture: Texture2D = ImageTexture.create_from_image(image)
 			if texture["painted"]:
@@ -172,20 +176,7 @@ func play(scene: Dictionary, fixtures: String, record: Dictionary) -> String:
 			if not player.call("_test_set_scene_depth", depth, 64, 64, PackedFloat64Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 5]), zoom, zoom):
 				return "Give the depth"
 		for wanted in effect["meshes"]:
-			if wanted["shape"] == "painted":
-				if player.set_mesh_binding(wanted["identity"], painted()) != 0:
-					return "Bind the mesh " + wanted["identity"]
-				continue
-			var shape: PrimitiveMesh = {"cube": BoxMesh, "cone": CylinderMesh, "plane": PlaneMesh}[wanted["shape"]].new()
-			if shape is CylinderMesh:
-				shape.top_radius = 0.0
-				shape.height = 1.0
-			if shape is PlaneMesh:
-				shape.size = Vector2.ONE
-			var white := StandardMaterial3D.new()
-			white.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED   # a model that is flat has no normals for a light
-			shape.material = white
-			if player.set_mesh_binding(wanted["identity"], shape) != 0:
+			if not bind_mesh(player, wanted):
 				return "Bind the mesh " + wanted["identity"]
 		for identity in effect["colored"]:
 			var plain := ShaderMaterial.new()
@@ -220,6 +211,7 @@ void fragment() { ALBEDO = LiberaOutput(Color.rgb); }"
 			lay_spline(holder, effect["spline"], true)
 		if effect["profile"]:
 			bring_profile(player, effect["profile"])
+		player.render_view = effect["showsTo"]
 		if effect["whenFinished"]:
 			player.when_finished = 1   # Hide
 		player.autoplay = false
@@ -250,6 +242,10 @@ void fragment() { ALBEDO = LiberaOutput(Color.rgb); }"
 				var size: Vector3 = vector(step["scale"]) if step["scale"] else places[of].basis.get_scale()
 				places[of] = placed(step) * Transform3D(Basis.from_scale(size.abs()), Vector3())
 				holders[of].transform = places[of]
+			"giveMeshes":
+				for wanted in step["meshes"]:
+					if not bind_mesh(player, wanted):
+						return "Bind the mesh " + wanted["identity"]
 			"reportJump":
 				player.report_owner_jump(int(step["kind"]))
 			"reportDiscontinuity":
@@ -348,6 +344,8 @@ void fragment() { ALBEDO = LiberaOutput(Color.rgb); }"
 					var image: Image = load("res://liberafx_test_capture.gd").save(seen.get_texture().get_image(), name)
 					image.convert(Image.FORMAT_RGB8)
 					var texels := FileAccess.open(folder.path_join(name + ".rgb"), FileAccess.WRITE)
+					if not texels:
+						return "Write the picture %s: %s" % [name, error_string(FileAccess.get_open_error())]
 					texels.store_buffer(image.get_data())
 					texels.close()
 			"look":
@@ -418,6 +416,14 @@ void fragment() { ALBEDO = LiberaOutput(Color.rgb); }"
 					holders[int(step["of"])].add_child(player)
 			"losePackage":
 				player.package = null
+			"unload":
+				var gone: Resource = player.package
+				for other in players:
+					if other.package == gone:
+						other.package = null
+				packages.erase(packages.find_key(gone))
+			"countPools":
+				result = player.get_prepared_pool_statistics()["pools"]
 			"prepare":
 				result = player.prewarm(int(step["frames"]), 1)
 			"play":
@@ -674,6 +680,22 @@ func bring_profile(player: Variant, text: String) -> void:
 	player.runtime_profile = file.get_path()
 
 
+func bind_mesh(player: LiberaFxEffect, wanted: Dictionary) -> bool:
+	if wanted["shape"] == "painted":
+		return player.set_mesh_binding(wanted["identity"], painted()) == 0
+	var shape: PrimitiveMesh = {"cube": BoxMesh, "cone": CylinderMesh, "plane": PlaneMesh, "bare": BoxMesh}[wanted["shape"]].new()
+	if shape is CylinderMesh:
+		shape.top_radius = 0.0
+		shape.height = 1.0
+	if shape is PlaneMesh:
+		shape.size = Vector2.ONE
+	var white := StandardMaterial3D.new()
+	white.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED   # a model that is flat has no normals for a light
+	if wanted["shape"] != "bare":
+		shape.material = white
+	return player.set_mesh_binding(wanted["identity"], shape) == 0
+
+
 # Two strips of the ground with a vertex colour each. The corners have the same order in every engine; z is -z here.
 func painted() -> ArrayMesh:
 	var arrays := []
@@ -726,6 +748,8 @@ func keep_water(player: Variant, flat: bool, path: String) -> String:
 	for index in cells:
 		words.append_array([parts[start + index * 4], motion[index * 4], motion[index * 4 + 1]])
 	var kept := FileAccess.open(path, FileAccess.WRITE)
+	if not kept:
+		return "Write the water %s: %s" % [path, error_string(FileAccess.get_open_error())]
 	kept.store_buffer(PackedInt32Array([fields["width"], fields["height"], 1 if flat else fields["depth"]]).to_byte_array())
 	kept.store_buffer(words.to_byte_array())
 	kept.close()

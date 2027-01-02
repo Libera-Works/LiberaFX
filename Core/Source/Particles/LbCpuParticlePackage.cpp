@@ -1,4 +1,5 @@
 #include "LbCpuParticlesInternal.h"
+#include "../Fields/LbWorldFieldSdf.h"
 #include <algorithm>
 #include <mutex>
 #include <unordered_map>
@@ -255,47 +256,48 @@ static auto readFieldKind(Reader& reader, world_field::Definition& field, std::u
         return readGather(reader, field);
     else if (field.kind == world_field::Kind::Sdf)
     {
-        // SDF (#111, docs/design/sdf.md §3): u8 source, u8 force mode, f64 hover, then shapes or an LFBK Sdf grid.
-        auto source = std::uint8_t{}, force = std::uint8_t{};
-        if (!reader.u8(source) || source > 1 || !reader.u8(force) || force > 3 || !finite(field.hover, -1e6, 1e6)) return false;
-        field.sdfSource = static_cast<world_field::SdfSource>(source);
+        // SDF (#111, docs/design/sdf.md §3): u8 force mode, f64 hover, then the shapes; a Grid has its LFBK Sdf after its size.
+        auto force = std::uint8_t{};
+        auto count = std::uint32_t{};
+        if (!reader.u8(force) || force > 3 || !finite(field.hover, -1e6, 1e6) || !reader.u32(count) || count < 1 ||
+            count > world_field::kLbMaxSdfShapes)
+            return false;
         field.sdfForce = static_cast<world_field::SdfForce>(force);
-        if (field.sdfSource == world_field::SdfSource::Shapes)
+        field.sdfShapes.resize(count);
+        auto cells = std::uint64_t{};
+        for (auto& shape : field.sdfShapes)
         {
-            auto count = std::uint32_t{};
-            if (!reader.u32(count) || count < 1 || count > world_field::kLbMaxSdfShapes) return false;
-            field.sdfShapes.resize(count);
-            for (auto& shape : field.sdfShapes)
+            auto op = std::uint8_t{}, primitive = std::uint8_t{};
+            if (!reader.u8(op) || op > 5 || !reader.u8(primitive) || primitive > 5 || !finite(shape.smooth, 0, 1e6)) return false;
+            shape.op = static_cast<world_field::SdfOp>(op);
+            shape.primitive = static_cast<world_field::SdfPrimitive>(primitive);
+            for (auto& value : shape.center)
+                if (!finite(value, -1e6, 1e6)) return false;
+            auto norm = 0.0;
+            for (auto& value : shape.rotation)
             {
-                auto op = std::uint8_t{}, primitive = std::uint8_t{};
-                if (!reader.u8(op) || op > 5 || !reader.u8(primitive) || primitive > 4 || !finite(shape.smooth, 0, 1e6)) return false;
-                shape.op = static_cast<world_field::SdfOp>(op);
-                shape.primitive = static_cast<world_field::SdfPrimitive>(primitive);
-                for (auto& value : shape.center)
-                    if (!finite(value, -1e6, 1e6)) return false;
-                auto norm = 0.0;
-                for (auto& value : shape.rotation)
-                {
-                    if (!finite(value, -1, 1)) return false;
-                    norm += value * value;
-                }
-                if (std::abs(norm - 1) > 1e-3) return false;
-                for (auto& value : shape.size)
-                    if (!finite(value, 0, 1e6)) return false;
+                if (!finite(value, -1, 1)) return false;
+                norm += value * value;
             }
-            return true;
+            if (std::abs(norm - 1) > 1e-3) return false;
+            for (auto& value : shape.size)
+                if (!finite(value, 0, 1e6)) return false;
+            if (shape.primitive != world_field::SdfPrimitive::Grid) continue;
+            auto bytes = std::vector<std::uint8_t>{};
+            auto data = std::make_shared<bake::Data>();
+            if (!reader.blob(bytes) || bake::read(bytes.data(), bytes.size(), *data) != Result::Ok) return false;
+            const auto& header = data->header;
+            if (header.kind != bake::Kind::Sdf || header.channels != 1 || header.frames != 1) return false;
+            const auto cell = header.boxSize[0] / header.dims[0];
+            for (auto axis = 0; axis < 3; ++axis)
+                if (header.dims[axis] > world_field::kLbMaxSdfAxisCells || !(cell > 0) ||
+                    std::abs(header.boxSize[axis] / header.dims[axis] - cell) > cell * 1e-6)
+                    return false;
+            cells += header.cellsPerFrame();
+            if (cells > static_cast<std::uint64_t>(world_field::kLbMaxSdfCells)) return false;
+            shape.gridKey = world_field::detail::sdfGridKey(*data);
+            shape.grid = std::move(data);
         }
-        auto bytes = std::vector<std::uint8_t>{};
-        auto data = std::make_shared<bake::Data>();
-        if (!reader.blob(bytes) || bake::read(bytes.data(), bytes.size(), *data) != Result::Ok) return false;
-        const auto& header = data->header;
-        if (header.kind != bake::Kind::Sdf || header.channels != 1 || header.frames != 1) return false;
-        const auto cell = header.boxSize[0] / header.dims[0];
-        for (auto axis = 0; axis < 3; ++axis)
-            if (header.dims[axis] > world_field::kLbMaxSdfAxisCells || !(cell > 0) ||
-                std::abs(header.boxSize[axis] / header.dims[axis] - cell) > cell * 1e-6)
-                return false;
-        field.baked = std::move(data);
     }
     return true;
 }
@@ -737,10 +739,12 @@ auto SystemProgram::buildTables(const CustomNodeDescriptor* registry, std::size_
     add(0x70, 1, false, {1, 1}, false);
     add(0x72, 3, false, {1, 1}, false);
     add(0x75, 4, false, {1, 1}, true);
-    // #562 The same three at a place that the graph gives {selector, field, position}.
-    add(0x77, 1, false, {1, 1, 3}, false);
-    add(0x78, 3, false, {1, 1, 3}, false);
-    add(0x79, 4, false, {1, 1, 3}, true);
+    // #523 Several values of one search {bits of the outputs, field, position, enabled} -> four numbers, three Vector3, a colour.
+    // 0x77-0x79 were one value at a place that the graph gives. They stay unused: a program that has one is UnknownCustomNode.
+    add(0x7A, 1, false, {1, 1, 3, 1}, false);
+    descriptors.back().outputCount = 8;
+    for (auto output = 0u; output < 8; ++output) descriptors.back().outputTypes[output] = output < 4 ? 1 : output < 7 ? 3 : 4;
+    descriptors.back().outputIsColor[7] = 1;
     // #175 Collide Scene Depth {position, velocity, radius, bounce, friction, thickness} -> position, velocity, hit.
     add(0x76, 3, false, {3, 3, 1, 1, 1, 1}, false);
     descriptors.back().outputCount = 3;
@@ -825,8 +829,7 @@ auto SystemProgram::buildTables(const CustomNodeDescriptor* registry, std::size_
                     }
                     traits.usesPath = true;
                 }
-                if (callback->operation == 0x70 || callback->operation == 0x72 || callback->operation == 0x75 ||
-                    (callback->operation >= 0x77 && callback->operation <= 0x79))
+                if (callback->operation == 0x70 || callback->operation == 0x72 || callback->operation == 0x75 || callback->operation == 0x7A)
                 {
                     traits.usesWorldField = true;
                     fieldRows.push_back(fieldRow(stage.program, static_cast<std::uint32_t>(node)));

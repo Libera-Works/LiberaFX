@@ -58,7 +58,9 @@ auto PackageRenderRenderer::updateCpuBounds(CpuParticleRenderInstance& renderabl
     }
     // Each MultiMesh's bounds in its own instance space (the mirrored one's members are mirrored too), then the
     // package box (bounds.md): Fixed replaces the measured box, Auto pads it.
-    const auto fit = [&renderable, this](const godot::PackedFloat32Array& buffer, std::uint32_t count,
+    auto drawn = godot::AABB{}; // #605: both, in the space of the plain one
+    auto some = false;
+    const auto fit = [&](const InstanceRows& buffer, std::uint32_t count,
         const OwnedRenderingRid& multiMesh, const godot::Transform3D& space) {
     auto measured = godot::AABB{};
     const auto measure = !renderable.bounds.present || !renderable.bounds.fixed;
@@ -96,7 +98,9 @@ auto PackageRenderRenderer::updateCpuBounds(CpuParticleRenderInstance& renderabl
             return false;
         }
         server->multimesh_set_custom_aabb(multiMesh.get(), measured);
-        if (&multiMesh == &renderable.multiMesh) renderable.cullBox = measured;
+        const auto here = &multiMesh == &renderable.multiMesh ? measured : kMirror.xform(measured);
+        drawn = some ? drawn.merge(here) : here;
+        some = true;
     }
     return true;
     };
@@ -106,6 +110,7 @@ auto PackageRenderRenderer::updateCpuBounds(CpuParticleRenderInstance& renderabl
     {
         return false;
     }
+    if (some) renderable.cullBox = drawn;
     renderable.boundsBasis = basis;
     return true;
 }
@@ -127,6 +132,7 @@ auto PackageRenderRenderer::reserveMirror(CpuParticleRenderInstance& renderable,
         auto world = worldOf(node);
         server->instance_set_scenario(renderable.mirrorInstance.get(), world.is_valid() ? world->get_scenario() : godot::RID{});
         renderable.setShadows(renderable.mirrorInstance);
+        draw_order::jumped(renderable.mirrorInstance.get()); // to its first place
         // A Procedural Model's material; an Engine Model's are on its mesh.
         if (renderable.drawMaterial.is_valid())
             server->instance_geometry_set_material_override(renderable.mirrorInstance.get(), renderable.drawMaterial->get_rid());
@@ -172,6 +178,11 @@ auto PackageRenderRenderer::updateCpuParticles(SpawnableHost& host, const Spawna
             if (const auto result = updateCpuLights(host, scope, draw, renderable, node); result != Result::Ok) return result;
             continue;
         }
+        if (draw.project)
+        {
+            if (const auto result = updateCpuProject(host, scope, draw, renderable, node); result != Result::Ok) return result;
+            continue;
+        }
         if (draw.decal)
         {
             // #254 (quality-lod.md §8.1.5): no camera's band draws the decals: nothing is built and none is shown.
@@ -186,10 +197,13 @@ auto PackageRenderRenderer::updateCpuParticles(SpawnableHost& host, const Spawna
                     buildCpuDraw(scope, draw, renderable, true); // marks it off (quality/LOD)
                     renderable.activeCount = 0;
                     showCpuDecals(renderable, node, false, false);
+                    renderable.picture = 0;
                     continue;
                 }
             }
             // #171 engine decals: no batch instance; each particle places its own decal (LiberaFxGodotCpuDecals.cpp).
+            if (renderable.rests(stillPicture_)) continue; // #515
+            renderable.picture = stillPicture_;
             const auto result = updateCpuDecals(host, scope, draw, renderable, node);
             if (result != Result::Ok) return result;
             continue;
@@ -212,8 +226,11 @@ auto PackageRenderRenderer::updateCpuParticles(SpawnableHost& host, const Spawna
                         if (variant && variant->instance.isValid())
                             godot::RenderingServer::get_singleton()->instance_set_layer_mask(variant->instance.get(), 0u);
                 }
+                renderable.picture = 0;
                 continue;
             }
+            if (renderable.rests(stillPicture_)) continue; // #515
+            renderable.picture = stillPicture_;
             // The fused surface: its own draw transform, Render View and mesh (LiberaFxGodotCpuMetaball.cpp). #285 a
             // surface whose Render Graph reads the camera is built once per camera that draws it, one whose material
             // reads LOD Fade once per value its cameras see; each shows to its group's cameras.
@@ -398,7 +415,7 @@ auto PackageRenderRenderer::updateCpuParticleDraw(SpawnableHost& host, const Spa
     // sits in the draw space; one the GPU chain writes has the Draw Matrix in its rows already.
     const auto onGpu = cpuSpriteOnGpu(draw, renderable);
     const auto instanceTransform = !draw.model || onGpu ? godot::Transform3D(godot::Basis(), placement.instance.origin) : placement.instance;
-    godot::RenderingServer::get_singleton()->instance_set_transform(renderable.instance.get(), instanceTransform);
+    draw_order::moveInstance(renderable.instance.get(), renderable.placed, instanceTransform);
     if (renderable.fadeKey == 0) // #249: a group's copy gets its group's cameras from updateCpuParticles
     {
         const auto quality = host.hostQuality(); // #146/#185 LOD view layers of a limited draw, every frame
@@ -408,7 +425,7 @@ auto PackageRenderRenderer::updateCpuParticleDraw(SpawnableHost& host, const Spa
     }
     else draw_order::applyStackPlace(renderable.instance.get(), draw.sort, host.coordinateBasis().unitsPerMetre);
     if (renderable.mirrorInstance.isValid())
-        godot::RenderingServer::get_singleton()->instance_set_transform(renderable.mirrorInstance.get(), instanceTransform * kMirror);
+        draw_order::moveInstance(renderable.mirrorInstance.get(), renderable.placed * kMirror, instanceTransform * kMirror);
     renderable.drawWorld = drawTransform;
     renderable.hasDrawWorld = !draw.drawRows.empty();
     renderable.placed = instanceTransform;
@@ -426,7 +443,17 @@ auto PackageRenderRenderer::updateCpuParticleDraw(SpawnableHost& host, const Spa
         renderable.batchMember->visible = !off;
         cpu_sprite_batches::touch(*renderable.batchMember);
     }
-    if (renderable.skipped) return Result::Ok;
+    if (renderable.skipped)
+    {
+        renderable.picture = 0;
+        return Result::Ok;
+    }
+    // #515: its scope stands still and so does its place: what was written last is what is drawn.
+    if (renderable.rests(stillPicture_) && renderable.pictureAt == instanceTransform &&
+        renderable.pictureShift == placement.shift) return Result::Ok;
+    renderable.picture = stillPicture_;
+    renderable.pictureAt = instanceTransform;
+    renderable.pictureShift = placement.shift;
     if (draw.model && (draw.proceduralModel.empty() || draw.engineMaterialOnProcedural()))
     {
         const auto inputs = updateCpuModelInputs(host, scope, draw, renderable);
@@ -710,6 +737,7 @@ auto PackageRenderRenderer::updateCpuParticleDraw(SpawnableHost& host, const Spa
         }
         return Result::Ok;
     }
+    renderable.drawsItself();
     // #109: Scalability in the Render Graph follows the player's quality_tier_override (High when not set).
     if (result == Result::Ok) result = renderable.renderEvaluator->setQuality(host.hostQuality());
     if (result == Result::Ok) result = setRenderGraphClock(*renderable.renderEvaluator, host, scope);
@@ -1023,7 +1051,7 @@ auto PackageRenderRenderer::buildCpuDraw(const SpawnableScope& scope, const CpuP
     const CpuParticleRenderInstance& renderable, bool lodOff) -> bool
 {
     auto seen = true;
-    if (!renderable.renderTarget && !renderable.layer && renderable.hasPlaced && (draw.metaball || renderable.activeCount > 0))
+    if (!renderable.renderTarget && !renderable.layer && renderable.hasPlaced && (draw.metaball || renderable.activeCount + renderable.mirrorCount > 0))
         seen = visibility_.sees(renderable.cullBox, renderable.placed);
     const auto* container = scope.kind == SpawnableScopeKind::Instance ? scope.containerId : nullptr;
     const auto kind = draw.metaball ? 3u : draw.model ? 2u : 1u;

@@ -11,6 +11,8 @@ namespace LiberaFx.Unity
     /// colours of one source at a time: past it a decal takes the nearest colour in use. A copy no decal uses is recoloured
     /// for the next new colour; only <see cref="Spare"/> of those are kept, and all of them go with the last Decal Renderer of
     /// their source.
+    /// #647: the same for the sort order, which URP takes from the material alone: the copies of a source for one order belong together, and there
+    /// white is a copy too.
     /// </summary>
 #if UNITY_6000_5_OR_NEWER
     [global::Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
@@ -31,17 +33,19 @@ namespace LiberaFx.Unity
 
         /// <summary>Every Decal Renderer alive, for the statistics of the effect it belongs to.</summary>
         internal static readonly List<LiberaFxDecalProjectors> Renderers = new List<LiberaFxDecalProjectors>();
-        private static readonly Dictionary<Material, LiberaFxDecalColors> sources = new Dictionary<Material, LiberaFxDecalColors>();
-        private static readonly int DecalColorId = Shader.PropertyToID("_LiberaDecalColor");
+        private static readonly Dictionary<(Material source, int order), LiberaFxDecalColors> sources = new Dictionary<(Material, int), LiberaFxDecalColors>();
+        private static readonly int DecalColorId = Shader.PropertyToID("_LiberaDecalColor"), DrawOrderId = Shader.PropertyToID("_DrawOrder");
 
         private readonly Material source;
+        private readonly int order; // added to the source's own
         private readonly Dictionary<int, Entry> entries = new Dictionary<int, Entry>();
         private readonly List<Entry> idle = new List<Entry>();
         private int renderers, state, followedFrame = -1;
 
-        private LiberaFxDecalColors(Material source)
+        private LiberaFxDecalColors(Material source, int order)
         {
             this.source = source;
+            this.order = order;
             state = source.ComputeCRC();
         }
 
@@ -56,21 +60,30 @@ namespace LiberaFx.Unity
             }
         }
 
-        /// <summary>The colours of source for one more Decal Renderer, or null when it cannot take one: an Engine Material
-        /// without a _LiberaDecalColor property.</summary>
-        internal static LiberaFxDecalColors Open(Material source)
+        /// <summary>The copies of source in this sort order for one more Decal Renderer, or null when it needs none: an Engine Material
+        /// without a _LiberaDecalColor property, in the order 0 or without one (the shader graphs of URP's decals have it).</summary>
+        internal static LiberaFxDecalColors Open(Material source, int order)
         {
-            if (!source || !source.HasProperty(DecalColorId)) return null;
-            if (!sources.TryGetValue(source, out var colors)) sources.Add(source, colors = new LiberaFxDecalColors(source));
+            if (!source) return null;
+            if (!source.HasProperty(DrawOrderId)) order = 0;
+            if (order == 0 && !source.HasProperty(DecalColorId)) return null;
+            if (!sources.TryGetValue((source, order), out var colors)) sources.Add((source, order), colors = new LiberaFxDecalColors(source, order));
             ++colors.renderers;
             return colors;
+        }
+
+        /// <summary>The colour of the copy that a decal of this colour draws with, or null for the source itself.</summary>
+        internal Color? Of(Color color)
+        {
+            var rgb = source && source.HasProperty(DecalColorId) ? new Color(color.r, color.g, color.b, 1) : Color.white;
+            return order == 0 && rgb == Color.white ? (Color?)null : rgb;
         }
 
         /// <summary>One Decal Renderer less; it has released its entries.</summary>
         internal void Close()
         {
             if (--renderers > 0) return;
-            sources.Remove(source);
+            sources.Remove((source, order));
             foreach (var entry in entries.Values)
                 Destroy(entry.material);
             entries.Clear();
@@ -170,6 +183,7 @@ namespace LiberaFx.Unity
             var linear = new Color(Mathf.GammaToLinearSpace(entry.key.r / 255f), Mathf.GammaToLinearSpace(entry.key.g / 255f),
                 Mathf.GammaToLinearSpace(entry.key.b / 255f), 1) * (1 << entry.key.a);
             linear.a = 1;
+            if (order != 0) entry.material.SetFloat(DrawOrderId, source.GetFloat(DrawOrderId) + order);
             if (entry.material.HasProperty(DecalColorId)) entry.material.SetVector(DecalColorId, linear);
         }
 

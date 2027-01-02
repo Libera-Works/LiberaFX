@@ -4,19 +4,6 @@
 
 namespace liberafx {
 
-void SpawnableHost::Impl::resetStatistics() noexcept
-{
-    retiredSystems.clear();
-    retiredTruncations = {};
-    engineStatistics = {};
-    statisticsDue = true;
-    statisticsAt = 0;
-    engineCounts = {};
-    valuedSignalRejects = 0;
-    if (auto* properties = signalProperties()) properties->drops = 0;
-    advanceCount = advanceLastNs = advanceMaxNs = advanceTotalNs = 0;
-}
-
 auto SpawnableHost::counters(
     std::array<std::uint64_t, static_cast<std::size_t>(StatisticsCounter::Count)>& counters) const noexcept -> Result
 {
@@ -233,16 +220,43 @@ auto SpawnableHost::addEngineCount(StatisticsCounter counter, std::uint64_t coun
     return Result::Ok;
 }
 
+// "A Fluid 3D of 64 x 64 x 32 cells"
+static auto fluidName(const gpu::FluidGridKey& fluid) -> std::string
+{
+    const auto volume = fluid.kind == gpu::FluidGridKind::Fluid3D;
+    return std::string("A Fluid ") + (volume ? "3D" : "2D") + " of " + std::to_string(fluid.width) + " x " + std::to_string(fluid.height) +
+        (volume ? " x " + std::to_string(fluid.depth) : std::string{}) + " cells";
+}
+
+void SpawnableHost::fluidHeldBack(const gpu::FluidGridKey& fluid)
+{
+    if (std::exchange(impl_->toldFluidHeldBack, true)) return;
+    impl_->pointSetMessages.add(fluidName(fluid) +
+        " runs slower than the effect: all fluids of the game together ask for more work than the graphics card gets for one picture. With more, a slow"
+        " card would not answer in time, and the system would take it away from the game. Use smaller grids, fewer Pressure iterations or fewer Maximum substeps.");
+}
+
 void SpawnableHost::fluidLeftOut(const gpu::FluidGridKey& fluid, std::uint64_t cap)
 {
     static_cast<void>(addEngineCount(StatisticsCounter::FluidDrops, 1));
     if (std::exchange(impl_->toldFluidLeftOut, true)) return;
-    const auto volume = fluid.kind == gpu::FluidGridKind::Fluid3D;
     const auto mebibytes = [](std::uint64_t bytes) { return std::to_string((bytes + 1024 * 1024 - 1) / (1024 * 1024)); };
-    impl_->pointSetMessages.add(std::string("A Fluid ") + (volume ? "3D" : "2D") + " of " + std::to_string(fluid.width) + " x " + std::to_string(fluid.height) +
-        (volume ? " x " + std::to_string(fluid.depth) : std::string{}) + " cells does not run: it needs " + mebibytes(gpu::fluidGridBytes(fluid)) +
+    impl_->pointSetMessages.add(fluidName(fluid) + " does not run: it needs " + mebibytes(gpu::fluidGridBytes(fluid)) +
         " MiB, and all fluids of the game together may have " + mebibytes(cap) +
         " MiB (fluidMemoryMiB in the platform profile). The rest of the effect plays. Use smaller grids, or raise fluidMemoryMiB.");
+}
+
+void SpawnableHost::modelWithoutMaterial(std::string_view mesh, std::uint32_t slot)
+{
+    impl_->pointSetMessages.add("The model '" + std::string(mesh) + "' has no material in slot " + std::to_string(slot) +
+        ", so this part of it has a plain look. Give the model a material, or connect one to the Material pin of the Model Renderer.");
+}
+
+void SpawnableHost::decalsLeftOut(std::string_view mesh, std::uint32_t most)
+{
+    if (std::exchange(impl_->toldDecalsLeftOut, true)) return;
+    impl_->pointSetMessages.add("The mesh '" + std::string(mesh) + "' has more than " + std::to_string(most) + " decals, and this renderer draws at most " +
+        std::to_string(most) + " on one mesh, so some are missing. Split the mesh into smaller ones, or use fewer and larger decals.");
 }
 
 } // namespace liberafx

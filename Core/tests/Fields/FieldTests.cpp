@@ -219,6 +219,25 @@ void proximityBitsMatchFullScan()
                 lengthSoFar += length(sub(s.b, s.a));
                 segments.push_back(s);
             }
+        for (const auto budget : {std::size_t{0}, std::size_t{8}, std::size_t{20}})
+        {
+            // #559: what the densest place meets, found by asking in every cell with the cell size as the radius.
+            auto answered = [&](std::size_t allowed) {
+                auto settings = ProximitySettings{};
+                settings.radius = size;
+                auto result = ProximityResult{};
+                for (auto z = 0u; z < cells[2]; ++z)
+                    for (auto y = 0u; y < cells[1]; ++y)
+                        for (auto x = 0u; x < cells[0]; ++x)
+                        {
+                            const Vec middle{minimum[0] + (x + .5) * size, minimum[1] + (y + .5) * size, minimum[2] + (z + .5) * size};
+                            if (index.query(middle.data(), settings, allowed, result) != Result::Ok) return false;
+                        }
+                return true;
+            };
+            const auto most = index.mostInReach(budget);
+            require(most == 0 ? answered(budget) : most > budget && answered(most) && !answered(most - 1), "densest place");
+        }
         for (auto sample = 0; sample < 400; ++sample)
         {
             ProximitySettings settings;

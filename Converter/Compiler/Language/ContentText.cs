@@ -32,6 +32,9 @@ internal sealed class ContentText
         _settings = Settings(node).ToDictionary(item => Name(item.Id), StringComparer.Ordinal);
     }
 
+    /// <summary>Whether it is a node of LIBERA FX, which may use internal nodes.</summary>
+    public bool IsStandard => _node.Namespace == "LiberaFx";
+
     /// <summary>A pin or a value of the definition as the text has it.</summary>
     public static string Name(string id) => char.ToUpperInvariant(id[0]) + id[1..];
 

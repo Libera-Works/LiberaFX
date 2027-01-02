@@ -40,6 +40,7 @@ struct Key final {
     // Index into the scope's sortGroups (target.group) and that group's Global Order, clamped to -128..127.
     std::int32_t group = 0;
     std::int32_t priority = 0;
+    bool decal = false; // #647: Godot sorts decals by their own distance, and knows no priority for them
     // #128: the scope's Render View, and for a Framebuffer draw of a non-Game view its layer bit (render_views).
     bool framebuffer = true;
     godot::String view = "Game";
@@ -52,14 +53,14 @@ struct Key final {
 
 // #127/#128: the Render View a scope draws into (Core's renderView); a name Godot cannot use reads Game, logged once.
 auto renderView(const std::string& name) -> godot::String;
-// #125: while it exists, a scope of the view Game reads as `game` (an effect that a View Place holds draws in the place's
-// view, whatever its author chose), and the layers of all views read are collected. Main thread, not nested.
+// While it exists, a scope of the view Game reads as `game` (Core's ofPlay): the view of the View Place that holds the effect
+// (#125), else the one that the game chose for the play (#580). And the layers of all views read are collected. Main thread, not nested.
 struct ScopedViews final {
     explicit ScopedViews(const godot::String& game);
     ~ScopedViews();
     ScopedViews(const ScopedViews&) = delete;
     ScopedViews& operator=(const ScopedViews&) = delete;
-    const godot::String game;
+    const std::string game;
     std::uint32_t layers = 0;
 };
 // Puts key in the scope's Render View: a Framebuffer draw of a non-Game view draws on that view's layer only.
@@ -89,6 +90,12 @@ auto place(const godot::Transform3D& draw, const godot::Vector3& anchor) -> Plac
 // so nothing far from the world origin is subtracted in real_t.
 auto placeRelative(const godot::Transform3D& relative, const godot::Vector3& anchor) -> Placement;
 
+// #573: puts an instance at its place. The place follows the sort anchor while what is drawn stays where it is in the world, so
+// Godot must not take the way from the place before for a movement: it would be a false velocity for TAA and motion blur.
+// A node that was moved already takes jumped alone.
+void moveInstance(const godot::RID& instance, const godot::Transform3D& from, const godot::Transform3D& to);
+void jumped(const godot::RID& instance);
+
 // The sort offset and origin sorting of a RenderingServer instance or of a node, and the Render View layer (#128).
 // #146/#185: with anchor (the instance origin, Godot units) a Framebuffer draw also gets its LOD view layers at tier
 // (lod_views::layerMask; -1 = High); call it every frame for limited draws.
@@ -96,6 +103,7 @@ auto placeRelative(const godot::Transform3D& relative, const godot::Vector3& anc
 // Returns the LOD layer mask it set, or kLbUnmanagedMask when the draw's mask is not LOD's (#254: 0 = no camera draws it).
 inline constexpr std::uint32_t kLbUnmanagedMask = ~0u;
 // Only the place in the Draw Stack: for the copy of a draw that one camera sees, whose layer mask names that camera.
+// A decal: once, when it is made (its Global Order is in it too).
 void applyStackPlace(const godot::RID& instance, const Key& key, double unitsPerMetre);
 auto applyInstance(const godot::RID& instance, const Key& key, double unitsPerMetre, const godot::Vector3* anchor = nullptr,
     int tier = -1, std::uint64_t lodKey = 0) -> std::uint32_t;

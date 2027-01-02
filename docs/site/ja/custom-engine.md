@@ -99,7 +99,7 @@ Core の公開面は 2 つあります。
 | `renderer/Metaball.h` | メタボールのメッシュ |
 | `renderer/VertexAnimation.h` | テクスチャで動くモデルのファイルとフレーム |
 | `renderer/Ribbon.h` | リボン（`libera_ribbon_*`、`libera_ribbon_adapter_*` が描画記述とホストから帯を生成。`viewDependent` が 0 でないときは `libera_ribbon_adapter_build_view` で追加カメラ 15 台まで再生成。見えないリボンは `libera_ribbon_adapter_set_build_mesh` で省略し `libera_ribbon_adapter_build_pending` で必要時に生成。法線は `libera_ribbon_adapter_set_surface_normals` と `libera_ribbon_adapter_surface_normals`。`libera_ribbon_adapter_camera`、`libera_ribbon_adapter_decide_strip`、`libera_ribbon_adapter_write_strip` で自分のバッファへ直接出力）と Topology 沿いのリボン（`libera_ribbon_topology_*`、`LiberaTopologyComputeExecutor`） |
-| `renderer/Decal.h` | CPU または GPU Particle の Render Graph 行から作るデカールの箱（`libera_decal_boxes`）。箱ごとにエンジンのデカールを配置 |
+| `renderer/Decal.h` | CPU または GPU Particle の Render Graph 行から作るデカールの箱（`libera_decal_boxes`）。箱ごとにエンジンのデカールを配置。どれが上になるかは `libera_decal_sort_order` |
 | `renderer/Project.h` | プロジェクト独自の Renderer：`LIBERA_DRAW_PROJECT` 描画の 1 フレーム分をエンジンの軸・単位の配列で受け取る（`libera_renderer_frame_*`）ほか、名前による登録（`libera_renderers_register`、`libera_renderers_find`） |
 | `Gpu.h` | GPU ペイロード、バッチ、GPU Particle レイアウト（`libera_gpu_particle_storage_bytes`）、純粋な GPU 演算 |
 | `GpuWork.h` | 1 フレーム分の GPU の仕事を 1 本のリストにする API：実行部分向けのリソース、ディスパッチ、定数、繰り返し、読み戻し（Render Graph、ソート、スプライトとモデルのインスタンス、マテリアルパラメーター、メタボール、固定ステップ補間、描画バウンズと到達範囲、Point Set ソース、Constraint、Field ソース、GPU および CPU-compute リボン Topology、Fluid 2D / 3D ステップとライトグリッド、フェイクライト、Procedural Texture の帯ベイク） |
@@ -280,11 +280,11 @@ C ABI では `libera_spawnable_host_create(bytes, size, maxActivePerTemplate, me
 リファレンス実装と同じ次の順番を毎フレーム守ってください。
 
 1. 進める前に **入力を渡す**：
-   - 持ち主の行列・カメラ・不連続は **`FrameInputs`**（`liberafx/engine/Host/LbFrameInputs.h`、C ABI `libera_frame_inputs_*`）で渡します。`beginFrame` を呼び、`cameraViews` が要求するカメラと持ち主の変換（親の識別子つき）を渡して `publish` します。カメラカット（エンジン通知または `cameraCutDistance` 超え）、テレポート、付け替え、ゲームからの不連続通知は Core が判定して `__LFX_CAMERA*` と `__LFX_DISCONTINUITY*` に書き込み、Owner Matrix もパッケージが読むときだけ書きます。エフェクトはメートル・X 右・Y 上・Z 前で作られているため、エンジンの符号付き軸と単位を一度 `setCoordinateBasis` で伝えます（[座標と単位](engine-integration.md#coordinates-and-units)）。
+   - 持ち主の行列・カメラ・不連続は **`FrameInputs`**（`liberafx/engine/Host/LbFrameInputs.h`、C ABI `libera_frame_inputs_*`）で渡します。`beginFrame` を呼び、`cameraViews` が要求するカメラと持ち主の変換（親の識別子つき）を渡して `publish` します。`needsLight` が真のときは、シーンのメインのライト（自分の軸でのライトへの向きと、線形の色）も、その前に `setLight` で渡します。ライトがなければ、エフェクトは黒を読みます。カメラカット（エンジン通知または `cameraCutDistance` 超え）、テレポート、付け替え、ゲームからの不連続通知は Core が判定して `__LFX_CAMERA*` と `__LFX_DISCONTINUITY*` に書き込み、Owner Matrix もパッケージが読むときだけ書きます。エフェクトはメートル・X 右・Y 上・Z 前で作られているため、エンジンの符号付き軸と単位を一度 `setCoordinateBasis` で伝えます（[座標と単位](engine-integration.md#coordinates-and-units)）。
    - スキンのポーズ、モーフの重み、スプライン、ゲームの点（[エンジンのデータ](#engine-data)）。
    - 品質ティアとタイムスケール（`setHostQuality`、`setTimeScale`）。
    - 使用中のレンダラー：初回 advance の前に 1 回、切り替わったときにもう一度、`setRenderer(id)`（`libera_spawnable_host_set_renderer`）へエンジン定義の `id` を渡します。Core が Feature Level に変換してオフの機能を止めます。知らない `id` のときは何も止めず、`rendererWarning()`（`libera_spawnable_host_copy_renderer_warning`）をエフェクトごとに 1 回ログへ出します。ライブプレビューの hello でも同じ `id` を `renderer` として送ります。
-   - 再生シード：初回 advance の前に 1 回渡します（`setSeed`、C ABI `libera_spawnable_host_set_seed`）。`libera_package_seed_source` で出所を確認します。`LIBERA_SEED_FIXED` は渡さず、`LIBERA_SEED_SHARED` は `libera_random_initial_game_seed()` から始まる `libera_random_play_seed(gameSeed, counter++)`、`LIBERA_SEED_TRULY_RANDOM` は `libera_random_truly_random_seed` を使います。配置したエフェクトにゲームが指定したシードが優先されます（[ゲームのシード](time-and-determinism.md#game-seed)）。ルートの GPU プログラムには `instanceSeed()`（`libera_spawnable_host_instance_seed`）を、生成されたインスタンスには Spawn イベントの `seed` を、それぞれ `systemSeed(nodeId, seed)`（`libera_spawnable_host_system_seed`）に通してから `EmitterSeed` として渡します。`takesTrulyRandom` が立っている場合は `libera_random_truly_random_seed` を 1 つ引き、`setSeed` のあとで `setTrulyRandomSeed`（`libera_spawnable_host_set_truly_random_seed`）へ渡します（[GPU の乱数](gpu-particles.md#random)）。
+   - 再生シード：初回 advance の前に 1 回渡します（`setSeed`、C ABI `libera_spawnable_host_set_seed`）。`libera_package_seed_source` で出所を確認します。`LIBERA_SEED_FIXED` は渡さず、`LIBERA_SEED_SHARED` は `libera_random_initial_game_seed()` から始まる `libera_random_play_seed(gameSeed, counter++)`、`LIBERA_SEED_TRULY_RANDOM` は `libera_random_truly_random_seed` を使います。配置したエフェクトにゲームが指定したシードが優先されます（[ゲームのシード](time-and-determinism.md#game-seed)）。ルートの GPU プログラムには `instanceSeed()`（`libera_spawnable_host_instance_seed`）を、生成されたインスタンスには Spawn イベントの `seed` を、それぞれ `systemSeed(nodeId, seed)`（`libera_spawnable_host_system_seed`）に通してから `EmitterSeed` として渡します。`takesShared` が立っていれば、その再生が共通の元から取った数を `setSharedSeed`（`libera_spawnable_host_set_shared_seed`）でも渡します。配置したエフェクトのシードや固定のシードを使うときも同じです。1 回の再生で取る数は 1 つだけです。`takesTrulyRandom` が立っている場合は `libera_random_truly_random_seed` を 1 つ引き、`setSeed` のあとで `setTrulyRandomSeed`（`libera_spawnable_host_set_truly_random_seed`）へ渡します（[GPU の乱数](gpu-particles.md#random)）。
 2. 単調増加・スケール前の時間と経過時間で **進める**：`advance(time, delta)`。`QueueRejected` が返ったときは `eventCapacity` 以上のイベントが未読のため何も進んでいません。イベントを取り出して同じ時刻で再試行します（最大 16 回）。`host::advanceRetrying(host, time, delta, drain)` がこれを行い、`host::advanceFrame(host, inputs, time, delta, drain)`（C ABI `libera_frame_inputs_advance`）は 1〜3 を 1 回で済ませます（C ABI では `drain` はロック外で呼ばれます）。GPU Particle の発生量は `host::scopeEmissionWindow`（`libera_spawnable_host_emission_window`）から取ります。
 3. **出力を取り出す**：`popEvent`（ライフサイクル、生成、終了）、`popGameIoEvent`（Output Signal とプロパティ）、CPU Particle イベント、統計。
 4. **描く**：スコープごとに粒を読み、段階 2 では GPU の仕事リストを実行して各 Renderer を描き、必要ならポストプロセスエントリを読みます。
@@ -301,7 +301,7 @@ C ABI では `libera_spawnable_host_create(bytes, size, maxActivePerTemplate, me
 
 - **作成オプション**：`LiberaInstanceOptions`（`size = sizeof`、ゲームタグ、およびシード・タイムスケール・予算優先度・非表示開始・凍結開始の `flags`）を埋め、`libera_spawnable_host_pool_acquire_with_options` を呼びます。
 - **プロパティ**：`libera_spawnable_host_set_game_property` は初回 advance の前でも効くため時刻 0 のバーストから見えます。`libera_spawnable_host_get_game_property` は Input Property なら現在値、Output Property なら直前の完了ステップの値を返します。`libera_spawnable_host_clear_game_property` で始まりの値へ戻します。
-- **始まりの値**：再生前に `libera_package_read_game_io_port` でポートの名前・種類・幅・初期値を読めます（インスペクター向け）。アセットがパッケージの plan を持つようにしてください（`libera_effect_plan_hold`）。再生の開始でも、こうした問い合わせでも、パッケージを読み直さなくなります。インポーターがパッケージを確認済み（`libera_package_may_be_imported`）で、そのバイト列をそのまま保存している場合は、`libera_effect_plan_hold_imported` で持ってください。埋め込まれたライブラリとキーの照合を省くので、大きなパッケージの読み込みが大幅に短くなります。ライブプレビューやゲームが自分で読むファイルなど、それ以外のバイト列には `libera_effect_plan_hold` を使ってください。`LIBERA_GAME_IO_PORT_SETTABLE` のポートは初回 advance の前に `libera_spawnable_host_set_start_game_property` で個体別の初期値を設定できます。実行時にゲームが設定した値が両方に優先します。
+- **始まりの値**：再生前に `libera_package_read_game_io_port` でポートの名前・種類・幅・初期値を読めます（インスペクター向け）。エンジンがアセットをロードする時に、スレッドを渡して `libera_effect_read_at_load` を呼んでください。最初の再生に要る物を、そのスレッドの 1 つが全部読み、ゲームは待ちません。アセットがパッケージの plan を自分で持つこともできます（`libera_effect_plan_hold`）。どちらの場合も、再生の開始でも、こうした問い合わせでも、パッケージを読み直さなくなります。インポーターがパッケージを確認済み（`libera_package_may_be_imported`）で、そのバイト列をそのまま保存している場合は、`libera_effect_plan_hold_imported` で持ってください。埋め込まれたライブラリとキーの照合を省くので、大きなパッケージの読み込みが大幅に短くなります。ライブプレビューやゲームが自分で読むファイルなど、それ以外のバイト列には `libera_effect_plan_hold` を使ってください。`LIBERA_GAME_IO_PORT_SETTABLE` のポートは初回 advance の前に `libera_spawnable_host_set_start_game_property` で個体別の初期値を設定できます。実行時にゲームが設定した値が両方に優先します。
 - **名前を数値で扱う**：毎フレーム呼ぶ場合は `libera_name_id` で一度だけ番号を取り、`_by_id` 版（プロパティ設定・取得・クリア、Signal 送信、Signal による停止、およびインスタンス版）を使います。ホスト不要で全エフェクト共通ですが、ファイルへ保存しないでください（`0` は名前なし）。
   ```c
   uint64_t speed = libera_name_id("Speed", 5);                                        /* 一度だけ */
@@ -430,17 +430,31 @@ Renderer の種類ごとにエンジンの描画経路へ渡します。
 | Sprite | 単位四角形 1 枚のインスタンス描画 | チャンネル 0〜3 が色、続けてフリップブックデータ（`cur/next/blend`）。テクスチャは Renderer ではなく必ずマテリアルから渡します。 |
 | Model | エンジンメッシュのインスタンス | Render Graph の色とカスタム値をインスタンス別カスタムデータとして渡します。 |
 | Ribbon | 三角形ストリップ | `libera_ribbon_generate` が点から帯を作り、`ribbon_adapter::HistoryScope` がインスタンスごとの履歴を保持します（[独自ホストでのリボン形状](engine-integration.md#ribbon-geometry-in-a-custom-host)）。 |
-| Metaball | 表面メッシュ | `libera_metaball_build`。`libera_metaball_memory_must_build` で変化のない玉を省き、`libera_metaball_memory_build` と `libera_metaball_memory_read` で `libera_metaball_memory_set_threads` 上の共有頂点・インデックス付きメッシュを受け取り、`libera_metaball_memory_same` で別 Renderer と共有できます。 |
+| Metaball | 表面メッシュ | `libera_metaball_build`。Render Graph に出力 `shape` がなければすべて球なので、`shapes` は null です。あるときは玉ごとに、行のその出力から 14 個の float を渡します。`libera_metaball_memory_must_build` で変化のない玉を省き、`libera_metaball_memory_build` と `libera_metaball_memory_read` で `libera_metaball_memory_set_threads` 上の共有頂点・インデックス付きメッシュを受け取り、`libera_metaball_memory_same` で別 Renderer と共有できます。 |
 | Fluid、ポストプロセス、レンダーターゲット | テクスチャと全画面パス | 任意です。最初はなしで始めてください。 |
 
 - **順番とカリング**：Core の描画順キーとビューごとの規則（`LbRenderViews.h`、`LbDrawVisibility.h`、[Draw Order](draw-order.md)）をエンジンのソーターとカラーへ渡し、見えない描画は可視性 API で省きます。
 - **インスタンスの基準位置**：ルートは持ち主の位置で、Spawnable インスタンスはグループの Instance Matrix の位置（[Group](groups.md)）でソート・LOD 距離・バウンズ中心を決めます。毎フレーム `libera_spawnable_host_instance_position(host, container, instanceId, out[3])`（ホスト座標、原点加算済み）または `libera_spawnable_host_instance_matrix(host, container, instanceId, out[16])`（エフェクト空間、未接続なら単位行列）で取得します。
 
+#### 自分のプロジェクトの Renderer {#project-renderers}
+
+プロジェクトは JSON ファイルで Renderer のカードを足せます。描くのは、あなたのエンジンのコードです。Core は 1 フレームに 1 回、生きている粒をすべて、エンジンの軸と単位に直した配列で渡します。
+
+1. **カード**：`renderer`（`<owner>.renderers.<area>/<name>`。owner はプロジェクト設定のもの）、`typeId`、Render Graph の出力を書いたノードのファイルです。出力の `space` が `Position`・`Direction`・`Vector`・`Length` ならエンジンの軸と単位に直し、それ以外はグラフの値のまま渡します。出力 `position` は必須です。
+2. **コード**：ゲームの開始時に 1 回、同じ名前と `typeId` で `libera_renderers_register` にコールバックを登録します。
+3. **再生中のエフェクトごと**：種類が `LIBERA_DRAW_PROJECT` の描画がこれです。`libera_renderers_find` でコードを探し、`BEGIN` で呼び、毎フレーム `libera_renderer_frame_update` のあとに `DRAW` で、エフェクトの終わりに `END` で呼びます。
+
+名前が登録されていないときは、その描画だけを省き、警告を 1 回出して `LIBERA_STATISTICS_RENDERER_MISSING` を数えてください。残りのエフェクトは再生されます。
+
+`Core/examples/MinimalAdapter/ProjectRenderer.c` に C で全部の手順があり、テストで動かしています（`liberafx_project_renderer <package.lfxp>`）。
+
+**できないこと**：使えるのは CPU Particle と Direct Draw のカードだけです。GPU パーティクル用のカードは変換時にエラーになります。Unreal・Unity・Godot のプラグインはまだこのカードを描かず、省きます。
+
 ### エンジンのデータ {#engine-data}
 
 Core から見えないシーンのデータは、パッケージが求めたときにホストへ渡します。
 
-- **エンジンのメッシュ（Point Set）**：`pointSetMeshIdentities` で必要なメッシュを確認し、`setPointSetMesh`（頂点 18 float：位置・法線・接線・UV0・UV1・色、32 ビットインデックス）、必要に応じて `setPointSetMeshSections`（先頭三角形とマテリアルスロット名）、`setPointSetMeshSkin`（頂点あたり 4 ボーンと重み、ボーン名）、`setPointSetMeshMorphs` を渡します。スキン付きメッシュには毎フレーム `setPointSetMeshPose` と `setPointSetMeshMorphWeights` を送ります。
+- **エンジンのメッシュ（Point Set）**：`pointSetMeshIdentities` は、必要でまだ渡していないメッシュを返します。ゲームにないものは渡さなくてかまいません。その Point Set は空のままエフェクトが再生し、`nextPointSetMessage` が両方の名前を 1 回だけ知らせます。各ステップの前に `takePointSetAssetsTurn` を呼び、true のときは一覧をもう一度取って、用意できたものを渡します。テクスチャ（`pointSetTextureIdentities`、`setPointSetTexture`）も同じです。メッシュは `setPointSetMesh`（頂点 18 float：位置・法線・接線・UV0・UV1・色、32 ビットインデックス）、必要に応じて `setPointSetMeshSections`（先頭三角形とマテリアルスロット名）、`setPointSetMeshSkin`（頂点あたり 4 ボーンと重み、ボーン名）、`setPointSetMeshMorphs` を渡します。スキン付きメッシュには毎フレーム `setPointSetMeshPose` と `setPointSetMeshMorphWeights` を送ります。
 - **スプラインとゲームの点**：スロットごとに `setPointSetCurve`、`setPointSetPoints`。
 - **CPU 衝突用のシーン深度**：`libera_spawnable_host_uses_scene_depth` が 0 でないとき、縮小した線形深度画像を `libera_effect_world_set_scene_depth`（`Collision.h`）へ渡します。
 - **描画用のマテリアル・テクスチャ・メッシュ**：描画記述の不透明な識別子文字列から解決します。
@@ -561,7 +575,7 @@ while (rb < list.readbackCount)
 
 | 入力フィールド | レコード型 | 実行する処理 |
 | --- | --- | --- |
-| `fluid3Ds`、`fluid2Ds` | `LiberaGpuWorkFluid3D`、`LiberaGpuWorkFluid2D` | 流体の開始、サブステップ、しぶき、World Field・CPU・GPU グリッド、ボリュームまたは 2D テクスチャ、停止。動かない Flow Map は先に `libera_gpu_work_fluid2d_needs_step` で要否を確認 |
+| `fluid3Ds`、`fluid2Ds` | `LiberaGpuWorkFluid3D`、`LiberaGpuWorkFluid2D` | 流体の開始、サブステップ、しぶき、World Field・CPU・GPU グリッド、ボリュームまたは 2D テクスチャ、停止。動かない Flow Map は先に `libera_gpu_work_fluid2d_needs_step` で要否を確認。進める秒数は `libera_fluid2d_pace`・`libera_fluid3d_pace` が返した値を使う（1 フレームの全流体の処理量を上限内に収めるため） |
 | `fluid3DLights` | `LiberaGpuWorkFluid3DLight` | 光を受ける Fluid 3D のライトグリッド。計画の `version` が前回と違うとき、または煙が動いたときに渡す |
 | `pointSets`、`installs`、`eventsClears` | `LiberaGpuWorkPointSet`、`LiberaGpuWorkInstall`、`LiberaGpuWorkEventsClear` | 粒や Topology からの GPU Point Set 領域生成、読み手の World Field へのコピー、イベントのクリア |
 | `steps`、`pooled` | `LiberaGpuWorkStep`、`LiberaGpuWorkPooled` | GPU Particle の Spawn と Update（Constraint が挟まる場合は `SPAWN` と `UPDATE` に分割）、またはプール内のシステムが溜めた仕事（ステップ、前ステップのコピー、ミックス）を起きた順にまとめて渡す形。どのシステムを一緒に進めるかは Core が決めます |
@@ -571,7 +585,7 @@ while (rb < list.readbackCount)
 | `reduces`、`gathers` | `LiberaGpuWorkFieldReduce`、`LiberaGpuWorkFieldGather` | GPU Particle からの粗い World Field セルと Particle Field グリッド |
 | `blends` | `LiberaGpuWorkBlend` | 固定ステップエフェクトの直前 2 ステップ間の補間 |
 | `graphs`、`sorts`、`instances`、`parameters` | `LiberaGpuWorkGraph`、`LiberaGpuWorkSort`、`LiberaGpuWorkInstances`、`LiberaGpuWorkParameters` | カメラごとの Render Graph 行、描画順ソート、スプライト・モデルのインスタンス変換、マテリアルパラメーター |
-| `metaballs` | `LiberaGpuWorkMetaballs` | 融合面の三角形リストと間接描画引数（`libera_metaball_tri_table`） |
+| `metaballs` | `LiberaGpuWorkMetaballs` | 融合面の三角形リストと間接描画引数（`libera_metaball_tri_table`）。`shape` は Render Graph のスロット 4、-1 のときは 0 |
 | `boxes`、`reaches` | `LiberaGpuWorkBox`、`LiberaGpuWorkReach` | 実測の描画バウンズ（`libera_drawn_box_add`）と到達範囲・最大 World Offset の読み戻し |
 | `lights` | `LiberaGpuWorkLights` | CPU パーティクルのフェイクライト（`libera_fake_light_rows`）の後ろに続く GPU パーティクルの Light Renderer のフェイクライト |
 | `procedurals` | `LiberaGpuWorkProcedural` | Procedural Texture の 1 帯（複数行）のベイク。長いベイクは `libera_procedural_pixel_bake_lines` で複数の帯に分け、1 帯ごとに 1 回の呼び出しと 1 回の送信で実行 |
@@ -609,6 +623,7 @@ while (rb < list.readbackCount)
 | 21 | `LIBERA_GPU_WORK_MODULE_REACH` | インスタンス到達範囲と最大 World Offset |
 | 22 | `LIBERA_GPU_WORK_MODULE_PARTICLES` | GPU Particle インタープリター（`GpuParticle`） |
 | 24 | `LIBERA_GPU_WORK_MODULE_FAKE_LIGHT_ROWS` | GPU フェイクライト行 |
+| 25 | `LIBERA_GPU_WORK_MODULE_TOPOLOGY_JOINED` | Min Distance か Join Group を使うリボンのトポロジーの接続。使うトポロジーだけが要求する |
 | 32 | `LIBERA_GPU_WORK_MODULE_FLUID3D` | Fluid 3D シミュレーション |
 | 33 | `LIBERA_GPU_WORK_MODULE_FLUID3D_SURFACE_EVENTS` | Fluid 3D のしぶきと表面イベント |
 | 34 | `LIBERA_GPU_WORK_MODULE_FLUID3D_VOLUME_TEXTURE` | Fluid 3D ボリュームテクスチャ |
@@ -626,7 +641,7 @@ while (rb < list.readbackCount)
   ```c
   libera_gpu_payload_read(gpu, gpuBytes, render, renderBytes, level, &payload, message, sizeof message);
   ```
-  （C++ は `readGpuPayload`）。Core が検査済みのカーネルパケット、リソース（Scene Depth スロット）、Renderer（Render Graph パケット、Target、バウンズ）、Topology 描画、流体を返します。ここにも使用中の Feature Level を渡してください。オフの Renderer は、粒自体は生き続けるため「どのティアでも描かないスプライト」として残ります。パッケージは GPU 演算を完全名（`libera.nodes.gpu/Add`）で持ち、Core が読み込み時に 1 回だけ命令番号へ変換します。別の命令表で作られたパッケージはノードパック名を添えて拒否されます。シェーダーと Core は必ず同じリリースからビルドしてください。段階（Admit、Advance、Submit、Retire）・リソース寿命・基準テストは `docs/gpu-backends.md` に、最小の完全な実装例は Godot リファレンス実装の `PackageGpuRenderer::advance` にあります。
+  （C++ は `readGpuPayload`）。Core が検査済みのカーネルパケット、Scene Depth を読むカーネル（`sceneDepthStages`）、Renderer（Render Graph パケット、Target、バウンズ）、Topology 描画、流体を返します。ここにも使用中の Feature Level を渡してください。オフの Renderer は、粒自体は生き続けるため「どのティアでも描かないスプライト」として残ります。パッケージは GPU 演算を完全名（`libera.nodes.gpu/Add`）で持ち、Core が読み込み時に 1 回だけ命令番号へ変換します。別の命令表で作られたパッケージはノードパック名を添えて拒否されます。シェーダーと Core は必ず同じリリースからビルドしてください。段階（Admit、Advance、Submit、Retire）・リソース寿命・基準テストは `docs/gpu-backends.md` に、最小の完全な実装例は Godot リファレンス実装の `PackageGpuRenderer::advance` にあります。
 - **GPU Particle のバッファ。** GPU Particle はエフェクトごとにシェーダーをコンパイルせず、1 本のインタープリターシェーダー（`GpuParticle`、64 スレッド単位）で動きます。1 粒の大きさは **32〜512 バイト** で、カスタム属性もその中に入ります。どの 16 バイト行を持つかは `LiberaGpuProgramInfo.particleLayout` で分かり、確保するバッファサイズは `libera_gpu_particle_storage_bytes` が返します。イベントのコピーは常に **64 バイト** です。粒バッファのほかに、レジスタ、命令パケット、World Field データブロック（`worldFieldGpuData`、Point Set も含む）、Field マッピング、および Scene Depth を読むプログラム用の深度テクスチャを用意します。
 - **Fluid 2D、Flow Map、Procedural Material。** Flow Map Field は動かない Fluid 2D（モデル 4）としてテクスチャパス付きで届きます。読み手ごとに 1 回だけグリッドを埋めてください。粒は流体も Flow Map もほかの Field と同じように World Field データブロックから読みます。Procedural Material は[流体を読めます](fluid.md#bend-a-picture)。`LiberaProceduralResource.textureOutputs` がスロットごとの供給元を示します（`0` は Procedural Texture、`LIBERA_GPU_OUTPUT_DYE` と `LIBERA_GPU_OUTPUT_FIELD` は `textureProducers` が指す Fluid 2D のテクスチャ）。そのフレームの流体ステップの後にそのままバインドし、FIELD は符号付き浮動小数形式を使います（向きはシェーダー側で合わせます）。流体がオフまたは未生成のあいだは黒く透明なテクスチャ（動かない空気）をバインドします。DYE を読む描画は省いてもかまいませんが、FIELD だけを読む描画は残してください。
 - **光を受ける Fluid 3D。** Fluid 3D は[シーンの光を受けられます](fluid.md#light)。光を受ける流体ごとに毎フレーム 1 回、メインの平行光と流体の箱の行列を `libera_fluid3d_light`（C++ `updateFluid3DLight`）へ渡します。Core は定数すべて、ライトグリッドの大きさ、`version` を含む計画を返します。計画を流体と組にして保持し、`version` がグリッドを作ったときの番号と違うとき、または煙が動いたときに `inputs.fluid3DLights` へ `LiberaGpuWorkFluid3DLight` を入れて実行します（モジュール 36、`Fluid3DLight`）。

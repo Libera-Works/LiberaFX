@@ -121,10 +121,11 @@ Each profile (`"compute"`, `"material"`, `"raster"`) can specify:
   - `inserts`: backend-specific `LIBERA_INSERT(name)` overrides (written in the backend's native language; not checked by the portable validator).
   - `loads` / `samples`: non-compute `{0}` (and `{1}` for samples) format templates overriding `LIBERA_LOAD` / `LIBERA_SAMPLE_LEVEL`.
   - `gradients`: the same for `LIBERA_SAMPLE_GRAD`, with `{1}` the UV, `{2}` and `{3}` its changes.
+  - `sizes`: what stands for `LIBERA_TEXTURE_SIZE` of a resource.
   - `constants`: non-compute expression replacements for `LIBERA_CONST` and `LIBERA_TRANSFORM` matrices.
   - `imports`: backend-specific `.lsl` files spliced into the module.
 - `outputs.<id>`:
-  - `path`: output file path relative to the backend's `PluginRoot`. Godot outputs must end with `.h`; a `material` may end with `.gdshaderinc` instead, and is then that include file, for a project's own shaders. It has no stand-ins for HLSL functions that GLSL lacks (`saturate`, `fmod`, `asuint`, `asint`, `asfloat`).
+  - `path`: output file path relative to the backend's `PluginRoot`. Godot outputs must end with `.h`; a `material` may end with `.gdshaderinc` instead, and is then that include file, for a project's own shaders. It has no stand-ins for HLSL functions that GLSL lacks (`saturate`, `fmod`, `asuint`, `asint`, `asfloat`, `isfinite`), and the generator refuses a module that calls one there: write it out, such as `clamp(x, 0.0, 1.0)`.
   - `direct3D12Path`: optional, for a Unity compute output: a second file with the same shader and `#pragma use_dxc`, for Direct3D 12. The code that loads the shader chooses between the two by the graphics API.
   - `guard`: optional `#ifndef <guard> / #define <guard> ... #endif` header guard.
   - `cppNamespace` / `cppSymbol`: required for Godot (`cppSymbol` defaults to `"source"` and generates `kLb<PascalCaseSymbol>`).
@@ -157,7 +158,6 @@ With `"rows": true`, the engine's buffer holds `uint4` rows of 16 bytes, and one
 - **Engine binding budgets**:
   - **Unreal SM5**: at most **64 SRVs** and **8 UAVs** per kernel.
   - **Unity D3D11**: at most **8 UAVs** and **128 SRVs** per kernel.
-  - **GPU Particle texture slots**: capped at **4** textures per program (`gpu-texture-slots`).
 
 ## Constants, packing, and push-constant threshold
 
@@ -202,6 +202,7 @@ Write `.lsl` using the HLSL-style subset shared with GLSL and Godot shading lang
 | `LIBERA_LAYOUT(Buffer)` | The layout word (`uint`) of a buffer with `rows`. |
 | `LIBERA_SAMPLE_LEVEL(Resource, uv, lod)` | `Resource.SampleLevel(Sampler, uv, lod)` in HLSL; `textureLod(Resource, uv, float(lod))` in GLSL. |
 | `LIBERA_SAMPLE_GRAD(Resource, uv, acrossX, acrossY)` | Samples with mipmaps, for how fast the UV changes from pixel to pixel: `Resource.SampleGrad(Sampler, uv, acrossX, acrossY)` in HLSL; `textureGrad(Resource, uv, acrossX, acrossY)` in GLSL. |
+| `LIBERA_TEXTURE_SIZE(Resource)` | Texels of the largest mipmap of a `texture2D`, as a `float2`: `GetDimensions` through a helper in HLSL, `textureSize` in GLSL. |
 | `LIBERA_CONST(Name)` | Expands to the backend constant expression (Unreal `<Prefix><Name>`, Unity `_<Name>`, Godot `pc.<Name>` or `_<Name>`). |
 | `LIBERA_COUNT(Buffer)` | Element count (`uint`) via `GetDimensions` helper in HLSL or `uint(<buffer>.length())` in GLSL. |
 | `LIBERA_SPLAT4(scalar)` | `((float4)(scalar))` in HLSL; `vec4(scalar)` in GLSL. |

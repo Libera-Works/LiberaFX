@@ -2,6 +2,8 @@
 
 Status: design (2026-12-09). Implementation order: definition and editor → compiler and package → C++ Core → Shader SDK → Unreal → Godot → Unity.
 
+This page is about balls. Boxes, capsules and rings (#489) are in [metaball-shapes.md](metaball-shapes.md).
+
 ## 1. Goals
 
 - Add **CPU Metaball Renderer** (`CpuParticleMetaballRenderer`, also available as Direct Metaball Renderer in `directDraw`) and **GPU Metaball Renderer** (`GpuParticleMetaballRenderer`).
@@ -95,7 +97,7 @@ Every engine: the CPU renderer evaluates the Render Graph with the Draw Matrix a
   - CPU: `FLiberaCpuMetaballSurface` (host space; position 12, tangents 8, UV 8, colour 8: 36 bytes a vertex), drawn by `FLiberaNativeRibbonPrimitive`. The buffers stay until the surface is built again; before #567 each view uploaded 56 bytes a vertex in every frame. Engine Materials need no instanced-mesh usage flag. The batch's upload arrays and fence are declared before the primitive so the primitive is removed first.
   - GPU: `FLiberaGpuEffectRuntime::WriteMetaballSurface` (one render command a frame after the simulation) → `LiberaGpuMetaballVertexWriter.usf` copies the SDK vertices into `FLocalVertexFactory` buffers and writes `FRHIDrawIndexedIndirectParameters`; `FLiberaGpuMetaballSurface::Draw` submits an indirect mesh batch over an identity index buffer. World-size bounds (the extent is only known on the GPU).
 - **Godot**:
-  - CPU: `ArrayMesh` in effect space under the draw transform (the basis is applied once); visibility follows the CPU scope. `COLOR` of a Godot mesh has 8 bits, so the exact colour is in `CUSTOM0` as half floats (8 bytes a vertex more); the built-in shaders and `LIBERA_METABALL_VERTEX` read that one.
+  - CPU: `ArrayMesh` in effect space under the draw transform (the basis is applied once). Godot's axes mirror the effect's, and under a mirrored instance Godot turns the normals of a two-sided material inwards, so the mirror is in the vertices and not in the instance (as for models); visibility follows the CPU scope. `COLOR` of a Godot mesh has 8 bits, so the exact colour is in `CUSTOM0` as half floats (8 bytes a vertex more); the built-in shaders and `LIBERA_METABALL_VERTEX` read that one.
   - GPU: one compute list (Render Graph, the seven kernels, a publish kernel into an RGBA32F texture with the vertex count in its last row); a `MultiMeshInstance3D` of index-only chunks whose vertex shader fetches by vertex index.
   - Godot cannot write a mesh's vertices from the GPU, so a GPU surface's Engine Material must fetch them: a `ShaderMaterial` whose shader includes `shaders/libera_metaball.gdshaderinc` and calls `LIBERA_METABALL_VERTEX` first in `vertex()` (the built-in GPU shaders embed the same include; the runtime turns `libera_metaball_gpu` on only for the GPU surface, so the material also draws CPU meshes). With any other material only the vertex colour is drawn, with one warning.
 - **Unity**:

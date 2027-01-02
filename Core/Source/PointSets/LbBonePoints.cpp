@@ -196,10 +196,12 @@ auto choose(const std::string& list, const std::vector<std::string>& names) -> C
 auto setKey(const Read& read) -> PointSetKey
 {
     const auto& columns = read.columns;
-    const auto none = [](std::uint8_t column) { return column == kLbNoColumn; };
+    const auto none = [](std::uint32_t column) { return column == kLbNoColumn; };
     if (none(columns.alive) && none(columns.group) && none(columns.rotation) && none(columns.velocity)) return pointSetPointsKey(read.name);
     auto values = std::uint64_t{};
-    for (const auto column : {columns.alive, columns.group, columns.rotation, columns.velocity}) values = values << 8 | column;
+    for (const auto column : {columns.alive, columns.group, columns.rotation, columns.velocity})
+        values = values << 14 | (none(column) ? point_set::kLbMaxUserColumns : column);
+    static_assert(point_set::kLbMaxUserColumns == (1u << 14) - 1);
     // Which rotation it is makes no difference where nobody reads it.
     return pointSetBonesKey(read.name, values << 1 | (columns.absolute && !none(columns.rotation) ? 1u : 0u));
 }
@@ -282,8 +284,11 @@ auto build(const Slot& slot, SlotSet& out) -> Result
         if (const auto result = set->setChains(std::move(chains)); result != Result::Ok) return result;
     if (count && out.key != pointSetPointsKey(slot.id))
     {
-        auto columns = std::vector<std::vector<float>>(point_set::kLbMaxUserColumns);
-        const auto fill = [&](std::uint8_t column, auto value) {
+        auto last = std::uint32_t{};
+        for (const auto column : {columnsOf.alive, columnsOf.group, columnsOf.rotation, columnsOf.velocity})
+            last = column == kLbNoColumn ? last : std::max(last, column);
+        auto columns = std::vector<std::vector<float>>(last + std::size_t{1});
+        const auto fill = [&](std::uint32_t column, auto value) {
             if (column == kLbNoColumn) return;
             columns[column].assign(count * 4, 0.0f);
             for (auto point = std::size_t{}; point < count; ++point) columns[column][point * 4] = value(point);

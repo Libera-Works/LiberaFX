@@ -147,6 +147,15 @@ public static class GpuConstraintTests
         var rope = GpuConstraintSamples.CreateRope();
         Rejects(rope, [[("Other", 0)]], "◆ Links is not in this Connect");
         Rejects(rope with { Constraints = [rope.Constraints![0] with { BendTopology = "Missing" }] }, Chain, "◆ Missing is not in this Connect");
+        Rejects(rope with { Constraints = [rope.Constraints![0] with { TetherTopology = "Missing" }] }, Chain, "◆ Missing is not in this Connect");
+        // #174: a tether is the third kind of link of the package.
+        using (var payload = JsonDocument.Parse(SpawnableGroupPackage.Compile(Graph(rope with { Constraints = [rope.Constraints![0] with { TetherTopology = "Tethers", TetherLength = 1.5 }] },
+            Guid.NewGuid(), [[(GpuConstraintSamples.Links, 0), ("Tethers", 0)]])).RootGpuPrograms))
+        {
+            var delivery = payload.RootElement.GetProperty("programs")[0].GetProperty("delivery");
+            Require(delivery.GetProperty("topologyDraws").EnumerateArray().Select(draw => draw.GetProperty("links").GetInt32()).SequenceEqual([1, 3]) &&
+                delivery.GetProperty("metadata").GetProperty("constraints")[0].GetProperty("tetherLength").GetDouble() == 1.5, "The package has the links, the tethers and their length.");
+        }
         // Nine topologies: five Constraints, four of them with two. (A particle has room for the words of six Constraints: 512 bytes.)
         var one = new GpuConstraintSettings { StretchTopology = GpuConstraintSamples.Links };
         Rejects(rope with { Constraints = [one, .. Enumerable.Repeat(one with { BendTopology = GpuConstraintSamples.BendLinks }, 4)] },
@@ -206,8 +215,7 @@ public static class GpuConstraintTests
         var state = new GpuEditorState();
         state = state with
         {
-            ResourceAssetPaths = state.Program.Resources.ToDictionary(r => r.Id, _ => "builtin:white"),
-            Program = program with { Resources = state.Program.Resources, Flow = state.Program.Flow }
+            Program = program with { Flow = state.Program.Flow }
         };
         var definition = GraphNodeDefinition.Find(GpuParticleEditorService.Kind)!;
         var burst = program.InitialBurst ?? 0;

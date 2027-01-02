@@ -3,7 +3,10 @@
 #include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <functional>
 #include <new>
+#include <tuple>
+#include <utility>
 
 // Curve sets (#105, docs/design/spline-point-sets.md): cubic Bezier segments (Catmull-Rom converted at configure),
 // an arc-length table of kLbCurveSteps equal-length steps a segment, and rotation-minimising frames.
@@ -117,8 +120,40 @@ auto stripOf(const CurveData& curve, std::uint32_t index, std::uint32_t CurveStr
         [&](std::uint32_t value, const CurveStrip& strip) { return value < strip.*start; });
     return static_cast<std::uint32_t>(after - curve.strips.begin()) - 1;
 }
+// The inner points of segment s of a smooth curve: centripetal Catmull-Rom (alpha 0.5); open ends mirror their neighbour.
+auto smoothSegment(const CurveKnot* knots, std::uint32_t count, std::uint32_t s, bool closed) noexcept -> std::pair<V, V> {
+    const auto position = [&](std::int64_t k) { return vec(knots[(k % count + count) % count].position); };
+    const auto a = position(s), b = position(std::int64_t{s} + 1);
+    const auto prev = closed || s > 0 ? position(std::int64_t{s} - 1) : sub(mul(a, 2), b);
+    const auto next = closed || s + 2 < count ? position(std::int64_t{s} + 2) : sub(mul(b, 2), a);
+    const auto d12 = std::sqrt(length(sub(b, a)));
+    if (d12 < 1e-9) return {a, b};
+    auto d01 = std::sqrt(length(sub(a, prev))), d23 = std::sqrt(length(sub(next, b)));
+    if (d01 < 1e-9) d01 = d12;
+    if (d23 < 1e-9) d23 = d12;
+    const auto m1 = mul(add(sub(mul(sub(a, prev), 1 / d01), mul(sub(b, prev), 1 / (d01 + d12))), mul(sub(b, a), 1 / d12)), d12);
+    const auto m2 = mul(add(sub(mul(sub(b, a), 1 / d12), mul(sub(next, a), 1 / (d12 + d23))), mul(sub(next, b), 1 / d23)), d12);
+    return {add(a, mul(m1, 1.0 / 3)), sub(b, mul(m2, 1.0 / 3))};
+}
 } // namespace point_set_curve_detail
 using namespace point_set_curve_detail;
+
+auto smoothHandles(CurveKnot* knots, std::uint32_t count, bool closed) noexcept -> Result {
+    if (!knots || count < 2 || count > kLbMaxCurveKnots) return Result::InvalidArgument;
+    for (auto k = 0u; k < count; ++k)
+        for (const auto value : knots[k].position) if (!std::isfinite(value)) return Result::NonFinite;
+    for (auto s = 0u; s < (closed ? count : count - 1); ++s) {
+        auto& from = knots[s];
+        auto& to = knots[(s + 1) % count];
+        const auto [p1, p2] = smoothSegment(knots, count, s, closed);
+        const auto leave = sub(p1, vec(from.position)), arrive = sub(p2, vec(to.position));
+        for (auto lane = 0u; lane < 3; ++lane) {
+            from.leave[lane] = static_cast<float>(leave[lane]);
+            to.arrive[lane] = static_cast<float>(arrive[lane]);
+        }
+    }
+    return Result::Ok;
+}
 
 auto PointSet::configureCurve(const CurveKnot* knots, std::uint32_t count, CurveType type, bool closed) noexcept -> Result {
     if (!knots || count < 2 || count > kLbMaxCurveKnots ||
@@ -142,22 +177,7 @@ auto PointSet::configureCurve(const CurveKnot* knots, std::uint32_t count, Curve
                 p1 = add(a, vec(knots[s].leave));
                 p2 = add(b, vec(knots[(s + 1) % count].arrive));
             } else {
-                // Centripetal Catmull-Rom (alpha 0.5); open ends mirror their neighbour.
-                const auto prev = closed || s > 0 ? position(std::int64_t{s} - 1) : sub(mul(a, 2), b);
-                const auto next = closed || s + 2 < count ? position(s + 2) : sub(mul(b, 2), a);
-                const auto d12 = std::sqrt(length(sub(b, a)));
-                if (d12 < 1e-9) { p1 = a; p2 = b; }
-                else {
-                    auto d01 = std::sqrt(length(sub(a, prev))), d23 = std::sqrt(length(sub(next, b)));
-                    if (d01 < 1e-9) d01 = d12;
-                    if (d23 < 1e-9) d23 = d12;
-                    const auto m1 = mul(add(sub(mul(sub(a, prev), 1 / d01), mul(sub(b, prev), 1 / (d01 + d12))),
-                        mul(sub(b, a), 1 / d12)), d12);
-                    const auto m2 = mul(add(sub(mul(sub(b, a), 1 / d12), mul(sub(next, a), 1 / (d12 + d23))),
-                        mul(sub(next, b), 1 / d23)), d12);
-                    p1 = add(a, mul(m1, 1.0 / 3));
-                    p2 = sub(b, mul(m2, 1.0 / 3));
-                }
+                std::tie(p1, p2) = smoothSegment(knots, count, s, closed);
             }
             auto& c = data->controls[s];
             for (auto lane = 0u; lane < 3; ++lane) {
@@ -250,8 +270,10 @@ auto PointSet::configureCurve(const CurveKnot* knots, std::uint32_t count, Curve
         morphWeights_.reset();
         weights_.reset();
         colors_.reset();
+        normals_.reset();
         user_.reset();
         strips_.reset();
+        parts_.reset();
         for (auto k = 0u; k < count; ++k) {
             CurveFrame frame;
             const auto last = !closed && k == count - 1;
@@ -433,6 +455,14 @@ auto PointSet::curveKnots(std::uint32_t strip) const noexcept -> std::uint32_t {
     return geometry_->curve ? partOf(*geometry_->curve, geometry_->areaEnd, geometry_->points, strip).knots : 0;
 }
 
+auto PointSet::curveControls(std::uint32_t strip, std::uint32_t segment, double (&output)[12]) const noexcept -> bool {
+    if (!geometry_->curve) return false;
+    const auto part = partOf(*geometry_->curve, geometry_->areaEnd, geometry_->points, strip);
+    if (segment >= part.segments) return false;
+    std::copy_n(geometry_->curve->controls[part.segment + segment].data(), 12, output);
+    return true;
+}
+
 auto PointSet::curveCorner(std::uint32_t strip, std::uint32_t knot, CurveCorner& output) const noexcept -> bool {
     if (!geometry_->curve) return false;
     const auto& curve = *geometry_->curve;
@@ -449,6 +479,62 @@ auto PointSet::curveCorner(std::uint32_t strip, std::uint32_t knot, CurveCorner&
     output.leave = Location{0, Domain::Primitive, leave, 0, 0};
     output.cosine = dot(tangent(curve.controls[arrive], 1), tangent(curve.controls[leave], 0));
     return true;
+}
+
+auto CurveParts::Column::at(std::uint32_t part, double x, double y) const noexcept -> std::array<float, 4>
+{
+    const auto& v = values[part];
+    return place ? std::array{static_cast<float>(std::clamp((x - v[0]) * v[2], 0.0, 1.0)), static_cast<float>(std::clamp((y - v[1]) * v[3], 0.0, 1.0)), 0.0f, 0.0f} : v;
+}
+
+auto PointSet::setCurveParts(CurveParts parts) noexcept -> Result
+{
+    const auto& first = parts.first;
+    if (!curve() || first.size() < 2 || first.front() != 0 || first.back() != stripCount() ||
+        std::adjacent_find(first.begin(), first.end(), std::greater_equal<>{}) != first.end())
+    {
+        return Result::InvalidArgument;
+    }
+    try
+    {
+        auto columns = std::vector<std::vector<float>>{};
+        for (const auto& column : parts.columns)
+        {
+            if (column.column >= kLbMaxUserColumns || column.values.size() != parts.count() ||
+                (column.column < columns.size() && !columns[column.column].empty()))
+            {
+                return Result::InvalidArgument;
+            }
+            columns.resize(std::max<std::size_t>(columns.size(), column.column + 1));
+            auto& values = columns[column.column];
+            values.reserve(std::size_t{geometry_->points} * 4);
+            auto part = 0u;
+            for (auto knot = 0u; knot < geometry_->points; ++knot)
+            {
+                while (strip(knot) >= first[part + 1])
+                {
+                    ++part;
+                }
+                const auto* position = geometry_->columns[0].values.data() + std::size_t{knot} * 3;
+                const auto value = column.at(part, position[0], position[1]);
+                values.insert(values.end(), value.begin(), value.end());
+            }
+        }
+        auto held = std::make_shared<const CurveParts>(std::move(parts));
+        if (!columns.empty())
+        {
+            if (const auto status = setUserColumns(std::move(columns)); status != Result::Ok)
+            {
+                return status;
+            }
+        }
+        parts_ = std::move(held);
+        return Result::Ok;
+    }
+    catch (const std::bad_alloc&)
+    {
+        return Result::InsufficientWork;
+    }
 }
 
 auto PointSet::configureCurves(const CurveKnot* knots, const std::uint32_t* counts, const std::uint8_t* closed, std::uint32_t strips,
@@ -507,8 +593,10 @@ auto PointSet::configureCurves(const CurveKnot* knots, const std::uint32_t* coun
         morphWeights_.reset();
         weights_.reset();
         colors_.reset();
+        normals_.reset();
         user_.reset();
         strips_ = std::move(table);
+        parts_.reset();
         ++revision_;
         return Result::Ok;
     } catch (const std::bad_alloc&) { return Result::InsufficientWork; }

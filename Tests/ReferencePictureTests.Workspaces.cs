@@ -96,7 +96,8 @@ internal static partial class ReferencePictureTests
                     LocalizationService.Shared.SelectedLanguage = LocalizationService.Shared.Languages.Single(item => item.Id == id);
                     foreach (var card in cards.SkipLast(1)) card.Show(null, LocalizationService.Shared.Get("PictureNodes.Reference.WhilePlaying"));
                     Until(window, () => false, seconds: .4);
-                    Require(row.GetVisualDescendants().OfType<EditorIconView>().All(icon => ReferenceEquals(icon.Stroke, PointPicture.Quiet)), $"{scheme}: an icon on the dark box keeps its light colour.");
+                    Require(row.GetVisualDescendants().OfType<EditorIconView>().Where(icon => icon.IsEffectivelyVisible).All(icon => ReferenceEquals(icon.Stroke, PointPicture.Quiet) == icon.Parent is not DockPanel),
+                        $"{scheme}: an icon on the dark box keeps its light colour, and one in a line has the colour of the texts.");
                     if (output is not null) SaveView(row, Path.Combine(output, $"while-playing-{scheme}-{id}.png"));
                 }
             theme.Apply(before);

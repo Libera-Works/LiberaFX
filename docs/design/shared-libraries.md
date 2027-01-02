@@ -103,8 +103,8 @@ count × {
   overrides and every engine see one form. A Vertex Animation keeps the key of its entry of kind 3. An unknown key, a kind mismatch
   or an unused entry is `InvalidBinary`.
 - A Point Set table entry whose source is a library writes source kind 17 + the 16-byte key; Core reads the entry's
-  payload as that source (§5.2). Then come the user columns that the effect reads from it: u8 count, and for each its
-  name (u8 length, ASCII) and u8 its place in the scope. The payload names the columns of its points (#447), so it is
+  payload as that source (§5.2). Then come the user columns that the effect reads from it: u16 count, and for each its
+  name (u8 length, ASCII) and u16 its place in the scope. The payload names the columns of its points (#447), so it is
   the same for each effect, though the places are not.
 - The C# reader (`SpawnableGroupPackageBinary.Read`) expands the same way, so editor tools see full data.
 
@@ -149,7 +149,7 @@ engine loads it with the effect; nothing to do in the engines. No soft option.
 
 - **One file per library output.** Export writes each soft library Point Set Output as its own small file
   (`.lfxpts`, signature `LFPT`, format version 1: library id, library name, output name, kind 2, revision, the
-  attribute columns the output gives, the Point Set source payload). Columns: u8 count, per column u8 width (1..4
+  attribute columns the output gives, the Point Set source payload). Columns: u16 count, per column u8 width (1..4
   floats), u8 name length, ASCII name; the built-in columns its source stores (Procedural Model / Engine Mesh:
   Position, Normal, Tangent, UV0, UV1, Color; Procedural Spline: those and Binormal, Scale; frozen points: Position,
   Normal, UV0, Color), then the columns that its points bring (the Letter of a Text, the values of a Point File). Loose files are named `<Library>.<Output>.<engine>.lfxpts`. The effect package does not
@@ -159,7 +159,8 @@ engine loads it with the effect; nothing to do in the engines. No soft option.
   columns the effect reads (CPU Point Set Read outputs and Read Point Attribute names, GPU `pointSetRead`, in the same
   column encoding). Slot i is the i-th soft
   entry. Core `bindLibrary` / C ABI `libera_package_bind_library` rewrites the package so slot i names the content key
-  of a given file (same length; the result is verified by loading it).
+  of a given file (same length; the result is verified by loading it). That is for imports and tools. A start binds all slots at once to the plan that
+  the asset holds (`EffectPlans::bind`, `libera_effect_plan_bind`, #589; `thread-provider.md` §8a).
 - **Binding checks shape, not identity.** A file fits a slot when its output name and point kind match and it gives
   every column the slot lists with the same width; extra columns are fine (`libraryFits`, `LIBERA_LIBRARY_FITS /
   OTHER_OUTPUT / OTHER_POINT_KIND / NOT_A_LIBRARY / OTHER_ATTRIBUTES`; for OTHER_ATTRIBUTES the bind call returns the
@@ -178,7 +179,7 @@ engine loads it with the effect; nothing to do in the engines. No soft option.
 - **Missing libraries are named.** An unbound slot is reported at import and at Play with the library's name, id and
   output (`'Rocks' (8c1e…) output 'Surface'`); the effect returns NOT_READY until it is bound and loaded.
 - **A bound library that cannot be loaded** (deleted, not in the build) is not waited for (#581). The engine binds its slot
-  to nothing (`libera_package_bind_library` with a null library): the package then names a key that Core always has, an
+  to nothing (`libera_package_bind_library` with a null library, in a start `BoundLibrary` without bytes): the package then names a key that Core always has, an
   empty Point Set. The effect plays without those points, and one warning names the library. Unreal knows it when the
   streamable manager has ended without the asset, Unity when a set reference gives no asset. Godot loads the libraries
   with the package, so there a slot is bound and loaded, or it has none and waits.

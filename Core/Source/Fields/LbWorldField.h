@@ -53,12 +53,6 @@ enum class GatherSource : std::uint8_t
     Gpu = 1, // a GPU particle system: the engine gathers on the GPU and hands the grid back (2-3 frames late)
 };
 
-enum class SdfSource : std::uint8_t
-{
-    Shapes = 0,
-    Baked = 1,
-};
-
 enum class SdfForce : std::uint8_t
 {
     Repel = 0,   // out along the normal
@@ -84,9 +78,10 @@ enum class SdfPrimitive : std::uint8_t
     Capsule = 2, // size.x = radius, size.y = half length along local Y
     Torus = 3,   // size.x = major radius, size.y = minor radius, in the local XZ plane
     Plane = 4,   // the local XZ plane, normal +Y
+    Grid = 5,    // distances in cells (#513, docs/design/shape-fields.md)
 };
 
-// One analytic shape of an SDF Field, in the Field's local space (offset = its origin in the effect).
+// One shape of an SDF Field, in the Field's local space (offset = its origin in the effect).
 struct SdfShape final
 {
     SdfOp op = SdfOp::Union;
@@ -95,9 +90,12 @@ struct SdfShape final
     std::array<double, 3> center{};
     std::array<double, 4> rotation{0, 0, 0, 1}; // unit quaternion xyzw, local shape -> field
     std::array<double, 3> size{0.5, 0.5, 0.5};
+    std::shared_ptr<const bake::Data> grid; // Grid: a one-channel LFBK Sdf with cubic cells
+    std::uint32_t gridKey = 0;              // sdfGridKey of it
 };
 inline constexpr std::size_t kLbMaxSdfShapes = 32;
-inline constexpr std::int64_t kLbMaxSdfAxisCells = 64;
+// Of one grid along an axis, and of all grids of a Field.
+inline constexpr std::int64_t kLbMaxSdfAxisCells = 256, kLbMaxSdfCells = 262144;
 
 enum class CompositeOp : std::uint8_t
 {
@@ -307,9 +305,8 @@ struct Definition final
     std::uint32_t source = kLbNoField;
     // Baked solver: the Field Sequence it plays (velocity xyz [+ density] per cell, cubic cells, box in local space).
     std::shared_ptr<const bake::Data> baked;
-    // SDF (offset, radius = reach and strength above; direction = Flow's direction): shapes or baked (a one-channel
-    // LFBK Sdf grid in `baked`), the force mode and the hover distance of Attract.
-    SdfSource sdfSource = SdfSource::Shapes;
+    // SDF (offset, radius = reach and strength above; direction = Flow's direction): the shapes, the force mode and the hover
+    // distance of Attract.
     SdfForce sdfForce = SdfForce::Repel;
     double hover = 0;
     std::vector<SdfShape> sdfShapes;
@@ -474,6 +471,7 @@ struct Binding final
     Kind kind = Kind::CollectParticles;
     double radius = 1;
     bool truncated = false;
+    std::size_t leftOut = 0; // CollectParticles: the points beyond Max Sources, when truncated
     // CollectParticles: world points in a uniform grid with cell size = radius.
     std::vector<double> points;
     std::array<double, 3> origin{};
@@ -523,14 +521,13 @@ struct Binding final
     std::vector<std::shared_ptr<const Fluid>> fluids;
     std::uint32_t otherEffects = 0; // bit i: fluids[i] plays in another effect (#455)
     bool gpu = false;               // Definition::gpu: the block keeps room for the grids of the fluids
-    // SDF: world-to-local rows 0..2, world metres per local metre, Flow's world direction (unit) and the source.
+    // SDF: world-to-local rows 0..2, world metres per local metre, Flow's world direction (unit), and how far from a place the
+    // distances lie that its normal is made of (local metres).
     std::array<double, 12> sdfWorldToLocal{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0};
-    double sdfScale = 1, hover = 0;
+    double sdfScale = 1, hover = 0, sdfStep = 1e-3;
     std::array<double, 3> sdfDirection{1, 0, 0};
-    SdfSource sdfSource = SdfSource::Shapes;
     SdfForce sdfForce = SdfForce::Repel;
     std::vector<SdfShape> sdfShapes;
-    std::shared_ptr<const bake::Data> sdfGrid;
 
     KeptLists kept;
     // #388: as a new one, with the memory of the lists that are filled in every frame.
@@ -581,6 +578,7 @@ struct Memory final
     std::vector<double> capturedPoints; // effect space, xyz
     std::vector<double> capturedAt;
     std::vector<std::uint64_t> capturedOrder; // stable, increasing with capture order
+    std::vector<std::uint32_t> capturedColors; // #654 packColor: of the particle now, for the lines that are drawn through them
     std::array<double, 3> center{};          // effect space
     // Simulation Field: the velocity grid (xyz per cell, x fastest) and the time it was last stepped.
     std::vector<float> velocity;
@@ -588,6 +586,16 @@ struct Memory final
     double velocityTime = 0;
     void clear() noexcept;
 };
+
+// Ribbon shape: a place with more segments than this in reach reads as outside (WorldField.lsl has the same number), so that
+// one dense ribbon does not stall the frame. The CPU tells it where it samples (Sample::overBudget). The GPU cannot tell, so
+// what it reads is looked at when it is packed (#559): the segments in reach of the densest place when they are too many,
+// else 0. Whether a particle is there is not known.
+inline constexpr std::size_t kLbMostSegmentsInReach = 4096;
+auto crowdedSegments(const Binding &binding) noexcept -> std::size_t;
+auto crowdedText(const Definition &definition, std::size_t segments) -> std::string;
+// What its author reads when a Collect Libera Particles, a Derived Field or a Line Velocity Field leaves points out (#559).
+auto leftOutText(const Definition &definition, std::size_t points) -> std::string;
 
 // A consumer's view: its bindings (one per definition, same order) and the
 // effect-to-world matrix used to move particle positions into world space.
@@ -626,7 +634,7 @@ void unpackColor(std::uint32_t packed, double rgba[4]) noexcept;
 // W6-1: a consumer's bindings as one flat array of 32-bit words for the GPU
 // (WorldField shader module). All positions are world space; floats are stored
 // as their bits. Layout (word offsets):
-//   0 kLbPackMagic, 1 field count N, 2..13 effect-to-world rows 0..2,
+//   0 kLbPackMagic, 1 field count N (and above 16 bits N again when words that never change follow the rows, world_field_pack::stillWords), 2..13 effect-to-world rows 0..2,
 //   14..25 world-to-effect rows 0..2, 26 Point Set block (point_set::kLbGpuBlockWord), 27 first GPU-written word
 //   (#140, 0 = none), 28..30 the effect's offset into the Field space (O - F, #144 stage 5), 31 the fluid grids that
 //   the engine copies on the GPU (#455, 0 = none; LbWorldFieldPack.h),
@@ -656,8 +664,9 @@ void unpackColor(std::uint32_t packed, double rgba[4]) noexcept;
 //   — strength already scaled by time, radius already grown); externals 24 floats (center.xyz, type,
 //   axis0.xyz, extent.x, axis1.xyz, extent.y, axis2.xyz, extent.z,
 //   velocity.xyz, strength, channels.xyzw); capture 2 words per point (rank or kLbNotCaptured, time).
-inline constexpr std::uint32_t kLbPackMagic = 0x3146574Cu; // "LWF1"
+inline constexpr std::uint32_t kLbPackMagic = 0x3146574Cu; // "LWF1"; the shaders ask for it
 inline constexpr std::uint32_t kLbPackHeaderWords = 32, kLbPackFieldWords = 24, kLbPackAttractorWords = 24, kLbPackShapeWords = 24;
+// out: give the words of the last call again; those that never change stay where they are.
 void pack(const View &view, std::vector<std::uint32_t> &out);
 
 // #292: the parts of a Sample its reader uses. sample() may leave the others at any value; the parts asked for and
@@ -685,6 +694,10 @@ enum Needs : std::uint32_t
 // Samples at a position in the consumer's effect space. Directions, points and
 // forces are returned in the same effect space.
 Sample sample(const View &view, std::size_t definition, const double effectPosition[3], std::uint32_t needs = NeedAll) noexcept;
+
+// #521: what a reader gets that does not want the Field: as with nothing near, and no search runs. The distance is the Field's radius (of a
+// Composite its first Field's), the nearest point the place itself, and the rest is 0. The shaders' LiberaWorldFieldNothingNear does the same.
+Sample nothingNear(const View &view, std::size_t definition, const double effectPosition[3]) noexcept;
 
 // The world's shared wind grid (§4.6 "lingering wind"): published Fields with
 // Linger write their push into coarse cells; a cell keeps it and fades with the
@@ -780,6 +793,7 @@ struct BindScratch final
         double capturedAt = 0;
         const double *point = nullptr;
         Memory::Entry *entry = nullptr;
+        std::uint32_t color = 0xFFFFFFFFu;
     };
     std::vector<const SourceSet *> matched;
     std::vector<Present> present;

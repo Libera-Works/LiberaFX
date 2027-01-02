@@ -26,6 +26,7 @@ namespace LiberaFx.Unity
         readonly ComputeShader glue;
         readonly int copyVertices, writeArgs;
         readonly GraphicsBuffer meshArgs;
+        GraphicsBuffer eyeArgs; // LiberaFxEyes
         readonly LiberaGpuKeptBuffers work = new LiberaGpuKeptBuffers(); // the vertices and their number
         GraphicsBuffer meshVertices;
         Mesh mesh;
@@ -133,7 +134,7 @@ namespace LiberaFx.Unity
                 receiveShadows = true
             };
             Place(worldBounds.center);
-            Graphics.RenderMeshIndirect(parameters, mesh, meshArgs, 1, 0);
+            LiberaFxEyes.Draw(parameters, mesh, meshArgs, ref eyeArgs);
             DrawCount++;
         }
 
@@ -154,6 +155,7 @@ namespace LiberaFx.Unity
             meshVertices = null;
             work.Dispose();
             meshArgs?.Dispose();
+            eyeArgs?.Dispose();
             Destroy(mesh);
             mesh = null;
             Destroy(glue);

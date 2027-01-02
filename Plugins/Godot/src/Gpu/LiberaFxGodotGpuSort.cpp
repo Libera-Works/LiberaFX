@@ -25,7 +25,7 @@ auto GpuParticleSortResources::prepare(RenderingDevice& device, bool sorted, std
 auto GpuParticleSortResources::record(RenderingDevice& device, const GpuWorkPrograms& programs, const RID& particles, const RID& outputs,
     gpu_work::SortInput& input, const float* rows) -> bool
 {
-    static thread_local auto builder = gpu_work::Builder{};
+    auto& builder = perThread<gpu_work::Builder>([] {});
     std::copy(rows, rows + 16, input.view);
     builder.reset();
     const auto keys = gpu_work::addParticleSort(builder, input, 0, 1);

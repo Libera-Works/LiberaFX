@@ -168,7 +168,7 @@
         "write": {"x":2091,"y":396,"title":"Spawn output"},
         "vector4_": {"x":1082,"y":608,"title":"Vector4"},
         "toColor": {"x":1609,"y":608,"title":"To Color"},
-        "random": {"x":712,"y":982,"title":"Random"},
+        "random": {"x":712,"y":964,"title":"Random"},
         "particleAttributes": {"x":0,"y":772,"title":"Particle attributes"},
         "add": {"x":342,"y":982,"title":"Add"},
         "multiply": {"x":1082,"y":982,"title":"Multiply"},

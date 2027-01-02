@@ -3,8 +3,8 @@ namespace LiberaFx.Unity
 {
     internal static partial class LiberaGpuModules
     {
-        internal static readonly LiberaGpuModule Fluid3D = new LiberaGpuModule("LiberaFluid3D", 288,
-            new[] { "Clear", "InitializeWater", "AdvectVelocity", "ApplyForces", "Divergence", "Jacobi", "ProjectVelocity", "AdvectState", "Publish", "Output", "Collect", "FieldGrid", "FieldGridGpu", "WaterSides", "MoveWater", "WaterNormal", "SharpenWater" },
+        internal static readonly LiberaGpuModule Fluid3D = new LiberaGpuModule("LiberaFluid3D", 304,
+            new[] { "Clear", "InitializeWater", "AdvectVelocity", "ApplyForces", "Divergence", "Jacobi", "ProjectVelocity", "AdvectState", "Publish", "Output", "Collect", "FieldGrid", "FieldGridGpu", "WaterSides", "MoveWater", "WaterNormal", "SharpenWater", "Fill" },
             new[] { "_Read0", "_Read1", "_Write0", "_Write1", "_Nodes", "_Cells", "_WorldFieldData" },
             "b16 b16 B16 B16 b16 B4 b4",
             new[]
@@ -18,12 +18,13 @@ namespace LiberaFx.Unity
                 new LiberaGpuModule.Constant("_Reaction", true, 96, 16, false),
                 new LiberaGpuModule.Constant("_Color", true, 112, 16, false),
                 new LiberaGpuModule.Constant("_Time", true, 128, 16, false),
-                new LiberaGpuModule.Constant("_DomainToEffect", true, 144, 64, false),
-                new LiberaGpuModule.Constant("_EffectToDomain", true, 208, 64, false),
-                new LiberaGpuModule.Constant("_SlotCount", false, 272, 4, false),
-                new LiberaGpuModule.Constant("_Cell", true, 276, 4, false),
-                new LiberaGpuModule.Constant("_Threshold", true, 280, 4, false),
-                new LiberaGpuModule.Constant("_WorldFieldWordCount", false, 284, 4, false),
+                new LiberaGpuModule.Constant("_Fill", true, 144, 16, false),
+                new LiberaGpuModule.Constant("_DomainToEffect", true, 160, 64, false),
+                new LiberaGpuModule.Constant("_EffectToDomain", true, 224, 64, false),
+                new LiberaGpuModule.Constant("_SlotCount", false, 288, 4, false),
+                new LiberaGpuModule.Constant("_Cell", true, 292, 4, false),
+                new LiberaGpuModule.Constant("_Threshold", true, 296, 4, false),
+                new LiberaGpuModule.Constant("_WorldFieldWordCount", false, 300, 4, false),
             });
     }
 }

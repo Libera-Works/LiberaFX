@@ -3,8 +3,8 @@ namespace LiberaFx.Unity
 {
     internal static partial class LiberaGpuModules
     {
-        internal static readonly LiberaGpuModule Metaball = new LiberaGpuModule("LiberaGpuMetaball", 96,
-            new[] { "Clear", "ReduceBounds", "FinalizeBounds", "ClearGrid", "Splat", "March", "FinalizeDraw" },
+        internal static readonly LiberaGpuModule Metaball = new LiberaGpuModule("LiberaGpuMetaball", 112,
+            new[] { "Clear", "ReduceBounds", "FinalizeBounds", "ClearGrid", "Splat", "March", "FinalizeDraw", "ReduceShapeBounds", "SplatShapes" },
             new[] { "_Particles", "_Outputs", "_TriTable", "_Bounds", "_Grid", "_DrawArgs", "_Vertices" },
             "b16 b4 b4 B4 B4 B4 B64",
             new[]
@@ -19,6 +19,8 @@ namespace LiberaFx.Unity
                 new LiberaGpuModule.Constant("_MaxGridResolution", false, 40, 4, false),
                 new LiberaGpuModule.Constant("_MaxVertices", false, 44, 4, false),
                 new LiberaGpuModule.Constant("_Rows", true, 48, 48, true),
+                new LiberaGpuModule.Constant("_ShapeSlot", false, 96, 4, false),
+                new LiberaGpuModule.Constant("_ShapeCore", true, 100, 4, false),
             });
     }
 }

@@ -194,10 +194,20 @@ float LiberaRadialBlurDistance(float depth, vec3 read)
 #ifndef LIBERA_IMPORT_POSTMODULES
 #define LIBERA_IMPORT_POSTMODULES
 
-// offset is what the buffer Distortion holds at uv.
-vec4 LiberaPostDistortion(vec2 uv, vec2 offset)
+// Where the picture at uv comes from. offset: R and G of the buffer Distortion at uv, times the strength.
+vec2 LiberaPostDistortionFrom(vec2 uv, vec2 offset)
 {
-    return textureLod(_Screen,clamp(uv - offset, vec2(0.0, 0.0), vec2(1.0, 1.0)),float(0));
+    return clamp(uv - offset, vec2(0.0, 0.0), vec2(1.0, 1.0));
+}
+
+// #525: front is how much stands in front of the distortion, B of the buffer Distortion: here at uv, there at the place `from`. What is in
+// front stays where it is, and none of it gets into the bent picture beside it. A buffer without B gives 0.
+vec4 LiberaPostDistortion(vec2 uv, vec2 from, float here, float there)
+{
+    vec4 bent = textureLod(_Screen,from,float(0));
+    float front = clamp(max(here, there), 0.0, 1.0);
+    if (front <= 0.0) return bent;
+    return mix(bent, textureLod(_Screen,uv,float(0)), front);
 }
 
 // #556: along the vector that the places of the blur left in the buffer Radial Blur (sum, read at uv). pixel: where on the screen, in pixels.
@@ -265,7 +275,8 @@ vec4 LiberaPostFlash(vec2 uv, vec3 flash, float light)
 // (-1, -1), (3, -1), (-1, 3) in clip space cover the whole target.
 vec4 LiberaPostCorner(uint vertexId)
 {
-    return vec4(vertexId == 1u ? 3.0 : -1.0, vertexId == 2u ? 3.0 : -1.0, 0.5, 1.0);
+)LFX"
+R"LFX(    return vec4(vertexId == 1u ? 3.0 : -1.0, vertexId == 2u ? 3.0 : -1.0, 0.5, 1.0);
 }
 
 vec2 LiberaPostUv(vec2 pixel)
@@ -284,14 +295,15 @@ DistortionVaryings DistortionVertexMain(uint vertexId)
 vec4 DistortionPixelMain(DistortionVaryings varyings)
 {
     vec2 uv = LiberaPostUv(varyings.position.xy);
-    return LiberaPostDistortion(uv, textureLod(_Buffer,uv,float(0)).rg * pc.Values.x);
+    vec4 here = textureLod(_Buffer,uv,float(0));
+    vec2 from = LiberaPostDistortionFrom(uv, here.rg * pc.Values.x);
+    return LiberaPostDistortion(uv, from, here.b, textureLod(_Buffer,from,float(0)).b);
 }
 
 RadialBlurVaryings RadialBlurVertexMain(uint vertexId)
 {
     RadialBlurVaryings o;
-)LFX"
-R"LFX(    o.position = LiberaPostCorner(vertexId);
+    o.position = LiberaPostCorner(vertexId);
     o.unused = 0.0;
     return o;
 }
@@ -589,10 +601,20 @@ float LiberaRadialBlurDistance(float depth, vec3 read)
 #ifndef LIBERA_IMPORT_POSTMODULES
 #define LIBERA_IMPORT_POSTMODULES
 
-// offset is what the buffer Distortion holds at uv.
-vec4 LiberaPostDistortion(vec2 uv, vec2 offset)
+// Where the picture at uv comes from. offset: R and G of the buffer Distortion at uv, times the strength.
+vec2 LiberaPostDistortionFrom(vec2 uv, vec2 offset)
 {
-    return textureLod(_Screen,clamp(uv - offset, vec2(0.0, 0.0), vec2(1.0, 1.0)),float(0));
+    return clamp(uv - offset, vec2(0.0, 0.0), vec2(1.0, 1.0));
+}
+
+// #525: front is how much stands in front of the distortion, B of the buffer Distortion: here at uv, there at the place `from`. What is in
+// front stays where it is, and none of it gets into the bent picture beside it. A buffer without B gives 0.
+vec4 LiberaPostDistortion(vec2 uv, vec2 from, float here, float there)
+{
+    vec4 bent = textureLod(_Screen,from,float(0));
+    float front = clamp(max(here, there), 0.0, 1.0);
+    if (front <= 0.0) return bent;
+    return mix(bent, textureLod(_Screen,uv,float(0)), front);
 }
 
 // #556: along the vector that the places of the blur left in the buffer Radial Blur (sum, read at uv). pixel: where on the screen, in pixels.
@@ -660,7 +682,8 @@ vec4 LiberaPostFlash(vec2 uv, vec3 flash, float light)
 // (-1, -1), (3, -1), (-1, 3) in clip space cover the whole target.
 vec4 LiberaPostCorner(uint vertexId)
 {
-    return vec4(vertexId == 1u ? 3.0 : -1.0, vertexId == 2u ? 3.0 : -1.0, 0.5, 1.0);
+)LFX"
+R"LFX(    return vec4(vertexId == 1u ? 3.0 : -1.0, vertexId == 2u ? 3.0 : -1.0, 0.5, 1.0);
 }
 
 vec2 LiberaPostUv(vec2 pixel)
@@ -679,14 +702,15 @@ DistortionVaryings DistortionVertexMain(uint vertexId)
 vec4 DistortionPixelMain(DistortionVaryings varyings)
 {
     vec2 uv = LiberaPostUv(varyings.position.xy);
-    return LiberaPostDistortion(uv, textureLod(_Buffer,uv,float(0)).rg * pc.Values.x);
+    vec4 here = textureLod(_Buffer,uv,float(0));
+    vec2 from = LiberaPostDistortionFrom(uv, here.rg * pc.Values.x);
+    return LiberaPostDistortion(uv, from, here.b, textureLod(_Buffer,from,float(0)).b);
 }
 
 RadialBlurVaryings RadialBlurVertexMain(uint vertexId)
 {
     RadialBlurVaryings o;
-)LFX"
-R"LFX(    o.position = LiberaPostCorner(vertexId);
+    o.position = LiberaPostCorner(vertexId);
     o.unused = 0.0;
     return o;
 }
@@ -986,10 +1010,20 @@ float LiberaRadialBlurDistance(float depth, vec3 read)
 #ifndef LIBERA_IMPORT_POSTMODULES
 #define LIBERA_IMPORT_POSTMODULES
 
-// offset is what the buffer Distortion holds at uv.
-vec4 LiberaPostDistortion(vec2 uv, vec2 offset)
+// Where the picture at uv comes from. offset: R and G of the buffer Distortion at uv, times the strength.
+vec2 LiberaPostDistortionFrom(vec2 uv, vec2 offset)
 {
-    return textureLod(_Screen,clamp(uv - offset, vec2(0.0, 0.0), vec2(1.0, 1.0)),float(0));
+    return clamp(uv - offset, vec2(0.0, 0.0), vec2(1.0, 1.0));
+}
+
+// #525: front is how much stands in front of the distortion, B of the buffer Distortion: here at uv, there at the place `from`. What is in
+// front stays where it is, and none of it gets into the bent picture beside it. A buffer without B gives 0.
+vec4 LiberaPostDistortion(vec2 uv, vec2 from, float here, float there)
+{
+    vec4 bent = textureLod(_Screen,from,float(0));
+    float front = clamp(max(here, there), 0.0, 1.0);
+    if (front <= 0.0) return bent;
+    return mix(bent, textureLod(_Screen,uv,float(0)), front);
 }
 
 // #556: along the vector that the places of the blur left in the buffer Radial Blur (sum, read at uv). pixel: where on the screen, in pixels.
@@ -1057,7 +1091,8 @@ vec4 LiberaPostFlash(vec2 uv, vec3 flash, float light)
 // (-1, -1), (3, -1), (-1, 3) in clip space cover the whole target.
 vec4 LiberaPostCorner(uint vertexId)
 {
-    return vec4(vertexId == 1u ? 3.0 : -1.0, vertexId == 2u ? 3.0 : -1.0, 0.5, 1.0);
+)LFX"
+R"LFX(    return vec4(vertexId == 1u ? 3.0 : -1.0, vertexId == 2u ? 3.0 : -1.0, 0.5, 1.0);
 }
 
 vec2 LiberaPostUv(vec2 pixel)
@@ -1076,14 +1111,15 @@ DistortionVaryings DistortionVertexMain(uint vertexId)
 vec4 DistortionPixelMain(DistortionVaryings varyings)
 {
     vec2 uv = LiberaPostUv(varyings.position.xy);
-    return LiberaPostDistortion(uv, textureLod(_Buffer,uv,float(0)).rg * pc.Values.x);
+    vec4 here = textureLod(_Buffer,uv,float(0));
+    vec2 from = LiberaPostDistortionFrom(uv, here.rg * pc.Values.x);
+    return LiberaPostDistortion(uv, from, here.b, textureLod(_Buffer,from,float(0)).b);
 }
 
 RadialBlurVaryings RadialBlurVertexMain(uint vertexId)
 {
     RadialBlurVaryings o;
-)LFX"
-R"LFX(    o.position = LiberaPostCorner(vertexId);
+    o.position = LiberaPostCorner(vertexId);
     o.unused = 0.0;
     return o;
 }
@@ -1381,10 +1417,20 @@ float LiberaRadialBlurDistance(float depth, vec3 read)
 #ifndef LIBERA_IMPORT_POSTMODULES
 #define LIBERA_IMPORT_POSTMODULES
 
-// offset is what the buffer Distortion holds at uv.
-vec4 LiberaPostDistortion(vec2 uv, vec2 offset)
+// Where the picture at uv comes from. offset: R and G of the buffer Distortion at uv, times the strength.
+vec2 LiberaPostDistortionFrom(vec2 uv, vec2 offset)
 {
-    return textureLod(_Screen,clamp(uv - offset, vec2(0.0, 0.0), vec2(1.0, 1.0)),float(0));
+    return clamp(uv - offset, vec2(0.0, 0.0), vec2(1.0, 1.0));
+}
+
+// #525: front is how much stands in front of the distortion, B of the buffer Distortion: here at uv, there at the place `from`. What is in
+// front stays where it is, and none of it gets into the bent picture beside it. A buffer without B gives 0.
+vec4 LiberaPostDistortion(vec2 uv, vec2 from, float here, float there)
+{
+    vec4 bent = textureLod(_Screen,from,float(0));
+    float front = clamp(max(here, there), 0.0, 1.0);
+    if (front <= 0.0) return bent;
+    return mix(bent, textureLod(_Screen,uv,float(0)), front);
 }
 
 // #556: along the vector that the places of the blur left in the buffer Radial Blur (sum, read at uv). pixel: where on the screen, in pixels.
@@ -1452,7 +1498,8 @@ vec4 LiberaPostFlash(vec2 uv, vec3 flash, float light)
 // (-1, -1), (3, -1), (-1, 3) in clip space cover the whole target.
 vec4 LiberaPostCorner(uint vertexId)
 {
-    return vec4(vertexId == 1u ? 3.0 : -1.0, vertexId == 2u ? 3.0 : -1.0, 0.5, 1.0);
+)LFX"
+R"LFX(    return vec4(vertexId == 1u ? 3.0 : -1.0, vertexId == 2u ? 3.0 : -1.0, 0.5, 1.0);
 }
 
 vec2 LiberaPostUv(vec2 pixel)
@@ -1471,14 +1518,15 @@ DistortionVaryings DistortionVertexMain(uint vertexId)
 vec4 DistortionPixelMain(DistortionVaryings varyings)
 {
     vec2 uv = LiberaPostUv(varyings.position.xy);
-    return LiberaPostDistortion(uv, textureLod(_Buffer,uv,float(0)).rg * pc.Values.x);
+    vec4 here = textureLod(_Buffer,uv,float(0));
+    vec2 from = LiberaPostDistortionFrom(uv, here.rg * pc.Values.x);
+    return LiberaPostDistortion(uv, from, here.b, textureLod(_Buffer,from,float(0)).b);
 }
 
 RadialBlurVaryings RadialBlurVertexMain(uint vertexId)
 {
     RadialBlurVaryings o;
-)LFX"
-R"LFX(    o.position = LiberaPostCorner(vertexId);
+    o.position = LiberaPostCorner(vertexId);
     o.unused = 0.0;
     return o;
 }
@@ -1778,10 +1826,20 @@ float LiberaRadialBlurDistance(float depth, vec3 read)
 #ifndef LIBERA_IMPORT_POSTMODULES
 #define LIBERA_IMPORT_POSTMODULES
 
-// offset is what the buffer Distortion holds at uv.
-vec4 LiberaPostDistortion(vec2 uv, vec2 offset)
+// Where the picture at uv comes from. offset: R and G of the buffer Distortion at uv, times the strength.
+vec2 LiberaPostDistortionFrom(vec2 uv, vec2 offset)
 {
-    return textureLod(_Screen,clamp(uv - offset, vec2(0.0, 0.0), vec2(1.0, 1.0)),float(0));
+    return clamp(uv - offset, vec2(0.0, 0.0), vec2(1.0, 1.0));
+}
+
+// #525: front is how much stands in front of the distortion, B of the buffer Distortion: here at uv, there at the place `from`. What is in
+// front stays where it is, and none of it gets into the bent picture beside it. A buffer without B gives 0.
+vec4 LiberaPostDistortion(vec2 uv, vec2 from, float here, float there)
+{
+    vec4 bent = textureLod(_Screen,from,float(0));
+    float front = clamp(max(here, there), 0.0, 1.0);
+    if (front <= 0.0) return bent;
+    return mix(bent, textureLod(_Screen,uv,float(0)), front);
 }
 
 // #556: along the vector that the places of the blur left in the buffer Radial Blur (sum, read at uv). pixel: where on the screen, in pixels.
@@ -1849,7 +1907,8 @@ vec4 LiberaPostFlash(vec2 uv, vec3 flash, float light)
 // (-1, -1), (3, -1), (-1, 3) in clip space cover the whole target.
 vec4 LiberaPostCorner(uint vertexId)
 {
-    return vec4(vertexId == 1u ? 3.0 : -1.0, vertexId == 2u ? 3.0 : -1.0, 0.5, 1.0);
+)LFX"
+R"LFX(    return vec4(vertexId == 1u ? 3.0 : -1.0, vertexId == 2u ? 3.0 : -1.0, 0.5, 1.0);
 }
 
 vec2 LiberaPostUv(vec2 pixel)
@@ -1868,14 +1927,15 @@ DistortionVaryings DistortionVertexMain(uint vertexId)
 vec4 DistortionPixelMain(DistortionVaryings varyings)
 {
     vec2 uv = LiberaPostUv(varyings.position.xy);
-    return LiberaPostDistortion(uv, textureLod(_Buffer,uv,float(0)).rg * pc.Values.x);
+    vec4 here = textureLod(_Buffer,uv,float(0));
+    vec2 from = LiberaPostDistortionFrom(uv, here.rg * pc.Values.x);
+    return LiberaPostDistortion(uv, from, here.b, textureLod(_Buffer,from,float(0)).b);
 }
 
 RadialBlurVaryings RadialBlurVertexMain(uint vertexId)
 {
     RadialBlurVaryings o;
-)LFX"
-R"LFX(    o.position = LiberaPostCorner(vertexId);
+    o.position = LiberaPostCorner(vertexId);
     o.unused = 0.0;
     return o;
 }
@@ -2173,10 +2233,20 @@ float LiberaRadialBlurDistance(float depth, vec3 read)
 #ifndef LIBERA_IMPORT_POSTMODULES
 #define LIBERA_IMPORT_POSTMODULES
 
-// offset is what the buffer Distortion holds at uv.
-vec4 LiberaPostDistortion(vec2 uv, vec2 offset)
+// Where the picture at uv comes from. offset: R and G of the buffer Distortion at uv, times the strength.
+vec2 LiberaPostDistortionFrom(vec2 uv, vec2 offset)
 {
-    return textureLod(_Screen,clamp(uv - offset, vec2(0.0, 0.0), vec2(1.0, 1.0)),float(0));
+    return clamp(uv - offset, vec2(0.0, 0.0), vec2(1.0, 1.0));
+}
+
+// #525: front is how much stands in front of the distortion, B of the buffer Distortion: here at uv, there at the place `from`. What is in
+// front stays where it is, and none of it gets into the bent picture beside it. A buffer without B gives 0.
+vec4 LiberaPostDistortion(vec2 uv, vec2 from, float here, float there)
+{
+    vec4 bent = textureLod(_Screen,from,float(0));
+    float front = clamp(max(here, there), 0.0, 1.0);
+    if (front <= 0.0) return bent;
+    return mix(bent, textureLod(_Screen,uv,float(0)), front);
 }
 
 // #556: along the vector that the places of the blur left in the buffer Radial Blur (sum, read at uv). pixel: where on the screen, in pixels.
@@ -2244,7 +2314,8 @@ vec4 LiberaPostFlash(vec2 uv, vec3 flash, float light)
 // (-1, -1), (3, -1), (-1, 3) in clip space cover the whole target.
 vec4 LiberaPostCorner(uint vertexId)
 {
-    return vec4(vertexId == 1u ? 3.0 : -1.0, vertexId == 2u ? 3.0 : -1.0, 0.5, 1.0);
+)LFX"
+R"LFX(    return vec4(vertexId == 1u ? 3.0 : -1.0, vertexId == 2u ? 3.0 : -1.0, 0.5, 1.0);
 }
 
 vec2 LiberaPostUv(vec2 pixel)
@@ -2263,14 +2334,15 @@ DistortionVaryings DistortionVertexMain(uint vertexId)
 vec4 DistortionPixelMain(DistortionVaryings varyings)
 {
     vec2 uv = LiberaPostUv(varyings.position.xy);
-    return LiberaPostDistortion(uv, textureLod(_Buffer,uv,float(0)).rg * pc.Values.x);
+    vec4 here = textureLod(_Buffer,uv,float(0));
+    vec2 from = LiberaPostDistortionFrom(uv, here.rg * pc.Values.x);
+    return LiberaPostDistortion(uv, from, here.b, textureLod(_Buffer,from,float(0)).b);
 }
 
 RadialBlurVaryings RadialBlurVertexMain(uint vertexId)
 {
     RadialBlurVaryings o;
-)LFX"
-R"LFX(    o.position = LiberaPostCorner(vertexId);
+    o.position = LiberaPostCorner(vertexId);
     o.unused = 0.0;
     return o;
 }
@@ -2570,10 +2642,20 @@ float LiberaRadialBlurDistance(float depth, vec3 read)
 #ifndef LIBERA_IMPORT_POSTMODULES
 #define LIBERA_IMPORT_POSTMODULES
 
-// offset is what the buffer Distortion holds at uv.
-vec4 LiberaPostDistortion(vec2 uv, vec2 offset)
+// Where the picture at uv comes from. offset: R and G of the buffer Distortion at uv, times the strength.
+vec2 LiberaPostDistortionFrom(vec2 uv, vec2 offset)
 {
-    return textureLod(_Screen,clamp(uv - offset, vec2(0.0, 0.0), vec2(1.0, 1.0)),float(0));
+    return clamp(uv - offset, vec2(0.0, 0.0), vec2(1.0, 1.0));
+}
+
+// #525: front is how much stands in front of the distortion, B of the buffer Distortion: here at uv, there at the place `from`. What is in
+// front stays where it is, and none of it gets into the bent picture beside it. A buffer without B gives 0.
+vec4 LiberaPostDistortion(vec2 uv, vec2 from, float here, float there)
+{
+    vec4 bent = textureLod(_Screen,from,float(0));
+    float front = clamp(max(here, there), 0.0, 1.0);
+    if (front <= 0.0) return bent;
+    return mix(bent, textureLod(_Screen,uv,float(0)), front);
 }
 
 // #556: along the vector that the places of the blur left in the buffer Radial Blur (sum, read at uv). pixel: where on the screen, in pixels.
@@ -2641,7 +2723,8 @@ vec4 LiberaPostFlash(vec2 uv, vec3 flash, float light)
 // (-1, -1), (3, -1), (-1, 3) in clip space cover the whole target.
 vec4 LiberaPostCorner(uint vertexId)
 {
-    return vec4(vertexId == 1u ? 3.0 : -1.0, vertexId == 2u ? 3.0 : -1.0, 0.5, 1.0);
+)LFX"
+R"LFX(    return vec4(vertexId == 1u ? 3.0 : -1.0, vertexId == 2u ? 3.0 : -1.0, 0.5, 1.0);
 }
 
 vec2 LiberaPostUv(vec2 pixel)
@@ -2660,14 +2743,15 @@ DistortionVaryings DistortionVertexMain(uint vertexId)
 vec4 DistortionPixelMain(DistortionVaryings varyings)
 {
     vec2 uv = LiberaPostUv(varyings.position.xy);
-    return LiberaPostDistortion(uv, textureLod(_Buffer,uv,float(0)).rg * pc.Values.x);
+    vec4 here = textureLod(_Buffer,uv,float(0));
+    vec2 from = LiberaPostDistortionFrom(uv, here.rg * pc.Values.x);
+    return LiberaPostDistortion(uv, from, here.b, textureLod(_Buffer,from,float(0)).b);
 }
 
 RadialBlurVaryings RadialBlurVertexMain(uint vertexId)
 {
     RadialBlurVaryings o;
-)LFX"
-R"LFX(    o.position = LiberaPostCorner(vertexId);
+    o.position = LiberaPostCorner(vertexId);
     o.unused = 0.0;
     return o;
 }
@@ -2965,10 +3049,20 @@ float LiberaRadialBlurDistance(float depth, vec3 read)
 #ifndef LIBERA_IMPORT_POSTMODULES
 #define LIBERA_IMPORT_POSTMODULES
 
-// offset is what the buffer Distortion holds at uv.
-vec4 LiberaPostDistortion(vec2 uv, vec2 offset)
+// Where the picture at uv comes from. offset: R and G of the buffer Distortion at uv, times the strength.
+vec2 LiberaPostDistortionFrom(vec2 uv, vec2 offset)
 {
-    return textureLod(_Screen,clamp(uv - offset, vec2(0.0, 0.0), vec2(1.0, 1.0)),float(0));
+    return clamp(uv - offset, vec2(0.0, 0.0), vec2(1.0, 1.0));
+}
+
+// #525: front is how much stands in front of the distortion, B of the buffer Distortion: here at uv, there at the place `from`. What is in
+// front stays where it is, and none of it gets into the bent picture beside it. A buffer without B gives 0.
+vec4 LiberaPostDistortion(vec2 uv, vec2 from, float here, float there)
+{
+    vec4 bent = textureLod(_Screen,from,float(0));
+    float front = clamp(max(here, there), 0.0, 1.0);
+    if (front <= 0.0) return bent;
+    return mix(bent, textureLod(_Screen,uv,float(0)), front);
 }
 
 // #556: along the vector that the places of the blur left in the buffer Radial Blur (sum, read at uv). pixel: where on the screen, in pixels.
@@ -3036,7 +3130,8 @@ vec4 LiberaPostFlash(vec2 uv, vec3 flash, float light)
 // (-1, -1), (3, -1), (-1, 3) in clip space cover the whole target.
 vec4 LiberaPostCorner(uint vertexId)
 {
-    return vec4(vertexId == 1u ? 3.0 : -1.0, vertexId == 2u ? 3.0 : -1.0, 0.5, 1.0);
+)LFX"
+R"LFX(    return vec4(vertexId == 1u ? 3.0 : -1.0, vertexId == 2u ? 3.0 : -1.0, 0.5, 1.0);
 }
 
 vec2 LiberaPostUv(vec2 pixel)
@@ -3055,14 +3150,15 @@ DistortionVaryings DistortionVertexMain(uint vertexId)
 vec4 DistortionPixelMain(DistortionVaryings varyings)
 {
     vec2 uv = LiberaPostUv(varyings.position.xy);
-    return LiberaPostDistortion(uv, textureLod(_Buffer,uv,float(0)).rg * pc.Values.x);
+    vec4 here = textureLod(_Buffer,uv,float(0));
+    vec2 from = LiberaPostDistortionFrom(uv, here.rg * pc.Values.x);
+    return LiberaPostDistortion(uv, from, here.b, textureLod(_Buffer,from,float(0)).b);
 }
 
 RadialBlurVaryings RadialBlurVertexMain(uint vertexId)
 {
     RadialBlurVaryings o;
-)LFX"
-R"LFX(    o.position = LiberaPostCorner(vertexId);
+    o.position = LiberaPostCorner(vertexId);
     o.unused = 0.0;
     return o;
 }
@@ -3362,10 +3458,20 @@ float LiberaRadialBlurDistance(float depth, vec3 read)
 #ifndef LIBERA_IMPORT_POSTMODULES
 #define LIBERA_IMPORT_POSTMODULES
 
-// offset is what the buffer Distortion holds at uv.
-vec4 LiberaPostDistortion(vec2 uv, vec2 offset)
+// Where the picture at uv comes from. offset: R and G of the buffer Distortion at uv, times the strength.
+vec2 LiberaPostDistortionFrom(vec2 uv, vec2 offset)
 {
-    return textureLod(_Screen,clamp(uv - offset, vec2(0.0, 0.0), vec2(1.0, 1.0)),float(0));
+    return clamp(uv - offset, vec2(0.0, 0.0), vec2(1.0, 1.0));
+}
+
+// #525: front is how much stands in front of the distortion, B of the buffer Distortion: here at uv, there at the place `from`. What is in
+// front stays where it is, and none of it gets into the bent picture beside it. A buffer without B gives 0.
+vec4 LiberaPostDistortion(vec2 uv, vec2 from, float here, float there)
+{
+    vec4 bent = textureLod(_Screen,from,float(0));
+    float front = clamp(max(here, there), 0.0, 1.0);
+    if (front <= 0.0) return bent;
+    return mix(bent, textureLod(_Screen,uv,float(0)), front);
 }
 
 // #556: along the vector that the places of the blur left in the buffer Radial Blur (sum, read at uv). pixel: where on the screen, in pixels.
@@ -3433,7 +3539,8 @@ vec4 LiberaPostFlash(vec2 uv, vec3 flash, float light)
 // (-1, -1), (3, -1), (-1, 3) in clip space cover the whole target.
 vec4 LiberaPostCorner(uint vertexId)
 {
-    return vec4(vertexId == 1u ? 3.0 : -1.0, vertexId == 2u ? 3.0 : -1.0, 0.5, 1.0);
+)LFX"
+R"LFX(    return vec4(vertexId == 1u ? 3.0 : -1.0, vertexId == 2u ? 3.0 : -1.0, 0.5, 1.0);
 }
 
 vec2 LiberaPostUv(vec2 pixel)
@@ -3452,14 +3559,15 @@ DistortionVaryings DistortionVertexMain(uint vertexId)
 vec4 DistortionPixelMain(DistortionVaryings varyings)
 {
     vec2 uv = LiberaPostUv(varyings.position.xy);
-    return LiberaPostDistortion(uv, textureLod(_Buffer,uv,float(0)).rg * pc.Values.x);
+    vec4 here = textureLod(_Buffer,uv,float(0));
+    vec2 from = LiberaPostDistortionFrom(uv, here.rg * pc.Values.x);
+    return LiberaPostDistortion(uv, from, here.b, textureLod(_Buffer,from,float(0)).b);
 }
 
 RadialBlurVaryings RadialBlurVertexMain(uint vertexId)
 {
     RadialBlurVaryings o;
-)LFX"
-R"LFX(    o.position = LiberaPostCorner(vertexId);
+    o.position = LiberaPostCorner(vertexId);
     o.unused = 0.0;
     return o;
 }
@@ -3757,10 +3865,20 @@ float LiberaRadialBlurDistance(float depth, vec3 read)
 #ifndef LIBERA_IMPORT_POSTMODULES
 #define LIBERA_IMPORT_POSTMODULES
 
-// offset is what the buffer Distortion holds at uv.
-vec4 LiberaPostDistortion(vec2 uv, vec2 offset)
+// Where the picture at uv comes from. offset: R and G of the buffer Distortion at uv, times the strength.
+vec2 LiberaPostDistortionFrom(vec2 uv, vec2 offset)
 {
-    return textureLod(_Screen,clamp(uv - offset, vec2(0.0, 0.0), vec2(1.0, 1.0)),float(0));
+    return clamp(uv - offset, vec2(0.0, 0.0), vec2(1.0, 1.0));
+}
+
+// #525: front is how much stands in front of the distortion, B of the buffer Distortion: here at uv, there at the place `from`. What is in
+// front stays where it is, and none of it gets into the bent picture beside it. A buffer without B gives 0.
+vec4 LiberaPostDistortion(vec2 uv, vec2 from, float here, float there)
+{
+    vec4 bent = textureLod(_Screen,from,float(0));
+    float front = clamp(max(here, there), 0.0, 1.0);
+    if (front <= 0.0) return bent;
+    return mix(bent, textureLod(_Screen,uv,float(0)), front);
 }
 
 // #556: along the vector that the places of the blur left in the buffer Radial Blur (sum, read at uv). pixel: where on the screen, in pixels.
@@ -3828,7 +3946,8 @@ vec4 LiberaPostFlash(vec2 uv, vec3 flash, float light)
 // (-1, -1), (3, -1), (-1, 3) in clip space cover the whole target.
 vec4 LiberaPostCorner(uint vertexId)
 {
-    return vec4(vertexId == 1u ? 3.0 : -1.0, vertexId == 2u ? 3.0 : -1.0, 0.5, 1.0);
+)LFX"
+R"LFX(    return vec4(vertexId == 1u ? 3.0 : -1.0, vertexId == 2u ? 3.0 : -1.0, 0.5, 1.0);
 }
 
 vec2 LiberaPostUv(vec2 pixel)
@@ -3847,14 +3966,15 @@ DistortionVaryings DistortionVertexMain(uint vertexId)
 vec4 DistortionPixelMain(DistortionVaryings varyings)
 {
     vec2 uv = LiberaPostUv(varyings.position.xy);
-    return LiberaPostDistortion(uv, textureLod(_Buffer,uv,float(0)).rg * pc.Values.x);
+    vec4 here = textureLod(_Buffer,uv,float(0));
+    vec2 from = LiberaPostDistortionFrom(uv, here.rg * pc.Values.x);
+    return LiberaPostDistortion(uv, from, here.b, textureLod(_Buffer,from,float(0)).b);
 }
 
 RadialBlurVaryings RadialBlurVertexMain(uint vertexId)
 {
     RadialBlurVaryings o;
-)LFX"
-R"LFX(    o.position = LiberaPostCorner(vertexId);
+    o.position = LiberaPostCorner(vertexId);
     o.unused = 0.0;
     return o;
 }
@@ -4154,10 +4274,20 @@ float LiberaRadialBlurDistance(float depth, vec3 read)
 #ifndef LIBERA_IMPORT_POSTMODULES
 #define LIBERA_IMPORT_POSTMODULES
 
-// offset is what the buffer Distortion holds at uv.
-vec4 LiberaPostDistortion(vec2 uv, vec2 offset)
+// Where the picture at uv comes from. offset: R and G of the buffer Distortion at uv, times the strength.
+vec2 LiberaPostDistortionFrom(vec2 uv, vec2 offset)
 {
-    return textureLod(_Screen,clamp(uv - offset, vec2(0.0, 0.0), vec2(1.0, 1.0)),float(0));
+    return clamp(uv - offset, vec2(0.0, 0.0), vec2(1.0, 1.0));
+}
+
+// #525: front is how much stands in front of the distortion, B of the buffer Distortion: here at uv, there at the place `from`. What is in
+// front stays where it is, and none of it gets into the bent picture beside it. A buffer without B gives 0.
+vec4 LiberaPostDistortion(vec2 uv, vec2 from, float here, float there)
+{
+    vec4 bent = textureLod(_Screen,from,float(0));
+    float front = clamp(max(here, there), 0.0, 1.0);
+    if (front <= 0.0) return bent;
+    return mix(bent, textureLod(_Screen,uv,float(0)), front);
 }
 
 // #556: along the vector that the places of the blur left in the buffer Radial Blur (sum, read at uv). pixel: where on the screen, in pixels.
@@ -4225,7 +4355,8 @@ vec4 LiberaPostFlash(vec2 uv, vec3 flash, float light)
 // (-1, -1), (3, -1), (-1, 3) in clip space cover the whole target.
 vec4 LiberaPostCorner(uint vertexId)
 {
-    return vec4(vertexId == 1u ? 3.0 : -1.0, vertexId == 2u ? 3.0 : -1.0, 0.5, 1.0);
+)LFX"
+R"LFX(    return vec4(vertexId == 1u ? 3.0 : -1.0, vertexId == 2u ? 3.0 : -1.0, 0.5, 1.0);
 }
 
 vec2 LiberaPostUv(vec2 pixel)
@@ -4244,14 +4375,15 @@ DistortionVaryings DistortionVertexMain(uint vertexId)
 vec4 DistortionPixelMain(DistortionVaryings varyings)
 {
     vec2 uv = LiberaPostUv(varyings.position.xy);
-    return LiberaPostDistortion(uv, textureLod(_Buffer,uv,float(0)).rg * pc.Values.x);
+    vec4 here = textureLod(_Buffer,uv,float(0));
+    vec2 from = LiberaPostDistortionFrom(uv, here.rg * pc.Values.x);
+    return LiberaPostDistortion(uv, from, here.b, textureLod(_Buffer,from,float(0)).b);
 }
 
 RadialBlurVaryings RadialBlurVertexMain(uint vertexId)
 {
     RadialBlurVaryings o;
-)LFX"
-R"LFX(    o.position = LiberaPostCorner(vertexId);
+    o.position = LiberaPostCorner(vertexId);
     o.unused = 0.0;
     return o;
 }
@@ -4549,10 +4681,20 @@ float LiberaRadialBlurDistance(float depth, vec3 read)
 #ifndef LIBERA_IMPORT_POSTMODULES
 #define LIBERA_IMPORT_POSTMODULES
 
-// offset is what the buffer Distortion holds at uv.
-vec4 LiberaPostDistortion(vec2 uv, vec2 offset)
+// Where the picture at uv comes from. offset: R and G of the buffer Distortion at uv, times the strength.
+vec2 LiberaPostDistortionFrom(vec2 uv, vec2 offset)
 {
-    return textureLod(_Screen,clamp(uv - offset, vec2(0.0, 0.0), vec2(1.0, 1.0)),float(0));
+    return clamp(uv - offset, vec2(0.0, 0.0), vec2(1.0, 1.0));
+}
+
+// #525: front is how much stands in front of the distortion, B of the buffer Distortion: here at uv, there at the place `from`. What is in
+// front stays where it is, and none of it gets into the bent picture beside it. A buffer without B gives 0.
+vec4 LiberaPostDistortion(vec2 uv, vec2 from, float here, float there)
+{
+    vec4 bent = textureLod(_Screen,from,float(0));
+    float front = clamp(max(here, there), 0.0, 1.0);
+    if (front <= 0.0) return bent;
+    return mix(bent, textureLod(_Screen,uv,float(0)), front);
 }
 
 // #556: along the vector that the places of the blur left in the buffer Radial Blur (sum, read at uv). pixel: where on the screen, in pixels.
@@ -4620,7 +4762,8 @@ vec4 LiberaPostFlash(vec2 uv, vec3 flash, float light)
 // (-1, -1), (3, -1), (-1, 3) in clip space cover the whole target.
 vec4 LiberaPostCorner(uint vertexId)
 {
-    return vec4(vertexId == 1u ? 3.0 : -1.0, vertexId == 2u ? 3.0 : -1.0, 0.5, 1.0);
+)LFX"
+R"LFX(    return vec4(vertexId == 1u ? 3.0 : -1.0, vertexId == 2u ? 3.0 : -1.0, 0.5, 1.0);
 }
 
 vec2 LiberaPostUv(vec2 pixel)
@@ -4639,14 +4782,15 @@ DistortionVaryings DistortionVertexMain(uint vertexId)
 vec4 DistortionPixelMain(DistortionVaryings varyings)
 {
     vec2 uv = LiberaPostUv(varyings.position.xy);
-    return LiberaPostDistortion(uv, textureLod(_Buffer,uv,float(0)).rg * pc.Values.x);
+    vec4 here = textureLod(_Buffer,uv,float(0));
+    vec2 from = LiberaPostDistortionFrom(uv, here.rg * pc.Values.x);
+    return LiberaPostDistortion(uv, from, here.b, textureLod(_Buffer,from,float(0)).b);
 }
 
 RadialBlurVaryings RadialBlurVertexMain(uint vertexId)
 {
     RadialBlurVaryings o;
-)LFX"
-R"LFX(    o.position = LiberaPostCorner(vertexId);
+    o.position = LiberaPostCorner(vertexId);
     o.unused = 0.0;
     return o;
 }
@@ -4946,10 +5090,20 @@ float LiberaRadialBlurDistance(float depth, vec3 read)
 #ifndef LIBERA_IMPORT_POSTMODULES
 #define LIBERA_IMPORT_POSTMODULES
 
-// offset is what the buffer Distortion holds at uv.
-vec4 LiberaPostDistortion(vec2 uv, vec2 offset)
+// Where the picture at uv comes from. offset: R and G of the buffer Distortion at uv, times the strength.
+vec2 LiberaPostDistortionFrom(vec2 uv, vec2 offset)
 {
-    return textureLod(_Screen,clamp(uv - offset, vec2(0.0, 0.0), vec2(1.0, 1.0)),float(0));
+    return clamp(uv - offset, vec2(0.0, 0.0), vec2(1.0, 1.0));
+}
+
+// #525: front is how much stands in front of the distortion, B of the buffer Distortion: here at uv, there at the place `from`. What is in
+// front stays where it is, and none of it gets into the bent picture beside it. A buffer without B gives 0.
+vec4 LiberaPostDistortion(vec2 uv, vec2 from, float here, float there)
+{
+    vec4 bent = textureLod(_Screen,from,float(0));
+    float front = clamp(max(here, there), 0.0, 1.0);
+    if (front <= 0.0) return bent;
+    return mix(bent, textureLod(_Screen,uv,float(0)), front);
 }
 
 // #556: along the vector that the places of the blur left in the buffer Radial Blur (sum, read at uv). pixel: where on the screen, in pixels.
@@ -5017,7 +5171,8 @@ vec4 LiberaPostFlash(vec2 uv, vec3 flash, float light)
 // (-1, -1), (3, -1), (-1, 3) in clip space cover the whole target.
 vec4 LiberaPostCorner(uint vertexId)
 {
-    return vec4(vertexId == 1u ? 3.0 : -1.0, vertexId == 2u ? 3.0 : -1.0, 0.5, 1.0);
+)LFX"
+R"LFX(    return vec4(vertexId == 1u ? 3.0 : -1.0, vertexId == 2u ? 3.0 : -1.0, 0.5, 1.0);
 }
 
 vec2 LiberaPostUv(vec2 pixel)
@@ -5036,14 +5191,15 @@ DistortionVaryings DistortionVertexMain(uint vertexId)
 vec4 DistortionPixelMain(DistortionVaryings varyings)
 {
     vec2 uv = LiberaPostUv(varyings.position.xy);
-    return LiberaPostDistortion(uv, textureLod(_Buffer,uv,float(0)).rg * pc.Values.x);
+    vec4 here = textureLod(_Buffer,uv,float(0));
+    vec2 from = LiberaPostDistortionFrom(uv, here.rg * pc.Values.x);
+    return LiberaPostDistortion(uv, from, here.b, textureLod(_Buffer,from,float(0)).b);
 }
 
 RadialBlurVaryings RadialBlurVertexMain(uint vertexId)
 {
     RadialBlurVaryings o;
-)LFX"
-R"LFX(    o.position = LiberaPostCorner(vertexId);
+    o.position = LiberaPostCorner(vertexId);
     o.unused = 0.0;
     return o;
 }
@@ -5341,10 +5497,20 @@ float LiberaRadialBlurDistance(float depth, vec3 read)
 #ifndef LIBERA_IMPORT_POSTMODULES
 #define LIBERA_IMPORT_POSTMODULES
 
-// offset is what the buffer Distortion holds at uv.
-vec4 LiberaPostDistortion(vec2 uv, vec2 offset)
+// Where the picture at uv comes from. offset: R and G of the buffer Distortion at uv, times the strength.
+vec2 LiberaPostDistortionFrom(vec2 uv, vec2 offset)
 {
-    return textureLod(_Screen,clamp(uv - offset, vec2(0.0, 0.0), vec2(1.0, 1.0)),float(0));
+    return clamp(uv - offset, vec2(0.0, 0.0), vec2(1.0, 1.0));
+}
+
+// #525: front is how much stands in front of the distortion, B of the buffer Distortion: here at uv, there at the place `from`. What is in
+// front stays where it is, and none of it gets into the bent picture beside it. A buffer without B gives 0.
+vec4 LiberaPostDistortion(vec2 uv, vec2 from, float here, float there)
+{
+    vec4 bent = textureLod(_Screen,from,float(0));
+    float front = clamp(max(here, there), 0.0, 1.0);
+    if (front <= 0.0) return bent;
+    return mix(bent, textureLod(_Screen,uv,float(0)), front);
 }
 
 // #556: along the vector that the places of the blur left in the buffer Radial Blur (sum, read at uv). pixel: where on the screen, in pixels.
@@ -5412,7 +5578,8 @@ vec4 LiberaPostFlash(vec2 uv, vec3 flash, float light)
 // (-1, -1), (3, -1), (-1, 3) in clip space cover the whole target.
 vec4 LiberaPostCorner(uint vertexId)
 {
-    return vec4(vertexId == 1u ? 3.0 : -1.0, vertexId == 2u ? 3.0 : -1.0, 0.5, 1.0);
+)LFX"
+R"LFX(    return vec4(vertexId == 1u ? 3.0 : -1.0, vertexId == 2u ? 3.0 : -1.0, 0.5, 1.0);
 }
 
 vec2 LiberaPostUv(vec2 pixel)
@@ -5431,14 +5598,15 @@ DistortionVaryings DistortionVertexMain(uint vertexId)
 vec4 DistortionPixelMain(DistortionVaryings varyings)
 {
     vec2 uv = LiberaPostUv(varyings.position.xy);
-    return LiberaPostDistortion(uv, textureLod(_Buffer,uv,float(0)).rg * pc.Values.x);
+    vec4 here = textureLod(_Buffer,uv,float(0));
+    vec2 from = LiberaPostDistortionFrom(uv, here.rg * pc.Values.x);
+    return LiberaPostDistortion(uv, from, here.b, textureLod(_Buffer,from,float(0)).b);
 }
 
 RadialBlurVaryings RadialBlurVertexMain(uint vertexId)
 {
     RadialBlurVaryings o;
-)LFX"
-R"LFX(    o.position = LiberaPostCorner(vertexId);
+    o.position = LiberaPostCorner(vertexId);
     o.unused = 0.0;
     return o;
 }
@@ -5738,10 +5906,20 @@ float LiberaRadialBlurDistance(float depth, vec3 read)
 #ifndef LIBERA_IMPORT_POSTMODULES
 #define LIBERA_IMPORT_POSTMODULES
 
-// offset is what the buffer Distortion holds at uv.
-vec4 LiberaPostDistortion(vec2 uv, vec2 offset)
+// Where the picture at uv comes from. offset: R and G of the buffer Distortion at uv, times the strength.
+vec2 LiberaPostDistortionFrom(vec2 uv, vec2 offset)
 {
-    return textureLod(_Screen,clamp(uv - offset, vec2(0.0, 0.0), vec2(1.0, 1.0)),float(0));
+    return clamp(uv - offset, vec2(0.0, 0.0), vec2(1.0, 1.0));
+}
+
+// #525: front is how much stands in front of the distortion, B of the buffer Distortion: here at uv, there at the place `from`. What is in
+// front stays where it is, and none of it gets into the bent picture beside it. A buffer without B gives 0.
+vec4 LiberaPostDistortion(vec2 uv, vec2 from, float here, float there)
+{
+    vec4 bent = textureLod(_Screen,from,float(0));
+    float front = clamp(max(here, there), 0.0, 1.0);
+    if (front <= 0.0) return bent;
+    return mix(bent, textureLod(_Screen,uv,float(0)), front);
 }
 
 // #556: along the vector that the places of the blur left in the buffer Radial Blur (sum, read at uv). pixel: where on the screen, in pixels.
@@ -5809,7 +5987,8 @@ vec4 LiberaPostFlash(vec2 uv, vec3 flash, float light)
 // (-1, -1), (3, -1), (-1, 3) in clip space cover the whole target.
 vec4 LiberaPostCorner(uint vertexId)
 {
-    return vec4(vertexId == 1u ? 3.0 : -1.0, vertexId == 2u ? 3.0 : -1.0, 0.5, 1.0);
+)LFX"
+R"LFX(    return vec4(vertexId == 1u ? 3.0 : -1.0, vertexId == 2u ? 3.0 : -1.0, 0.5, 1.0);
 }
 
 vec2 LiberaPostUv(vec2 pixel)
@@ -5828,14 +6007,15 @@ DistortionVaryings DistortionVertexMain(uint vertexId)
 vec4 DistortionPixelMain(DistortionVaryings varyings)
 {
     vec2 uv = LiberaPostUv(varyings.position.xy);
-    return LiberaPostDistortion(uv, textureLod(_Buffer,uv,float(0)).rg * pc.Values.x);
+    vec4 here = textureLod(_Buffer,uv,float(0));
+    vec2 from = LiberaPostDistortionFrom(uv, here.rg * pc.Values.x);
+    return LiberaPostDistortion(uv, from, here.b, textureLod(_Buffer,from,float(0)).b);
 }
 
 RadialBlurVaryings RadialBlurVertexMain(uint vertexId)
 {
     RadialBlurVaryings o;
-)LFX"
-R"LFX(    o.position = LiberaPostCorner(vertexId);
+    o.position = LiberaPostCorner(vertexId);
     o.unused = 0.0;
     return o;
 }
@@ -6133,10 +6313,20 @@ float LiberaRadialBlurDistance(float depth, vec3 read)
 #ifndef LIBERA_IMPORT_POSTMODULES
 #define LIBERA_IMPORT_POSTMODULES
 
-// offset is what the buffer Distortion holds at uv.
-vec4 LiberaPostDistortion(vec2 uv, vec2 offset)
+// Where the picture at uv comes from. offset: R and G of the buffer Distortion at uv, times the strength.
+vec2 LiberaPostDistortionFrom(vec2 uv, vec2 offset)
 {
-    return textureLod(_Screen,clamp(uv - offset, vec2(0.0, 0.0), vec2(1.0, 1.0)),float(0));
+    return clamp(uv - offset, vec2(0.0, 0.0), vec2(1.0, 1.0));
+}
+
+// #525: front is how much stands in front of the distortion, B of the buffer Distortion: here at uv, there at the place `from`. What is in
+// front stays where it is, and none of it gets into the bent picture beside it. A buffer without B gives 0.
+vec4 LiberaPostDistortion(vec2 uv, vec2 from, float here, float there)
+{
+    vec4 bent = textureLod(_Screen,from,float(0));
+    float front = clamp(max(here, there), 0.0, 1.0);
+    if (front <= 0.0) return bent;
+    return mix(bent, textureLod(_Screen,uv,float(0)), front);
 }
 
 // #556: along the vector that the places of the blur left in the buffer Radial Blur (sum, read at uv). pixel: where on the screen, in pixels.
@@ -6204,7 +6394,8 @@ vec4 LiberaPostFlash(vec2 uv, vec3 flash, float light)
 // (-1, -1), (3, -1), (-1, 3) in clip space cover the whole target.
 vec4 LiberaPostCorner(uint vertexId)
 {
-    return vec4(vertexId == 1u ? 3.0 : -1.0, vertexId == 2u ? 3.0 : -1.0, 0.5, 1.0);
+)LFX"
+R"LFX(    return vec4(vertexId == 1u ? 3.0 : -1.0, vertexId == 2u ? 3.0 : -1.0, 0.5, 1.0);
 }
 
 vec2 LiberaPostUv(vec2 pixel)
@@ -6223,14 +6414,15 @@ DistortionVaryings DistortionVertexMain(uint vertexId)
 vec4 DistortionPixelMain(DistortionVaryings varyings)
 {
     vec2 uv = LiberaPostUv(varyings.position.xy);
-    return LiberaPostDistortion(uv, textureLod(_Buffer,uv,float(0)).rg * pc.Values.x);
+    vec4 here = textureLod(_Buffer,uv,float(0));
+    vec2 from = LiberaPostDistortionFrom(uv, here.rg * pc.Values.x);
+    return LiberaPostDistortion(uv, from, here.b, textureLod(_Buffer,from,float(0)).b);
 }
 
 RadialBlurVaryings RadialBlurVertexMain(uint vertexId)
 {
     RadialBlurVaryings o;
-)LFX"
-R"LFX(    o.position = LiberaPostCorner(vertexId);
+    o.position = LiberaPostCorner(vertexId);
     o.unused = 0.0;
     return o;
 }

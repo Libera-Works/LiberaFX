@@ -50,7 +50,7 @@ auto keptPoints(std::uint32_t built, std::uint32_t pointCapacity, std::uint32_t 
 }
 
 auto keptSegment(std::uint32_t start, std::uint32_t kept) noexcept -> bool {
-    return start != kLbDroppedSegment && start < kept && start + 1 < kept;
+    return start < kept && start + 1 < kept;
 }
 
 auto segmentLength(const TopologyPoint* points, std::uint32_t start) noexcept -> float {

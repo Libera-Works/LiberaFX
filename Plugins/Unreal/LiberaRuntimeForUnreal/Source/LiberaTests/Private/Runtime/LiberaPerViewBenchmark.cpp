@@ -7,6 +7,7 @@
 #include "Engine/TextureRenderTarget2D.h"
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
+#include "Gpu/LiberaGpuEffectRuntime.h"
 #include "LiberaSpawnableAsset.h"
 #include "LiberaEffectComponent.h"
 #include "LiberaTestFrame.h"
@@ -29,6 +30,9 @@
 //   timed; the runs of -LiberaPerViewPackage always have all their frames.
 //   -LiberaDrawOrderFixtures=<dir>  -LiberaCpuSpriteParityPackage=<comparison/engine-fountain-sim-1k.lfxp>
 //   -LiberaOneView: one view only (a short before/after run)
+//   -LiberaStagesApart: one GPU system after the other, without the stages that all of them and all views share (#336); what the second
+//   view cost before them (#303). The passes in the output are the graph passes of a frame:
+//   "shared" ones have the Render Graphs, sorts or instances of many systems, "lone" ones are all others.
 //   -LiberaPerViewPackage=<file> -LiberaPerViewViews=<1|2> -LiberaPerViewRepeats=<n>: 16 effects of that package in place
 //   of the cases, and only those runs. #306 (a crash of CpuGlowTrails in two views) is stressed this way, in a
 //   new editor each time: Tools/Stress-UnrealReadbacks.py.
@@ -64,7 +68,11 @@ bool FLiberaPerViewBenchmark::RunTest(const FString&)
     FParse::Value(FCommandLine::Get(), TEXT("LiberaPerViewPackage="), onlyPackage);
     const auto fullTimings = LiberaTestFrame::FullTimings() || !onlyPackage.IsEmpty();
     if (!onlyPackage.IsEmpty()) cases = {{TEXT("package x16"), onlyPackage, 16}};
+    const auto apart = FParse::Param(FCommandLine::Get(), TEXT("LiberaStagesApart"));
+    FLiberaGpuEffectRuntime::SetGpuStaged(!apart);
+    ON_SCOPE_EXIT { FLiberaGpuEffectRuntime::SetGpuStaged(true); };
     auto ran = 0;
+    auto loneOfOneView = -1.0;
     for (auto viewCount = 1; viewCount <= 2; ++viewCount)
     for (auto repeat = 0; repeat < repeats; ++repeat)
     for (const auto& item : cases)
@@ -126,9 +134,11 @@ bool FLiberaPerViewBenchmark::RunTest(const FString&)
             }
             TArray<double> times, update, capture, finish, gpu;
             auto gpuWait = 0.0;
+            auto before = FLiberaGpuDispatchCounts{};
             const auto warmFrames = fullTimings ? 100 : 6, measuredFrames = fullTimings ? 250 : 4;
             for (auto frame = 0; frame < warmFrames + measuredFrames; ++frame)
             {
+                if (frame == warmFrames) before = LiberaGpuReadDispatchCounts(); // the frame before has flushed the render thread
                 const auto start = FPlatformTime::Seconds();
                 ++GFrameCounter;
                 for (auto* effect : effects)
@@ -157,16 +167,28 @@ bool FLiberaPerViewBenchmark::RunTest(const FString&)
                 finish.Add((end - captured) * 1000);
                 gpu.Add(gpuWait * 1000);
             }
+            const auto after = LiberaGpuReadDispatchCounts();
+            const auto shared = double(after.StagePasses - before.StagePasses) / measuredFrames;
+            const auto lone = double(after.LonePasses - before.LonePasses) / measuredFrames;
+            const auto passes = FString::Printf(TEXT("%.1f shared and %.1f lone passes per frame%s"), shared, lone, apart ? TEXT(", stages apart") : TEXT(""));
+            // #303: the second view's dispatches stand in shared passes too. One system after the other they would be 32 passes more, or 48 sorted.
+            if (!apart && FString(item.Name) == TEXT("gpu-particles x16"))
+            {
+                if (viewCount == 1) loneOfOneView = lone;
+                else if (loneOfOneView >= 0)
+                    TestTrue(*FString::Printf(TEXT("%s: a second view adds no pass for each system (%.1f lone passes with one view; now %s)"), item.Name, loneOfOneView, *passes),
+                        shared > 0 && lone < loneOfOneView + item.Effects);
+            }
             if (!fullTimings)
             {
-                AddInfo(FString::Printf(TEXT("PERVIEW %s, %d view(s): plays, not timed"), item.Name, viewCount));
+                AddInfo(FString::Printf(TEXT("PERVIEW %s, %d view(s): plays, not timed; %s"), item.Name, viewCount, *passes));
                 continue;
             }
             for (auto* list : {&times, &update, &capture, &finish, &gpu}) list->Sort();
             const auto median = [](const TArray<double>& list) { return list[list.Num() / 2]; };
             AddInfo(FString::Printf(TEXT("PERVIEW %s, %d view(s), #%d: median %.3f ms per frame, p10 %.3f, p90 %.3f; update %.3f, ")
-                TEXT("capture %.3f, finish %.3f, gpu %.3f"), item.Name, viewCount, repeat + 1, median(times),
-                times[times.Num() / 10], times[times.Num() * 9 / 10], median(update), median(capture), median(finish), median(gpu)));
+                TEXT("capture %.3f, finish %.3f, gpu %.3f; %s"), item.Name, viewCount, repeat + 1, median(times),
+                times[times.Num() / 10], times[times.Num() * 9 / 10], median(update), median(capture), median(finish), median(gpu), *passes));
         }
     }
     return TestTrue(TEXT("The arguments select a run"), ran > 0) && !HasAnyErrors();

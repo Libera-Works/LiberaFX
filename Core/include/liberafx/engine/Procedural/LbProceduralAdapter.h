@@ -1,6 +1,7 @@
 #pragma once
 #include "liberafx/engine/Procedural/LbGeometryPlan.h"
 #include "liberafx/engine/Procedural/LbPixelProgram.h"
+#include "liberafx/engine/Procedural/LbVertexRules.h"
 #include "liberafx/engine/PointSets/LbPointSet.h"
 #include "liberafx/LiberaFX.h"
 #include "liberafx/engine/Renderer/LbRibbonAdapter.h"
@@ -18,7 +19,8 @@ namespace liberafx::procedural_adapter {
 using Input = ribbon_adapter::Input;
 using Read = ribbon_adapter::Read;
 // Where a connected input of a model writes its four numbers: step = a Modifier step and block = 0..3 of its sixteen values,
-// or a Sweep step and block = 0, its only one.
+// or a Sweep step and block = 0, its only one. After the last step come the values from outside of the model's rules: value k is
+// block k % 4 of step steps.size() + k / 4.
 struct ModelTarget
 {
     std::uint32_t step = 0, block = 0;
@@ -57,6 +59,9 @@ struct Definition
     std::vector<geometry_plan::Step> steps;
     geometry_plan::Counts counts;
     std::vector<ModelTarget> targets;
+    // The values that differ from vertex to vertex (LbVertexRules.h), as the package has them, and the values from outside they read.
+    std::vector<std::uint8_t> vertexRules;
+    std::uint32_t outerValues = 0;
     // A model that reads Point Sets: the sets by CopyRule::slot and SweepRule::slot, the name of the model for messages, and the
     // most memory it may keep (0: only the limit of a model), as its size is known only when the points are there.
     std::vector<PointSetInput> pointSets;
@@ -145,8 +150,8 @@ inline auto surfaceValue(const Definition& definition) -> float
 // the set knows, and each listed one has a step.
 inline auto pointSetProblem(const Definition& definition) -> const char*
 {
-    auto used = 0u;
     const auto listed = definition.pointSets.size();
+    auto used = std::vector<bool>(listed);
     for (const auto& step : definition.steps)
     {
         if (step.operation == geometry_plan::Operation::Sweep && step.sweep.path == geometry_plan::SweepPath::Given)
@@ -155,7 +160,7 @@ inline auto pointSetProblem(const Definition& definition) -> const char*
             {
                 return "a Sweep reads a Point Set that the model does not list";
             }
-            used |= 1u << step.sweep.slot;
+            used[step.sweep.slot] = true;
         }
         else if (step.operation == geometry_plan::Operation::PointSet)
         {
@@ -163,7 +168,7 @@ inline auto pointSetProblem(const Definition& definition) -> const char*
             {
                 return "a step starts from a Point Set that the model does not list";
             }
-            used |= 1u << step.mesh.slot;
+            used[step.mesh.slot] = true;
         }
         else if (step.operation == geometry_plan::Operation::CopyToPoints && step.copies.source == geometry_plan::PointSource::Given)
         {
@@ -171,10 +176,10 @@ inline auto pointSetProblem(const Definition& definition) -> const char*
             {
                 return "a step copies to points that the model does not list";
             }
-            used |= 1u << step.copies.slot;
+            used[step.copies.slot] = true;
         }
     }
-    return used + 1 == 1u << listed ? nullptr : "no step reads one of them";
+    return std::find(used.begin(), used.end(), false) == used.end() ? nullptr : "no step reads one of them";
 }
 
 // A model is an LFGP packet (LbGeometryPlan.h), a texture or material a PFX1 block. Both are bounded and endian-explicit,
@@ -192,7 +197,19 @@ inline auto decode(const std::uint8_t* bytes, std::size_t count, Definition& out
     if (header[0] == geometry_plan::kLbGeometryPacketMagic)
     {
         auto model = Definition{};
-        const auto result = geometry_plan::readPacket(bytes, count, model.steps, model.counts);
+        auto plan = std::uint32_t{}; // the bytes of the steps; the rules follow them
+        std::memcpy(&plan, bytes + 12, sizeof(plan));
+        plan = static_cast<std::uint32_t>(std::min<std::size_t>(plan, count));
+        auto result = geometry_plan::readPacket(bytes, plan, model.steps, model.counts);
+        if (result == Result::Ok && plan != count)
+        {
+            auto rules = vertex_rules::Rules{};
+            result = vertex_rules::Rules::read(bytes + plan, count - plan, model.steps, rules);
+            result = result != Result::Ok ? result :
+                geometry_plan::predict(model.steps.data(), static_cast<std::uint32_t>(model.steps.size()), {}, model.counts);
+            model.vertexRules.assign(bytes + plan, bytes + count);
+            model.outerValues = rules.outerValues();
+        }
         if (result == Result::Ok)
         {
             output = std::move(model);
@@ -326,6 +343,15 @@ public:
                 return LIBERA_OK;
             }
             followCurves(points);
+            if (!rules_.empty() && (valuesChanged || !rulesRan_))
+            {
+                const auto ran = rules_.run(model_, outer_.data());
+                if (ran != Result::Ok)
+                {
+                    return static_cast<LiberaResult>(ran);
+                }
+                rulesRan_ = true;
+            }
             auto changed = std::uint32_t{};
             const auto result = model_.evaluate(definition_.steps.empty() ? nullptr : definition_.steps.data(),
                 static_cast<std::uint32_t>(definition_.steps.size()), time, changed, nullptr,
@@ -361,6 +387,8 @@ public:
         }
         return output.vertices != nullptr ? LIBERA_OK : LIBERA_INVALID_HANDLE;
     }
+    // For the attributes of the vertices of view().
+    auto model() const -> const geometry_plan::Instance& { return model_; }
     // The program's rows with the values of the last update, four floats each.
     auto rows() const -> const std::vector<float>& { return definition_.rows; }
     // Without the steps of a model that has no inputs: its plan holds them.
@@ -385,10 +413,21 @@ private:
         }
         for (const auto& target : definition_.targets)
         {
-            if (target.step >= definition_.steps.size() || target.block > 3)
+            if (target.block > 3 || (target.step >= definition_.steps.size() &&
+                    (target.step - definition_.steps.size()) * 4 + target.block >= definition_.outerValues))
             {
                 return LIBERA_INVALID_ARGUMENT;
             }
+        }
+        if (!definition_.vertexRules.empty())
+        {
+            const auto result = vertex_rules::Rules::read(definition_.vertexRules.data(), definition_.vertexRules.size(), definition_.steps, rules_);
+            if (result != Result::Ok)
+            {
+                return static_cast<LiberaResult>(result);
+            }
+            outer_.resize(definition_.outerValues * std::size_t{4});
+            definition_.vertexRules = {};
         }
         if (!definition_.pointSets.empty())
         {
@@ -442,7 +481,8 @@ private:
             points[slot] = {positions[slot].data(), normals[slot].data(), static_cast<std::uint32_t>(positions[slot].size() / 3),
                 given[slot].curve() ? &given[slot] : nullptr, mesh ? &given[slot] : nullptr};
         }
-        auto moving = std::uint32_t{};
+        auto moving = std::vector<bool>(sets);
+        auto surfaces = std::vector<std::shared_ptr<const point_set::PointSet>>{}; // held until the model has them
         for (auto& step : definition_.steps)
         {
             if (step.operation == geometry_plan::Operation::CopyToPoints && step.copies.source == geometry_plan::PointSource::Given)
@@ -452,12 +492,24 @@ private:
             else if (step.operation == geometry_plan::Operation::Sweep && step.sweep.path == geometry_plan::SweepPath::Given)
             {
                 geometry_plan::describeCurves(given[step.sweep.slot], step.sweep); // not a curve: buildModel says so
-                moving |= step.sweep.moving << step.sweep.slot;
+                if (step.sweep.moving != 0) moving[step.sweep.slot] = true;
             }
             else if (step.operation == geometry_plan::Operation::PointSet)
             {
                 const auto slot = step.mesh.slot;
-                if (geometry_plan::describeMesh(given[slot], step.mesh) == Result::InvalidArgument)
+                if (step.mesh.fill != 0)
+                {
+                    auto notes = geometry_plan::FillNotes{};
+                    auto& surface = surfaces.emplace_back();
+                    if (geometry_plan::fillCurves(given[slot], step.mesh, surface, notes) != Result::Ok)
+                    {
+                        message_ = about(refusal() + "the Point Set '" + definition_.pointSets[slot].name + "' " + fillProblem(notes.problem));
+                        state_ = State::Refused;
+                        return false;
+                    }
+                    geometry_plan::describeMesh(*surface, step.mesh); // too much memory: predict refuses the counts that are missing
+                }
+                else if (geometry_plan::describeMesh(given[slot], step.mesh) == Result::InvalidArgument)
                 {
                     message_ = about(refusal() + "the Point Set '" + definition_.pointSets[slot].name + (given[slot].animated() ?
                         "' is moved by a skeleton or by morphs. Draw the engine's model instead; an emitter can follow it." :
@@ -478,9 +530,9 @@ private:
             result = buildModel(points);
         }
         state_ = result == Result::Ok ? State::Built : State::Refused;
-        if (state_ == State::Built && moving != 0)
+        if (state_ == State::Built && std::find(moving.begin(), moving.end(), true) != moving.end())
         {
-            movingSlots_ = moving;
+            movingSlots_ = std::move(moving);
             held_ = std::move(given);
             curves_.resize(sets);
             for (auto slot = std::size_t{}; slot < sets; ++slot)
@@ -501,6 +553,16 @@ private:
         }
         return state_ == State::Built;
     }
+    static auto fillProblem(geometry_plan::FillProblem problem) -> const char*
+    {
+        switch (problem)
+        {
+        case geometry_plan::FillProblem::NotCurves: return "has no lines to fill: it is not a spline.";
+        case geometry_plan::FillProblem::NoSurface: return "has lines that enclose no surface.";
+        case geometry_plan::FillProblem::NotFinite: return "has a point that is too far away or not a number.";
+        default: return "has too many lines to fill, or they cross in too many places. A larger Precision or Distance makes fewer points.";
+        }
+    }
     auto reads(std::size_t slot, geometry_plan::Operation operation) const -> bool
     {
         return std::any_of(definition_.steps.begin(), definition_.steps.end(), [=](const geometry_plan::Step& step)
@@ -514,7 +576,7 @@ private:
     {
         for (auto slot = std::size_t{}; slot < curves_.size(); ++slot)
         {
-            if ((movingSlots_ >> slot & 1u) != 0 && read && read(definition_.pointSets[slot].index, next_) && next_.curve())
+            if (movingSlots_[slot] && read && read(definition_.pointSets[slot].index, next_) && next_.curve())
             {
                 std::swap(held_[slot], next_);
             }
@@ -528,6 +590,10 @@ private:
     auto inputValues(std::size_t index) -> float*
     {
         const auto& target = definition_.targets[index];
+        if (target.step >= definition_.steps.size())
+        {
+            return outer_.data() + ((target.step - definition_.steps.size()) * 4 + target.block) * 4;
+        }
         auto& step = definition_.steps[target.step];
         return step.operation == geometry_plan::Operation::Sweep ? step.sweep.values : step.modifier.values + target.block * 4;
     }
@@ -561,9 +627,12 @@ private:
     }
     Definition definition_;
     geometry_plan::Instance model_;
+    vertex_rules::Rules rules_;
+    std::vector<float> outer_;
+    bool rulesRan_ = false;
     State state_ = State::Built; // a model of Point Sets starts as Waiting
-    // Point Sets with a curve that moves: a bit for each slot, the sets as last read, and what the plan takes of them.
-    std::uint32_t movingSlots_ = 0;
+    // Point Sets with a curve that moves: one for each slot, the sets as last read, and what the plan takes of them.
+    std::vector<bool> movingSlots_;
     std::vector<point_set::PointSet> held_;
     point_set::PointSet next_;
     std::vector<geometry_plan::Points> curves_;

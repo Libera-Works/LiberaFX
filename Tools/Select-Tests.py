@@ -22,6 +22,9 @@ Use it in CI.
 ...), with the setup and fixtures they need. --selection-json writes the selection as data and stops; with --head it is for
 <base>...<head> without checking that commit out. The local CI (Tools/LocalCi.py, #313) uses both.
 
+A suite that was green is not run again while the checkout and everything beside it is as it was; the table says so ("kept: ...", docs/design/local-ci.md,
+"Green results are kept"). --all-fresh, for a release, runs everything and makes the fixtures.
+
 With --run the suites run in tier order (L0, Docs, L1, L2, L3) and the run stops at the first failure. Engine suites (L3) build
 and launch Unreal, Godot or Unity: they are listed but only run with --include-engines, which needs the user's explicit go-ahead.
 
@@ -61,7 +64,7 @@ import re
 import sys
 from pathlib import Path
 
-from liberatools import engine_lock, engine_run, paths, processes, suite_run, test_names, test_selection
+from liberatools import engine_lock, engine_run, kept_results, paths, processes, suite_run, test_names, test_selection
 from liberatools.suite_run import say, slashes
 from liberatools.test_names import KIND_SUITES
 from liberatools.test_selection import FeatureGraph, ImpactMap, Request, Selection, unique
@@ -87,6 +90,7 @@ def test_list(text: str) -> str:
 def read_options() -> tuple[argparse.Namespace, list[str]]:
     """The options, and the command that starts a child run with those given here."""
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter, allow_abbrev=False)
+    parser.add_argument('--all-fresh', action='store_true')
     parser.add_argument('--base', default='origin/main')
     parser.add_argument('--head', default='HEAD')
     for name in ('--paths', '--only-suite', '--engines'):
@@ -98,6 +102,9 @@ def read_options() -> tuple[argparse.Namespace, list[str]]:
     for name in ('--selection-json', '--work-root', '--fixtures', '--map-path', '--features-path', *MACHINE_OPTIONS):
         parser.add_argument('--' + name.strip('-').replace('_', '-'), type=os.path.abspath)
     options = parser.parse_args()
+    if options.all_fresh:
+        os.environ[kept_results.VARIABLE] = os.environ.get(kept_results.VARIABLE) or 'fresh'   # a child run inherits it
+        os.environ['LIBERAFX_FIXTURE_CACHE'] = 'off'
     child = [sys.executable, os.path.abspath(__file__)]
     for name, value in vars(options).items():
         if name not in NOT_FOR_CHILDREN and value != parser.get_default(name):

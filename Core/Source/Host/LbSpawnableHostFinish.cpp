@@ -157,10 +157,13 @@ auto SpawnableHost::Impl::childrenKeep(const ScopeRecord &scope) noexcept -> boo
       continue;
     }
     for (const auto &item : state->instances) {
-      if ((leadsOn || !item.ending) && isWithin(item.ownerTag, scope)) {
+      if ((leadsOn || !item.ending) && item.trailEnd < 0 && isWithin(item.ownerTag, scope)) {
         return true;
       }
     }
+  }
+  if (pauses && holdsWithin(scope)) { // #515: it has not come to its end
+    return true;
   }
   return std::any_of(scheduledRoutes.begin(), scheduledRoutes.end(),
                      [&](const auto &route) { return isWithin(route.ownerTag, scope); });
@@ -173,6 +176,61 @@ auto SpawnableHost::Impl::waitsForGpu(const GpuLifetime &life, double emissionEn
     return rootScope.age < rootScope.deadline;
   }
   return life && rootScope.age < gpuEnd(*life, emissionEnd);
+}
+
+// #654 (docs/design/shared-trail.md): an instance whose Destroy is out stays only to be drawn, as long as the longest Trail of
+// its particles. For its owner, for the game and for its group it is gone from here on.
+void SpawnableHost::Impl::beginTrail(TemplateState &state, InstanceInfo &instance) noexcept {
+  auto *ownerState = static_cast<TemplateState *>(nullptr);
+  auto *owner = static_cast<InstanceInfo *>(nullptr);
+  if (instance.ownerTag && findScope(instance.ownerTag, ownerState, owner)) {
+    --owner->children;
+  }
+  instance.trailEnd = ticks::add(rootScope.age, state.data->trailSeconds);
+  tellGone(instance, instanceEnd);
+  instance.sent = false;
+}
+
+// The engines let go of it only now: their Destroy waited for this.
+auto SpawnableHost::Impl::endTrail(TemplateState &state, InstanceInfo &instance) -> Result {
+  const auto result = state.pool->finalize(instance.id);
+  if (result != Result::Ok) {
+    return result;
+  }
+  instance.left = true;
+  return appendEvent(SpawnableHostEventKind::Destroy, state.data->containerId.data(), instance.id, rootScope.age, instance.retirementSeed);
+}
+
+// A Trail never costs a spawn: when the group is at its limit, the oldest ones go at once.
+auto SpawnableHost::Impl::makeRoom(TemplateState &state, std::size_t spawns) -> Result {
+  if (!spawns || !trailsOf(state)) {
+    return Result::Ok;
+  }
+  for (auto &instance : state.instances) {
+    if (state.pool->activeCount() + spawns <= state.pool->limit(false)) {
+      break;
+    }
+    if (instance.trailEnd < 0 || instance.left) {
+      continue;
+    }
+    const auto result = endTrail(state, instance);
+    if (result == Result::QueueRejected) {
+      break; // the spawn finds the same full queue
+    }
+    if (result != Result::Ok) {
+      return result;
+    }
+  }
+  return Result::Ok;
+}
+
+// Asked when On Destroy is done: the effect's own Trails from then on, and those of its instances.
+auto SpawnableHost::Impl::waitsForTrails() noexcept -> bool {
+  if (packageData.rootTrailSeconds > 0 && rootScope.trailEnd < 0) {
+    rootScope.trailEnd = ticks::add(rootScope.age, packageData.rootTrailSeconds);
+  }
+  return rootScope.age < rootScope.trailEnd ||
+         std::any_of(templates.begin(), templates.end(), [](const auto &state) { return trailsOf(*state) != 0; });
 }
 
 // Ends every instance of every group in this call: a Stop event each, after what the event queue holds, and no Destroy.

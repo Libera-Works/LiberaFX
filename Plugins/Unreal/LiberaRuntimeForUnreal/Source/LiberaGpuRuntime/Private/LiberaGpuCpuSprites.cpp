@@ -130,13 +130,32 @@ bool FLiberaGpuCpuSpriteFrame::HasParticles() const
 
 namespace LiberaGpuCpuSpriteChain
 {
+// #573: for each particle of the frame its entries in the tables and its mark.
+FRDGBufferRef AddPlaces(FRDGBuilder& graph, const TSharedRef<const FLiberaGpuCpuSpriteFrame, ESPMode::ThreadSafe>& frame)
+{
+    const auto buffer = graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(sizeof(liberafx::PlaceEntry), frame->Count), TEXT("LiberaGpu.CpuModelPlaceOf"));
+    graph.QueueBufferUpload(buffer, [frame](void* data, uint32)
+    {
+        auto* out = static_cast<liberafx::PlaceEntry*>(data);
+        for (auto index = 0; index < frame->PlaceMembers.Num(); ++index)
+        {
+            const auto& places = (frame->Parts.IsEmpty() ? *frame : *frame->Parts[index]).Places;
+            auto member = frame->PlaceMembers[index]; // the game thread has moved it on to this frame
+            liberafx::addPlaceEntries(member, member.tables[0], member.frame, member.first[0], places.GetData(), places.Num(), out);
+            out += places.Num();
+        }
+    });
+    return buffer;
+}
+
 // The chain on one frame's particles: Render Graph, sort, sprite instances (CPU flag) or (#285 stage 2) model instances.
 // Fills instances (capacity instances, zero past the frame's) and returns whether it built them (false without particles
 // or a valid graph); channels: a sprite's channels buffer (null for a model); parameters: #300 the instances' material
 // parameter blocks (null for a draw without them); rendered: the Render Graph's rows.
 bool Add(FRDGBuilder& graph, const FLiberaGpuFlowStep& step, FLiberaGpuCpuSpriteResources& resources,
     const FLiberaGpuCpuSpriteFrame& frame, int32 parts, FRDGBufferRef instances, FRDGBufferRef* drawnSlots,
-    FRDGBufferRef* channels, FRDGBufferRef* parameters = nullptr, FRDGBufferRef* rendered = nullptr)
+    FRDGBufferRef* channels, FRDGBufferRef* parameters = nullptr, FRDGBufferRef* rendered = nullptr,
+    FLiberaGpuInstancePlaces* places = nullptr)
 {
     if (channels) *channels = nullptr;
     if (parameters) *parameters = nullptr;
@@ -227,6 +246,7 @@ bool Add(FRDGBuilder& graph, const FLiberaGpuFlowStep& step, FLiberaGpuCpuSprite
         !step.bModel, order, sorted);
     if (step.bModel)
     {
+        if (places) *places = {particles, 0, frame.ParticleLayout, order, sorted, nullptr, frame.PlaceMembers.IsEmpty() ? 0 : count}; // #573
         AddLiberaGpuModelInstancesBuild(graph, step, particles, outputs, count, rows, instances, order, sorted);
         return true;
     }
@@ -266,12 +286,14 @@ bool FLiberaGpuCpuSprites::Write(FSceneInterface* scene, FPrimitiveSceneDesc* pr
         auto instances = graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(16, uint32(capacity) * 4u),
             TEXT("LiberaGpu.CpuSpriteInstances"));
         FRDGBufferRef slots = nullptr, extra = nullptr, parameters = nullptr, outputs = nullptr;
+        auto places = FLiberaGpuInstancePlaces{};
         const auto built = LiberaGpuCpuSpriteChain::Add(graph, *step, *resources, *frame, parts, instances, &slots, &extra,
-            &parameters, &outputs);
+            &parameters, &outputs, &places);
+        if (share.Tables != 0 && places.Count > 0) places.Of = LiberaGpuCpuSpriteChain::AddPlaces(graph, frame);
         if (share.Shows != FLiberaGpuModelShare::EShows::Mirrored) // measured with the others
             bounds->Update(graph, instances, built ? uint32(frame->Count * parts) : 0u, *frame, step.Get(), outputs);
         AddLiberaGpuInstanceSceneWrite(graph, params, instances, extra, capacity, frame->HostOrigin,
-            frame->bParticleIndex ? slots : nullptr, parameters, *step, {}, share);
+            frame->bParticleIndex ? slots : nullptr, parameters, *step, {}, share, places);
     }));
     PRAGMA_ENABLE_DEPRECATION_WARNINGS
     return true;

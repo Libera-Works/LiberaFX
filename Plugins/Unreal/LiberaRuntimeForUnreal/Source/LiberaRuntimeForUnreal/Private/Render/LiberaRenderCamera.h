@@ -11,3 +11,6 @@ class FLiberaEffectPlay;
 // then the default.
 bool LiberaReadRenderCamera(const FLiberaEffectPlay& owner, FVector& location, FQuat& rotation,
     FVector4d& projection, FName view = FName(TEXT("Game")));
+// The camera of a view besides Game alone: mapped to it, else tagged with it. Null: there is none, and nothing is written.
+LIBERARUNTIMEFORUNREAL_API const class USceneComponent* LiberaReadViewCamera(const FLiberaEffectPlay& owner, FName view, FVector& location, FQuat& rotation,
+    FVector4d& projection);

@@ -24,6 +24,10 @@ namespace godot {
 class Node3D;
 }
 
+namespace liberafx {
+class SpawnableHost;
+}
+
 namespace liberafx::godot_adapter::gpu_detail {
 
 struct Emitter;
@@ -40,12 +44,13 @@ struct GpuDecalState : GpuRowsReadback {
     float normalFade = 0;
     // The set's LOD key (lod_views).
     std::uint64_t lodKey = 0;
+    std::uint64_t counted = 0; // #546 decal_limit::isTurn
 };
 
 // attachEmitter (main thread): the decal textures from the Engine Material (or white: the whole box in the colour, #282) and Max angle.
 void attachGpuDecals(Emitter& emitter);
 // Main thread, after advance: the newest rows as decals in root's world.
-void placeGpuDecals(Emitter& emitter, godot::Node3D& root);
+void placeGpuDecals(Emitter& emitter, godot::Node3D& root, SpawnableHost& host);
 // Main thread: frees the decals.
 void releaseGpuDecals(GpuDecalState* state);
 

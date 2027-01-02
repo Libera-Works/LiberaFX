@@ -78,6 +78,8 @@ struct DrawInput final
     float4 Grid, Domain, Look, Camera, Light, Color, PreViewTranslation;
     int DomainToHost = 0, ViewProjection = 0; // not used: the pictures go from a pixel to its ray directly
     float4 LightCells{16, 16, 16, 32}, LightDirection{0, 1, 0, 1}, FireColor{1, 1, 1, 0}, Glow;
+    bool points = false; // the grid comes from fluid-3d-light-points:
+    float4 Place0, Place1, Place2, Place3, Color0, Color1, Color2, Color3;
     float4 Forward, Scene, SceneMap; // #470: w of Scene stays 0, there is no depth picture
     // Only the lit draw:
     bool lit = false;
@@ -110,7 +112,16 @@ struct VolumeVaryings final
 #define LIBERA_STORE(resource, index, value) (store##resource((index), (value)))
 inline auto storeEmbersOut(const uint3& id, const float4& value) -> void { bound.Embers.store(id, value); }
 inline auto storeLightGrid(const uint3& id, const float4& value) -> void { bound.LightGrid.store(id, value); }
+#include "Fluid3DLightGrid.lsl.inl"
+#include "Fluid3DLightPoint.lsl.inl"
+namespace plain_grid
+{
 #include "Fluid3DLight.lsl.inl"
+}
+namespace points_grid // fluid-3d-light-points
+{
+#include "Fluid3DLightPoints.lsl.inl"
+}
 #undef LIBERA_CONST
 #undef LIBERA_LOAD
 #undef LIBERA_STORE
@@ -122,14 +133,14 @@ inline auto makeLightGrid(int x, int y, int z, int threads) -> void
     bound.LightCells = float4(float(x), float(y), float(z), bound.LightCells.w);
     bound.Embers.resize(x, y, z);
     bound.LightGrid.resize(x, y, z);
-    if (bound.Glow.z > 0.5f) dispatch(x, y, z, threads, [](const uint3& id) { EmbersMain(id); });
-    dispatch(x, y, z, threads, [](const uint3& id) { LightMain(id); });
+    if (bound.Glow.z > 0.5f) dispatch(x, y, z, threads, [](const uint3& id) { bound.points ? points_grid::EmbersMain(id) : plain_grid::EmbersMain(id); });
+    dispatch(x, y, z, threads, [](const uint3& id) { bound.points ? points_grid::LightMain(id) : plain_grid::LightMain(id); });
 }
 
 inline auto row(const std::array<float, 4>& v) -> float4 { return {v[0], v[1], v[2], v[3]}; }
 
 // The light grid and the lit draw's constants for these settings, as an engine makes them. False: this fluid is not lit.
-inline auto light(const liberafx::gpu::Fluid3DSettings& settings, const liberafx::gpu::Fluid3DSceneLight& scene, int threads) -> bool
+inline auto light(const liberafx::gpu::Fluid3DSettings& settings, const liberafx::SceneLight& scene, int threads) -> bool
 {
     auto plan = liberafx::gpu::Fluid3DLightPlan{};
     bound.lit = liberafx::gpu::makeFluid3DLight(settings, scene, plan);
@@ -138,6 +149,9 @@ inline auto light(const liberafx::gpu::Fluid3DSettings& settings, const liberafx
     bound.LightDirection = row(plan.grid[3]);
     bound.FireColor = row(plan.grid[5]);
     bound.Glow = row(plan.grid[6]);
+    bound.points = plan.lights != 0;
+    float4* const points[]{&bound.Place0, &bound.Place1, &bound.Place2, &bound.Place3, &bound.Color0, &bound.Color1, &bound.Color2, &bound.Color3};
+    for (auto index = std::size_t{}; index < plan.points.size(); ++index) *points[index] = row(plan.points[index]);
     bound.SunDirection = row(plan.draw[0]);
     bound.Sun = row(plan.draw[1]);
     bound.Ambient = row(plan.draw[2]);
@@ -181,7 +195,7 @@ using Cells = std::vector<float4>;
 
 struct Buffers final
 {
-    float4 Grid, Domain, Motion, Source, SourceVelocity, Model, Reaction, Color, Time;
+    float4 Grid, Domain, Motion, Source, SourceVelocity, Model, Reaction, Color, Time, Fill;
     uint SlotCount = 1, WorldFieldWordCount = 0;
     float Cell = 1, Threshold = 0;
     float4* Read0 = nullptr;
@@ -190,9 +204,10 @@ struct Buffers final
     float4* Write0 = nullptr;
     float4* Write1 = nullptr;
     std::vector<uint> Cells = std::vector<uint>(16);
+    float (*Shape)(const float3& position) = nullptr; // the Field that fills a smoke
 };
 inline Buffers bound;
-inline auto LiberaWorldFieldRead(uint, uint, const float3&) -> float4 { return {}; }
+inline auto LiberaWorldFieldRead(uint, uint, const float3& position) -> float4 { return bound.Shape ? float4(bound.Shape(position), 0.0f, 0.0f, 0.0f) : float4{}; }
 inline auto LiberaWorldFieldPackDensity(float density, float) -> float { return density; }
 inline auto add(uint& value, uint more) -> uint
 {
@@ -233,6 +248,21 @@ struct Simulation final
         for (auto field = 0; field < liberafx::gpu::kLbFluid3DFieldCount; ++field)
             fields.emplace_back(count * (field + 1 == liberafx::gpu::kLbFluid3DFieldCount ? 2 : 1));
         (void)makeFluid3DPlan(s, plan);
+    }
+
+    // The start shape of smoke (docs/design/fluid-fill.md), from a Field of the test.
+    auto fill(float (*shape)(const float3& position)) -> void
+    {
+        const auto c = liberafx::gpu::makeFluid3DConstants(settings, 0, 0);
+        bound.Grid = vector(c.grid);
+        bound.Domain = vector(c.domain);
+        bound.Fill = vector(c.fill);
+        bound.Shape = shape;
+        bound.WorldFieldWordCount = 1;
+        bound.Write0 = fields[std::size_t(liberafx::gpu::Fluid3DField::State)].data();
+        dispatch(int(settings.width), int(settings.height), int(settings.depth), threads, FillMain);
+        bound.Shape = nullptr;
+        bound.WorldFieldWordCount = 0;
     }
 
     auto step(float delta) -> void
@@ -276,7 +306,7 @@ struct Simulation final
 };
 } // namespace liberafx::gpu_reference::fluid3d_simulation
 
-// #399: the points that the surface of a simulation throws in a frame: the shader's text again, with Core's constants.
+// #399: the points that the surface of a simulation throws in a frame, as spray or as foam: the shader's text again, with Core's constants.
 namespace liberafx::gpu_reference::fluid3d_events
 {
 struct Buffers final

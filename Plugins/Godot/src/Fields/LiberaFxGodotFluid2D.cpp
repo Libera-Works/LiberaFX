@@ -177,8 +177,9 @@ struct PackageFluid2DRenderer::Impl {
         state->memory = host->takeGraphicsMemory(bytes, 0, effectName, &why);
         if (!state->memory) return error(detail, String::utf8(why.c_str()), Result::InsufficientWork);
         state->program = program;
+        state->program.settings.instanceSeed = program.instanceId == 0 ? host->instanceSeed() : program.instanceSeed;
         const auto map = steps(program) || program.texture.is_null() ? RID{} : program.texture->get_rid();
-        const auto result = bridge->allocate(program.settings, state->resources, detail, map);
+        const auto result = bridge->allocate(state->program.settings, state->resources, detail, map);
         if (result == kLbFluid2DDroppedByPool) {
             host->fluidLeftOut(liberafx::gpu::fluidGridKey(program.settings), fluid_pool::capacity());
             detail = String{};
@@ -275,6 +276,7 @@ struct PackageFluid2DRenderer::Impl {
         server->instance_set_transform(state.drawItem, state.drawTransform);
         server->instance_geometry_set_cast_shadows_setting(state.drawItem,
             RenderingServer::SHADOW_CASTING_SETTING_OFF);
+        server->instance_set_layer_mask(state.drawItem, state.program.layer);
         server->instance_set_visible(state.drawItem, false);
         return Result::Ok;
     }
@@ -480,6 +482,7 @@ auto PackageFluid2DRenderer::handleEvent(const SpawnableHostEvent& event, String
             auto program = source;
             program.containerId = containerId;
             program.instanceId = event.instanceId;
+            program.instanceSeed = static_cast<std::uint32_t>(event.seed);
             program.startTime = event.time;
             std::unique_ptr<FluidState> state;
             auto result = impl_->createState(program, state, detail);
@@ -532,8 +535,15 @@ auto PackageFluid2DRenderer::lastStep() const noexcept -> std::uint32_t
     return last;
 }
 
+auto PackageFluid2DRenderer::drawnLayers() const -> std::uint32_t
+{
+    auto layers = 0u;
+    for (const auto& state : impl_->active) layers |= state->program.layer;
+    return layers;
+}
+
 auto PackageFluid2DRenderer::advance(SpawnableHost& host, double elapsed, double delta,
-    std::uint32_t step, String& detail) -> Result
+    std::uint32_t step, int fixedStep, String& detail) -> Result
 {
     detail = String{};
     if (!Thread::is_main_thread() || !std::isfinite(elapsed) || elapsed < 0 ||
@@ -596,8 +606,11 @@ auto PackageFluid2DRenderer::advance(SpawnableHost& host, double elapsed, double
         if (stopped) {
             continue;
         }
-        const auto localTime = std::max(0.0, elapsed - state->program.startTime);
-        const auto localDelta = std::min(delta, localTime);
+        if (state->resources.simulation->heldBack.exchange(false)) host.fluidHeldBack(liberafx::gpu::fluidGridKey(state->program.settings));
+        state->resources.frame = gpu_detail::fluidGridFrame();
+        state->resources.picture = gpu_detail::fluidPicture();
+        const auto localDelta = gpu_detail::fluidStepSeconds(host, state->program.containerId, state->program.instanceId, fixedStep, elapsed, delta,
+            state->program.startTime);
         if (localDelta <= 0) {
             continue;
         }
@@ -627,7 +640,6 @@ auto PackageFluid2DRenderer::advance(SpawnableHost& host, double elapsed, double
             return error(detail, "Cannot read the World Fields of a fluid", fields);
         }
         state->resources.worldFieldWords = static_cast<std::uint32_t>(bytes.size() / 4);
-        state->resources.frame = gpu_detail::fluidGridFrame();
         if (state->resources.fluidField) {
             state->resources.fluidField->frame.store(state->resources.frame);
         }

@@ -8,7 +8,8 @@ namespace LiberaFx.Unity.Editor
     /// <summary>
     /// #549: what GPU particles held in a game goes when the game ends, also when nothing plays after it. The frames of the game free the
     /// emptied pools (LiberaGpuPool); once there are none, the editor's loop must. Before, the buffers stayed until the scripts were
-    /// loaded anew, and Unity reported each ("GarbageCollector disposing of ComputeBuffer"). gpu-children-small.lfxp (draw-order
+    /// loaded anew, and Unity reported each ("GarbageCollector disposing of ComputeBuffer"). The pools of prepared playbacks go with the
+    /// game too (#135): the editor keeps the effect's asset, which held them, and what it read of the effect's draws. gpu-children-small.lfxp (draw-order
     /// fixtures; set LIBERAFX_DRAW_ORDER_FIXTURES=DIR). Exits the Editor (0 = pass).
     /// </summary>
     [InitializeOnLoad]
@@ -17,7 +18,11 @@ namespace LiberaFx.Unity.Editor
         const string Key = "LiberaGpuEndOfGameVerification.Active";
         const double LimitSeconds = 20; // the hold is 2 s
         static LiberaFxEffect effect;
+        static LiberaFxEffectAsset asset;
+        static Mesh quad;
+        static int quads;
         static long playing;
+        static ulong prepared;
         static double ended;
 
         static LiberaGpuEndOfGameVerification() => EditorApplication.playModeStateChanged += Changed;
@@ -38,7 +43,8 @@ namespace LiberaFx.Unity.Editor
                 {
                     var directory = Environment.GetEnvironmentVariable("LIBERAFX_DRAW_ORDER_FIXTURES");
                     Require(!string.IsNullOrEmpty(directory) && Directory.Exists(directory), "Set LIBERAFX_DRAW_ORDER_FIXTURES.");
-                    var asset = ScriptableObject.CreateInstance<LiberaFxEffectAsset>();
+                    asset = ScriptableObject.CreateInstance<LiberaFxEffectAsset>();
+                    asset.hideFlags = HideFlags.DontSave; // stays, as an imported one does
                     var bytes = File.ReadAllBytes(Path.Combine(directory, "gpu-children-small.lfxp"));
                     asset.SetPackageBytes(bytes);
                     new GameObject("Camera").AddComponent<Camera>().transform.position = new Vector3(0, 0, -5);
@@ -66,6 +72,9 @@ namespace LiberaFx.Unity.Editor
             if (Time.frameCount < 30) return;
             EditorApplication.update -= Playing;
             playing = LiberaGpuPool.Read().bytes;
+            if (LiberaFxPreparedPools.Statistics.Pools > 0) prepared = LiberaFxSharedSimulation.PreparedCacheForTest;
+            quad = asset.DrawsForTest?.QuadForTest;
+            foreach (var mesh in Resources.FindObjectsOfTypeAll<Mesh>()) if (mesh.name == "Libera FX sprite quad") ++quads;
             EditorApplication.isPlaying = false;
         }
 
@@ -73,10 +82,15 @@ namespace LiberaFx.Unity.Editor
         {
             var left = LiberaGpuPool.Read();
             var waited = EditorApplication.timeSinceStartup - ended;
-            if (playing > 0 && left.bytes != 0 && waited < LimitSeconds) return;
+            if (playing > 0 && (left.bytes != 0 || quad) && waited < LimitSeconds) return;
             EditorApplication.update -= After;
             Debug.Log($"GPU pools: {playing} bytes in the game, {left.bytes} left {waited:F1} s after it; {LiberaGpuParticleRuntime.PendingRetirements} waiting for the GPU");
-            Finish(playing <= 0 ? new InvalidOperationException("The effect holds a pool in the game.")
+            Finish(prepared == 0 ? new InvalidOperationException("The game has a pool of prepared playbacks.")
+                : LiberaNative.libera_prepared_cache_trim(prepared, 0) != NativeResult.InvalidHandle ? new InvalidOperationException("The pools of prepared playbacks go when the game has ended.")
+                : playing <= 0 ? new InvalidOperationException("The effect holds a pool in the game.")
+                : !asset || ReferenceEquals(quad, null) ? new InvalidOperationException("The asset has read the draws, and stays.")
+                : quads != 1 ? new InvalidOperationException("The sprites of an effect have one quad, not " + quads + ".")
+                : asset.DrawsForTest != null || quad ? new InvalidOperationException("What the asset read of the draws goes when the game has ended.")
                 : left.bytes != 0 || left.pools != 0 ? new InvalidOperationException("The pools go when the game has ended.") : null);
         }
 

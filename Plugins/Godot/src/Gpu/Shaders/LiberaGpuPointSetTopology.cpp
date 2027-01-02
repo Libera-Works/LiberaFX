@@ -80,7 +80,7 @@ uint LiberaPointSetTopologyKept()
 
 bool LiberaPointSetTopologySegmentKept(uint start, uint kept)
 {
-    return start != 4294967295u && start < kept && start + 1u < kept;
+    return start < kept && start + 1u < kept; // one that the Filter dropped has bit 31
 }
 
 float LiberaPointSetTopologyLength(uint start)
@@ -291,7 +291,7 @@ uint LiberaPointSetTopologyKept()
 
 bool LiberaPointSetTopologySegmentKept(uint start, uint kept)
 {
-    return start != 4294967295u && start < kept && start + 1u < kept;
+    return start < kept && start + 1u < kept; // one that the Filter dropped has bit 31
 }
 
 float LiberaPointSetTopologyLength(uint start)
@@ -502,7 +502,7 @@ uint LiberaPointSetTopologyKept()
 
 bool LiberaPointSetTopologySegmentKept(uint start, uint kept)
 {
-    return start != 4294967295u && start < kept && start + 1u < kept;
+    return start < kept && start + 1u < kept; // one that the Filter dropped has bit 31
 }
 
 float LiberaPointSetTopologyLength(uint start)

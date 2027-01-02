@@ -71,6 +71,18 @@ Some numbers stay fixed, such as the size of a grid: they decide how much memory
 
 The sample **FieldNoiseSphere** has the **Input Property** **Churn** wired to the **Strength** of its noise: change it during play, and the dust calms down or gets wild.
 
+### One time for the Field, the particles and the model {#one-time}
+
+A blast pushes, its sparks begin and its ring opens at the same moment. Write that moment once:
+
+1. In the Effect Graph, add a **Scalar** with the seconds, and wire it into a **Named Reroute Declaration** with the name `When`.
+2. **Field:** add `When` from **Add Node ▸ Value from the graph around** and drag it on the card of the Field. Choose **Delay**.
+3. **Burst:** wire **On Start** into a **Delay** with `When` as its **Seconds**, and the Delay into the Signal pin of the Particle card. That pin comes from a **Group Input (Signal)** in the Emission graph, wired into a **Burst**: see [Continuous, one-shot or on a Signal](cpu-particles.md#continuous-or-burst).
+4. **Update:** add a **Particle Input Scalar**, and wire `When` into its pin on the Particle card. Compare it with the **Effect Time** of an **Emitter Input**.
+5. **Model or material:** wire `When` into the formula that moves it, for example **Instance Age** − `When`.
+
+Now one number moves all of them. An **Input Property** in place of the Scalar gives the moment to the game.
+
 ## World or Local? {#where}
 
 Most kinds of Field are in both graphs. The question is who may feel them.
@@ -123,7 +135,7 @@ More: [Field kinds](fields.md#field-kinds-combine-formulas-lines-moving-air-and-
 
 ### Composite Field {#composite}
 
-Joins two Fields into one: wire one into **A** and one into **B**.
+Joins Fields into one: wire one into **A** and one into **B**. Drop a third and a fourth on the same card.
 
 **Use it for:** several forces at once, or a force that works only in one area.
 
@@ -144,7 +156,7 @@ More: [How the swirling smoke is made](fields.md#smoke-swirl)
 
 ### SDF Field {#sdf}
 
-A Field around a surface. It knows at every place how far away the surface is and which way leads out of it. Build the surface from **SDF Shape** cards (sphere, box, capsule, torus, plane), or make it from a model file with **Bake**.
+A Field around a surface. It knows at every place how far away the surface is and which way leads out of it. Build the surface from **SDF Shape** cards (sphere, box, capsule, torus, plane, or a Point Set of your own, such as a Procedural Model), or make it from a model file with **Bake**.
 
 **Use it for:** particles that avoid a wall, cling to a statue or stream over a shield.
 

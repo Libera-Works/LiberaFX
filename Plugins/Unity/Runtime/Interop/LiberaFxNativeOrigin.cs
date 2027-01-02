@@ -27,21 +27,24 @@ namespace LiberaFx.Unity
             {
                 fixedOrigin = false;
                 if (hostPosition == null || hostPosition.Length != 3) return NativeResult.InvalidArgument;
+                fixed (double* lanes = hostPosition) return GetHostOrigin(lanes, out fixedOrigin);
+            }
+
+            private NativeResult GetHostOrigin(double* hostPosition, out bool fixedOrigin)
+            {
+                fixedOrigin = false;
                 if (originCached)
                 {
-                    System.Array.Copy(cachedHostOrigin, hostPosition, 3);
+                    for (var lane = 0; lane < 3; ++lane) hostPosition[lane] = cachedHostOrigin[lane];
                     fixedOrigin = true;
                     return NativeResult.Ok;
                 }
-                uint isFixed;
-                NativeResult result;
-                fixed (double* lanes = hostPosition)
-                    result = Core.GetOrigin(null, lanes, out isFixed);
+                var result = Core.GetOrigin(null, hostPosition, out var isFixed);
                 if (result != NativeResult.Ok) return result;
                 fixedOrigin = isFixed != 0;
                 if (fixedOrigin)
                 {
-                    System.Array.Copy(hostPosition, cachedHostOrigin, 3);
+                    for (var lane = 0; lane < 3; ++lane) cachedHostOrigin[lane] = hostPosition[lane];
                     originCached = true;
                 }
                 return NativeResult.Ok;
@@ -49,12 +52,12 @@ namespace LiberaFx.Unity
 
             // Effect world to Unity world for this host: the coordinate basis, translated by O. The translation is
             // O in Unity units rounded once to float, as Unity's own transforms are (Unity has no double world).
-            // Cached with O: several draws of an effect ask in every frame, and working it out allocates.
+            // Cached with O: several draws of an effect ask in every frame.
             public Matrix4x4 EffectToHostMatrix()
             {
                 if (originCached && placementCached) return cachedEffectToHost;
                 var matrix = CoordinateBasis.EffectToHostMatrix();
-                var origin = new double[3];
+                var origin = stackalloc double[3];
                 if (GetHostOrigin(origin, out _) != NativeResult.Ok) return matrix;
                 matrix.m03 = (float)(matrix.m03 + origin[0]);
                 matrix.m13 = (float)(matrix.m13 + origin[1]);

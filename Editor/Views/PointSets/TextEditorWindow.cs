@@ -20,6 +20,7 @@ internal sealed class TextEditorWindow : Window
     private readonly TextBox _words = new() { AcceptsReturn = true, TextWrapping = TextWrapping.NoWrap, VerticalContentAlignment = VerticalAlignment.Top, MinHeight = 84, MaxHeight = 140 };
     private readonly TextFontPicker _font, _second;
     private readonly ComboBox _weight = new() { HorizontalAlignment = HorizontalAlignment.Stretch };
+    private readonly CheckBox _pairs = new(), _vertical = new();
     private readonly TextPreview _preview = new() { MinHeight = 160 };
     private readonly TextBlock _problem = new() { TextWrapping = TextWrapping.Wrap };
     private readonly TextBlock _about = new() { TextWrapping = TextWrapping.Wrap };
@@ -29,7 +30,10 @@ internal sealed class TextEditorWindow : Window
     private bool _filling;
 
     /// <summary>What OK would give.</summary>
-    internal TextChoice Choice => new(TextCurves.OneText(_words.Text ?? ""), _font.Chosen, _second.Chosen, _weight.SelectedItem is int weight ? weight : _wanted);
+    internal TextChoice Choice => new(TextCurves.OneText(_words.Text ?? ""), _font.Chosen, _second.Chosen, _weight.SelectedItem is int weight ? weight : _wanted,
+        _vertical.IsChecked == true, _pairs.IsChecked == true);
+    internal CheckBox Pairs => _pairs;
+    internal CheckBox Vertical => _vertical;
     internal TextCurves? Letters => _letters;
     internal TextBox Words => _words;
     internal TextFontPicker Font => _font;
@@ -48,6 +52,12 @@ internal sealed class TextEditorWindow : Window
         _font = new(_text.Get("Text.Font"), choice.Font, _text.Get("Text.Dialog.EditorFont"), projectFile);
         _second = new(_text.Get("Text.SecondFont"), choice.SecondFont, _text.Get("Text.Dialog.NoSecond"), projectFile) { Height = 200 };
         _words.Text = choice.Text;
+        foreach (var (box, name, on) in new[] { (_pairs, "Text.Pairs", choice.Pairs), (_vertical, "Text.Vertical", choice.Vertical) })
+        {
+            (box.Content, box.IsChecked) = (_text.Get(name), on);
+            ToolTip.SetTip(box, _text.Get(name + ".Help"));
+            box.IsCheckedChanged += (_, _) => Refresh();
+        }
         AutomationProperties.SetName(_words, _text.Get("Text.Text"));
         AutomationProperties.SetName(_weight, _text.Get("Text.Weight"));
         _problem.Bind(TextBlock.ForegroundProperty, this.GetResourceObservable("EffectErrorBrush"));
@@ -62,7 +72,7 @@ internal sealed class TextEditorWindow : Window
         weight.Children.Add(new TextBlock { Text = _text.Get("Text.Weight"), VerticalAlignment = VerticalAlignment.Center });
         Grid.SetColumn(_weight, 1);
         weight.Children.Add(_weight);
-        var left = Rows("*,Auto,Auto", _font, weight, fold);
+        var left = Rows("*,Auto,Auto,Auto", _font, weight, new StackPanel { Orientation = Orientation.Horizontal, Spacing = 16, Children = { _pairs, _vertical } }, fold);
         var right = Rows("Auto,Auto,*,Auto,Auto", new TextBlock { Text = _text.Get("Text.Text") }, _words, new Border { Classes = { "editor-canvas" }, Child = _preview }, _problem,
             new ScrollViewer { Content = _about, MaxHeight = 130 });
 
@@ -130,7 +140,7 @@ internal sealed class TextEditorWindow : Window
         {
             // The letters of the card need no font, also one that was deleted a moment ago and is typed again.
             var known = _stored is not null && Same(_stored, choice) ? _stored : _letters;
-            _letters = TextFonts.Read(choice.Text, choice.Font, choice.SecondFont, choice.Weight, known, _projectFile);
+            _letters = TextFonts.Read(choice.Text, choice.Font, choice.SecondFont, choice.Weight, known, _projectFile, choice.Vertical, choice.Pairs);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
         {
@@ -159,7 +169,7 @@ internal sealed class TextEditorWindow : Window
     }
 
     private static bool Same(TextCurves letters, TextChoice choice) =>
-        letters.Font == choice.Font && letters.SecondFont == choice.SecondFont && letters.Weight == choice.Weight;
+        letters.HasLook(choice.Font, choice.SecondFont, choice.Weight, choice.Vertical, choice.Pairs);
 
     /// <summary>Asks for a text and adds its card; Cancel adds nothing.</summary>
     public static async void Add(Visual? view, GraphWorkspaceViewModel graph, double x, double y)
@@ -167,7 +177,7 @@ internal sealed class TextEditorWindow : Window
         try
         {
             if (OwnerOf(view) is not { } owner) return;
-            var start = new TextChoice("LIBERA", "", "", 700);
+            var start = new TextChoice("LIBERA", "", "", 700, Pairs: true);
             if (await new TextEditorWindow(start, null, graph.ProjectFilePath).ShowDialog<TextChoice?>(owner) is not { } choice) return;
             graph.RunAuthoringAction(() => graph.SelectNode(graph.AddText(choice, x, y)));
         }

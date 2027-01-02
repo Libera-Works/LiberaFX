@@ -2,8 +2,8 @@
   "asset": "GpuCurl100k",
   "load": {
     "problems": [],
-    "nodes": 52,
-    "connections": 56,
+    "nodes": 66,
+    "connections": 61,
     "historyEntries": 1,
     "gpuBirths": [
       {

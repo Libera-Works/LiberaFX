@@ -469,7 +469,7 @@ public static class ProceduralPixelGraph
         var parameter = definition.Parameters.Single(item => item.Id == id);
         if (parameters?.FirstOrDefault(item => item.Id == id) is not { } saved) return parameter.DefaultValue;
         return NodeParameter.IsValidValue(parameter.Type, saved.Value) ? saved.Value
-            : throw new InvalidDataException($"'{definition.Name}' has an invalid value for {parameter.Name}.");
+            : throw new InvalidDataException($"'{definition.Name}' has an invalid value for {parameter.Name}.{CurveParameter.Why(parameter.Type, saved.Value)}");
     }
     private static int Whole(IReadOnlyList<NodeParameterSnapshot>? parameters, GraphNodeDefinition definition, string id) =>
         Read(parameters, definition, id).GetInt32();

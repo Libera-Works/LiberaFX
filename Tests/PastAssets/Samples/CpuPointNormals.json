@@ -1,0 +1,215 @@
+{
+  "asset": "CpuPointNormals",
+  "load": {
+    "problems": [],
+    "nodes": 97,
+    "connections": 102,
+    "historyEntries": 1
+  },
+  "compile": {
+    "ok": true,
+    "templates": 0,
+    "cpuSystems": 2,
+    "gpuContainers": 0,
+    "gameIoPorts": 1,
+    "warmupTime": 0,
+    "render": {
+      "cpuParticles": 2,
+      "proceduralResources": 2,
+      "sortGroups": 1
+    }
+  },
+  "play": {
+    "step": "1/60",
+    "checkpoints": [
+      {
+        "time": 0.5,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Own Normal",
+            "count": 450,
+            "min": [
+              -2.8146,
+              -1.2493,
+              -1.2421
+            ],
+            "max": [
+              -0.3666,
+              1.239,
+              1.2419
+            ],
+            "mean": [
+              -1.639,
+              0.02,
+              -0.0283
+            ]
+          },
+          {
+            "scope": "root",
+            "system": "Written Normal",
+            "count": 450,
+            "min": [
+              0.6148,
+              -1.0305,
+              -1.0184
+            ],
+            "max": [
+              2.6095,
+              0.9795,
+              1.0134
+            ],
+            "mean": [
+              1.5656,
+              0.018,
+              -0.0154
+            ]
+          }
+        ]
+      },
+      {
+        "time": 1,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Own Normal",
+            "count": 900,
+            "min": [
+              -3.0978,
+              -1.5413,
+              -1.5405
+            ],
+            "max": [
+              -0.076,
+              1.5312,
+              1.5389
+            ],
+            "mean": [
+              -1.6336,
+              0.0206,
+              -0.017
+            ]
+          },
+          {
+            "scope": "root",
+            "system": "Written Normal",
+            "count": 900,
+            "min": [
+              0.4576,
+              -1.1079,
+              -1.1091
+            ],
+            "max": [
+              2.7357,
+              0.9934,
+              1.1275
+            ],
+            "mean": [
+              1.5707,
+              0.0153,
+              0.0005
+            ]
+          }
+        ]
+      },
+      {
+        "time": 2,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Own Normal",
+            "count": 1350,
+            "min": [
+              -3.4564,
+              -1.8554,
+              -1.8841
+            ],
+            "max": [
+              0.2487,
+              1.8296,
+              1.8699
+            ],
+            "mean": [
+              -1.591,
+              0.0213,
+              0.0337
+            ]
+          },
+          {
+            "scope": "root",
+            "system": "Written Normal",
+            "count": 1350,
+            "min": [
+              0.3093,
+              -1.4087,
+              -1.324
+            ],
+            "max": [
+              2.8974,
+              0.9934,
+              1.3042
+            ],
+            "mean": [
+              1.6158,
+              0.0137,
+              0.0225
+            ]
+          }
+        ]
+      },
+      {
+        "time": 3,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Own Normal",
+            "count": 1350,
+            "min": [
+              -3.38,
+              -1.8821,
+              -1.7879
+            ],
+            "max": [
+              0.1945,
+              1.8179,
+              1.8672
+            ],
+            "mean": [
+              -1.6267,
+              -0.0028,
+              0.0256
+            ]
+          },
+          {
+            "scope": "root",
+            "system": "Written Normal",
+            "count": 1350,
+            "min": [
+              0.3186,
+              -1.4218,
+              -1.3196
+            ],
+            "max": [
+              2.8988,
+              0.9955,
+              1.3308
+            ],
+            "mean": [
+              1.5892,
+              -0.0064,
+              0.0161
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

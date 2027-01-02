@@ -93,6 +93,23 @@ The same steps work whether **Runs on** is **CPU** or **GPU**, and on a
 **Direct Draw** (**Direct Sprite Renderer**). A Direct Draw with one sprite and the
 ring material is a single shock wave placed by its Draw Matrix.
 
+### Keep what is in front as it is {#in-front}
+
+The slot is read after everything is drawn, so a distortion also bends the text or the sparks in front of it. To keep them as they are, let them say
+"in front" in the slot's **B**:
+
+1. Under **Settings** ▸ **Project** ▸ **Render Targets**, give **B** of the Distortion slot a label, for example `In front`, and save the slots. The buffer
+   then keeps four channels instead of two. Give the engine the [same list](#engine-setup).
+2. On the particle in front, keep the renderer under **Framebuffer** and add the same renderer under **Render Texture: Distortion**.
+3. Connect a Procedural Material with **Map R, G, B, A separately** on: **R** and **G** are the constant 0, **B** is the alpha of what the other renderer
+   shows, and **A** is 0.
+
+Where B is 1, the picture stays as it is; 0.5 is half bent. Nothing in front is pulled into the bent picture beside it either. B spares from every distortion
+in the picture, so draw it only on things that are in front of all of them. Without a label on B nothing changes, and the buffer stays as small as before.
+
+Solid things of the scene that hide the distortion need none of this: with **Depth test** on, it is not drawn over them. A thin edge of them can still show
+in the bent picture beside them.
+
 ## Samples
 
 Two bundled samples in `Assets/Samples` draw into the default Distortion slot.

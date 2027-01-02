@@ -467,7 +467,7 @@ template, benchmark and comparison fixture). The passes run on distribution CPU 
 (`VfxEncodeOptions.Optimize`; bound inputs pinned); live preview and the debugger keep every node. A node a pass
 removes becomes an alias (of the earlier value, or of a zero constant when nothing reads it), so node ids, indices
 and the metadata tails never move. `LIBERAFX_IR_PASSES` limits the passes for measurement: 0 none, 1 only the sharing of equal
-values (both points below), unset also the removal of unread ones.
+values (both points below), unset also the numbers inside the content of one card (#648) and the removal of unread ones.
 
 - Pass 1: a particle attribute read (operations 0x10–0x19) or the evaluation time that an earlier node already read,
   with the same inputs and branch guard, becomes an alias. Writes are Signal commands, which run after every value,

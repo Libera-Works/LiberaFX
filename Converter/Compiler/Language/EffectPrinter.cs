@@ -71,9 +71,17 @@ public static class EffectPrinter
         /// <summary>How often a graph was prepared, which takes as long as the graph is large. A test holds that the number of formulas does not count.</summary>
         internal static int Prepared { get; private set; }
 
-        public Expressions(GraphSnapshot graph, GraphNodeKind? ownerKind, IReadOnlyDictionary<Guid, string>? known)
+        /// <summary>How often a line of a formula was read. Its text is the same until the formula itself changes, so each is read once.</summary>
+        internal static int Parsed { get; private set; }
+
+        private readonly Dictionary<string, EffectLine> _lines = new(StringComparer.Ordinal);
+        private readonly IReadOnlyDictionary<string, EffectLine>? _linesBefore;
+
+        /// <param name="before">The same graph before an edit: the lines that it read are not read again.</param>
+        public Expressions(GraphSnapshot graph, GraphNodeKind? ownerKind, IReadOnlyDictionary<Guid, string>? known, Expressions? before = null)
         {
             Prepared++;
+            _linesBefore = before?._lines;
             graph = ExpressionNodes.DropInvalidMarks(EffectForm.Of(graph));
             _scope = new(graph, ownerKind, known ?? graph.Lines?.Names ?? new Dictionary<Guid, string>(), ownerKind is null ? 0 : 1);
             var names = new Dictionary<Guid, string>();
@@ -81,7 +89,18 @@ public static class EffectPrinter
             _scope.PrepareExpressions(names);
         }
 
-        public (IReadOnlyDictionary<string, EffectLine> Lines, WireOperand Result)? Lines(Guid ownerId, string? portId) => _scope.ExpressionLines(ownerId, portId);
+        public (IReadOnlyDictionary<string, EffectLine> Lines, WireOperand Result)? Lines(Guid ownerId, string? portId) => _scope.ExpressionLines(ownerId, portId, Parse);
+
+        private EffectLine Parse(string text)
+        {
+            if (_lines.TryGetValue(text, out var line)) return line;
+            if (_linesBefore?.TryGetValue(text, out line) != true)
+            {
+                Parsed++;
+                line = LineParser.Parse(text);
+            }
+            return _lines[text] = line!;
+        }
 
         /// <summary>As <see cref="ExpressionNodes.ToText"/>.</summary>
         public string? Text(Guid ownerId, string? portId) => Lines(ownerId, portId) is var (lines, result) ? EffectExpression.Write(result, wire => lines.GetValueOrDefault(wire.Name)) : null;
@@ -244,16 +263,24 @@ public static class EffectPrinter
 
         private ILookup<ExpressionOwner, Card> _hidden = null!;
         private ILookup<Guid, GraphConnectionSnapshot> _incoming = null!;
+        private Dictionary<Guid, string> _said = null!;
 
         public void PrepareExpressions(Dictionary<Guid, string> names)
         {
             PrepareWires(names);
             _hidden = _cards.Where(card => card.Node.ExpressionOwner is not null).ToLookup(card => card.Node.ExpressionOwner!);
             _incoming = _wires.ToLookup(wire => wire.TargetNodeId);
+            _said = names;
+            // Nobody sees the names of the hidden nodes. Numbered in their own formula, they stay when another one changes, and so does the text of their lines.
+            var seen = _wires.Where(wire => _byId[wire.SourceNodeId].Node.ExpressionOwner is { } mark && _byId[wire.TargetNodeId].Node.ExpressionOwner != mark && (wire.TargetNodeId != mark.NodeId || wire.TargetPortId != mark.PortId))
+                .Select(wire => wire.SourceNodeId).Concat(_cards.Select(card => card.Node.ReadsParameter?.NodeId).OfType<Guid>()).ToHashSet();
+            foreach (var formula in _hidden)
+                foreach (var (card, index) in formula.Select((card, index) => (card, index)))
+                    if (!seen.Contains(card.Node.Id)) card.Name = "\0" + index; // no line can have this name
         }
 
         /// <summary>After <see cref="PrepareExpressions"/>, for as many expressions as there are.</summary>
-        public (IReadOnlyDictionary<string, EffectLine> Lines, WireOperand Result)? ExpressionLines(Guid ownerId, string? portId)
+        public (IReadOnlyDictionary<string, EffectLine> Lines, WireOperand Result)? ExpressionLines(Guid ownerId, string? portId, Func<string, EffectLine> parse)
         {
             var rootWire = _incoming[ownerId].FirstOrDefault(wire => wire.TargetPortId == portId);
             if (rootWire is null || !_byId.TryGetValue(rootWire.SourceNodeId, out var rootSource) || !_byId.TryGetValue(ownerId, out var ownerCard))
@@ -263,13 +290,13 @@ public static class EffectPrinter
             foreach (var card in _hidden[new ExpressionOwner(ownerId, portId)])
             {
                 if (card.Closed || card.Trigger is not null)
-                    throw new InvalidOperationException($"'{card.Name}' cannot be written inside an expression.");
+                    throw new InvalidOperationException($"'{_said[card.Node.Id]}' cannot be written inside an expression.");
                 var data = new EffectGraphText();
                 var (lineText, _) = Line(card, data, read, false);
                 if (data.Data.TryGetPropertyValue(card.Name, out var nodeData) && nodeData is JsonObject obj &&
                     obj.Any(pair => pair.Key != "held"))
-                    throw new InvalidOperationException($"'{card.Name}' has data that cannot be written inside an expression.");
-                lines[card.Name] = LineParser.Parse(lineText);
+                    throw new InvalidOperationException($"'{_said[card.Node.Id]}' has data that cannot be written inside an expression.");
+                lines[card.Name] = parse(lineText);
             }
             var sourceAny = ownerCard.Pins.Definition is null;
             var bare = (rootSource.Pins.First(false, out var first) || sourceAny && rootSource.Pins.First(true, out first)) && first == rootWire.SourcePortId;

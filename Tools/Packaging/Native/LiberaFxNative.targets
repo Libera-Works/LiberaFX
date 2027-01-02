@@ -26,11 +26,13 @@
   <Target Name="BuildNativePreviewRuntime" BeforeTargets="AssignTargetPaths"
           Condition="'$(LiberaFxNative)' == '' and '$(SkipNativeRuntimeBuild)' != 'true' and '$(DesignTimeBuild)' != 'true' and '$(NativePreviewLibraryPath)' != ''">
     <!-- #145: CMake's incremental build runs on every build (a no-op when nothing changed), so an edited native runtime
-         is rebuilt even when the library already exists. Without CMake an existing library is used as it is. -->
+         is rebuilt even when the library already exists. Without CMake an existing library is used as it is,
+         and without one the build stops. SkipNativeRuntimeBuild=true builds without the library. -->
     <Exec Command="cmake --version" IgnoreExitCode="true" StandardOutputImportance="Low" StandardErrorImportance="Low">
       <Output TaskParameter="ExitCode" PropertyName="CmakeCheckExitCode" />
     </Exec>
-    <Warning Text="CMake was not found in PATH; skipping native runtime build ($(NativePreviewLibraryPath))."
+    <!-- #648: a program without the library cannot convert every effect, so it is not built by accident. -->
+    <Error Text="CMake was not found in PATH, and LIBERA FX needs it to build its native Core ($(NativePreviewLibraryFileName)). Install CMake 3.16 or later and a C++17 compiler (on Windows: Visual Studio 2022 with C++), open a new terminal and build again. To build without the native Core, add -p:SkipNativeRuntimeBuild=true: then the live preview and some conversions stop with an error."
              Condition="!Exists('$(NativePreviewLibraryPath)') and '$(CmakeCheckExitCode)' != '0'" />
     <Message Importance="High" Text="CMake was not found in PATH; using the existing native runtime without rebuilding it ($(NativePreviewLibraryPath))."
              Condition="Exists('$(NativePreviewLibraryPath)') and '$(CmakeCheckExitCode)' != '0'" />

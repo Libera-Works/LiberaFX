@@ -42,6 +42,12 @@
       "timeoutSeconds": 600,
       "$comment": "#285 stage 2: CPU models on the GPU chain by vertex expansion equal the CPU path (positions, the custom data in UV channel 7) and Direct Draw cubes with mirrored placements draw outside-in."
     },
+    "LiberaFx.Unity.Editor.LiberaStereoShaderVerification.Run": {
+      "pipelines": ["builtin", "urp"],
+      "group": true,
+      "timeoutSeconds": 600,
+      "$comment": "#220: the passes of LIBERA FX's shaders compile for XR that draws both eyes in one pass and say the eye; no headset."
+    },
     "LiberaFx.Unity.Editor.LiberaDrawBatchingVerification.Run": {
       "group": true,
       "loop": true,
@@ -51,6 +57,16 @@
       "draws": true,
       "timeoutSeconds": 600,
       "$comment": "#265: CPU sprites of the shared simulation on the GPU sprite chain draw in batches; the batched picture equals each effect drawn alone (play mode, time stopped), batches return when switched on again."
+    },
+    "LiberaFx.Unity.Editor.LiberaModelBatchingVerification.Run": {
+      "group": true,
+      "loop": true,
+      "env": {
+        "LIBERAFX_MODEL_BATCHING_FIXTURES": "{fixtures}"
+      },
+      "draws": true,
+      "timeoutSeconds": 600,
+      "$comment": "#332: the models of CPU particles of eight effects share one draw for each material; the picture equals each effect drawn alone (play mode, time stopped); blended models sorted by depth stay alone."
     },
     "LiberaFx.Unity.Editor.LiberaDrawBatchingVerification.Timing": {
       "manual": true,
@@ -281,7 +297,7 @@
       },
       "draws": true,
       "timeoutSeconds": 600,
-      "$comment": "#574 the game's code inside a frame: its handlers come before the picture, end the world, step by hand, destroy effects while others are drawn; a frame allocates nothing."
+      "$comment": "#574 the game's code inside a frame: its handlers come before the picture, end the world, step by hand, destroy effects while others are drawn; a frame allocates nothing, also one in which instances begin and end (#388)."
     },
     "LiberaFx.Unity.Editor.LiberaGlobalPickerVerification.Run": {
       "group": true,
@@ -380,6 +396,15 @@
       "group": true,
       "env": {},
       "timeoutSeconds": 300,
+      "quit": true
+    },
+    "LiberaFx.Unity.Editor.LiberaFxPreviewPicturesVerification.Run": {
+      "group": true,
+      "env": {
+        "LIBERAFX_UNITY_FLUID_SAMPLES": "{fixtures}/samples"
+      },
+      "draws": true,
+      "timeoutSeconds": 900,
       "quit": true
     },
     "LiberaFx.Unity.Editor.LiberaFxScenePreviewVerification.Run": {
@@ -749,7 +774,7 @@
       },
       "draws": true,
       "timeoutSeconds": 600,
-      "$comment": "#302: a project's renderer that nobody registered: its draws are left out, counted and named, with one warning; the effect's decal is placed."
+      "$comment": "#302: a project's renderer that nobody registered: its draws are left out, counted and named, with one warning; the effect's decal is placed. Registered, its code gets the particles, the card's values and its calls in order."
     },
     "LiberaFx.Unity.Editor.LiberaDecalPictureVerification.Run": {
       "pipelines": ["urp"],
@@ -1029,6 +1054,15 @@
       "timeoutSeconds": 600,
       "$comment": "#284 split screen in URP with a Post Exposure of -1 and +1: a Procedural Material with Exposure Compensation 0 follows it; one with 1 and an engine material with LiberaParams/Exposure.hlsl have the same colour in both cameras, and a GPU ribbon, a Fluid 2D and a Fluid 3D without a material the same light. No exposure without post-processing or in the built-in pipeline. The effects play on while the project changes to the built-in pipeline and back. Needs URP."
     },
+    "LiberaFx.Unity.Editor.LiberaModelVelocityVerification.Run": {
+      "loop": true,
+      "env": {
+        "LIBERAFX_MATERIAL_PARAMETER_FIXTURES": "{fixtures}/material-parameters"
+      },
+      "draws": true,
+      "timeoutSeconds": 600,
+      "$comment": "#573 motion vectors in URP: opaque and masked CPU and GPU models have those of a moving cube of Unity in every pixel, also with a moving camera, after births and deaths, at rest, and in the frame in which the game put them elsewhere. No memory and no draw while no camera asks, and none for translucent ones. Needs URP."
+    },
     "LiberaFx.Unity.Editor.LiberaDecalCameraVerification.Run": {
       "group": true,
       "loop": true,
@@ -1067,7 +1101,7 @@
       },
       "draws": true,
       "timeoutSeconds": 600,
-      "$comment": "#285 per-camera evaluation: per-view.lfxp (CPU sprite on the GPU sprite chain), per-view-gpu.lfxp (GPU sprites) and per-view-gpu-ribbon.lfxp (GPU ribbons) coloured by the camera's side; two cameras on either side each see only their own colour in every frame; one camera alone sees one colour. Models, a metaball and Camera Wrap sprites (per-view-wrap*.lfxp) that only one of the cameras sees; decals follow the main camera."
+      "$comment": "#285 per-camera evaluation: per-view.lfxp (CPU sprite on the GPU sprite chain), per-view-gpu.lfxp (GPU sprites) and per-view-gpu-ribbon.lfxp (GPU ribbons) coloured by the camera's side; two cameras on either side each see only their own colour in every frame; one camera alone sees one colour. Models, a metaball and Camera Wrap sprites (per-view-wrap*.lfxp) that only one of the cameras sees; decals follow the main camera. #388: the view lists go by the numbers of the names and are made again after a change only."
     }
   }
 }

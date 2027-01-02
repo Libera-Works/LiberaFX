@@ -11,7 +11,9 @@
 // block for one consumer, an engine rewrites the block's header with that consumer's Draw Matrix.
 namespace liberafx::world_field_pack
 {
-inline constexpr std::size_t kLbHeaderWords = 32;
+inline constexpr std::size_t kLbHeaderWords = 32, kLbFieldRowWords = 24;
+// Word 1: the number of Fields, and above it the number of field rows before the words that never change (stillWords; 0: there are none).
+inline constexpr std::uint32_t kLbFieldCountMask = 0xFFFFu;
 
 // matrix: the consumer's Draw Matrix, row-major with column vectors (translation at 3, 7, 11), effect
 // space; null means identity. Writes effect-to-world rows 0..2 at words 2..13 and their inverse at
@@ -69,7 +71,24 @@ inline bool setConsumerMatrix(std::uint32_t *words, std::size_t count, const dou
 // reading is 0, as where no Field reaches. The Point Sets of the block stay: they do not ask where the consumer is.
 inline void hideFields(std::uint32_t *words, std::size_t count) noexcept
 {
-    if (words && count >= kLbHeaderWords) words[1] = 0;
+    if (words && count >= kLbHeaderWords) words[1] &= ~kLbFieldCountMask;
+}
+
+// #513: words of a block that stay the same as long as the effect plays: the distances of an SDF Field. They stand before all words
+// whose number can change, so their place stays too. Send them once to a buffer, and again only when still(...) says something else.
+// They begin with their number and a key of their content, then come the grids.
+struct StillWords final
+{
+    std::uint32_t at = 0, count = 0, key = 0; // count 0: there are none
+    bool operator==(const StillWords &other) const noexcept { return at == other.at && count == other.count && key == other.key; }
+};
+
+inline StillWords stillWords(const std::uint32_t *words, std::size_t count) noexcept
+{
+    if (!words || count < kLbHeaderWords || (words[1] >> 16) == 0) return {};
+    const auto at = kLbHeaderWords + (words[1] >> 16) * kLbFieldRowWords;
+    if (at + 2 > count || words[at] < 2 || words[at] > count - at) return {};
+    return {static_cast<std::uint32_t>(at), words[at], words[at + 1]};
 }
 
 // #455: the grids of fluids in a block. Their cells never cross the CPU: the block lists the grids that it reads, and behind

@@ -113,6 +113,12 @@ auto PackageRenderRenderer::makeCpuRenderable(godot::Node3D& parent,
         return result;
     };
     if (draw.light) return makeCpuLightRenderable(draw, out); // #150
+    if (draw.project) // #302: its code begins with the first frame
+    {
+        out.lightKey = lod_views::nextDrawKey();
+        out.project.card = std::make_shared<project_renderers::Card>(draw.project, sprites::makeMaterial(draw.material), draw.sort.priority);
+        return Result::Ok;
+    }
     if (draw.decal) return makeCpuDecalRenderable(draw, out); // #171 framebuffer only (Core)
     out.castShadows = draw.castShadows;
     if (draw.metaball) return layered(makeCpuMetaballRenderable(parent, draw, out, container, instance, first));
@@ -141,8 +147,11 @@ auto PackageRenderRenderer::makeCpuRenderable(godot::Node3D& parent,
     // Global Order: on the renderer's own material, or (#300) a copy shared per priority of one it does not own.
     if (godot::Object::cast_to<godot::ShaderMaterial>(out.drawMaterial.ptr())) draw_order::prioritize(out.drawMaterial, draw.sort);
     else out.drawMaterial = draw_order::prioritized(out.drawMaterial, draw.sort);
-    quad->set_material(out.drawMaterial);
     out.quad = quad;
+    // The first draw of a program takes its material here, so that Godot prepares its pipelines; the others when they draw themselves (#617).
+    out.materialWaits = true;
+    const auto known = cpu_sprite_batches::known(draw.gpuProgram);
+    if (!known || out.materialShared || !draw.mayShareBatch) out.drawsItself();
     out.parameters = material_parameters::make(material_parameters::reads(out.drawMaterial), true, draw.materialParameters);
     auto evaluator = std::unique_ptr<RenderGraphEvaluator>{};
     if (!draw.renderGraph || RenderGraphEvaluator::create(draw.renderGraph, evaluator) != Result::Ok) {

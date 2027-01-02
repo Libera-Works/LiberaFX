@@ -30,6 +30,9 @@ public static partial class ConstraintTests
         VerifyConnect();
         VerifyRuntime();
         VerifyBrokenLinks();
+        VerifyLinksOfGroups();
+        VerifyLinksByAge();
+        VerifyTethers();
         VerifyShapeMatrix();
         Console.WriteLine("Constraint Solver checks passed.");
     }
@@ -362,23 +365,8 @@ public static partial class ConstraintTests
         var sample = BundledSamples.Open("CpuConstraintRope");
         static bool Tears(GraphSnapshot effect) => System.Text.Encoding.UTF8.GetString(SpawnableGroupPackage.Compile(effect).RootRenderConfiguration).Contains("\"tear\":1");
         Require(!Tears(sample) && Tears(EditSolver(sample, ("breakStretch", "float", 1.5))), "The rope's ribbon reads its broken links once they can break.");
-        GraphSnapshot Lines(GraphSnapshot rope)
-        {
-            var listening = WithEvents(rope, SystemName(rope), "death");
-            return listening with
-            {
-                Nodes = listening.Nodes.Select(node => node.Kind != GraphLayers.AttributeKind ? node : node with
-                {
-                    ChildGraph = node.ChildGraph! with
-                    {
-                        Nodes = node.ChildGraph.Nodes.Select(card => card.Kind.Value != PointSetTable.EventsKind ? card
-                            : Node(PointSetTable.TopologyKind, ("topology", "string", RopeTopology)) with { Id = card.Id }).ToArray()
-                    }
-                }).ToArray()
-            };
-        }
-        var lines = Lines(snapping);
-        Require(PointSetTable.Extract(lines).Find("Snaps")!.TopologyRoute is { Tear: 1 } && PointSetTable.Extract(Lines(Rope())).Find("Snaps")!.TopologyRoute is { Tear: 0 },
+        var lines = WithLines(snapping);
+        Require(PointSetTable.Extract(lines).Find("Snaps")!.TopologyRoute is { Tear: 1 } && PointSetTable.Extract(WithLines(Rope())).Find("Snaps")!.TopologyRoute is { Tear: 0 },
             "Topology Points of the rope's links are torn once they can break.");
         var drawn = native.Points(lines, (uint)PointSetTable.Extract(lines).IndexOf("Snaps"), 30).Select(points => points.Length / 12).ToArray();
         Require(drawn[0] == RopeParticles && drawn[^1] < RopeParticles, $"The lines end at the broken links ({string.Join(",", drawn)}).");
@@ -389,6 +377,23 @@ public static partial class ConstraintTests
         Reject(WithEvents(snapping, "Snaps", PointSetTable.BrokenEventsValue), "has no Constraint");
         var plain = CpuParticleCompilationTests.Fixture();
         Reject(WithEvents(plain, SystemName(plain), PointSetTable.BrokenEventsValue), "has no Constraint");
+    }
+
+    // The effect with Topology Points "Snaps" of the rope's links.
+    private static GraphSnapshot WithLines(GraphSnapshot rope)
+    {
+        var listening = WithEvents(rope, SystemName(rope), "death");
+        return listening with
+        {
+            Nodes = listening.Nodes.Select(node => node.Kind != GraphLayers.AttributeKind ? node : node with
+            {
+                ChildGraph = node.ChildGraph! with
+                {
+                    Nodes = node.ChildGraph.Nodes.Select(card => card.Kind.Value != PointSetTable.EventsKind ? card
+                        : Node(PointSetTable.TopologyKind, ("topology", "string", RopeTopology)) with { Id = card.Id }).ToArray()
+                }
+            }).ToArray()
+        };
     }
 
     private static string SystemName(GraphSnapshot graph) => graph.Nodes.First(node => CpuParticleSchema.IsContainer(node.Kind)).Name;

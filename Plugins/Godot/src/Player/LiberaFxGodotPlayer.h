@@ -57,6 +57,7 @@
 #include <vector>
 
 namespace liberafx::godot_adapter {
+struct PreparedDraws;
 #ifdef LIBERAFX_GODOT_TEST_HOOKS
 // #257: where a frame's time goes with many players (ms, summed since the last _test_span_times): every player's own
 // frame inputs (process: camera, owner, quality, point poses), its queueing into the shared world (queue), the shared
@@ -199,8 +200,11 @@ class LiberaFxHeldPlan final : public godot::RefCounted {
     GDCLASS(LiberaFxHeldPlan, godot::RefCounted)
 
 public:
+    std::shared_ptr<const void> atLoad; // EffectPlans::readAtLoad: all that is held until the first play
     std::shared_ptr<const liberafx::host::EffectPlan> plan;
+    std::shared_ptr<liberafx::host::PreparedPools> pools; // what prewarm prepared
     std::shared_ptr<KeptResources> kept = std::make_shared<KeptResources>();
+    std::shared_ptr<const PreparedDraws> draws; // what the last play read of its draws
 
 protected:
     static void _bind_methods() {}
@@ -259,8 +263,8 @@ public:
     void set_autoplay(bool on) { autoplay_ = on; }
     bool get_autoplay() const { return autoplay_; }
     // The DirectionalLight3D on this effect's lit fluids; empty: the brightest one of the scene.
-    void set_fluid_light(const godot::NodePath& path) { fluidLight_ = path; }
-    godot::NodePath get_fluid_light() const { return fluidLight_; }
+    void set_scene_light(const godot::NodePath& path) { sceneLight_ = path; }
+    godot::NodePath get_scene_light() const { return sceneLight_; }
     // Engine resources by the package's identity, applied at play(). They win over the package's own; a set_*_binding
     // call wins over both.
     void set_mesh_bindings(const Dictionary& bindings) { bindingMaps_[0] = bindings; }
@@ -312,9 +316,11 @@ public:
     int play_package(const PackedByteArray& packageBytes);
     // Every engine asset the package names, in every scope and renderer (LiberaFxGodotPackageDependencies.cpp); for liberafx_resource_adapter.gd.
     static godot::PackedStringArray _package_resources(const PackedByteArray& packageBytes);
+    static Ref<godot::RefCounted> _read_at_load(const PackedByteArray& packageBytes); // #589: for the package resource
     static String _package_problem(const PackedByteArray& packageBytes); // #647: empty when the project may import it
 
     int advance(double delta);
+    int advance_for_picture(double delta); // #400: a step of a sequence of pictures that is not shown in real time
     // #179: advances this player and `others` (LiberaFxEffects of the same tree) by delta in one frame of the
     // tree's shared world, so they meet in World Fields like game players; one that does not play is left out.
     int advance_together(const godot::Array& others, double delta);
@@ -391,6 +397,7 @@ public:
     // #257: the span times (SpanTimes, ms summed over the frames since the last call) as process, world, complete,
     // render and frames; reading resets them.
     Dictionary _test_span_times();
+    static std::int64_t _test_package_readings(); // of this process so far
     void _test_clear_prepared_pools(); // a test starts from nothing; effects that play keep their hosts
     godot::PackedStringArray _test_configuration_warnings() const { return _get_configuration_warnings(); }
     // #192: the vertices of each Procedural Model that plays, as they are drawn (PackedVector3Array, the mesh's space).
@@ -402,6 +409,7 @@ public:
     void _test_preview_clip() { startClipPreview(); } // as in the editor
     // #268: compute shaders compiled and reused through the SPIR-V cache since the process started (compiles, hits).
     Dictionary _test_shader_cache();
+    Dictionary _test_prepared_draws();
     // #274: GPU particle simulation since the last call (any player): compute lists, dispatches and uploads; reading resets.
     Dictionary _test_gpu_dispatch_counts();
     // #274: the systems of one template step in one pool (true, the default) or each on its own (any player).
@@ -637,6 +645,9 @@ public:
     void set_camera_cut_distance(double metres) { cameraCutDistance_ = metres >= 0 && std::isfinite(metres) ? metres : 10; }
     double get_camera_cut_distance() const { return cameraCutDistance_; }
     void set_camera_view(const String& view, const NodePath& camera);
+    // #580: the view that takes the place of Game in the next play; only cameras that draw it show the effect.
+    void set_render_view(const String& view) { renderView_ = view; }
+    String get_render_view() const { return renderView_; }
     // #128 Owner Discontinuity (LiberaFxGodotPlayerDiscontinuity.cpp): a reported jump of the owner (or camera) is
     // published once, before the next advance, through the reserved __LFX_DISCONTINUITY* inputs. Several reports in
     // one frame keep the first previous and the latest next and kind. Game kinds are >= 0 (negatives become 0).
@@ -700,6 +711,8 @@ private:
     std::vector<godot::ObjectID> boneAttachments_; // above this node, the outermost first
     // #103: gives the host every Engine Mesh its Point Sets need, from the mesh bindings.
     Result supplyPointSetMeshes(SpawnableHost& host) const;
+    Result supplyPointSetAssets(SpawnableHost& host) const;
+    Result supplyPointSetMesh(SpawnableHost& host, const std::string& identity, const godot::Ref<godot::Mesh>& mesh, bool skinned) const;
     Result supplyPointSetTextures(SpawnableHost& host) const;
     // #103 phase 5: each Skeletal Mesh Point Set's pose, before every advance (from updateCurrentCamera).
     Result publishPointSetPoses(SpawnableHost& host) const;
@@ -828,15 +841,19 @@ private:
     void chooseSeed(const PackedByteArray& packageBytes, bool inGame);
     int startBytes(const PackedByteArray& packageBytes);
     void holdPlan(const std::shared_ptr<const liberafx::host::EffectPlan>& plan) const;
+    // LiberaFxGodotPlayerDraws.cpp: the renderers of a play, from what its package holds (PreparedDraws) where that is as it was. viewLayers:
+    // of the Render Views that it draws into.
+    Result prepareDraws(const std::shared_ptr<const liberafx::host::EffectPlan>& plan, SpawnableHost& host, Playback& candidate, std::uint32_t& viewLayers);
+    bool hasOwnBindings() const; // a mesh, texture or material that the package did not bring
     // The plan of a package that is to play; own: the bytes it was asked for. #652: the bytes of an imported resource are read without the check of
     // every byte of their libraries, which the import has made; bytes from elsewhere have it. problem: what a refusal has to say, or empty.
     Result readPlan(const PackedByteArray& own, const PlayedPackage& played, std::shared_ptr<const liberafx::host::EffectPlan>& plan, std::string& problem) const;
     std::optional<std::uint32_t> playSeed_;
-    std::optional<std::uint32_t> playTrulyRandom_; // the number of the truly random source, when the effect or a system asks for it
+    std::optional<std::uint32_t> playTrulyRandom_, playShared_; // the numbers of the two sources, when something in the effect asks for them
     std::string failureReport_; // #445: of the error that ended this play
     Ref<godot::Resource> package_;
     bool autoplay_ = true;
-    godot::NodePath fluidLight_;
+    godot::NodePath sceneLight_;
 
     // #370: the range of an animation that plays the effect.
     struct Clip final {
@@ -908,6 +925,8 @@ private:
     // The player's limits, then the profile's: the same for a prepared and an ordinary host, or a play finds no prepared one.
     void applyLimits(liberafx::SpawnableHostOptions& options) const;
     bool budgetHidden_ = false;
+    String renderView_; // #580: the game's choice, for the next play
+    String playView_ = "Game"; // what a scope of Game draws into in this play
     String placeView_; // #125: empty outside a View Place
     godot::Vector2 placeSize_;
     bool drawsViews_ = false; // it plays and draws on the layer of a view besides Game (render_views::setPlaying)

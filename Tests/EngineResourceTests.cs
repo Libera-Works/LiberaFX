@@ -222,6 +222,26 @@ public static class EngineResourceTests
         }
         Refused(EngineTextureWiring.Apply(sprite with { ResourceIdentities = null, TargetEngines = null, Nodes = [parts.Texture with { Parameters = null }, parts.Source, parts.Draw] }),
             "The Engine Texture 'Sprite texture' has no texture, and a Procedural Material reads it.");
+        // #423: what the card says of the edge and of a normal map is in the program of the material, beside the slot.
+        byte[] Program(params (string Id, string Value)[] choices)
+        {
+            var chosen = parts.Texture with { Parameters = [new("assetPath", "string", JsonSerializer.SerializeToElement("/Game/Spark.Spark")), .. choices.Select(choice => new NodeParameterSnapshot(choice.Id, "string", JsonSerializer.SerializeToElement(choice.Value)))] };
+            var package = SpawnableGroupPackage.Compile(new GraphSnapshot([.. parts.Nodes.Select(node => node.Id == chosen.Id ? chosen : node)], parts.Connections));
+            using var json = JsonDocument.Parse(package.RootRenderConfiguration);
+            return json.RootElement.GetProperty("proceduralResources").EnumerateArray().Single(item => item.GetProperty("kind").GetString() == "ProceduralMaterial").GetProperty("definition").GetBytesFromBase64();
+        }
+        static bool Has(byte[] program, float reading) => program.AsSpan().IndexOf(System.Runtime.InteropServices.MemoryMarshal.AsBytes<float>([0, reading, 0, 0])) >= 0;
+        var plain = Program();
+        Require(Program((EngineTextureWiring.Edge, "repeat"), (EngineTextureWiring.ReadAs, "color")).SequenceEqual(plain), "The choices of a new card change the program.");
+        foreach (var (reading, choices) in new (float, (string, string)[])[] { (1, [(EngineTextureWiring.Edge, EngineTextureWiring.Stop)]), (2, [(EngineTextureWiring.ReadAs, EngineTextureWiring.NormalMap)]),
+                     (7, [(EngineTextureWiring.Edge, EngineTextureWiring.Stop), (EngineTextureWiring.ReadAs, EngineTextureWiring.NormalMapGreenUp)]) })
+            Require(Has(Program(choices), reading) && !Has(plain, reading), $"The program does not read its picture as {reading}.");
+        try
+        {
+            EngineTextureWiring.Apply(graph with { Nodes = [texture with { Parameters = [.. texture.Parameters!, new(EngineTextureWiring.Edge, "string", JsonSerializer.SerializeToElement(EngineTextureWiring.Stop))] }, target] });
+            throw new InvalidOperationException("An engine's own material took a picture that stops at its edge.");
+        }
+        catch (InvalidDataException exception) when (exception.Message.StartsWith("The Engine Texture 'Smoke' stops at its edge", StringComparison.Ordinal)) { }
         var old = new EngineMaterial(0, "builtin:default-sprite-alpha", "Sprite", []);
         try { RenderNodeSchema.EncodeMaterials([old]); throw new InvalidOperationException("The old built-in sprite material was accepted."); }
         catch (InvalidDataException exception) when (exception.Message.Contains("choose Apply in the Sprite editor", StringComparison.Ordinal)) { }

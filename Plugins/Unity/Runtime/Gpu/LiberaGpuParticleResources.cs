@@ -11,13 +11,15 @@ namespace LiberaFx.Unity
         {
             internal readonly ComputeBuffer args, sprite;
             internal readonly Mesh quad;
+            readonly LiberaFxSpriteQuad ownQuad; // a use of it
             int consumers;
             bool retired, queued, submitted;
-            internal Presentation(ComputeBuffer args, ComputeBuffer sprite, Mesh quad)
+            internal Presentation(ComputeBuffer args, ComputeBuffer sprite, LiberaFxSpriteQuad quad)
             {
                 this.args = args;
                 this.sprite = sprite;
-                this.quad = quad;
+                ownQuad = quad;
+                this.quad = quad?.Mesh;
             }
             internal void Release()
             {
@@ -47,11 +49,7 @@ namespace LiberaFx.Unity
             {
                 args?.Release();
                 sprite?.Release();
-                if (quad != null)
-                {
-                    if (Application.isPlaying) UnityEngine.Object.Destroy(quad);
-                    else UnityEngine.Object.DestroyImmediate(quad);
-                }
+                ownQuad?.Dispose();
             }
         }
 
@@ -134,7 +132,7 @@ namespace LiberaFx.Unity
         }
 
         internal LiberaGpuParticleResources(ComputeBuffer particles, uint particleLayout,
-            ComputeBuffer mappings, ComputeBuffer args, Mesh quad, ComputeBuffer sprite = null,
+            ComputeBuffer mappings, ComputeBuffer args, LiberaFxSpriteQuad quad, ComputeBuffer sprite = null,
             LiberaGpuPool.Slot poolSlot = null, bool borrowed = false)
         {
             this.borrowed = borrowed;

@@ -67,9 +67,28 @@ RWStructuredBuffer<uint> LiberaMirrored; // set when a model mirrors its mesh (#
 #elif LIBERA_SHARE == 2
 uint LiberaShowsMirrored; // 1: only the models that mirror their mesh, 0: only the others
 #endif
+#if LIBERA_PLACES
+// #573: the rows that each instance had in the frame before, relative to the origin of now (GpuModelPlaces.lsl). Without them it stands still.
+StructuredBuffer<float4> LiberaPlacesBefore;
+uint LiberaPlacesGiven;
+#endif
 // #144 stage 5: the instance origin O (double-float); the rows are relative to it.
 float3 LiberaOriginHigh;
 float3 LiberaOriginLow;
+
+// Row-major column-vector rows, relative to the origin, to Unreal's row-vector matrix in the world.
+FDFMatrix LiberaToWorld(float4 Row0, float4 Row1, float4 Row2)
+{
+    float4x4 LocalToWorld;
+    LocalToWorld[0] = Row0;
+    LocalToWorld[1] = Row1;
+    LocalToWorld[2] = Row2;
+    LocalToWorld[3] = float4(0.0f, 0.0f, 0.0f, 1.0f);
+    LocalToWorld = transpose(LocalToWorld);
+    // World = O + relative: the low part joins the small relative translation, the high part stays exact.
+    LocalToWorld[3].xyz += LiberaOriginLow;
+    return MakeDFMatrix(LiberaOriginHigh, LocalToWorld);
+}
 
 [numthreads(64, 1, 1)]
 void WriteInstances(const uint3 GroupId : SV_GroupID, const uint GroupIndex : SV_GroupIndex)
@@ -103,17 +122,18 @@ void WriteInstances(const uint3 GroupId : SV_GroupID, const uint GroupIndex : SV
     }
 #endif
 #endif
-    // Row-major column-vector rows to Unreal's row-vector LocalToWorld.
-    float4x4 LocalToWorld;
-    LocalToWorld[0] = Row0;
-    LocalToWorld[1] = Row1;
-    LocalToWorld[2] = Row2;
-    LocalToWorld[3] = float4(0.0f, 0.0f, 0.0f, 1.0f);
-    LocalToWorld = transpose(LocalToWorld);
-    // World = O + relative: the low part joins the small relative translation, the high part stays exact.
-    LocalToWorld[3].xyz += LiberaOriginLow;
     InitializeInstanceSceneDataWS(InstanceId, LiberaPrimitiveId, LocalInstanceId, LiberaPayloadDataFlags,
-        LiberaCustomDataCount, 0.0f, MakeDFMatrix(LiberaOriginHigh, LocalToWorld));
+        LiberaCustomDataCount, 0.0f, LiberaToWorld(Row0, Row1, Row2));
+#if LIBERA_PLACES
+    FDFMatrix Before = LiberaToWorld(Row0, Row1, Row2);
+    if (LiberaPlacesGiven != 0u)
+    {
+        const uint First = LocalInstanceId * 3u;
+        Before = LiberaToWorld(LiberaPlacesBefore[First], LiberaPlacesBefore[First + 1u], LiberaPlacesBefore[First + 2u]);
+    }
+    WriteInstanceDynamicDataWS(GetInstancePayloadDataOffsets(LiberaPrimitiveId, LiberaPayloadDataFlags, LocalInstanceId),
+        LiberaPrimitiveId, Before);
+#endif
     if (LiberaCustomDataCount >= 4u)
     {
         const FInstancePayloadDataOffsets PayloadOffsets = GetInstancePayloadDataOffsets(LiberaPrimitiveId,

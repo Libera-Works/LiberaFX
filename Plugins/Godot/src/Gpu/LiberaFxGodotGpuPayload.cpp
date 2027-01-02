@@ -177,26 +177,12 @@ auto emitter(const payload::Program& program, std::size_t place, const Textures&
     out.light = renderer.kind == payload::RendererKind::Light;
     out.lightType = renderer.light.type;
     out.lightMaximum = renderer.light.maximum;
-    for (const auto& resource : program.resources)
-    {
-        const auto slot = resource.slot;
-        switch (resource.kind)
-        {
-        case payload::ResourceKind::SceneDepth:
-            out.sceneDepthSlots[slot] = out.borrows == 0;
-            break;
-        case payload::ResourceKind::Texture2D:
-            // A sprite's generated texture slot (a fluid output declared on the program): bound but never drawn,
-            // because a sprite samples textures through its material only. Godot binds no other texture slots.
-            if (!resource.producer || out.model)
-                return fail(error, "Godot GPU binds generated sprite texture slots only", Result::UnsupportedBinary);
-            break;
-        }
-    }
+    out.readsSceneDepth = program.sceneDepthStages != 0 && out.borrows == 0;
     if (const auto read = target(renderer.target, out.model || out.metaball || out.withoutNode() || renderer.material == "builtin:engine-material",
             out.target, error); read != Result::Ok)
         return read;
     out.sort = draw_order::fromCore(renderer.target, view);
+    out.sort.decal = out.decal;
     out.bounds = box(renderer.bounds, view);
     out.sizeScale = static_cast<float>(renderer.sizeScale);
     out.castShadows = renderer.castShadows;
@@ -273,6 +259,9 @@ auto readGpuScope(const host::EffectPlan& plan, std::size_t index, std::uint32_t
                 configured.topologyDraws[index].sort.levels = {levels, program.topologyDraws[index].target.levels};
         }
     }
+    auto inView = draw_order::Key{};
+    if (!scope.fluids2D.empty() || !scope.fluids3D.empty()) draw_order::inView(inView, view);
+    const auto fluidLayer = inView.viewLayer != 0 ? inView.viewLayer : 1u;
     for (const auto& fluid : scope.fluids2D)
     {
         auto program = Fluid2DProgram{};
@@ -280,6 +269,7 @@ auto readGpuScope(const host::EffectPlan& plan, std::size_t index, std::uint32_t
         program.settings = fluid.settings;
         program.sizeScale = static_cast<float>(fluid.sizeScale);
         program.automaticPlane = fluid.automaticPlane;
+        program.layer = fluidLayer;
         if (!fluid.texture.empty())
         {
             program.texture = lookup(textures, fluid.texture);
@@ -303,9 +293,7 @@ auto readGpuScope(const host::EffectPlan& plan, std::size_t index, std::uint32_t
         program.settings = fluid.settings;
         program.payload = shared;
         program.described = {shared, &fluid};
-        auto key = draw_order::Key{};
-        draw_order::inView(key, view);
-        if (key.viewLayer != 0) program.layer = key.viewLayer;
+        program.layer = fluidLayer;
         if (fluid.drawMatrix)
         {
             program.hasMatrix = true;

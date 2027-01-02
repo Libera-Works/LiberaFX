@@ -29,14 +29,14 @@ namespace LiberaFx.Unity.Editor
         [Serializable] class Scenes { public Scene[] scenes; }
         [Serializable] class Scene { public string name, wrong, only; public View view, beside; public string[] shared; public Effect[] effects; public Step[] steps; }
         [Serializable] class View { public float metres, fov, fog; public float[] eye, at, up; public bool ground, white, shadows; public int size; public float[] sun; public string shows; }
-        [Serializable] class Effect { public string effect, interpolate, compute, profile, whenFinished; public bool manualRoot, plays, fluids, depth, orthographic; public string[] published, topologies, colored, glowing, halved, lit, particle; public Picture[] textures; public Shape[] meshes; public Knot[] spline; public Group[] instances; public float[] position, about, scale; public float turn; public string[] values; public ParticleSystem[] cpu, gpu, nodes; }
-        [Serializable] class Picture { public string identity, rows; public bool mips, painted; public int width; public float[] texels; }
+        [Serializable] class Effect { public string effect, interpolate, compute, profile, whenFinished, showsTo; public bool manualRoot, plays, fluids, depth, orthographic; public string[] published, topologies, colored, glowing, halved, lit, particle; public Picture[] textures; public Shape[] meshes; public Knot[] spline; public Group[] instances; public float[] position, about, scale; public float turn; public string[] values; public ParticleSystem[] cpu, gpu, nodes; }
+        [Serializable] class Picture { public string identity, rows; public bool mips, painted, streamed; public int width; public float[] texels; }
         [Serializable] class Shape { public string identity, shape; }
         [Serializable] class Knot { public float[] point, before, after; }
         [Serializable] class Group { public string role, node; public string[] values; }
         [Serializable] class ParticleSystem { public string role, node; public int capacity; }
         [Serializable] class Step { public string what, name; public int frames, of, tier; public bool onlyIds, on, rendered; public float seconds, turn; public float[] move, about; public double[] numbers;
-            public int kind; public float[] position; public View view; public Place[] ends; public float[] scale; public string source, shared, how, answer, role; public int index; public string[] tags; public float radius, strength; public float[] channels; public Numbers[] points; public Attribute[] attributes; public Knot[] knots; }
+            public int kind; public Shape[] meshes; public float[] position; public View view; public Place[] ends; public float[] scale; public string source, shared, how, answer, role; public int index; public string[] tags; public float radius, strength; public float[] channels; public Numbers[] points; public Attribute[] attributes; public Knot[] knots; }
         [Serializable] class Place { public float[] position, about; public float turn; }
         [Serializable] class Numbers { public float[] numbers; }
         [Serializable] class Attribute { public string name; public Numbers[] rows; }
@@ -118,6 +118,7 @@ namespace LiberaFx.Unity.Editor
                 Application.logMessageReceivedThreaded += Hear;
                 var wrong = "";
                 var late = LiberaGpuWork.LateLoads;
+                var streaming = (QualitySettings.streamingMipmapsActive, EditorSettings.enableTextureStreamingInPlayMode);
                 var play = Play(scene);
                 while (true)
                 {
@@ -128,6 +129,8 @@ namespace LiberaFx.Unity.Editor
                 if (wrong == "" && LiberaGpuWork.LateLoads != late) wrong = "These shaders loaded in a step, not when the effect was made:" + LiberaGpuWork.LateLoads.Substring(late.Length);
                 foreach (var effect in effects) UnityEngine.Object.Destroy(effect.gameObject);
                 effects.Clear();
+                (QualitySettings.streamingMipmapsActive, EditorSettings.enableTextureStreamingInPlayMode) = streaming;
+                AssetDatabase.DeleteAsset(StreamedFile);
                 if (beside) UnityEngine.Object.Destroy(beside.gameObject);
                 beside = null;
                 foreach (var other in others.Values) UnityEngine.Object.Destroy(other);
@@ -136,8 +139,9 @@ namespace LiberaFx.Unity.Editor
                 bodies.Clear();
                 LiberaFxRuntimeProfile.Clear();
                 Time.fixedDeltaTime = .02f;
+                foreach (var asset in packages.Values) UnityEngine.Object.Destroy(asset); // after the effects above; the next scene loads its own
                 packages.Clear();
-                LiberaFxSharedSimulation.ClearPreparedPools(); // each effect of a scene prepares one, and there is room for 64
+                LiberaFxSharedSimulation.ClearPreparedPools();
                 if (scene.effects.Any(effect => effect.depth)) LiberaFxSceneDepth.Release();
                 Application.logMessageReceivedThreaded -= Hear;
                 if (seen)
@@ -152,8 +156,9 @@ namespace LiberaFx.Unity.Editor
                 Time.captureDeltaTime = 1f / 60;
                 LiberaFxQuality.Tier = -1;
                 LiberaGpuCopies.LoseNext = 0;
-                File.WriteAllText(Path.Combine(output, scene.name + ".json"),
-                    $"{{\"error\":{Quoted(wrong)},\"reads\":{{{reads}}},\"frames\":{{{counts}}},\"answers\":{{{answers}}},\"told\":[{string.Join(",", told.Select(Quoted))}],\"errors\":[{string.Join(",", errors.Select(Quoted))}]}}");
+                var record = $"{{\"error\":{Quoted(wrong)},\"reads\":{{{reads}}},\"frames\":{{{counts}}},\"answers\":{{{answers}}},\"told\":[{string.Join(",", told.Select(Quoted))}],\"errors\":[{string.Join(",", errors.Select(Quoted))}]}}";
+                try { File.WriteAllText(Path.Combine(output, scene.name + ".json"), record); }
+                catch (Exception error) { Debug.LogError($"The record of {scene.name} cannot be written: {error.Message}"); } // this scene is red by itself; the others still play
                 yield return null;
             }
         }
@@ -241,6 +246,7 @@ namespace LiberaFx.Unity.Editor
                 LiberaFxSceneDepth.SetForTest(Enumerable.Range(0, 64 * 64).Select(texel => flat && texel / 64 < 16 && texel % 64 >= 48 ? 4.5f : 5f).ToArray(), 64, 64,
                     new Matrix4x4(new Vector4(1, 0, 0, 0), new Vector4(0, 1, 0, 0), new Vector4(0, 0, -1, 0), new Vector4(0, 0, 5, 1)), flat ? -.25f : 1, flat ? -.25f : 1);
             }
+            effect.RenderView = wanted.showsTo;
             if (wanted.profile != "") BringProfile(effect, wanted.profile);
             if (wanted.whenFinished != "") effect.WhenFinished = LiberaFxWhenFinished.Disable;
             if (wanted.interpolate != "") effect.RenderInterpolation = wanted.interpolate == "on";
@@ -259,8 +265,8 @@ namespace LiberaFx.Unity.Editor
 
         static LiberaFxUnityRenderAssetBinding Bound(Shape wanted) => new LiberaFxUnityRenderAssetBinding
         {
-            assetIdentity = wanted.identity, defaultMaterials = new[] { new Material(Shader.Find("Libera/GPU Model Unlit")) },
-            mesh = wanted.shape.EndsWith("cube") ? UnityEngine.Object.Instantiate(Resources.GetBuiltinResource<Mesh>("Cube.fbx")) : wanted.shape == "plane" ? Plane() : wanted.shape == "painted" ? Painted() : Cone(),
+            assetIdentity = wanted.identity, defaultMaterials = wanted.shape == "bare" ? Array.Empty<Material>() : new[] { new Material(Shader.Find("Libera/GPU Model Unlit")) },
+            mesh = wanted.shape.EndsWith("cube") || wanted.shape == "bare" ? UnityEngine.Object.Instantiate(Resources.GetBuiltinResource<Mesh>("Cube.fbx")) : wanted.shape == "plane" ? Plane() : wanted.shape == "painted" ? Painted() : Cone(),
         };
 
         // The model is white without a light, as its default material here.
@@ -376,13 +382,42 @@ namespace LiberaFx.Unity.Editor
         // Rows of a Unity texture go from the bottom to the top.
         static LiberaFxUnityRenderAssetBinding Texture(Picture picture)
         {
+            if (picture.streamed) return Binding(picture, AssetDatabase.LoadAssetAtPath<Texture2D>(StreamedFile));
             var texture = new Texture2D(picture.width, picture.texels.Length / 4 / picture.width, TextureFormat.RGBAFloat, picture.mips, true);
             var texels = Enumerable.Range(0, picture.texels.Length / 4).Select(index => new Color(picture.texels[index * 4], picture.texels[index * 4 + 1], picture.texels[index * 4 + 2], picture.texels[index * 4 + 3])).ToArray();
             texture.SetPixels(picture.rows == "v0" ? texels : Enumerable.Range(0, texture.height).Reverse().SelectMany(row => texels.Skip(row * picture.width).Take(picture.width)).ToArray());
             texture.Apply(picture.mips);
             RenderTexture target = null;
             if (picture.painted) Graphics.Blit(texture, target = new RenderTexture(texture.width, texture.height, 0, RenderTextureFormat.ARGBFloat, RenderTextureReadWrite.Linear));
-            return new LiberaFxUnityRenderAssetBinding { assetIdentity = picture.identity, texture = target ? target : (Texture)texture, defaultMaterials = new[] { new Material(Shader.Find("Hidden/LiberaFx/Verification/VertexColor")) } };
+            return Binding(picture, target ? target : (Texture)texture);
+        }
+
+        static LiberaFxUnityRenderAssetBinding Binding(Picture picture, Texture texture) =>
+            new LiberaFxUnityRenderAssetBinding { assetIdentity = picture.identity, texture = texture, defaultMaterials = new[] { new Material(Shader.Find("Hidden/LiberaFx/Verification/VertexColor")) } };
+
+        const string StreamedFile = "Assets/LiberaStreamedPicture.png";
+
+        /// <summary>The picture as a file of the project, each texel 128 x 128 large. Afterwards Unity has only its small copies loaded.</summary>
+        static IEnumerator Stream(Picture picture)
+        {
+            const int times = 128;
+            (QualitySettings.streamingMipmapsActive, EditorSettings.enableTextureStreamingInPlayMode) = (true, true);
+            var (rows, file) = (picture.texels.Length / 4 / picture.width, new Texture2D(picture.width * times, picture.texels.Length / 4 / picture.width * times, TextureFormat.RGBA32, false, true));
+            for (var y = 0; y < file.height; ++y)
+                for (var x = 0; x < file.width; ++x)
+                {
+                    var at = ((picture.rows == "v0" ? y / times : rows - 1 - y / times) * picture.width + x / times) * 4;
+                    file.SetPixel(x, y, new Color(picture.texels[at], picture.texels[at + 1], picture.texels[at + 2], picture.texels[at + 3]));
+                }
+            File.WriteAllBytes(StreamedFile, file.EncodeToPNG());
+            UnityEngine.Object.Destroy(file);
+            AssetDatabase.ImportAsset(StreamedFile, ImportAssetOptions.ForceSynchronousImport);
+            var import = (TextureImporter)AssetImporter.GetAtPath(StreamedFile);
+            (import.sRGBTexture, import.mipmapEnabled, import.streamingMipmaps, import.textureCompression) = (false, true, true, TextureImporterCompression.Uncompressed);
+            import.SaveAndReimport();
+            var texture = AssetDatabase.LoadAssetAtPath<Texture2D>(StreamedFile);
+            for (var frame = 0; frame < 300 && texture.loadedMipmapLevel == 0; ++frame) yield return null;
+            if (texture.loadedMipmapLevel == 0) throw new InvalidOperationException("Unity has the whole texture from the start, so the scene asks nothing");
         }
 
         /// <summary>The spline of this owner, which gets one if it has none.</summary>
@@ -403,10 +438,13 @@ namespace LiberaFx.Unity.Editor
             if (!string.IsNullOrEmpty(scene.wrong)) throw new InvalidOperationException(scene.wrong);
             heard.Clear();
             signals.Clear();
+            foreach (var picture in scene.effects.SelectMany(effect => effect.textures).Where(picture => picture.streamed))
+                for (var loading = Stream(picture); loading.MoveNext();) yield return null;
             foreach (var wanted in scene.effects) Begin(wanted, scene.view.metres > 0);
             var first = effects[0];
             var played = 0.0;   // by the first effect, as long as nobody pauses it or starts it anew
             var warmed = 0.0;
+            var warming = true; // #630: a heavy Warmup goes on over the first frames, and the time of the game does not count in them
             var shown = camera;
             var solid = scene.steps.Any(step => step.what == "box");
             foreach (var step in scene.steps)
@@ -435,8 +473,12 @@ namespace LiberaFx.Unity.Editor
                             played += step.seconds;
                             if (Math.Abs(Time.deltaTime - step.seconds) > 1e-5)
                                 throw new InvalidOperationException($"The frame is {Time.deltaTime} s, not {step.seconds} s");
-                            if (played == step.seconds && first.EffectTime - played > .1) warmed = first.EffectTime - played;   // a Warmup, in the first frame
-                            var behind = played + warmed - first.EffectTime;   // an effect with a fixed step waits for the next one
+                            if (played == step.seconds) (warmed, warming) = (0, true);
+                            warming = warming && first.EffectTime - played > warmed + .1;
+                            if (warming) warmed = first.EffectTime - played;
+                            // #632: the time that a fixed step says it has dropped, in a frame longer than its most steps, is not missing.
+                            var dropped = first.IsPlaying && first.PlayingHost is { } host && host.GetFixedStepInfo(out var steps) == NativeResult.Ok ? steps.droppedSeconds : 0;
+                            var behind = played + warmed - dropped - first.EffectTime;   // an effect with a fixed step waits for the next one
                             if (first.IsPlaying && (behind < -2e-4 || behind > 1.0 / 30))
                                 throw new InvalidOperationException($"The frames are {played} s, the effect has played {first.EffectTime} s. {first.LastError}");
                         }
@@ -444,6 +486,10 @@ namespace LiberaFx.Unity.Editor
                     case "place":
                         effect.transform.SetPositionAndRotation(Vector(step.position), Turned(step.turn, step.about));
                         if (step.scale.Length > 0) effect.transform.localScale = Vector(step.scale);
+                        break;
+                    case "giveMeshes":
+                        var given = (LiberaFxUnityBindingAsset)typeof(LiberaFxEffect).GetField("engineBindings", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(effect);
+                        typeof(LiberaFxUnityBindingAsset).GetField("renderAssets", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(given, given.RenderAssets.Concat(step.meshes.Select(Bound)).ToArray());
                         break;
                     case "reportJump": effect.ReportOwnerJump(step.kind); break;
                     case "reportDiscontinuity":
@@ -561,6 +607,14 @@ namespace LiberaFx.Unity.Editor
                     case "losePackage":
                         typeof(LiberaFxEffect).GetField("package", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(effect, null);
                         break;
+                    case "unload":
+                        var held = typeof(LiberaFxEffect).GetField("package", BindingFlags.NonPublic | BindingFlags.Instance);
+                        var gone = (LiberaFxEffectAsset)held.GetValue(effect);
+                        foreach (var other in effects.Where(other => ReferenceEquals(held.GetValue(other), gone))) held.SetValue(other, null);
+                        packages.Remove(packages.First(item => item.Value == gone).Key);
+                        UnityEngine.Object.DestroyImmediate(gone);
+                        break;
+                    case "countPools": result = (NativeResult)LiberaFxPreparedPools.Statistics.Pools; break;
                     case "prepare":
                         typeof(LiberaFxEffect).GetField("preparedHostCapacity", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(effect, step.frames);
                         result = effect.Prewarm();

@@ -81,13 +81,22 @@ struct SpawnablePackageTemplate final {
     // #369: an Effect node's GPU particles or fluids; its Destroy (natural) waits for them. Unset: none, or an ordinary
     // Spawnable Group, which does not wait.
     std::optional<SpawnablePackageGpuLifetime> gpuLifetime;
+    // #654: the length in seconds of the longest Trail of its CPU particles; 0: none. An instance is drawn so long after its end.
+    double trailSeconds = 0;
     // #369: On Destroy of the template's own graph: once, when nothing of the instance is left, before its Destroy (natural).
     std::optional<std::array<std::uint8_t, 16>> onDestroyNodeId;
     // #377: a placed effect with Fields of its own; they stand at the node's Matrix (or at the world origin).
     bool ownFields = false;
     bool fieldsAtMatrix = false;
-    // #416: every instance of the template has this seed. Unset: each its own, from its slot and the play it belongs to.
-    std::optional<std::uint32_t> seed;
+    // #416: Fixed: every instance of the template has this seed. Else each its own, from its slot and the play it belongs to, or from a
+    // number of its own at every play (Truly Random).
+    GroupSeed seed;
+    // #515: the Bool of the owner that holds the instances of the template still. Unset: nothing does.
+    struct Pause final {
+        std::array<std::uint8_t, 16> nodeId{};
+        std::uint8_t component = 0;
+    };
+    std::optional<Pause> pausedBy;
     // #262: the index in inputs of the Instance Matrix's row 0, kLbNoInstanceMatrix without one.
     std::uint16_t instanceMatrixInput = kLbNoInstanceMatrix;
     std::vector<SpawnablePackageInput> inputs;
@@ -193,7 +202,8 @@ inline constexpr std::uint16_t kLbTemplateOwnBody = 0xFFFFu;
 // block, before the asset identity (which always closes the package).
 inline constexpr std::uint32_t kLbPackageHeaderDependencies = 16u;
 // #416: header flag: the seeds typed in the effect (docs/design/game-seed.md) follow the library block, before the asset
-// identity: the effect's own (u32), then per template one boolean and, when true, its seed (u32). Not all of them 0 and false.
+// identity: the effect's own (u32), then per template its math::SystemSeedSource (u8, not Shared) and, when it is Fixed, its seed (u32). Not
+// all of them 0.
 inline constexpr std::uint32_t kLbPackageHeaderSeeds = 32u;
 // #215/#227: header flag: the library block (docs/design/shared-libraries.md §3) follows the dependency table, before
 // the seeds. Each entry (kind, 16-byte key = SHA-256(kind ‖ payload)[0..16], payload) is stored once; a
@@ -224,7 +234,9 @@ inline constexpr std::uint8_t kLbTemplateLifeOnDestroy = 2u;
 // only valid with OwnFields.
 inline constexpr std::uint8_t kLbTemplateLifeOwnFields = 4u;
 inline constexpr std::uint8_t kLbTemplateLifeFieldsAtMatrix = 8u;
-inline constexpr std::uint8_t kLbTemplateLifeBits = 15u;
+// #654: f64 seconds (finite, more than 0): the longest Trail of the template's CPU particles.
+inline constexpr std::uint8_t kLbTemplateLifeTrail = 16u;
+inline constexpr std::uint8_t kLbTemplateLifeBits = 31u;
 // #369: header flag: the id of the effect's own Life Time node, after the templates' life.
 inline constexpr std::uint32_t kLbPackageHeaderRootLife = 4096u;
 // #369: header flag: a list of value routes (1 or more; SpawnablePackageValueRoute in its order) after the effect's Life Time.
@@ -243,12 +255,17 @@ inline constexpr std::uint32_t kLbPackageHeaderWarmup = 262144u;
 // #416: the particle systems that do not follow the effect's seed, after the warm-up: u32 count (1 or more), then in ascending
 // order of the ids each system's node id and its math::SystemSeedSource (u8, not Effect).
 inline constexpr std::uint32_t kLbPackageHeaderSystemSeeds = 524288u;
-// #416: no data: a system is set to Truly Random, so the play takes one number from the truly random source (as it does with
-// SeedTrulyRandom).
-inline constexpr std::uint32_t kLbPackageHeaderSystemTrulyRandom = 1048576u;
+// #416: no data: a system, a group or a Random node is set to Truly Random, so the play takes one number from the truly random source
+// (as it does with SeedTrulyRandom).
+inline constexpr std::uint32_t kLbPackageHeaderTakesTrulyRandom = 1048576u;
 // #391: no data: a row is off at a Feature Level, so a runtime that does not know the levels refuses the package
 // (docs/design/target-renderers.md §12). The levels are in the render configurations.
 inline constexpr std::uint32_t kLbPackageHeaderFeatureLevels = 2097152u;
+// #515: the groups that their owner can pause, after the system seeds: u32 count (1 or more), then in ascending order the
+// template's index (u32), the owner's node that gives the Bool and its component (u8, 0..3).
+inline constexpr std::uint32_t kLbPackageHeaderPauses = 4194304u;
+// #654: header flag: f64 seconds (finite, more than 0) after the effect's Life Time: the longest Trail of the root's CPU particles.
+inline constexpr std::uint32_t kLbPackageHeaderRootTrail = 8388608u;
 // Every header flag this build reads; a package with another one is refused.
 inline constexpr std::uint32_t kLbPackageHeaderKnown = kLbPackageHeaderAssetId | kLbPackageHeaderFixedStep |
     kLbPackageHeaderTemplateEndWhenIdle | kLbPackageHeaderTemplateBodies | kLbPackageHeaderDependencies |
@@ -256,7 +273,8 @@ inline constexpr std::uint32_t kLbPackageHeaderKnown = kLbPackageHeaderAssetId |
     kLbPackageHeaderRootGpuLifetime | kLbPackageHeaderGlobalGameIo | kLbPackageHeaderTemplateLife |
     kLbPackageHeaderRootLife | kLbPackageHeaderValueRoutes | kLbPackageHeaderGroupNames | kLbPackageHeaderSeedShared |
     kLbPackageHeaderSeedTrulyRandom | kLbPackageHeaderTakesShared | kLbPackageHeaderWarmup |
-    kLbPackageHeaderSystemSeeds | kLbPackageHeaderSystemTrulyRandom | kLbPackageHeaderFeatureLevels;
+    kLbPackageHeaderSystemSeeds | kLbPackageHeaderTakesTrulyRandom | kLbPackageHeaderFeatureLevels |
+    kLbPackageHeaderPauses | kLbPackageHeaderRootTrail;
 
 // #416: where an effect's seed comes from when its placement gives none.
 enum class SeedSource : std::uint8_t { Fixed = 0, Shared = 1, TrulyRandom = 2 };
@@ -269,15 +287,14 @@ constexpr auto seedFlagsValid(std::uint32_t flags) noexcept -> bool
 {
     const auto shared = (flags & kLbPackageHeaderSeedShared) != 0;
     const auto trulyRandom = (flags & kLbPackageHeaderSeedTrulyRandom) != 0;
-    return !(shared && trulyRandom) && (!shared || (flags & kLbPackageHeaderTakesShared)) &&
-        (!(flags & kLbPackageHeaderSystemTrulyRandom) || (flags & kLbPackageHeaderSystemSeeds));
+    return !(shared && trulyRandom) && (!shared || (flags & kLbPackageHeaderTakesShared));
 }
 constexpr auto seedSourceOf(std::uint32_t flags) noexcept -> PackageSeedSource
 {
     return {(flags & kLbPackageHeaderSeedShared) ? SeedSource::Shared
             : (flags & kLbPackageHeaderSeedTrulyRandom) ? SeedSource::TrulyRandom : SeedSource::Fixed,
         (flags & kLbPackageHeaderTakesShared) != 0,
-        (flags & (kLbPackageHeaderSeedTrulyRandom | kLbPackageHeaderSystemTrulyRandom)) != 0};
+        (flags & (kLbPackageHeaderSeedTrulyRandom | kLbPackageHeaderTakesTrulyRandom)) != 0};
 }
 // From the first 24 bytes alone; false when they are no package header. The rest of the package is not checked.
 LIBERA_RUNTIME_CORE_API bool readPackageSeedSource(const std::uint8_t* bytes, std::size_t byteCount, PackageSeedSource& out) noexcept;
@@ -296,7 +313,6 @@ inline constexpr std::uint8_t kLbPackageLibrarySpriteValues = 4u;
 inline constexpr std::uint8_t kLbLibraryPointKindPoints = 1u;
 inline constexpr std::uint8_t kLbLibraryPointKindCurve = 2u;
 inline constexpr std::uint32_t kLbLibraryMaxNameBytes = 1024u;
-inline constexpr std::uint32_t kLbLibraryMaxColumns = 32u;
 inline constexpr std::uint32_t kLbLibraryMaxColumnNameBytes = 64u;
 
 // #244: one attribute column of a soft Point Set library (shared-libraries.md §5.4): a name and 1..4 float lanes.
@@ -324,7 +340,7 @@ struct SpawnablePackageDependency final {
 inline constexpr std::uint16_t kLbFixedStepRates[] = {30, 60, 120};
 inline constexpr std::uint8_t kLbFixedStepMaxStepsLimit = 16;
 inline constexpr std::uint8_t kLbFixedStepDefaultMaxSteps = 4;
-// #419: the most steps a warm-up may take, all in the effect's first frame (WarmupSettings.MaxSteps in the editor).
+// #419: the most steps a warm-up may take (WarmupSettings.MaxSteps in the editor).
 inline constexpr std::uint32_t kLbWarmupMaxSteps = 1200;
 inline constexpr std::uint16_t kLbWarmupMaxRate = 240;
 
@@ -382,6 +398,7 @@ struct SpawnablePackage final {
     bool rootGpu = false; // The block is there: the root has GPU particles or fluids.
     std::optional<std::array<std::uint8_t, 16>> onStartNodeId;
     std::optional<std::array<std::uint8_t, 16>> onDestroyNodeId;
+    double rootTrailSeconds = 0; // #654: as of a template
     std::optional<std::array<std::uint8_t, 16>> rootLifeNodeId; // #369: the effect's own Life Time, in seconds
     std::vector<SpawnablePackageGameIoPort> gameIoPorts;
     std::vector<SpawnablePackageGlobal> globals; // #290: in ascending port order

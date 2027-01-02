@@ -10,6 +10,7 @@
 #include "SceneInterface.h"
 #include "liberafx/engine/Gpu/LbGpuLayout.generated.h"
 #include "liberafx/engine/Fields/LbFluid3DLight.h"
+#include "liberafx/engine/Renderer/LbRibbonUv.h"
 
 namespace
 {
@@ -301,7 +302,7 @@ bool FLiberaSpawnableRenderState::FImpl::ReadGpuTopologyMaterial(const liberafx:
     if (draw.material == "builtin:procedural-material")
     {
         if (!draw.proceduralMaterial) return Fail(TEXT("A procedural GPU ribbon needs its Procedural Material."));
-        entry.bRibbonRepeat = draw.uvMode == LIBERA_RIBBON_UV_TILE || draw.uvMode == LIBERA_RIBBON_UV_TILE_WORLD;
+        entry.bRibbonRepeat = liberafx::ribbon::tiled(draw.uvMode);
         entry.Sprite.ProceduralMaterial = IdText(*draw.proceduralMaterial);
         auto error = FString{};
         const auto surface = LiberaProcedural::Surface(definition.Procedural, entry.Sprite.ProceduralMaterial);
@@ -381,8 +382,7 @@ bool FLiberaSpawnableRenderState::FImpl::ReadGpu(const liberafx::host::EffectPla
             if (strip.bDrawn && !ReadPlacement(draw.target, draw.bounds, definition, strip.Placement)) return false;
         }
         auto error = FString{};
-        auto asset = FLiberaGpuEffect::Create(owner,
-            [this](const FString& identity) { return Resolve<UTexture2D>(identity, ELiberaPackageResourceKind::Texture); }, error);
+        auto asset = FLiberaGpuEffect::Create(owner, error);
         if (!asset) return Fail(TEXT("GPU program rejected: ") + error);
         definition.Gpu.Add(MoveTemp(asset));
     }
@@ -407,14 +407,6 @@ bool FLiberaSpawnableRenderState::FImpl::ReadGpu(const liberafx::host::EffectPla
         program.From = {shared, &volume};
         if (volume.drawMatrix) definition.GpuDrawTransforms.Add(program.NodeId, Rows(*volume.drawMatrix));
         definition.Fluid3DPrograms.Add(MoveTemp(program));
-    }
-    for (const auto& producer : payload.ancestorProducers)
-    {
-        auto ancestor = FAncestorProducer{};
-        ancestor.NodeId = Guid(producer.nodeId);
-        if (producer.container) ancestor.Container = Guid(*producer.container);
-        ancestor.bVolume = producer.kind == lbgpu::ProducerKind::Fluid3D;
-        definition.AncestorProducers.Add(ancestor);
     }
     // Draw texture slots fed by a Fluid 2D of this scope: the engine material must expose the parameter.
     for (const auto& source : payload.generatedDrawBindings)
@@ -551,7 +543,7 @@ bool FLiberaSpawnableRenderState::FImpl::SpawnGpuModels(FInstance& instance)
             auto* actor = Owner.GetOwner();
             auto* material = actor ? MakeDecalMaterial(model.Sprite) : nullptr;
             if (!material) return Fail(TEXT("Could not create a GPU decal material."));
-            instance.GpuDecals.Add(instance.GpuModels.Num(), MakeUnique<FLiberaDecalPool>(*actor));
+            instance.GpuDecals.Add(instance.GpuModels.Num(), MakeUnique<FLiberaDecalPool>(*actor, model.Placement.DecalOrder()));
             instance.GpuModels.Emplace();
             instance.GpuModelMaterials.Add({TStrongObjectPtr<UMaterialInterface>(material)});
             instance.GpuSpriteMaterials.Emplace();
@@ -597,7 +589,7 @@ bool FLiberaSpawnableRenderState::FImpl::SpawnGpuModels(FInstance& instance)
             instance.GpuModels.Emplace();
             instance.GpuModelMaterials.Emplace();
             instance.GpuSpriteMaterials.Emplace();
-            instance.GpuRenderTargets.Last() = MakeRenderTargetHandle(model.Sprite.TargetSlot, model.Sprite.TargetBlend, model.Placement.Order);
+            instance.GpuRenderTargets.Last() = MakeRenderTargetHandle(model.Sprite.TargetSlot, model.Sprite.TargetBlend, model.Placement);
             continue;
         }
         if (!(model.bSprite ? model.Sprite.SpriteMaterial.NotDrawn : model.Draw.NotDrawn).IsEmpty())

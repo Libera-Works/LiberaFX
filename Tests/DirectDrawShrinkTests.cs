@@ -136,8 +136,7 @@ internal static class DirectDrawShrinkTests
         {
             double[] matrix = [scale[0], 0, 0, 1, 0, scale[1], 0, 2, 0, 0, scale[2], 3, 0, 0, 0, 1];
             Require(context(graph, matrix, 1) == 0, $"{kind} {name}: the Render Graph takes the matrix.");
-            var particle = new byte[160];
-            BitConverter.TryWriteBytes(particle.AsSpan(104), 1.0); // life
+            var particle = RenderParticles.One();
             var values = new double[compiled.Stride];
             Require(evaluate(graph, particle, 1, IntPtr.Zero, 0, values) == 0, $"{kind} {name}: the Render Graph evaluates.");
             Require(values.All(double.IsFinite), $"{kind} {name}: every output is finite.");
@@ -175,8 +174,11 @@ internal static class DirectDrawShrinkTests
             } };
             foreach (var (renderer, width, height) in new[] { (plain, slot == "size" ? drawScale : .25, drawScale), (own, 3d, .5) })
             {
-                var draw = Node(DirectDrawSchema.KindName) with { ChildGraph = new([renderer], []) };
-                var lowered = DirectDrawSchema.Lower(new([draw], [])).Nodes.Single().ChildGraph!.Nodes.Single(node => node.Id == renderer.Id);
+                GraphNodeSnapshot Lowered(GraphNodeSnapshot card) => DirectDrawSchema.Lower(new([Node(DirectDrawSchema.KindName) with { ChildGraph = new([card], []) }], []))
+                    .Nodes.Single().ChildGraph!.Nodes.Single(node => node.Id == card.Id);
+                var lowered = Lowered(renderer);
+                var boxes = slot == "size" ? null
+                    : Lowered(renderer with { Parameters = [new("shape", "string", JsonSerializer.SerializeToElement("box"))] });
                 if (slot == "size")
                 {
                     // The engines still know the sprite's reach on the CPU: its bounds, the draws they skip and the sort centre need it.
@@ -195,6 +197,11 @@ internal static class DirectDrawShrinkTests
                         for (var lane = 0; lane < expected.Length; lane++)
                             Require(Math.Abs(size[lane] - expected[lane]) < 1e-9, $"{kind} {slot} {lane} at scale {string.Join(",", scale)}: {size[lane]}, not {expected[lane]}.");
                         Require(Values(renderer)[0] == width, $"{kind}: a particle system's Draw Matrix does not size its particles.");
+                        if (boxes is null) continue;
+                        // #489: how far a shape melts grows with the Draw Matrix too; its Size does with the lengths of its axes.
+                        var melt = Evaluate(boxes, matrix, drawScale, "melt", create, context, evaluate, destroy)[0];
+                        Require(Math.Abs(melt - .1 * scale.Max(Math.Abs)) < 1e-7, $"{kind} melt at scale {string.Join(",", scale)}: {melt}.");
+                        Require(Evaluate(boxes, matrix, drawScale, "shape", create, context, evaluate, destroy)[0] == 1, $"{kind}: a box has the number 1.");
                     }
             }
         }
@@ -208,10 +215,7 @@ internal static class DirectDrawShrinkTests
         try
         {
             Check(context(graph, matrix, drawScale));
-            var particle = new byte[160];
-            BitConverter.TryWriteBytes(particle.AsSpan(80), 1.0); // size
-            BitConverter.TryWriteBytes(particle.AsSpan(88), 1.0);
-            BitConverter.TryWriteBytes(particle.AsSpan(104), 1.0); // life
+            var particle = RenderParticles.One(size: [1, 1]);
             var values = new double[compiled.Stride];
             Check(evaluate(graph, particle, 1, IntPtr.Zero, 0, values));
             return values[compiled.Outputs.Single(output => output.Id == slot).Offset..];
@@ -236,5 +240,4 @@ internal static class DirectDrawShrinkTests
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int GraphCreate(byte[] bytes, ulong size, out IntPtr graph);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int GraphDestroy(IntPtr graph);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int GraphContext(IntPtr graph, double[] drawMatrix, double drawScale);
-    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int GraphEvaluate(IntPtr graph, byte[] particles, ulong count, IntPtr custom, ulong customStride, double[] output);
 }

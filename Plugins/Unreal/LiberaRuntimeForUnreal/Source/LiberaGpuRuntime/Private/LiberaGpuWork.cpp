@@ -5,6 +5,7 @@
 #include "RenderGraphUtils.h"
 #include "RHIStaticStates.h"
 #include "ShaderParameterStruct.h"
+#include "SystemTextures.h"
 
 namespace
 {
@@ -26,6 +27,7 @@ const FLiberaGpuModule& ModuleOf(uint32 index)
     case liberafx::gpu_work::Module::FieldReduce: return LiberaGpuFieldReduceModule();
     case liberafx::gpu_work::Module::FieldGather: return LiberaGpuFieldGatherModule();
     case liberafx::gpu_work::Module::Topology: return LiberaGpuTopologyModule();
+    case liberafx::gpu_work::Module::TopologyJoined: return LiberaGpuTopologyJoinedModule();
     case liberafx::gpu_work::Module::TopologyCustom: return LiberaGpuTopologyCustomModule();
     case liberafx::gpu_work::Module::TopologyInterpolate: return LiberaGpuTopologyInterpolateModule();
     case liberafx::gpu_work::Module::TopologyRender: return LiberaGpuTopologyRenderModule();
@@ -35,11 +37,13 @@ const FLiberaGpuModule& ModuleOf(uint32 index)
     case liberafx::gpu_work::Module::Reach: return LiberaGpuReachModule();
     case liberafx::gpu_work::Module::Particles: return LiberaGpuModule();
     case liberafx::gpu_work::Module::FakeLightRows: return LiberaFakeLightRowsModule();
+    case liberafx::gpu_work::Module::ModelPlaces: return LiberaGpuModelPlacesModule();
     case liberafx::gpu_work::Module::Fluid2D: return LiberaFluidModule();
     case liberafx::gpu_work::Module::Fluid3D: return LiberaFluid3DModule();
     case liberafx::gpu_work::Module::Fluid3DSurfaceEvents: return LiberaFluid3DSurfaceEventsModule();
     case liberafx::gpu_work::Module::Fluid3DVolumeTexture: return LiberaFluid3DTextureModule();
     case liberafx::gpu_work::Module::Fluid3DLight: return LiberaFluid3DLightModule();
+    case liberafx::gpu_work::Module::Fluid3DLightPoints: return LiberaFluid3DLightPointsModule();
     case liberafx::gpu_work::Module::Procedural: return LiberaProceduralModule();
     default: check(index == uint32(liberafx::gpu_work::Module::ParticleSort)); return LiberaGpuParticleSortModule();
     }
@@ -88,6 +92,10 @@ struct FLiberaGpuWorkBuffers
             if (!Writes[at]) Writes[at] = Graph.CreateUAV(Buffers[at]);
             return Writes[at];
         }
+        // A buffer that a list makes for a binding it has nothing for: no dispatch writes it, and a graph refuses to read such a one.
+        const auto& resource = List.resources[index];
+        if (!Reads[at] && !Writes[at] && resource.external == liberafx::gpu_work::kLbUnbound && resource.dataSize == 0)
+            return Graph.CreateSRV(GSystemTextures.GetDefaultStructuredBuffer(Graph, resource.stride));
         if (!Reads[at]) Reads[at] = Graph.CreateSRV(Buffers[at]);
         return Reads[at];
     }

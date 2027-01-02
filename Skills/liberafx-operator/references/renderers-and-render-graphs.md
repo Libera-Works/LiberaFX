@@ -68,6 +68,9 @@
   (`cutoff`, default 0.5).
 - **Particle values → Material** links live on the renderer card (parameter `particleMaterialBindings`) and need a
   Procedural Material on its pin; Metaball cards have none.
+- A metaball is a ball (`radius`), or a box, capsule or ring: parameter `shape` (`sphere`, `box`, `capsule`, `ring`) of the card for all particles, or the
+  Render Graph output `shape` (0, 1, 2, 3) for each, which also lets them melt into each other. Then `size` (the whole box, metres), `melt` and `xAxis`/`yAxis`/`zAxis`
+  count; capsules stand along Y, rings lie in XZ. Two shapes join when their gap is about half of `melt`.
 
 ## Render Targets
 

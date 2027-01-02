@@ -145,6 +145,80 @@ std::vector<std::uint8_t> readFile(const std::filesystem::path& path)
     return {std::istreambuf_iterator<char>(file), {}};
 }
 
+// #632: every fixed step reads the owner at its own time, on the line between two frames. So at any frame rate, also one that does not match
+// the steps and one that changes, a birth is where the owner was at its moment and inherits how fast the owner goes: within 1 percent, and on
+// a curve within what the line between two frames leaves of it. In the step of a teleport nothing is inherited.
+void trueSpeed(const Fixture& fixture, const std::filesystem::path& directory)
+{
+    constexpr auto kLbStep = 1.0 / 60, kLbRadius = 2.0, kLbSpin = 3.141592653589793;
+    const auto inherit = readId(directory / "stopped-births.txt", "inherit");
+    const auto package = readFile(directory / "stopped-births-fixed.lfxp");
+    struct Path final { const char* name; double speed; bool bends; bool jumps; };
+    for (const auto& path : {Path{"straight", kLbSpeed, false, false}, Path{"curved", kLbRadius * kLbSpin, true, false}, Path{"teleport", kLbSpeed, false, true}})
+        for (const auto fps : {24, 30, 60, 75, 90, 144, 0}) { // 0: a frame time that changes
+            const auto length = [fps](int frame) { return fps ? 1.0 / fps : std::array<double, 7>{0.011, 0.023, 0.016, 0.0071, 0.041, 0.0167, 0.0293}[frame % 7]; };
+            const auto placeAt = [&](double t) {
+                auto owner = ownerAt(t, path.bends ? 0 : path.speed, 0);
+                if (path.bends) owner[3] += kLbRadius * std::sin(kLbSpin * t), owner[7] += kLbRadius * (1 - std::cos(kLbSpin * t));
+                if (path.jumps && t > 0.25) owner[3] += 500;
+                return owner;
+            };
+            auto births = Player(fixture.fixed), speeds = Player(package);
+            births.drawLastStep();
+            speeds.drawLastStep();
+            speeds.quality(2);
+            births.advance(0, 0, placeAt(0));
+            speeds.advance(0, 0, placeAt(0));
+            auto now = 0.0, worst = 0.0, longest = 0.0, jumpBefore = 0.0, jumpAfter = 0.0;
+            auto measured = 0, still = 0;
+            auto before = std::vector<Particle>{};
+            for (auto frame = 0; now < 0.6; ++frame) {
+                const auto delta = length(frame), last = now;
+                now += delta;
+                longest = std::max(longest, delta);
+                const auto jump = path.jumps && last <= 0.25 && now > 0.25;
+                if (jump) jumpBefore = last, jumpAfter = now;
+                births.advance(now, delta, placeAt(now), jump);
+                speeds.advance(now, delta, placeAt(now), jump);
+                const auto after = speeds.read(inherit);
+                for (const auto& old : before)
+                    for (const auto& particle : after) {
+                        if (particle.id != old.id || particle.age <= old.age) continue;
+                        const auto born = now - particle.age; // at most one step early
+                        const auto time = (particle.age - old.age) / kLbStep;
+                        // Its Velocity is the way of the emitter in a step, so that is what it flies in a second.
+                        const auto x = (particle.position[0] - old.position[0]) / time / kLbStep / kLbStep, y = (particle.position[1] - old.position[1]) / time / kLbStep / kLbStep;
+                        const auto speed = std::hypot(x, y);
+                        if (path.jumps && born > jumpBefore - kLbStep && born < jumpAfter + kLbStep) { // in the step of the teleport or beside it
+                            still += speed < 1e-6;
+                            LIBERAFX_CHECK(speed < path.speed * 1.01);
+                            continue;
+                        }
+                        worst = std::max(worst, std::fabs(speed / path.speed - 1));
+                        if (path.bends) {
+                            const auto turn = kLbSpin * born;
+                            LIBERAFX_CHECK(std::hypot(x - path.speed * std::cos(turn), y - path.speed * std::sin(turn)) < path.speed * kLbSpin * (longest + 2 * kLbStep));
+                        }
+                        ++measured;
+                    }
+                before = after;
+            }
+            if (worst >= 0.01) std::cout << path.name << ", " << fps << " frames a second: an inherited speed is " << worst * 100 << " percent wrong\n";
+            LIBERAFX_CHECK(measured > 100 && worst < 0.01 && (!path.jumps || still > 0));
+            if (path.jumps) continue;
+            auto farthest = 0.0;
+            for (const auto& particle : births.read(fixture.cpu)) {
+                const auto born = static_cast<double>(particle.id) / kLbRate;
+                const auto should = placed(placeAt(born), particle.age);
+                farthest = std::max(farthest, std::hypot(particle.position[0] - should[0], particle.position[1] - should[1], particle.position[2] - should[2]));
+            }
+            const auto bend = path.bends ? kLbRadius * kLbSpin * kLbSpin * (longest + kLbStep) * (longest + kLbStep) / 8 : 0; // a line between two points of a circle
+            if (farthest >= kLbNear + bend) std::cout << path.name << ", " << fps << " frames a second: a birth is " << farthest << " m from its place\n";
+            LIBERAFX_CHECK(farthest < kLbNear + bend);
+        }
+    std::cout << "PASS: in fixed steps births have the place and the speed of the emitter at any frame rate\n";
+}
+
 // Every particle is where its own moment of birth puts it, with the age it has, whatever the frame rate.
 void even(const Fixture& fixture)
 {
@@ -413,8 +487,8 @@ void wholeSteps(const std::filesystem::path& directory)
 // An emitter that goes 10 m while its system is off (a Stop row of the quality tier) or while the effect rests (frozen, advanced by 0
 // seconds, or paused and so not advanced at all), and a late start: the births
 // after it are where the emitter is, not on a line over those 10 m, and they do not inherit the 10 m as velocity. The
-// particles that lived through a rest still follow the emitter by them. A jump that the game reports is another matter: its Spawn has the
-// whole Emitter Delta (docs/design/spread-births.md).
+// particles that lived through a rest still follow the emitter by them. In the step of a jump that the game reports Spawn has
+// none either (#632; a graph reads it from Owner Discontinuity).
 void away(const std::filesystem::path& directory)
 {
     const auto names = directory / "stopped-births.txt";
@@ -497,8 +571,53 @@ void away(const std::filesystem::path& directory)
     LIBERAFX_CHECK(before.back().id > oldest);
     for (const auto& old : before)
         for (const auto& particle : after)
-            if (old.id == particle.id && old.id > oldest) LIBERAFX_CHECK(std::fabs((particle.position[0] - old.position[0]) * kLbFps - 10) < 1e-2);
-    std::cout << "PASS: births after a stop, a rest and a late start are at the emitter and do not fly away; a reported jump gives its way to Spawn\n";
+            if (old.id == particle.id && old.id > oldest) LIBERAFX_CHECK(std::fabs((particle.position[0] - old.position[0]) * kLbFps) < 1e-6);
+    std::cout << "PASS: births after a stop, a rest and a late start are at the emitter and do not fly away, nor those of a reported jump\n";
+}
+
+// #632: a frame of one second has 4 fixed steps, the rest of its time is dropped, and the emitter goes on as fast as before. A birth in
+// it inherits that speed and not 15 times as much. The births lie along the whole way, and what follows the emitter goes the whole way.
+void longFrame(const std::filesystem::path& directory)
+{
+    constexpr auto kLbFps = 60;
+    constexpr auto kLbStep = kLbSpeed / kLbFps; // the way of one step, metres; the velocity of "inherit", in metres a second
+    const auto names = directory / "stopped-births.txt";
+    const auto cpu = readId(names, "cpu"), gpu = readId(names, "gpu"), follow = readId(names, "follow"), inherit = readId(names, "inherit");
+    for (const auto seconds : {0.1, 1.0}) {
+        auto player = Player(readFile(directory / "stopped-births-fixed.lfxp"));
+        player.drawLastStep();
+        const auto advance = [&](double time, double delta) { player.advance(time, delta, ownerAt(time, kLbSpeed, 0)); };
+        for (auto frame = 0; frame <= 20; ++frame) advance(static_cast<double>(frame) / kLbFps, frame ? 1.0 / kLbFps : 0);
+        const auto oldest = player.read(inherit).back().id, oldestPlaced = player.read(cpu).back().id;
+        const auto now = 20.0 / kLbFps + seconds, went = kLbSpeed * seconds;
+        advance(now, seconds);
+        const auto before = player.read(inherit), placed = player.read(cpu);
+        auto lowest = 1e9, highest = -1e9, last = -1e9;
+        for (const auto& particle : placed) {
+            if (particle.id <= oldestPlaced) continue;
+            lowest = std::min(lowest, particle.position[0]);
+            highest = std::max(highest, particle.position[0]);
+            if (last > -1e9) LIBERAFX_CHECK(particle.position[0] - last < went / 30); // no gap
+            last = particle.position[0];
+        }
+        LIBERAFX_CHECK(highest - lowest > went * 0.9);
+        for (const auto& particle : player.read(follow)) LIBERAFX_CHECK(std::fabs(particle.position[0] - kLbSpeed * now) < 1e-3);
+        auto rows = std::array<float, 32>{};
+        LIBERAFX_CHECK(player.gpu(gpu, 3, rows) && std::fabs(rows[19] - rows[7] - went / 4) < 1e-3);
+        advance(now + 1.0 / kLbFps, 1.0 / kLbFps);
+        const auto after = player.read(inherit);
+        auto births = 0;
+        for (const auto& old : before) {
+            const auto same = std::find_if(after.begin(), after.end(), [&](const Particle& particle) { return particle.id == old.id; });
+            LIBERAFX_CHECK(same != after.end());
+            births += old.id > oldest;
+            const auto speed = (same->position[0] - old.position[0]) * kLbFps;
+            if (std::fabs(speed - kLbStep) >= 2e-3) std::cout << "a particle flies " << speed << " m/s after a frame of " << seconds << " s, the emitter's is " << kLbStep << '\n';
+            LIBERAFX_CHECK(std::fabs(speed - kLbStep) < 2e-3);
+        }
+        LIBERAFX_CHECK(births > 30);
+    }
+    std::cout << "PASS: births of a frame that drops time inherit the speed of the emitter, along its whole way\n";
 }
 
 // The way itself: exact ends, scale, half a turn, matrices that cannot be inverted or are mirrored.
@@ -556,6 +675,8 @@ int main(int argc, char** argv)
     gpuRows(fixture);
     wholeSteps(directory);
     standing(fixture, directory);
+    trueSpeed(fixture, directory);
     away(directory);
+    longFrame(directory);
     return 0;
 }

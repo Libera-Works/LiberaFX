@@ -11,7 +11,6 @@ SamplerState sampler_point_clamp;
 float4x4 _ViewProjection;
 float4 _Origin;
 float4 _Info;
-float4 _ProgramInfo;
 float4 _Options;
 float4 _DepthMap;
 uint LiberaCount__Instances() { uint count, stride; _Instances.GetDimensions(count, stride); return count; }
@@ -34,8 +33,6 @@ StructuredBuffer<float4> _LiberaSpriteMaterial;
 
 float4 LiberaRenderTargetSpriteShade(SpriteVaryings varyings)
 {
-    uint4 program = (uint4)_ProgramInfo;
-    if (program.x == 0u) return varyings.color;
     ParticleMaterialValues particle;
     // Channels 16-19 are (age, normalized age, lifetime, random); the material reads (normalized age, age, lifetime, random).
     particle.standard = float4(varyings.misc.y, varyings.misc.x, varyings.misc.z, varyings.misc.w);

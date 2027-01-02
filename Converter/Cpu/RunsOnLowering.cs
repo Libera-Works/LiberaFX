@@ -49,7 +49,7 @@ public static class RunsOnLowering
         var owners = new Dictionary<Guid, NodeContent.Owner>();
         try
         {
-            var graph = VariableLowering.Lower(GroupExposedItems.Materialize(FixedChoiceLowering.Lower(GpuKernelGroups.Expand(NodeContent.Expand(ConstraintMatrixLowering.Lower(EventBurstLowering.Lower(document)), owners)))));
+            var graph = RandomSeedLowering.Lower(VariableLowering.Lower(GroupExposedItems.Materialize(FixedChoiceLowering.Lower(GpuKernelGroups.Expand(NodeContent.Expand(ConstraintMatrixLowering.Lower(EventBurstLowering.Lower(document)), owners))))));
             return new(Visit(EffectNodeSchema.EachEffect(graph, (own, _) => EmitShapeLowering.Lower(own, RunsOnSetting.OnGpu)), [], (card, path, error) => refused.Add((card, path, NodeContent.Said(error, owners) ?? error))), refused);
         }
         catch (Exception error) when (error is InvalidDataException or InvalidOperationException or KeyNotFoundException) { }
@@ -141,7 +141,7 @@ public static class RunsOnLowering
             var text = $"'{card.Name}' cannot run on the GPU: {CodeText.Where(card.ChildGraph, error)}{error.Message}";
             // #612: a line of a Code node is found in its text.
             throw NodeAvailability.Marked(error) is { } node && CodeText.Find(card.ChildGraph, node) is { } line
-                ? NodeAvailability.NodeError(text, node, [.. path, card.Id, .. line.Path.SkipLast(1)]) : NodeAvailability.NodeError(text, card.Id, path);
+                ? NodeAvailability.NodeError(text, node, [.. path, card.Id, .. line.Path.SkipLast(1)], error) : NodeAvailability.NodeError(text, card.Id, path, error);
         }
     }
 

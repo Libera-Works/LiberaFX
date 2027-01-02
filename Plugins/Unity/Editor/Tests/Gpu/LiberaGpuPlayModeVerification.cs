@@ -16,7 +16,6 @@ namespace LiberaFx.Unity.Editor
         static Material material;
         static RenderTexture target;
         static Texture2D image;
-        static LiberaGpuTextureBinding[] bindings;
         static int phase, afterFrame, steppedFrame;
         static double deadline;
         static string Output(string file)
@@ -48,7 +47,6 @@ namespace LiberaFx.Unity.Editor
                 var shader = Shader.Find("Libera/Sprite");
                 Require(shader != null && shader.isSupported, "Missing sprite shader");
                 material = new Material(shader) { enableInstancing = true };
-                bindings = Array.Empty<LiberaGpuTextureBinding>();
                 cameraObject = new GameObject("GPU PlayMode camera");
                 var camera = cameraObject.AddComponent<Camera>();
                 camera.clearFlags = CameraClearFlags.SolidColor;
@@ -114,7 +112,7 @@ namespace LiberaFx.Unity.Editor
             runtime.StartSimulation();
         }
 
-        static void Configure(LiberaGpuProgram program) => runtime.ConfigureForSpawnable(program, material, bindings, 1, 1000);
+        static void Configure(LiberaGpuProgram program) => runtime.ConfigureForSpawnable(program, material, 1, 1000);
 
         static void Tick()
         {

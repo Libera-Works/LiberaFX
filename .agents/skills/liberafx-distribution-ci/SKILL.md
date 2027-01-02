@@ -50,6 +50,7 @@ Notes the next release must carry (#562, one Particle card, and #581; remove thi
 - **Read Particle By ID and Current Phase** (#562) work in the Spawn and Update of GPU particles too.
 - **A ribbon without a material draws with a plain Procedural Material** (#647), for CPU effects and Direct Draw in every engine. It looks as before; with an Exposure Compensation above 0 its color was applied twice, and now once. In Unreal a material bound to `builtin:ribbon` is no longer used: give the ribbon an Engine Material. A Fluid 2D no longer shows its picture on the Ribbon card itself: connect a Procedural Material that reads it, at `1 - V` on a ribbon that runs to the right.
 - **A mirrored model shows its outside in Unreal** (#625): Direct Draw, CPU and GPU particles. Before, a model with a negative scale was drawn inside out.
+- **Moving opaque and masked model particles leave no trail with temporal anti-aliasing in Unreal and Unity** (#573). Motion blur sees their movement too. In Godot they no longer get a false movement with TAA after a particle died, and small GPU effects are drawn with TAA.
 - **A wrong number never stops an effect** (#581). A division by 0, the root of a number below 0, a result that is too large, a Lifetime below 0 or 5.5 births stopped a CPU effect with an error. Now it goes on with 0 or the nearest value, the same on CPU and GPU, and the editor's status bar and the game's log name the node once. An effect that used to end by such an error goes on.
 - **A soft library that is bound but missing from the build no longer stops the effect** (#581, Unreal and Unity). It plays without those points, and one warning names the library. A slot without a library still waits.
 - **A GPU particle whose stored value is not finite gets 0 there** (#581), as a CPU particle does. Before, the particle ended.
@@ -57,6 +58,7 @@ Notes the next release must carry (#562, one Particle card, and #581; remove thi
 - **Collisions with the scene depth work under orthographic cameras** (#627), for CPU and GPU particles in Unreal, Unity and Godot. Before, particles met the ground of another place in the picture. In a custom engine, negate `p00` and `p11` of `LiberaSceneDepthImage` for such a camera; nothing else of the C ABI has changed.
 - A project with a line that cannot be read opens again: the line is a closed card, as it was meant (broken since batch 17).
 - **An Enum Select reads the output that its wire comes from** (#648). An Enum Select whose case or default is wired from an output other than the first one of a node, such as Y of Break Vector 3, now gives that output. Before, it gave the first output (X). Export such effects again.
+- **The file of a project's own node is read strictly** (#648): a word in it that LIBERA FX does not know, or a value that cannot be, is an error that names the file and the nearest word. Before, it was ignored without a message. Such a file can now also say what the node is for the rest of the program: `births`, `passes` and `space`. The hints of the editor and the end of an effect then count with it.
 
 ### GitHub prerelease body template
 

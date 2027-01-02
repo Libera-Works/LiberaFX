@@ -2,6 +2,7 @@
 // steady frame, and the errors. What a sort's list holds is checked in tests/Gpu/GpuWorkTests.cpp.
 #include "../TestCheck.h"
 #include "liberafx/LiberaFX.h"
+#include "liberafx/engine/Gpu/LbGpuParticleLayout.h"
 #include "liberafx/engine/Fields/LbFluid2D.h"
 #include "liberafx/engine/Fields/LbFluid3D.h"
 #include "liberafx/engine/Fields/LbFluid3DEvents.h"
@@ -75,7 +76,7 @@ void fluid3DAsCore(LiberaGpuWorkHandle work)
     native.forces[1].inputA = 1;
     auto settings = settingsOf<LiberaFluid3DSettings>(native);
     auto state = LiberaGpuWorkFluid3DState{};
-    const LiberaGpuWorkFluid3DSpray sprays[2] = {{2, 5000, 1.25f, 9}, {3, 5000, 0, 10}}; // the second: From speed 0, which nobody can use
+    const LiberaGpuWorkFluid3DSpray sprays[2] = {{2, 5000, 1.25f, 1, 9}, {3, 5000, 0, 0, 10}}; // the second: From speed 0, which nobody can use
     auto fluid = LiberaGpuWorkFluid3D{};
     fluid.structSize = sizeof fluid;
     fluid.settings = &settings;
@@ -114,7 +115,7 @@ void fluid3DAsCore(LiberaGpuWorkHandle work)
         auto constants = gpu::Fluid3DEventConstants{};
         LIBERAFX_CHECK(spray.module == LIBERA_GPU_WORK_MODULE_FLUID3D_SURFACE_EVENTS && spray.constantsSize == sizeof constants);
         std::memcpy(&constants, list.data + spray.constants, sizeof constants);
-        LIBERAFX_CHECK(std::memcmp(&constants, columns.data(), sizeof columns) == 0 && (constants.rule[0] > 0) == throws);
+        LIBERAFX_CHECK(std::memcmp(&constants, columns.data(), sizeof columns) == 0 && (constants.rule[0] > 0) == throws && constants.rule[2] == 1);
         LIBERAFX_CHECK(constants.cells[0] == native.width && constants.cells[1] == native.height && constants.cells[2] == native.depth);
         const auto blocks = gpu::fluid3DEventBlocks(native);
         for (auto axis = 0u; axis < 3; ++axis) LIBERAFX_CHECK(spray.groups[axis] == (blocks[axis] + 3) / 4 && blocks[axis] > 0);
@@ -482,11 +483,38 @@ int main()
     LIBERAFX_CHECK(list.resources[boxes[0].words].clear == 1 && list.resources[boxes[0].words].count == 6 && list.resources[boxes[1].words].owner == 1);
     LIBERAFX_CHECK(list.dispatches[12].module == LIBERA_GPU_WORK_MODULE_REACH && list.dispatches[12].groups[0] == 7 && list.dispatches[13].groups[0] == 4);
     LIBERAFX_CHECK(list.bindings[list.dispatches[13].bindings + 2] == graphs[1].rows && list.resources[reach.words].count == 2);
+    LIBERAFX_CHECK(list.dispatches[4].kernel == 1 && list.dispatches[7].kernel == 4);
+    metaballs.shape = 9; // #489: boxes, capsules and rings
+    metaballs.outputStride = 23;
+    LIBERAFX_CHECK(libera_gpu_work_make(work, &inputs, &list) == LIBERA_OK && list.dispatches[4].kernel == 7 && list.dispatches[7].kernel == 8);
+    LIBERAFX_CHECK(word(list.dispatches[7], 24) == 9);
+    metaballs.shape = 0;
+    metaballs.outputStride = 9;
     reach.outputs = LIBERA_GPU_WORK_UNBOUND;
     LIBERAFX_CHECK(libera_gpu_work_make(work, &inputs, &list) == LIBERA_OK && list.dispatchCount == 13);
     reach.outputs = LIBERA_GPU_WORK_ROWS_OF | 2u;
     LIBERAFX_CHECK(libera_gpu_work_make(work, &inputs, &list) == LIBERA_INVALID_ARGUMENT);
     inputs.reachCount = 0;
+    LiberaGpuWorkMirrored models[2] = {};
+    for (auto& item : models)
+    {
+        item.structSize = sizeof item;
+        item.instances = 5;
+        item.mirrored = LIBERA_GPU_WORK_UNBOUND;
+        item.count = 400;
+        item.turn = 9; // does not look
+        item.firstRow = 1;
+    }
+    models[1].owner = 1;
+    models[1].mirrored = 6;
+    inputs.mirroredCount = 2;
+    inputs.mirrored = models;
+    LIBERAFX_CHECK(libera_gpu_work_make(work, &inputs, &list) == LIBERA_OK && list.dispatchCount == 13 && models[0].seen == LIBERA_GPU_WORK_UNBOUND);
+    LIBERAFX_CHECK(list.dispatches[12].module == LIBERA_GPU_WORK_MODULE_MIRRORED_MODELS && list.dispatches[12].kernel == 1 && list.dispatches[12].groups[0] == 7);
+    LIBERAFX_CHECK(list.resources[models[1].seen].owner == 1 && list.resources[models[1].seen].clear == 1);
+    models[0].structSize = 0;
+    LIBERAFX_CHECK(libera_gpu_work_make(work, &inputs, &list) == LIBERA_INVALID_ARGUMENT);
+    inputs.mirroredCount = 0;
     boxes[1].structSize = 0;
     LIBERAFX_CHECK(libera_gpu_work_make(work, &inputs, &list) == LIBERA_INVALID_ARGUMENT);
     inputs.boxCount = 0;
@@ -614,17 +642,17 @@ int main()
     inputs.topologies = &topology;
     inputs.topologyRenders = &evaluated;
     inputs.topologySurfaces = &surface;
-    LIBERAFX_CHECK(libera_gpu_work_make(work, &inputs, &list) == LIBERA_OK && list.dispatchCount == 2 + 4 + 3 + 1);
+    LIBERAFX_CHECK(libera_gpu_work_make(work, &inputs, &list) == LIBERA_OK && list.dispatchCount == 3 + 4 + 3 + 1);
     const auto real = [&](const LiberaGpuWorkDispatch& dispatch, std::uint32_t index) {
         auto value = 0.0f;
         std::memcpy(&value, list.data + dispatch.constants + index * 4, 4);
         return value;
     };
-    LIBERAFX_CHECK(list.dispatches[0].module == LIBERA_GPU_WORK_MODULE_TOPOLOGY && list.dispatches[1].kernel == 4 && real(list.dispatches[1], 14) == 3);
-    LIBERAFX_CHECK(list.dispatches[2].module == LIBERA_GPU_WORK_MODULE_TOPOLOGY_INTERPOLATE && word(list.dispatches[2], 1) == 2000);
-    LIBERAFX_CHECK(list.dispatches[6].module == LIBERA_GPU_WORK_MODULE_TOPOLOGY_RENDER && real(list.dispatches[6], 10) == 5 && word(list.dispatches[6], 27) == 2 &&
-        list.resources[list.bindings[list.dispatches[6].bindings + 2]].external == 20 && list.resources[list.bindings[list.dispatches[6].bindings + 3]].count == 12000);
-    LIBERAFX_CHECK(list.dispatches[9].module == LIBERA_GPU_WORK_MODULE_TOPOLOGY_SURFACE && real(list.dispatches[9], 12) == 9 && list.resources[surface.vertices].count == 1200);
+    LIBERAFX_CHECK(list.dispatches[0].module == LIBERA_GPU_WORK_MODULE_TOPOLOGY && list.dispatches[2].kernel == LIBERA_TOPOLOGY_KERNEL_BUILD && real(list.dispatches[2], 14) == 3);
+    LIBERAFX_CHECK(list.dispatches[3].module == LIBERA_GPU_WORK_MODULE_TOPOLOGY_INTERPOLATE && word(list.dispatches[3], 1) == 2000);
+    LIBERAFX_CHECK(list.dispatches[7].module == LIBERA_GPU_WORK_MODULE_TOPOLOGY_RENDER && real(list.dispatches[7], 10) == 5 && word(list.dispatches[7], 27) == 2 &&
+        list.resources[list.bindings[list.dispatches[7].bindings + 2]].external == 20 && list.resources[list.bindings[list.dispatches[7].bindings + 3]].count == 12000);
+    LIBERAFX_CHECK(list.dispatches[10].module == LIBERA_GPU_WORK_MODULE_TOPOLOGY_SURFACE && real(list.dispatches[10], 12) == 9 && list.resources[surface.vertices].count == 1200);
     // #225: the particle's attributes that its points hold.
     const std::uint32_t lanes[] = {9, 13};
     topology.valueRows = 2;
@@ -652,7 +680,7 @@ int main()
     LIBERAFX_CHECK(libera_gpu_work_make(work, &inputs, &list) == LIBERA_INVALID_ARGUMENT);
     inputs.topologyCount = 0;
 
-    // The strips between CPU particles: every kernel gets all of its nine buffers, also the ones that a plugin does not name.
+    // The strips between CPU particles: every kernel gets all of its buffers, also the ones that a plugin does not name.
     {
         const LiberaTopologyComputeDispatch dispatches[] = {{LIBERA_TOPOLOGY_KERNEL_TRAIL, 5, 1}, {LIBERA_TOPOLOGY_KERNEL_BUILD, 6, 2}};
         auto frame = LiberaTopologyComputeFrame{};
@@ -672,6 +700,7 @@ int main()
         const std::uint32_t expected[] = {30, 32, 33, 34, 35, 36, 31, 30};
         for (auto slot = 0; slot < 8; ++slot) LIBERAFX_CHECK(list.resources[slots[slot]].external == expected[slot]);
         LIBERAFX_CHECK(slots[8] < list.resourceCount && list.resources[slots[8]].external == LIBERA_GPU_WORK_UNBOUND && list.resources[slots[8]].owner == 3);
+        LIBERAFX_CHECK(list.resources[slots[9]].clear == 1 && list.resources[slots[9]].count == 130 + 2 * 9); // #634: Places is the list's own
         frame.version = 0;
         LIBERAFX_CHECK(libera_gpu_work_make(work, &inputs, &list) == LIBERA_INVALID_ARGUMENT);
         frame.version = LIBERA_TOPOLOGY_COMPUTE_VERSION;
@@ -684,12 +713,12 @@ int main()
     {
         const auto none = LIBERA_GPU_WORK_UNBOUND;
         const auto cleared = LiberaGpuWorkEventsClear{sizeof(LiberaGpuWorkEventsClear), 1, 30, 128};
-        float mappings[35 * 4] = {};
-        mappings[139] = 4;
+        float mappings[liberafx::gpu::kLbGpuFieldMappingRowCount * 4] = {};
+        mappings[111] = 4;
         auto step = LiberaGpuWorkStep{};
         step.structSize = sizeof step;
         step.owner = 1;
-        step.buffers = {0, 2, 3, 4, 5, {6, 7, 8, 9}, none, none, none};
+        step.buffers = {0, 2, 3, 4, 5, 6, none, none, none};
         step.values.structSize = sizeof step.values;
         step.values.capacity = 200;
         step.values.spawnCount = 5;
@@ -704,7 +733,7 @@ int main()
         LIBERAFX_CHECK(list.dispatches[0].kernel == 1 && word(list.dispatches[1], 2) == 5 && real(list.dispatches[2], 4) == 6);
         const auto& rows = list.resources[list.bindings[list.dispatches[2].bindings + 5]];
         auto last = 0.0f;
-        std::memcpy(&last, list.data + rows.dataOffset + 139 * 4, 4);
+        std::memcpy(&last, list.data + rows.dataOffset + 111 * 4, 4);
         LIBERAFX_CHECK(last == 4 && rows.owner == 1);
         step.buffers.registers = none; // only what is pooled may do without
         LIBERAFX_CHECK(libera_gpu_work_make(work, &inputs, &list) == LIBERA_INVALID_ARGUMENT);
@@ -717,7 +746,7 @@ int main()
     // What waits for the systems of a pool, in one list. System 1 copies, steps, steps again and mixes, system 0 only steps.
     {
         const auto none = LIBERA_GPU_WORK_UNBOUND;
-        float mappings[35 * 4] = {};
+        float mappings[liberafx::gpu::kLbGpuFieldMappingRowCount * 4] = {};
         mappings[0] = 5;
         LiberaGpuWorkPooled items[5]{};
         for (auto index = 0u; index < 5; ++index)
@@ -733,7 +762,7 @@ int main()
             item.particleLayout = 67;
             item.alpha = 0.25f;
             item.previous = item.drawn = none;
-            item.buffers = {10, none, 12, 13, 14, {15, 16, 17, 18}, none, none, none};
+            item.buffers = {10, none, 12, 13, 14, 15, none, none, none};
             item.step.structSize = sizeof item.step;
             item.step.capacity = 64;
             item.step.spawnCount = index;
@@ -765,10 +794,10 @@ int main()
                 LIBERAFX_CHECK(one.external != none || other.external != none || one.owner != other.owner || one.module != other.module ||
                     one.slot != other.slot || one.number != other.number);
             }
-        items[3].shows[1] = 9; // another texture: no batch any more once it is in the first round
+        items[3].shows = 9; // another texture: no batch any more once it is in the first round
         items[3].slot = 2;
         LIBERAFX_CHECK(libera_gpu_work_make(work, &inputs, &list) == LIBERA_OK && list.dispatchCount == 1 + 2 + 2 + 1);
-        items[2].shows[0] = 9;
+        items[2].shows = 8; // and a third one
         LIBERAFX_CHECK(libera_gpu_work_make(work, &inputs, &list) == LIBERA_OK && list.dispatchCount == 1 + 2 * 3 + 1);
         const auto refused = [&](auto change) {
             const auto kept = items[2];
@@ -794,7 +823,7 @@ int main()
         std::memset(settings.reserved0, 0, sizeof settings.reserved0); // padding in Core
         LIBERAFX_CHECK(libera_fluid3d_validate(&settings) == LIBERA_OK);
         auto state = LiberaGpuWorkFluid3DState{};
-        const auto spray = LiberaGpuWorkFluid3DSpray{3, 5000, 1.25f, 9};
+        const auto spray = LiberaGpuWorkFluid3DSpray{3, 5000, 1.25f, 0, 9};
         auto fluid = LiberaGpuWorkFluid3D{};
         fluid.structSize = sizeof fluid;
         fluid.owner = 4;
@@ -822,11 +851,11 @@ int main()
         LIBERAFX_CHECK(libera_gpu_work_make(work, &inputs, &list) == LIBERA_OK && fluid.valid == 1 && fluid.recorded == 1 && fluid.substeps > 1);
         LIBERAFX_CHECK(state.started == 1 && state.sprayed == 1 && state.steppedFrames == 1 && state.time > 0 && state.time + state.discarded > 0.0299 &&
             state.time + state.discarded < 0.0301);
-        LIBERAFX_CHECK(list.repeatCount == 1 && list.repeats[0].rounds == fluid.substeps && list.repeats[0].constantsStride == 288);
+        LIBERAFX_CHECK(list.repeatCount == 1 && list.repeats[0].rounds == fluid.substeps && list.repeats[0].constantsStride == 304);
         LIBERAFX_CHECK(list.readbackCount == 2 && list.readbacks[0].tag == 21 && list.readbacks[1].tag == 22);
         LIBERAFX_CHECK(list.resources[list.readbacks[0].resource].external == 10 && list.resources[list.readbacks[0].resource].owner == 4);
         const auto& step = list.dispatches[list.repeats[0].first];
-        LIBERAFX_CHECK(step.module == LIBERA_GPU_WORK_MODULE_FLUID3D && real(step, 48) == 7); // the matrix column by column
+        LIBERAFX_CHECK(step.module == LIBERA_GPU_WORK_MODULE_FLUID3D && real(step, 52) == 7); // the matrix column by column
         const auto& copied = list.dispatches[list.dispatchCount - 1];
         LIBERAFX_CHECK(copied.module == LIBERA_GPU_WORK_MODULE_FLUID3D_VOLUME_TEXTURE && list.resources[list.bindings[copied.bindings + 1]].kind == 1);
         const auto& thrown = list.dispatches[list.repeats[0].first + list.repeats[0].count];
@@ -845,6 +874,23 @@ int main()
         fluid.volumeHeat = LIBERA_GPU_WORK_UNBOUND; // only one of the two textures
         LIBERAFX_CHECK(libera_gpu_work_make(work, &inputs, &list) == LIBERA_INVALID_ARGUMENT);
         fluid.volumeHeat = 12;
+        // #528: a smoke that stands still needs one list, until its shape changes. It has no Field here, so only its place counts.
+        {
+            auto cloud = settings;
+            cloud.model = 0;
+            auto needs = uint32_t{};
+            auto shape = uint64_t{};
+            const auto asks = [&] { return libera_gpu_work_fluid3d_needs_step(&cloud, nullptr, 0, fluid.domainToEffect, &shape, &needs); };
+            LIBERAFX_CHECK(asks() == LIBERA_OK && needs == 1 && shape == 0 && asks() == LIBERA_OK && needs == 1); // it moves
+            cloud.still = 1;
+            LIBERAFX_CHECK(asks() == LIBERA_OK && needs == 1 && shape != 0 && asks() == LIBERA_OK && needs == 0);
+            fluid.domainToEffect[3] += 1;
+            LIBERAFX_CHECK(asks() == LIBERA_OK && needs == 1 && asks() == LIBERA_OK && needs == 0);
+            fluid.domainToEffect[3] -= 1;
+            LIBERAFX_CHECK(libera_gpu_work_fluid3d_needs_step(&cloud, nullptr, 3, fluid.domainToEffect, &shape, &needs) == LIBERA_INVALID_ARGUMENT);
+            LIBERAFX_CHECK(libera_gpu_work_fluid3d_needs_step(&cloud, nullptr, 0, nullptr, &shape, &needs) == LIBERA_INVALID_ARGUMENT);
+            LIBERAFX_CHECK(libera_gpu_work_fluid3d_needs_step(&cloud, nullptr, 0, fluid.domainToEffect, nullptr, &needs) == LIBERA_INVALID_ARGUMENT);
+        }
         fluid.structSize = 0; // a record of another version
         LIBERAFX_CHECK(libera_gpu_work_make(work, &inputs, &list) == LIBERA_INVALID_ARGUMENT);
         inputs.fluid3DCount = 0;
@@ -861,6 +907,15 @@ int main()
         auto needs = uint32_t{};
         LIBERAFX_CHECK(libera_gpu_work_fluid2d_needs_step(&settings, &state, 0, 0, &needs) == LIBERA_OK && needs == 1);
         LIBERAFX_CHECK(libera_gpu_work_fluid2d_needs_step(&settings, nullptr, 0, 0, &needs) == LIBERA_INVALID_ARGUMENT);
+        LIBERAFX_CHECK(libera_gpu_work_fluid2d_waits(&settings, &state, 1, 0, &needs) == LIBERA_OK && needs == 0);
+        LIBERAFX_CHECK(libera_gpu_work_fluid2d_waits(&settings, &state, 1, 2, &needs) == LIBERA_INVALID_ARGUMENT);
+        {
+            auto map = settings;
+            map.model = 4;
+            auto still = LiberaGpuWorkFluid2DState{};
+            LIBERAFX_CHECK(libera_gpu_work_fluid2d_waits(&map, &still, 1, 0, &needs) == LIBERA_OK && needs == 1 && still.waited == 1);
+            LIBERAFX_CHECK(libera_gpu_work_fluid2d_waits(&map, &still, 1, 1, &needs) == LIBERA_OK && needs == 0 && still.waited == 0);
+        }
         auto fluid = LiberaGpuWorkFluid2D{};
         fluid.structSize = sizeof fluid;
         fluid.owner = 5;
@@ -879,7 +934,7 @@ int main()
         inputs.fluid2Ds = &fluid;
         LIBERAFX_CHECK(libera_gpu_work_make(work, &inputs, &list) == LIBERA_OK && fluid.valid == 1 && fluid.recorded == 1 && fluid.substeps > 1);
         LIBERAFX_CHECK(state.started == 1 && state.time > 0 && list.resources[0].owner == 5 && list.resources[0].clear == 1);
-        LIBERAFX_CHECK(list.repeatCount == 1 && list.repeats[0].rounds == fluid.substeps && list.repeats[0].constantsStride == 608);
+        LIBERAFX_CHECK(list.repeatCount == 1 && list.repeats[0].rounds == fluid.substeps && list.repeats[0].constantsStride == 624);
         LIBERAFX_CHECK(list.readbackCount == 1 && list.readbacks[0].tag == 23);
         LIBERAFX_CHECK(list.dispatches[0].module == LIBERA_GPU_WORK_MODULE_FLUID2D && list.resources[7].external == 7 && list.resources[7].kind == 1);
         fluid.state = nullptr;

@@ -149,6 +149,14 @@ void FLiberaSpawnableRenderState::FImpl::WriteGpuModels()
     for (const auto& instance : Instances)
     {
         PlaceStripBoxes(*instance); // #413
+        // #515: the scope stands still, and the entry was written for this picture.
+        const auto picture = ReadPause(*instance).picture;
+        const auto rests = [&](int32 index)
+        {
+            if (picture == 0 && instance->GpuPictures.IsEmpty()) return false;
+            auto& written = instance->GpuPictures.FindOrAdd(index);
+            return std::exchange(written, picture) == picture && picture != 0;
+        };
         if (!instance->GpuModels.IsEmpty()) readCamera(instance->Definition->RenderView);
         for (auto index = 0; index < instance->GpuModels.Num(); ++index)
         {
@@ -163,6 +171,7 @@ void FLiberaSpawnableRenderState::FImpl::WriteGpuModels()
                 {
                     if (const auto* pool = instance->GpuDecals.Find(index); pool && *pool) (*pool)->Show(0, false);
                     if (const auto* lights = instance->GpuLights.Find(index); lights && *lights) (*lights)->Hide();
+                    instance->GpuPictures.Remove(index);
                     continue;
                 }
                 if (NeedsViews(model.ViewDependent)) // #285
@@ -238,7 +247,11 @@ void FLiberaSpawnableRenderState::FImpl::WriteGpuModels()
                         !model.Placement.Slot.IsNone() || (!drawn && !primitive),
                         model.Placement.Slot.IsNone() ? model.Placement.LodEntry
                             : liberafx::levels::kLbNoLevels)) // #236/#254: slots follow LOD themselves
+                {
+                    instance->GpuPictures.Remove(index);
                     continue;
+                }
+                if (rests(index)) continue;
             }
             // #249 (quality-lod.md §8.2.9): a draw whose material reads LOD Fade has one primitive per group of views that see
             // the same value (the entry's own while they agree), drawn in its group's views only.
@@ -336,6 +349,7 @@ void FLiberaSpawnableRenderState::FImpl::WriteGpuModels()
                 {
                     auto box = FLiberaGpuDrawBoxPlace{}; // #413
                     const auto measured = ModelBoxPlace(*instance, index, box);
+                    primitive->bPutElsewhere = Owner.WasPutElsewhere(); // #573
                     primitive->WriteShares([&](auto& part, const auto& share)
                     {
                         runtime->WriteModelInstances(part.GetScene(), part.GetSceneDesc(),
@@ -348,6 +362,7 @@ void FLiberaSpawnableRenderState::FImpl::WriteGpuModels()
                         if (const auto& extra = (*variants)[group].Model)
                             build(group + 1, extra, [&]
                             {
+                                extra->bPutElsewhere = Owner.WasPutElsewhere();
                                 extra->WriteShares([&](auto& part, const auto& share)
                                 {
                                     runtime->WriteModelInstances(part.GetScene(), part.GetSceneDesc(), model.FlowId, inverseView,

@@ -97,7 +97,7 @@ public static class PointSetCardStats
         var procedural = ProceduralResourceSchema.Name(source.Kind) == "ProceduralModel";
         return procedural || IsSpline(source) || BakedPointSources.Find(source.Kind.Value) is not null
             ? source.Id.ToString("N") + JsonSerializer.Serialize(source.Parameters?.Where(parameter => parameter.Type != NodeParameter.BakedDataType)) +
-                (procedural ? JsonSerializer.Serialize(source.ChildGraph) : "") : null;
+                (source.ChildGraph is null ? "" : JsonSerializer.Serialize(source.ChildGraph)) : null;
     }
 
     private static PointSetStats Model(GraphNodeSnapshot source)

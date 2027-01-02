@@ -49,7 +49,7 @@ internal static partial class PointFileTests
                 {
                     File.WriteAllText(Path.Combine(folder, "figure.obj"), FigureObj([-1, 2, 3], 1, false));
                     var model = new PointFileImportViewModel([file, Path.Combine(folder, "other.obj")], Path.Combine(folder, "project"));
-                    if (name == "spread") model.Settings = model.Settings with { Surface = true, Count = 3000 };
+                    if (name == "spread") model.Settings = model.Settings with { From = LiberaFx.Services.PointSets.Files.PointFilePlaces.Surface, Count = 3000 };
                     Save(new PointFileImportWindow(model), $"point-file-import-{name}-{id}", model.RefreshAsync);
                 }
                 // A file whose points have more values, two of them chosen.

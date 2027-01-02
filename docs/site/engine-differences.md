@@ -23,8 +23,8 @@ project uses. What depends on the renderer is in
 | [Large worlds](large-worlds.md): drawing far from the world origin, camera-relative in double | ✓ | △ | △ |
 | [Preview pictures](mcp-guide.md) for an AI assistant (`libera_preview_pictures`) | ✗\* | ✗\* | ✓ |
 | [View Place](view-place.md): effects in a rectangle of the screen, for UI and 2D games | ✗\* | ✗\* | ✓ |
-| [A fluid written as pictures](mcp-guide.md): **Write pictures…** on a fluid card, `libera_write_pictures` | ✗\* | ✗\* | ✓ |
 | [Quality and LOD](quality-lod.md): each camera draws its own LOD band | △ | △ | △ |
+| Movement of opaque and masked model particles for temporal anti-aliasing and motion blur | ? | ? | ✗\* |
 
 <!-- engine-table:end -->
 
@@ -112,7 +112,7 @@ handled, so it is not grey for that renderer either.
 2. The material must be a shader that includes libera_metaball.gdshaderinc. With any other material only the color is drawn.
 3. The 2D surface is not hidden behind objects and not sorted with other transparent objects.
 4. Plays from the picture file that the import makes.
-5. Use a texture without time and without connected inputs. The whole effect does not start.
+5. Its materials read black, fully transparent, in its place. Use a texture without time and without connected inputs.
 6. Above 1 the colour gets stronger, but nothing is taken away from what is behind. Below 0 nothing is drawn.
 7. Needs HDR: a picture with 8 bits takes 0 to 1.
 8. The picture takes 0 to 1 there.
@@ -217,8 +217,9 @@ table, look there.
   Unreal makes one primitive per view, for up to 16 views. Godot makes one copy
   per camera on that camera's reserved LOD layer; a camera past the reserved
   layers does not draw them (logged once).
-* **Render views (all engines):** Render Texture slot draws follow the view in Unity only, and Fluid 2D
-  / 3D volumes ignore the view so far.
+* **Render views (all engines):** decals follow the view in Godot only, and the lights of the engine in none. In Godot, sprites in a
+  [render target slot](render-targets.md) follow it, but models, ribbons and metaballs in a slot do not, and neither does a slot of a camera
+  whose Compositor belongs to the whole world.
 * **Render views, Godot:** a scope in another view draws on that view's
   visibility layer (layers 29 to 32), and a tagged or mapped camera gets the
   layer in its cull mask. Game effects stay on their nodes' layers, so a view
@@ -230,6 +231,19 @@ table, look there.
   builds): about 6 cm steps at 1,000 km, like the engine's own objects there.
   Unreal draws camera-relative in double. Fluid 3D volumes and Scene Depth in
   Unity, and the Fluid 3D raymarch in Godot, compose their transforms in float.
+* **Movement of model particles:** with temporal anti-aliasing or motion blur the
+  engine needs to know where a model was in the frame before, or a fast model
+  leaves a faint trail. Unreal and Unity get it for every opaque or masked model
+  particle. A movement inside the model (Vertex Animation, World Position Offset,
+  a shader that moves vertices) is not included. Put an effect somewhere else with
+  the discontinuity calls of [Game I/O](game-io.md), and it leaves no streak on
+  the way. In Unity the movement is there from the second frame after a camera
+  asks for motion vectors. URP goes on asking until the camera is made again, so
+  its small cost stays when you switch temporal anti-aliasing off while the game
+  runs. Godot cannot be told where a particle was: its models have no movement
+  there, never a wrong one, and a fast opaque model can leave a trail with TAA.
+  Without temporal anti-aliasing and motion blur nothing differs and nothing is
+  spent.
 * **Fluids, Unreal:** the Fluid 2D surface and the Fluid 3D volume are drawn
   after the scene and its motion blur, before bloom, exposure and tone mapping.
   In views without post processing, and where Unreal's mobile renderer runs with
@@ -245,8 +259,8 @@ table, look there.
   what shows a fluid's texture are left out, and the other parts of the effect
   play. A Procedural Material that reads only the `FieldOutput` of a fluid stays, in
   still air. The game warns once for each effect. Render Targets, distortion and Scene
-  Depth do not work there either. An effect with a
-  Procedural Texture that no file shows does not start there. The editor's
+  Depth do not work there either. A
+  Procedural Texture that no file shows is [left out too](procedural-resources.md#no-picture): its materials read black, fully transparent. The editor's
   preview of the mobile renderer shows the same: an effect that plays begins again
   when the preview changes. We test it on a Windows computer; phones are not supported yet (nobody has tried Unreal on a phone).
 * **Compatibility renderer, Godot:** use Forward+ or Mobile. In Compatibility GPU
@@ -257,8 +271,8 @@ table, look there.
   The import of an effect with such parts warns when the project uses
   Compatibility, also when only its Android, iOS or Web export presets do (Android, iOS and Web are not supported yet), and names
   them. The game warns when it plays one, and says when the computer fell back
-  to Compatibility. An effect with
-  a Procedural Texture that no file shows does not start there.
+  to Compatibility. A Procedural Texture
+  that no file shows is [left out too](procedural-resources.md#no-picture): its materials read black, fully transparent.
   [What plays in Compatibility](godot-compatibility.md) lists it all. A ComputeOnly [topology backend](engine-integration.md#topology-backend)
   builds CPU particle topologies on the CPU there (the lines are the same).
 * **Values for materials in Compatibility, Godot:** the [material parameters](material-parameters.md) of all CPU particles
@@ -351,11 +365,12 @@ table, look there.
   engine. A Unity material turns V for a flow of LIBERA FX on a sprite or an
   imported model; an Unreal or Godot material turns it for an image of the
   engine on a ribbon. See [UV](material-parameters.md#uv).
-* **Mirrored models:** a model with a negative scale shows its outside. Unreal
-  draws the mirrored models of a renderer in a draw of their own. For GPU
+* **Mirrored models:** a model with a negative scale shows its outside. Each
+  engine draws the mirrored models of a renderer in a draw of their own. For GPU
   particles it learns from the graphics card that there are some, so the first
-  ones are inside out for a few frames. In Unity and Godot a mirrored
-  model of a GPU particle stays inside out; use a double-sided material there.
+  ones are inside out for a few frames. In Unity an imported mesh needs
+  **Read/Write** in its import settings for this. Without it a mirrored model of
+  a GPU particle stays inside out, and the log says so once.
 * **Point Texture with an engine texture:** each engine sends the image's
   rows in the order its own UVs use (Unreal and Godot: top row at v = 0;
   Unity: bottom row at v = 0), so on an engine mesh the colours land where
@@ -438,10 +453,11 @@ reads the depth:
   pipeline LIBERA FX turns on the camera's depth texture once a material with
   Depth Fade is bound. In URP turn on **Depth Texture** on the URP asset (or the
   camera); without it Depth Fade is 1. URP's Render Scale works (checked at
-  0.5). XR single-pass instanced is not supported yet: the depth is read
-  from URP's per-eye texture, but the sprite and Procedural Material passes
-  do not pick the eye yet. It is not checked, because batch runs have no XR
-  device.
+  0.5). In XR with single-pass instanced, sprites, Procedural Materials, models
+  and Fluid 2D are made for both eyes, and Depth Fade reads the depth of its eye.
+  This is not checked on a headset yet. Some things show in one eye only or at the
+  same place for both eyes: GPU ribbons without a material, Fluid 3D, lights,
+  distortion and radial blur. Use **Multi-pass** for those.
 * **Godot:** the depth texture (`hint_depth_texture`) in Forward+, Mobile and
   Compatibility, converted with the inverse projection.
 * **No scene:** the editor's preview, texture bakes and passes that draw into a

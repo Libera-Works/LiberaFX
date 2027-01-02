@@ -87,8 +87,24 @@ namespace LiberaFx.Unity.Editor
         static IEnumerator<object> Script()
         {
             for (var frame = 0; frame < 2; ++frame) yield return null; // until frames have the length set above
-            foreach (var part in new[] { PlayAndPause(), Names(), NamesByNumber(), InitialValues(), GameValues(), Places(), StartStep(), OverAtOnce(), PausesQueued(), ForcesAGroup(), BindsSignals(), Stops(), Threads(), Finishes(), Fails(), FailsWhilePlaying(), TellsItsEnd(), EndsInAHandler(), WhenFinished(), CountsLeftOut(), WaitsForLibrary() })
+            foreach (var part in new[] { ReadsAtLoad(), PlayAndPause(), Names(), NamesByNumber(), InitialValues(), GameValues(), Places(), StartStep(), OverAtOnce(), PausesQueued(), ForcesAGroup(), BindsSignals(), Stops(), Threads(), Finishes(), Fails(), FailsWhilePlaying(), TellsItsEnd(), EndsInAHandler(), WhenFinished(), Spawns(), CountsLeftOut(), WaitsForLibrary() })
                 while (part.MoveNext()) yield return null;
+        }
+
+        // #589: what a game does when Unity has loaded the asset. Before any play of it.
+        static IEnumerator<object> ReadsAtLoad()
+        {
+            var readings = LiberaNative.libera_package_readings();
+            var loaded = Asset(gameIo);
+            loaded.ReadAtLoad();
+            for (var wait = 0; wait < 5000 && LiberaNative.libera_package_readings() == readings; ++wait) System.Threading.Thread.Sleep(1);
+            Require(LiberaNative.libera_package_readings() == readings + 1, "The package is read when its asset is loaded.");
+            Place(gameIo); // of the same bytes
+            Play();
+            for (var frame = 0; frame < 3; ++frame) yield return null;
+            UnityEngine.Object.DestroyImmediate(loaded);
+            readings = LiberaNative.libera_package_readings() - readings;
+            Require(readings == 1, "The first start reads nothing, not " + (readings - 1) + " times.");
         }
 
         static IEnumerator<object> PlayAndPause()

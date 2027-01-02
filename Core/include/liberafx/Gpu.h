@@ -30,10 +30,7 @@ typedef struct LIBERA_INTEROP_ALIGN(8) LiberaGpuParticleLayout {
     uint32_t maxRegisterWords;        /* #225: register words per particle and kernel */
     uint32_t maxParticlesPerPlayer;
     uint32_t maxFlowSteps;
-    uint32_t maxTextureSlots;         /* its own textures and Scene Depth: one each */
-    uint32_t flowHeaderBytes;
-    uint32_t fieldMappingRowsPerSlot; /* FieldMappings: rows per texture slot */
-    uint32_t discontinuityRow;        /* then the Owner Discontinuity rows */
+    uint32_t discontinuityRow;        /* FieldMappings: the rows before it are those of Scene Depth, from it on the Owner Discontinuity's */
     uint32_t discontinuityRowCount;
     uint32_t fieldMappingRowCount;
     uint32_t packetVersion, metadataVersion;
@@ -74,8 +71,7 @@ enum {
 typedef struct LiberaGpuPayload* LiberaGpuPayloadHandle;
 
 enum { LIBERA_GPU_STAGE_SPAWN = 0, LIBERA_GPU_STAGE_UPDATE = 1 };
-enum { LIBERA_GPU_RESOURCE_TEXTURE2D = 0, LIBERA_GPU_RESOURCE_SCENE_DEPTH = 1 };
-/* The fluid output a generated resource or draw binding reads. */
+/* The fluid output a generated draw binding reads. */
 enum { LIBERA_GPU_OUTPUT_NONE = 0, LIBERA_GPU_OUTPUT_DYE = 1, LIBERA_GPU_OUTPUT_COLOR = 2, LIBERA_GPU_OUTPUT_FIELD = 3 };
 enum { LIBERA_GPU_RENDERER_SPRITE = 0, LIBERA_GPU_RENDERER_MODEL = 1, LIBERA_GPU_RENDERER_METABALL = 2,
     LIBERA_GPU_RENDERER_DECAL = 3, /* #175: Render Graph rows read back, one engine decal per live particle */
@@ -84,7 +80,6 @@ enum { LIBERA_GPU_TOPOLOGY_CHAIN = 0, LIBERA_GPU_TOPOLOGY_TRAIL = 1, LIBERA_GPU_
     LIBERA_GPU_TOPOLOGY_SPATIAL = 3, LIBERA_GPU_TOPOLOGY_SHORTEST_PATH = 4, LIBERA_GPU_TOPOLOGY_PROPAGATION = 5,
     LIBERA_GPU_TOPOLOGY_SEQUENTIAL = 6, LIBERA_GPU_TOPOLOGY_CUSTOM = 7,
     LIBERA_GPU_TOPOLOGY_SURFACE_EDGES = 9 };
-enum { LIBERA_GPU_PRODUCER_FLUID2D = 0, LIBERA_GPU_PRODUCER_FLUID3D = 1 };
 
 /* Optional parts (the flags of the info structs). */
 enum {
@@ -97,9 +92,6 @@ enum {
     LIBERA_GPU_PROGRAM_HAS_DISCONTINUITY = 1u << 6,
     LIBERA_GPU_PROGRAM_HAS_BURST_TRIGGER = 1u << 7,
     LIBERA_GPU_PROGRAM_HAS_EVENT_SPAWN = 1u << 8 /* #212: eventSpawnSet / eventSpawnPerEvent, the ring lives on the GPU */
-};
-enum {
-    LIBERA_GPU_RESOURCE_GENERATED = 1u << 0
 };
 enum {
     LIBERA_GPU_RENDERER_FRAME_BLEND = 1u << 0,
@@ -115,7 +107,7 @@ enum {
     LIBERA_GPU_TOPOLOGY_INCLUDE_SELF = 1u << 0,
     LIBERA_GPU_TOPOLOGY_CAMERA_FACING = 1u << 1,
     LIBERA_GPU_TOPOLOGY_CROSS_RIBBON = 1u << 2,
-    /* 1u << 3 is free */
+    LIBERA_GPU_TOPOLOGY_LINKS_TETHER = 1u << 3, /* #174: with LINKS: Tethers */
     LIBERA_GPU_TOPOLOGY_HAS_CUSTOM = 1u << 4,
     LIBERA_GPU_TOPOLOGY_CUSTOM_WRAP = 1u << 5,
     LIBERA_GPU_TOPOLOGY_HAS_RENDER_GRAPH = 1u << 6,
@@ -131,7 +123,8 @@ enum {
     /* #286: drawn by a Direct Draw's card: build it with the card's Draw Matrix (drawMatrixRows, identity without
        HAS_DRAW_MATRIX) alone, in place of the system's Draw Matrix (one Draw Matrix per point, the drawer's) */
     LIBERA_GPU_TOPOLOGY_DIRECT = 1u << 14,
-    LIBERA_GPU_TOPOLOGY_HAS_LOOK = 1u << 15 /* #562: read lookNodes for width and tint in every frame */
+    LIBERA_GPU_TOPOLOGY_HAS_LOOK = 1u << 15, /* #562: read lookNodes for width and tint in every frame */
+    LIBERA_GPU_TOPOLOGY_JOINS = 1u << 16 /* #524: its lists have LIBERA_GPU_WORK_MODULE_TOPOLOGY_JOINED */
 };
 enum {
     LIBERA_GPU_FLUID_HAS_DRAW_MATRIX = 1u << 0,
@@ -145,8 +138,6 @@ enum {
     LIBERA_GPU_STRING_PROGRAM_ID = 1,                /* program */
     LIBERA_GPU_STRING_CONTENT_HASH = 2,              /* program */
     LIBERA_GPU_STRING_KERNEL_ID = 4,                 /* program, index = stage */
-    LIBERA_GPU_STRING_RESOURCE_ID = 6,               /* program, index = resource */
-    LIBERA_GPU_STRING_RESOURCE_PATH = 7,             /* program, index = resource (empty when generated) */
     LIBERA_GPU_STRING_RENDERER_FLOW_ID = 9,          /* program, index = renderer */
     LIBERA_GPU_STRING_RENDERER_MATERIAL = 10,        /* program, index = renderer */
     LIBERA_GPU_STRING_RENDERER_TARGET_SLOT = 11,     /* program, index = renderer */
@@ -169,7 +160,6 @@ enum {
 /* Values (libera_gpu_payload_values), with their element type. */
 enum {
     LIBERA_GPU_VALUES_CONTAINERS = 0,                /* uint8[16] per container id */
-    LIBERA_GPU_VALUES_PARENT_SCOPES = 1,             /* uint8[16] per scope, nearest first; zero = the root */
     LIBERA_GPU_VALUES_KERNEL_PACKET = 2,             /* uint8: program, index = stage */
     LIBERA_GPU_VALUES_RENDERER_RENDER_GRAPH = 3,     /* uint8: program, index = renderer */
     LIBERA_GPU_VALUES_RENDERER_SPRITE_ANIMATION = 4, /* double: program, index = renderer */
@@ -183,7 +173,7 @@ enum {
 typedef struct LIBERA_INTEROP_ALIGN(4) LiberaGpuPayloadInfo {
     uint32_t structSize;
     uint32_t containerCount, programCount, fluid2DCount, fluid3DCount;
-    uint32_t generatedDrawBindingCount, ancestorProducerCount, parentScopeCount;
+    uint32_t generatedDrawBindingCount;
     uint32_t sortGroupCount;
     int32_t sortGroupGlobalOrder[16];
 } LiberaGpuPayloadInfo;
@@ -197,8 +187,7 @@ typedef struct LIBERA_INTEROP_ALIGN(4) LiberaGpuPayloadInfo {
 #define LIBERA_GPU_BATCH_FALLBACK_EVENTS 5u
 #define LIBERA_GPU_BATCH_FALLBACK_POINT_SET_PUBLISH 6u
 #define LIBERA_GPU_BATCH_FALLBACK_PARTICLE_FIELDS 7u
-#define LIBERA_GPU_BATCH_FALLBACK_INSTANCE_FLUID 8u
-#define LIBERA_GPU_BATCH_FALLBACK_WORLD_FIELDS 9u
+#define LIBERA_GPU_BATCH_FALLBACK_WORLD_FIELDS 8u
 
 typedef struct LIBERA_INTEROP_ALIGN(8) LiberaGpuProgramInfo {
     uint32_t structSize;
@@ -212,7 +201,8 @@ typedef struct LIBERA_INTEROP_ALIGN(8) LiberaGpuProgramInfo {
     double spawnRate;
     uint8_t spawnRateSource[16];
     uint32_t spawnRateComponent;
-    uint32_t resourceCount, rendererCount, topologyDrawCount, particleFieldCount;
+    uint32_t sceneDepthStages; /* the packets that read Scene Depth: bit 0 Spawn, bit 1 Update */
+    uint32_t rendererCount, topologyDrawCount, particleFieldCount;
     uint32_t fieldSourceTagCount, fieldSourceSlots;
     /* #274 (docs/design/gpu-children.md): why this program's instances cannot run in one dispatch per step
        (LIBERA_GPU_BATCH_FALLBACK_*; 0 = they can). Core's gpu_batch::programFallback; names: libera_gpu_batch_fallback_name. */
@@ -235,14 +225,6 @@ typedef struct LIBERA_INTEROP_ALIGN(4) LiberaGpuKernelInfo {
     uint32_t instructions, registers, threadsX, dispatchGroupsX;
     uint32_t packetBytes;
 } LiberaGpuKernelInfo;
-
-typedef struct LIBERA_INTEROP_ALIGN(8) LiberaGpuResourceInfo {
-    uint32_t structSize;
-    uint32_t kind, slot, flags; /* LIBERA_GPU_RESOURCE_* */
-    uint32_t stages;            /* bit 0 Spawn, bit 1 Update */
-    uint32_t output;            /* LIBERA_GPU_OUTPUT_* of a generated resource */
-    uint8_t producer[16];
-} LiberaGpuResourceInfo;
 
 typedef struct LIBERA_INTEROP_ALIGN(8) LiberaGpuRendererInfo {
     uint32_t structSize;
@@ -334,6 +316,7 @@ typedef struct LIBERA_INTEROP_ALIGN(4) LiberaGpuFluidForce {
     float x, y, z, strength, frequency;
     uint32_t seed, octaves, inputA, inputB;
     float roughness, animationSpeed;
+    uint32_t eachPlay; /* as LiberaFluid2DForceNode's */
 } LiberaGpuFluidForce;
 
 typedef struct LIBERA_INTEROP_ALIGN(4) LiberaGpuFluid2DSettings {
@@ -348,6 +331,8 @@ typedef struct LIBERA_INTEROP_ALIGN(4) LiberaGpuFluid2DSettings {
     float colorR, colorG, colorB, colorA;
     float exposureCompensation; /* 0..1: how much of the camera's exposure is taken out again (0 follows it) */
     float fieldDepth; /* as a Field: how thick across its plane, in domain metres (0: any distance) */
+    float sourceRing; /* the source pours on a ring with this radius, in domain metres, sourceRadius to both sides of it (0: in a circle) */
+    float drainX, drainY, drainRadius, drainStrength; /* the drain: so much of the fluid in its middle goes away in a second (0: none) */
     uint32_t forceCount;
     int32_t pushedBy;   /* the Field that pushes it: Field table index, -1 for none */
     uint32_t stepOrder; /* the fluids of an effect step by this number, 0..255 */
@@ -367,6 +352,7 @@ typedef struct LiberaFluid3DLight {
     float through;                            /* 0..1: brighter with the light behind it */
     float smokeR, smokeG, smokeB;             /* the smoke of a fire */
     float fireStrength, fireReach;            /* reach: part of the shortest side of the box */
+    uint32_t effectLights;                    /* 1: the lights of Light Renderers near it light it too (renderer/Light.h) */
 } LiberaFluid3DLight;
 
 typedef struct LIBERA_INTEROP_ALIGN(4) LiberaGpuFluid3DSettings {
@@ -387,6 +373,9 @@ typedef struct LIBERA_INTEROP_ALIGN(4) LiberaGpuFluid3DSettings {
     LiberaGpuFluidForce forces[8];
     LiberaFluid3DLight light;
     float sourceSeconds; /* the source stops after this time of the simulation; 0: never */
+    int32_t filledBy;    /* the Field that gives a smoke its shape: Field table index, -1 for none */
+    float fillAmount, fillErosion, fillErosionSize; /* the density where that Field is 1; how much noise eats from the edge (0..1); its size in metres */
+    uint32_t still;      /* 1: only that shape. Nothing moves, and it is made again only when the shape changes */
 } LiberaGpuFluid3DSettings;
 
 /* A Fluid 2D or Fluid 3D program (libera_gpu_payload_fluid). The coarse Fluid Field grids (for the CPU, and the finer one
@@ -412,14 +401,6 @@ typedef struct LIBERA_INTEROP_ALIGN(4) LiberaGpuGeneratedDrawBinding {
     int32_t slot, association, index;
     uint32_t output; /* LIBERA_GPU_OUTPUT_* */
 } LiberaGpuGeneratedDrawBinding;
-
-typedef struct LIBERA_INTEROP_ALIGN(4) LiberaGpuAncestorProducer {
-    uint32_t structSize;
-    uint8_t nodeId[16];
-    uint32_t kind; /* LIBERA_GPU_PRODUCER_* */
-    uint32_t hasContainer;
-    uint8_t container[16];
-} LiberaGpuAncestorProducer;
 
 /* Reads one scope: gpu is its LFGE block (LIBERA_SPAWNABLE_GPU). Either span may be empty (NULL with 0 bytes). On failure *outPayload is 0 and, when message is given,
    the reason (UTF-8, NUL-terminated, truncated to capacity) is written there. featureLevel: as in libera_render_describe. */
@@ -457,8 +438,6 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_program(
 LIBERA_INTEROP_API const char* LIBERA_INTEROP_CALL libera_gpu_batch_fallback_name(uint32_t fallback);
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_kernel(
     LiberaGpuPayloadHandle payload, uint32_t program, uint32_t stage, LiberaGpuKernelInfo* outInfo);
-LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_resource(
-    LiberaGpuPayloadHandle payload, uint32_t program, uint32_t resource, LiberaGpuResourceInfo* outInfo);
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_renderer(
     LiberaGpuPayloadHandle payload, uint32_t program, uint32_t renderer, LiberaGpuRendererInfo* outInfo);
 /* A renderer's LIBERA_DRAW_LIST_*INPUTS / *MATERIALS / *TEXTURES entries and their strings, as
@@ -497,8 +476,6 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_fluid3d_s
     LiberaGpuPayloadHandle payload, uint32_t fluid, LiberaGpuFluid3DSettings* outSettings);
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_generated_draw_binding(
     LiberaGpuPayloadHandle payload, uint32_t index, LiberaGpuGeneratedDrawBinding* outBinding);
-LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_ancestor_producer(
-    LiberaGpuPayloadHandle payload, uint32_t index, LiberaGpuAncestorProducer* outProducer);
 /* A LIBERA_GPU_STRING_*: owner is the program (or 0), index and part as the enum says. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_string(
     LiberaGpuPayloadHandle payload, uint32_t which, uint32_t owner, uint32_t index, uint32_t part, uint8_t destination[],

@@ -495,6 +495,9 @@ SetRenderer(String id, out Boolean changed)
 SetSeed(UInt32 seed)
   Ok <- (seed 0); seed 1; seed 2
   gone: disposed <- (seed 0); seed 1; seed 2
+SetSharedSeed(UInt32 seed)
+  Ok <- (seed 0); seed 1; seed 2
+  gone: disposed <- (seed 0); seed 1; seed 2
 SetSignalValuesPerFrame(UInt32 limit)
   InvalidArgument <- (limit 0)
   Ok <- limit 1; limit 2
@@ -538,6 +541,9 @@ SystemSeed(Byte[] systemId, UInt32 instanceSeed, out UInt32 seed)
   Ok, seed 2 <- instanceSeed 2
   gone: disposed, seed null <- (systemId known, instanceSeed 0); systemId null; systemId zero; systemId unknown; instanceSeed 1; instanceSeed 2
   gone: InvalidArgument, seed 0 <- systemId[0]; systemId[15]; systemId[17]
+TakePointSetAssetsTurn()
+  'False' <- ()
+  gone: disposed <- ()
 TakeStatisticsTurn()
   'True' <- ()
   gone: disposed <- ()

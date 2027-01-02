@@ -78,8 +78,6 @@ namespace LiberaFx.Unity.Editor
                 Require(program.HasRenderGraph && blue.HasRenderGraph, "Programs must carry the sprite Render Graph");
                 var shader = Shader.Find("Libera/Sprite");
                 Require(shader != null && !ShaderUtil.ShaderHasError(shader), "Sprite shader import error");
-                Require(program.Metadata.resources.Length == 0,
-                    "A v6 sprite program declares no texture: its textures come through its material");
                 // Core's tests have every rule for a damaged block (GpuPayloadTests, PackageBlockTests); these are the messages that reach a user.
                 RequireRejection(Mutated(orangeBlock, 4, 99), "Another block version was accepted", "export the effect again");
                 RequireRejection(Mutated(orangeBlock, 12, 0xff), "A damaged header was accepted", "damaged");
@@ -89,8 +87,7 @@ namespace LiberaFx.Unity.Editor
                 material = new Material(shader) { enableInstancing = true };
                 emitter = new GameObject("GPU verification emitter");
                 runtime = new LiberaGpuParticleRuntime(emitter.transform, "test");
-                var bindings = Array.Empty<LiberaGpuTextureBinding>();
-                runtime.Configure(program, material, bindings);
+                runtime.Configure(program, material);
                 Require(!runtime.RuntimeExecuted && runtime.Capacity == 128, "Source export is not runtime execution");
                 var data = new LiberaGpuParticle[128];
                 runtime.Step(.1f, 0, 64, Vector3.zero);
@@ -202,7 +199,7 @@ namespace LiberaFx.Unity.Editor
                 Require(legacyPlacementPixel.r < .1f && legacyPlacementPixel.g < .1f && legacyPlacementPixel.b < .1f,
                     "Disconnected Matrix preserves legacy world-space emitter placement " + legacyPlacementPixel);
                 string hash = runtime.SourceContentHash;
-                runtime.Configure(blue, material, bindings);
+                runtime.Configure(blue, material);
                 Require(hash != runtime.SourceContentHash && !runtime.RuntimeExecuted, "Hot reload metadata");
                 emitter.layer = 9; camera.cullingMask = 1 << 9;
                 runtime.Step(0, 0, 64, Vector3.zero, camera);
@@ -212,10 +209,6 @@ namespace LiberaFx.Unity.Editor
                 var bluePixel = image.GetPixel(64, 64);
                 File.WriteAllBytes(Output("blue.png"), image.EncodeToPNG());
                 Require(bluePixel.b > .4f && bluePixel.r < .1f, "Blue GPU framebuffer " + bluePixel);
-                rejected = false;
-                try { runtime.Configure(program, material, new[] { new LiberaGpuTextureBinding { resourceId = "undeclared", texture = Texture2D.whiteTexture } }); }
-                catch (ArgumentException) { rejected = true; }
-                Require(rejected && runtime.IsConfigured && runtime.SourceContentHash != hash, "Invalid rebind must preserve previous runtime");
                 rejected = false;
                 try { Program(orangeBlock.Take(orangeBlock.Length - 1).ToArray()); } catch (InvalidOperationException) { rejected = true; }
                 Require(rejected && runtime.IsConfigured, "A block that is cut off must be refused and leave the runtime as it is");

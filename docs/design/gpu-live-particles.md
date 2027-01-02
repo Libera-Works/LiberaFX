@@ -2,7 +2,7 @@
 
 Status: approved plan (2026-12-20). Stage 1 (§6) is built, timed and kept: 0.1 to 0.2 ms faster in heavy scenes, no difference in
 others. **Stage 2 was tried and is not built:** the list makes Update 0.5 to 2.3 ms faster only when the live particles lie scattered
-in a heavy system, and 0.2 to 0.8 ms slower in ordinary ones (quiet PC, 2026-12-20). Using it only where it helps is a question of its own (#334).
+in a heavy system, and 0.2 to 0.8 ms slower in ordinary ones (quiet PC, 2026-12-20). Using it only where it helps (#334) is worked out in §13: it can be done, and it is not worth it today.
 Stage 3 waits for a small trial together with #330. The rest of this note is the plan as it was approved.
 Continues `gpu-children.md` §8 (pools, #278) and §9 (Godot draws
 only the live instances, #295).
@@ -232,3 +232,90 @@ is a later question.
    measurably slower.
 2. **The instance kernels of Unreal and Unity** (§10, last paragraph) are a separate issue after stage 4.
 3. Stage 1 comes before the timings of stage 0, as it is useful by itself.
+
+## 13. The list only where it helps (#334, 2027-01-02)
+
+Status: proposal, **do not build it now**. Nothing here is code. The question of §13.6 is measured after the next release with what exists.
+
+### 13.1 What the list costs and what it saves
+
+A dispatch costs by its thread groups of 64 slots. A group in which one particle lives costs nearly as much as one in which 64 live. So the
+list saves the groups that are **busy** now and would not be needed when the living stand together: `idle = busy - ceil(living / 64)`.
+It costs one look at every slot, whatever lives. From the quiet runs of 2026-12-20 (60 effects of 16,384 slots: 983,040 slots, 15,360 groups,
+ms per frame against stage 1):
+
+| Update, living | Busy groups | Idle | Godot | Unity | Unreal |
+|---|---|---|---|---|---|
+| heavy, 2 %, scattered | 11,140 | 10,840 | -0.49 | -0.57 | -1.24 |
+| heavy, 10 %, scattered | 15,340 | 13,810 | -0.68 | -1.16 | -2.27 |
+| heavy, 2 %, side by side | about 310 | about 0 | +0.26 | +0.56 | +0.20 |
+| standard, 1 %, side by side | about 155 | about 0 | +0.22 | +0.76 | +0.26 |
+
+The busy groups are worked out, not counted: with a share p alive at random places, 1 - (1 - p)^64 of the groups are busy. The third row is the
+price of the list alone. Added to the first two rows it gives what the list saves before its price:
+
+| | Godot | Unity | Unreal |
+|---|---|---|---|
+| The list, for a group of slots | 0.017 µs | 0.036 µs | 0.013 µs |
+| Saved for an idle group of the heavy Update (2 %, 10 %) | 0.069, 0.068 µs | 0.10, 0.12 µs | 0.13, 0.18 µs |
+| The list is free when this share of the groups is idle | 25 % | about 33 % | about 10 % |
+
+The two rows of one engine agree, so the model is good enough to choose a limit. All of it is for the heavy Update (curl noise). A standard
+Update saves less for each idle group, and how much was not measured. The particle has become smaller since then (80 bytes, now 32 to 64), which
+makes both sides cheaper.
+
+### 13.2 What it is worth
+
+- **One effect of 16,384 slots: at most 0.04 ms** (2.27 ms / 60). One of 65,536 slots: about 0.15 ms. The list only pays with several hundred thousand
+  slots that are mostly empty **and** scattered **and** have a heavy Update, all at once.
+- A system with a steady rate and one lifetime has its living side by side. With lifetimes between half and all of the longest one, more than
+  half of the slots live: every group is busy, and under half are idle.
+- The nearest neighbour of this work, drawing only the living in Unreal and Unity (#330), was dropped until a real scene needs it, with at most
+  1.9 ms in the same 60 x 16,384 scene. This is the same scene and the same size.
+- An author who sees such a system has a cure that costs nothing: a smaller Capacity.
+
+### 13.3 What the three engines offer today
+
+| | The engine | Our executor of Core's lists |
+|---|---|---|
+| Unreal | `FComputeShaderUtils::DispatchIndirect`. The buffer must have the usages `DrawIndirect` and vertex or byte address (checked in `ValidateIndirectArgsBuffer`), so a structured buffer that a kernel wrote is copied first | `LiberaGpuWork.cpp` refuses an indirect dispatch |
+| Unity | `CommandBuffer.DispatchCompute` and `ComputeShader.DispatchIndirect` with a buffer and a byte offset: three integers | `LiberaGpuWork.cs` refuses it |
+| Godot | `compute_list_dispatch_indirect`; the buffer needs `STORAGE_BUFFER_USAGE_DISPATCH_INDIRECT` | `LiberaFxGodotGpuWork.cpp` does it, for the living instances (#295) |
+
+Core's `Dispatch::indirect` is there, and `groups` holds the full number beside it. So two executors need an addition, and no interface changes.
+
+### 13.4 How it would be built
+
+1. **The list in one pass.** The order of the entries changes no result (§2), so the four passes of §4 are not needed: each thread group looks at
+   its 64 slots, takes its place in the list with one atomic addition, writes its entries and raises the group count to what it has. One dispatch
+   and one wait. Our estimate of 2026-12-20 for one pass is 0.3 to 0.5 ms less in Godot and Unity, which is most of the price.
+2. **Update's own kernel.** The list must not cost anybody else: the plain kernel stays byte for byte as it is, and the one that looks its slot up is a second
+   one. That is the real price of the feature: one more interpreter pipeline, and one more shader for each Update that has a shader of its own.
+   They must be there before the switch, or the game stops for a moment in the middle of a play.
+3. **Counting.** One dispatch over the slots that gives the busy groups and the living, read back late. A late answer is fine: both ways give the
+   same bits, so it only decides what is faster. Each system is counted once in 64 frames, in turn. That is about 1/64 of the price of the list, under 0.01 ms
+   for a million slots.
+4. **The switch.** On when two counts in a row say that at least 4,096 groups and half of all groups of a dispatch are idle; off when one count says less than a
+   quarter of them. 4,096 idle groups save 0.3 to 0.7 ms before the price. Between the two limits nothing changes, so it cannot swing. A pool counts as
+   a whole.
+
+### 13.5 A full system
+
+It has no idle groups, so it never gets the list. Nor does any dispatch under 4,096 groups (262,144 slots): it is not even counted. A larger
+full one pays for the count, 1/64 of a list: far below the spread of our runs (0.03 to 0.1 ms). So the condition "a full system is not slower by anything measurable" can be met.
+The condition is not the reason against it. The second kernel for every large Update is, against 0.04 ms for one effect.
+
+### 13.6 What decides, without new code
+
+The timing script already has the pair that answers it: the same living particles and the same Update, once scattered and once side by side. Their
+difference is the **most** any list can save:
+
+    python Tools/Benchmarks/measure-gpu-live.py <builds> --cases 16384:2:60:curl,16384:2:60:curlarc,16384:10:60:curl
+
+Build §13.4 when the pair differs by 1 ms or more on two engines **and** a real scene has such a system. Otherwise #334 closes as #330 did.
+
+### 13.7 Not chosen
+
+- **Always the list:** measured, slower for ordinary effects (#309).
+- **The list decided by the graph** (random lifetimes, kills): the graph does not know how many live, and the cheapest Update would get it too.
+- **A list of busy groups instead of slots:** it costs the same look at every slot and saves nothing when the living are scattered, the only case that pays.

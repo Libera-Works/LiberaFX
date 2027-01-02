@@ -16,6 +16,11 @@ public sealed record PointSetConstraint(string Stretch, string Bend, int Iterati
     public int StretchCount { get; init; }
     public int BendFirst { get; init; } = -1;
     public int BendCount { get; init; }
+    /// <summary>The ◆ of the tethers ("" none), how far they reach as a share of the distance they were joined at, and their hidden link sets.</summary>
+    public string Tether { get; init; } = "";
+    public double TetherLength { get; init; } = 1;
+    public int TetherFirst { get; init; } = -1;
+    public int TetherCount { get; init; }
     public int InvMassColumn { get; init; } = -1;
     public int RestScaleColumn { get; init; } = -1;
     public int TensionColumn { get; init; } = -1;
@@ -35,11 +40,11 @@ public static class PointSetConstraintCompilation
     // The Point Attributes columns the card reads (InvMass, RestScale) and writes (Tension) when the scope declares them.
     public const string InvMassColumn = "InvMass", RestScaleColumn = "RestScale", TensionColumn = "Tension";
 
-    /// <summary>The ◆ topologies the Attribute Graph's Constrain Points cards link with (Stretch, then Bend).</summary>
+    /// <summary>The ◆ topologies the Attribute Graph's Constrain Points cards link with.</summary>
     public static IEnumerable<string> Topologies(GraphSnapshot root) =>
         GraphLayers.Find(root, GraphLayer.Attribute)?.ChildGraph is { } graph
             ? graph.Nodes.Where(node => node.Kind.Value == Kind)
-                .SelectMany(node => new[] { Text(node, "stretchTopology"), Text(node, "bendTopology") }).Where(name => name.Length > 0)
+                .SelectMany(node => ParticleConnect.LinkParameters.Select(id => Text(node, id))).Where(name => name.Length > 0)
             : [];
 
     /// <summary>The Fields the Attribute Graph's Constrain Points cards read, with the card's name.</summary>
@@ -100,6 +105,11 @@ public static class PointSetConstraintCompilation
             throw new InvalidDataException(Label("needs its links: pick a ◆ topology whose Source is this Point Set under Stretch links (for example Source → Point Order → Topology Output)."));
         var bend = Text(node, "bendTopology");
         if (bend == stretch) throw new InvalidDataException(Label($": ◆ {stretch} is picked as both Stretch and Bend links."));
+        var tether = Text(node, "tetherTopology");
+        if (tether.Length > 0 && (tether == stretch || tether == bend))
+            throw new InvalidDataException(Label($": ◆ {tether} is picked as Tether links and as {(tether == stretch ? "Stretch" : "Bend")} links."));
+        var tetherLength = Real("tetherLength", "Tether Length");
+        if (tetherLength == 0) throw new InvalidDataException(Label("Tether Length must be above 0."));
         var damping = Real("damping", "Damping");
         if (damping > 1) throw new InvalidDataException(Label("Damping must be from 0 to 1."));
         var breakStretch = Real("breakStretch", "Break Stretch");
@@ -110,6 +120,7 @@ public static class PointSetConstraintCompilation
             Real("compliance", "Compliance"), Real("bendCompliance", "Bend Compliance"), damping, breakStretch, Vector("gravity", "Gravity"),
             Real("collideRadius", "Collide radius"), friction, ReadShapes(shapes, $"Point Set '{pointSet}'"))
         {
+            Tether = tether, TetherLength = tetherLength,
             Field = Text(node, "field"), FieldStrength = Real("fieldStrength", "Field Strength", signed: true)
         };
     }
@@ -146,9 +157,11 @@ public static class PointSetConstraintCompilation
         }
         var stretch = Links(constraint.Stretch, "Stretch");
         var bend = constraint.Bend.Length == 0 ? (First: -1, Count: 0) : Links(constraint.Bend, "Bend");
+        var tether = constraint.Tether.Length == 0 ? (First: -1, Count: 0) : Links(constraint.Tether, "Tether");
         return constraint with
         {
             StretchFirst = stretch.First, StretchCount = stretch.Count, BendFirst = bend.First, BendCount = bend.Count,
+            TetherFirst = tether.First, TetherCount = tether.Count,
             InvMassColumn = Column(InvMassColumn, 1), RestScaleColumn = Column(RestScaleColumn, 1), TensionColumn = Column(TensionColumn, 1)
         };
     }
@@ -164,12 +177,15 @@ public static class PointSetConstraintCompilation
         writer.Write((uint)constraint.StretchCount);
         writer.Write(constraint.BendCount == 0 ? uint.MaxValue : (uint)constraint.BendFirst);
         writer.Write((uint)constraint.BendCount);
+        writer.Write(constraint.TetherCount == 0 ? uint.MaxValue : (uint)constraint.TetherFirst);
+        writer.Write((uint)constraint.TetherCount);
         writer.Write((uint)constraint.Iterations);
         writer.Write((uint)constraint.Substeps);
         foreach (var value in new[] { constraint.Compliance, constraint.BendCompliance, constraint.Damping, constraint.BreakStretch }) writer.Write(value);
         foreach (var value in constraint.Gravity) writer.Write(value);
         writer.Write(constraint.CollideRadius);
         writer.Write(constraint.CollideFriction);
+        writer.Write(constraint.TetherLength);
         WriteShapes(writer, constraint.Shapes);
         writer.Write(constraint.InvMassColumn);
         writer.Write(constraint.RestScaleColumn);

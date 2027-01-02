@@ -50,8 +50,14 @@ internal static partial class PointSetCompilationTests
         using (var writer = new BinaryWriter(stream)) table.Sets.Single().Baked!.Write(writer, "Mesh", [new("Other", 1), .. table.Columns], new HashSet<string> { "Letter" });
         var record = stream.ToArray();
         var length = BinaryPrimitives.ReadInt32LittleEndian(record.AsSpan(1));
-        Require(record[0] == 8 && BakeFile.Read(record.AsSpan(5, length)).Columns is [{ Name: "Letter" }] && record.AsSpan(5 + length).SequenceEqual(new byte[] { 1, 2 }),
+        Require(record[0] == 8 && BakeFile.Read(record.AsSpan(5, length)).Columns is [{ Name: "Letter" }] && record.AsSpan(5 + length).SequenceEqual(new byte[] { 1, 0, 2, 0 }),
             "A column that nothing reads stays out of the package; the others name their column of the scope.");
+
+        // #356: twenty attributes stand before it in the effect, so its number is past sixteen.
+        baked = WithAttributeNode(baked, output with { Parameters = PointSetBaker.FrozenParameters(output, BakeFile.WritePoints([0, 0, 0], [1, 1, 0], new byte[32],
+            BakeFile.Read(bytes).Values, BakeFile.Primitive.Triangles, [0, 1, 2],
+            [.. Enumerable.Range(0, 20).Select(i => new BakeFile.PointColumn($"Other{i}", 1, [i, i, i])), .. BakeFile.Read(bytes).Columns])) });
+        Require(PointSetTable.Extract(baked).ColumnAttribute("Place", "test") == PointAttributeColumns.FirstColumn + 20, "Place is column 20.");
 
         // The game: born at the place of the column, ten metres beside the triangle.
         T Export<T>(string name) where T : Delegate => Marshal.GetDelegateForFunctionPointer<T>(NativeLibrary.GetExport(library, name));
@@ -79,14 +85,14 @@ internal static partial class PointSetCompilationTests
     }
 
     // The sample's particles are born where the attribute Place of their point says.
-    internal static GraphSnapshot ReadPlace(GraphSnapshot graph) => MapStages(graph, (name, stage) =>
+    internal static GraphSnapshot ReadPlace(GraphSnapshot graph, string attribute = "Place") => MapStages(graph, (name, stage) =>
     {
         if (name != "CpuParticleSpawn") return stage;
         var place = stage.Connections.Single(edge => edge.SourcePortId == "Position");
         var location = stage.Connections.Single(edge => edge.TargetNodeId == place.SourceNodeId);
         var definition = GraphNodeDefinition.Find(new("PointSetReadAttribute"))!;
         var read = new GraphNodeSnapshot(Guid.NewGuid(), definition.Kind, "Place", 0, 0, definition.PortType, definition.PortCategory, Parameters:
-            [new("attribute", "string", JsonSerializer.SerializeToElement("Place")), new("type", "string", JsonSerializer.SerializeToElement("Float3"))]);
+            [new("attribute", "string", JsonSerializer.SerializeToElement(attribute)), new("type", "string", JsonSerializer.SerializeToElement("Float3"))]);
         return stage with
         {
             Nodes = [.. stage.Nodes, read],

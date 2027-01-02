@@ -141,7 +141,10 @@ void rebuildNormalsOf(const Topology& topology, EvaluationWork& work, bool tange
         const auto n = normalized(normalSums[group]);
         const auto fallback = normalized(cross(std::abs(n.y) < .9f ? Vec3{0, 1, 0} : Vec3{0, 0, 1}, n), {1, 0, 0});
         const auto sum = tangents ? tangentSums[group] : fallback;
-        const auto tangent = normalized(sum - n * dot(n, sum), fallback);
+        auto tangent = normalized(sum - n * dot(n, sum), fallback);
+        // Where sides with other directions of U meet, as in the corner of a Rounded Box, the sum can lie along the normal. What is left then
+        // is the error of rounding, and no direction.
+        if (std::abs(dot(n, tangent)) > 5.e-4f) tangent = fallback;
         mesh.store(vertex, n, tangent,
             tangents && dot(cross(n, tangent), bitangentSums[group]) < 0 ? -1.0f : 1.0f);
     }

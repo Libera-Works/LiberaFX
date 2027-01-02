@@ -127,7 +127,7 @@ public static class RenderProgramBindings
                 BirthSpreadLowering.Rates(nodes, connections, burstCounter.SourceNodeId) is { Count: > 0 } rates)
                 gpuBirthSpread.Add(emitterRows is null ? (object)new { node = node.Id, rates } : new { node = node.Id, rows = emitterRows, rates });
             // #128: the Owner Discontinuity rows (GpuDiscontinuityLowering.ComposeRows): six FloatX4 values the engine
-            // writes to the GPU Particle's FieldMappings rows 16-21 every frame.
+            // writes to the GPU Particle's FieldMappings rows 4-9 every frame.
             string[] discontinuityPorts = [GpuDiscontinuityLowering.Row0Port, GpuDiscontinuityLowering.Row1Port,
                 "discontinuityDeltaRow0", "discontinuityDeltaRow1", "discontinuityDeltaRow2", "discontinuityDeltaRow3"];
             var discontinuityRows = discontinuityPorts.Select(port =>

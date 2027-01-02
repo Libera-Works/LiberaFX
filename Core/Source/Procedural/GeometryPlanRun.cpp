@@ -137,10 +137,12 @@ static void runSurface(const NodeRun& n, const std::uint8_t* selected, std::vect
     const auto inputCount = topology.vertexCount;
     if (m.kind == LIBERA_MOD_INFLATE)
     {
+        const auto varied = n.run.rowValues != nullptr && has(n.run.step.varies, 0);
         for (auto i = 0u; i < inputCount; ++i)
         {
+            const auto distance = varied ? n.run.rowValues[std::size_t{n.mesh.rowOf[i]} * 16] : m.values[0];
             out[i] = selected == nullptr || selected[i] != 0 ?
-                positions[i] + sums.normalSums[topology.welds[i]] * m.values[0] : positions[i];
+                positions[i] + sums.normalSums[topology.welds[i]] * distance : positions[i];
         }
         return;
     }
@@ -159,6 +161,17 @@ static void runSurface(const NodeRun& n, const std::uint8_t* selected, std::vect
             *side++ = out[corner];
         }
     }
+}
+
+// The modifier with the values of this row (Step::varies).
+static auto modifierOf(const NodeRun& n, std::uint32_t row) -> LiberaProceduralModelModifier
+{
+    auto out = n.run.step.modifier;
+    for (auto value = 0u; value < 16; ++value)
+    {
+        out.values[value] = has(n.run.step.varies, value) ? n.run.rowValues[std::size_t{row} * 16 + value] : out.values[value];
+    }
+    return out;
 }
 
 static void runModifier(const NodeRun& n, std::vector<model::Vec3>& out)
@@ -202,7 +215,26 @@ static void runModifier(const NodeRun& n, std::vector<model::Vec3>& out)
             }
         }
     }
-    model::deformPositions(m, positions, n.input.uvs->data(), selected, inputCount, bounds, center, n.run.time, out.data());
+    if (n.run.rowValues == nullptr)
+    {
+        model::deformPositions(m, positions, n.input.uvs->data(), selected, inputCount, bounds, center, n.run.time, out.data());
+        return;
+    }
+    // The vertices of a letter stand together, so its values are taken, and its angles worked out, once for all of them.
+    for (auto first = 0u; first < inputCount;)
+    {
+        const auto row = n.mesh.rowOf[first];
+        auto end = first + 1;
+        while (end < inputCount && n.mesh.rowOf[end] == row)
+        {
+            ++end;
+        }
+        const auto own = modifierOf(n, row);
+        const auto custom = (m.flags & LIBERA_MOD_CUSTOM_PIVOT) != 0;
+        model::deformPositions(own, positions + first, n.input.uvs->data() + first, selected != nullptr ? selected + first : nullptr, end - first,
+            bounds, custom ? model::Vec3{own.values[12], own.values[13], own.values[14]} : center, n.run.time, out.data() + first);
+        first = end;
+    }
 }
 
 // scratch.sums.normalSums = one normal a place of the mesh: the middle of the normals its vertices have.
@@ -265,7 +297,8 @@ static void runPositions(const NodeRun& n, std::vector<model::Vec3>& out)
     }
     if (n.run.step.operation == Operation::Sweep)
     {
-        runSweep(n.run.step.sweep, n.run.given->curve ? *n.run.given->curve : *n.mesh.path, *n.run.given, out);
+        runSweep(n.run.step.sweep, n.run.given->curve ? *n.run.given->curve : *n.mesh.path, *n.run.given,
+            {n.run.step.varies, n.run.rowValues, n.mesh.rowOf.data()}, out);
         return;
     }
     if (n.run.step.operation == Operation::PointSet)
@@ -347,6 +380,12 @@ static auto joinColumns(const NodeRun& n, bool onTriangles, std::vector<std::uin
     });
 }
 
+static auto turnedByRow(const NodeRun& n, std::uint32_t row) -> bool
+{
+    const auto m = modifierOf(n, row);
+    return m.values[6] * m.values[7] * m.values[8] < 0;
+}
+
 static auto runFlips(const NodeRun& n, std::vector<std::uint8_t>& out, const std::uint8_t* before) -> bool
 {
     if (n.node.mapping == Mapping::Joined)
@@ -357,14 +396,15 @@ static auto runFlips(const NodeRun& n, std::vector<std::uint8_t>& out, const std
     const auto& m = n.run.step.modifier;
     const auto isModifier = n.run.step.operation == Operation::Modifier;
     const auto negative = m.values[6] * m.values[7] * m.values[8] < 0;
-    const auto turns = isModifier && n.node.mapping == Mapping::Same && (m.kind == LIBERA_MOD_MIRROR || negative);
+    const auto varied = n.run.rowValues != nullptr && (n.run.step.varies & 7u << 6) != 0;
+    const auto turns = isModifier && n.node.mapping == Mapping::Same && (m.kind == LIBERA_MOD_MIRROR || negative || varied);
     const auto turnsCopies = isModifier && m.kind == LIBERA_MOD_ARRAY && negative;
     const auto* selected = turns ? selectPoints(n) : nullptr;
     const auto* corners = n.input.topology->indices.data();
     const auto inputCount = triangleCount(n.input);
     return writeColumn(out, before, [&](std::uint32_t t)
     {
-        const auto turned = (turns && (selected == nullptr ||
+        const auto turned = (turns && (!varied || turnedByRow(n, n.mesh.rowOf[corners[t * 3]])) && (selected == nullptr ||
             (selected[corners[t * 3]] & selected[corners[t * 3 + 1]] & selected[corners[t * 3 + 2]]) != 0)) ||
             (turnsCopies && (t / inputCount & 1u) != 0);
         return (flips != nullptr && flips[sourceTriangle(n, t)] != 0) != turned;
@@ -625,6 +665,7 @@ void allocateScratch(const Layout& layout, Scratch& scratch)
     scratch.welds.resize(vertices);
     scratch.elements.resize(std::max(vertices, layout.maximumTriangles));
     scratch.ringV.resize(layout.rings);
+    scratch.repeats.resize(layout.steps.size());
 }
 
 void publishFixed(const Mesh& mesh, Published& out)
@@ -660,8 +701,7 @@ struct VertexColumns {
     }
 };
 
-void publish(const Layout& layout, const Mesh& mesh, const Values& values, const Repeats& repeats, bool indices, Scratch& scratch,
-    Published& out)
+void publish(const Layout& layout, const Mesh& mesh, const Values& values, bool indices, Scratch& scratch, Published& out)
 {
     const auto& topology = *mesh.topology;
     const auto* flips = values.flips;
@@ -677,7 +717,7 @@ void publish(const Layout& layout, const Mesh& mesh, const Values& values, const
             const auto ring = mesh.rings ? (*mesh.rings)[i] : Uv{};
             const auto y = static_cast<std::size_t>(ring[0]);
             const auto part = double{ring[0]} - static_cast<double>(y); // 0 on a ring, so that no ring after the last is read
-            const auto v = ring[1] == 0 ? (*mesh.uvs)[i][1] * repeats[from - 1] :
+            const auto v = ring[1] == 0 ? (*mesh.uvs)[i][1] * scratch.repeats[from - 1] :
                 part == 0 ? scratch.ringV[y] : scratch.ringV[y] * (1 - part) + scratch.ringV[y + 1] * part;
             out.vertices[i].uv[1] = out.vertices[i].uv2[1] = static_cast<float>(v);
         }

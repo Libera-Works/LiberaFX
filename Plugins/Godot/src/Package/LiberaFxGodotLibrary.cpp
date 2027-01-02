@@ -1,6 +1,7 @@
 #include "LiberaFxGodotLibrary.h"
 #include "../Procedural/LiberaFxGodotTextureAssets.h"
 
+#include "liberafx/engine/Host/LbEffectPlan.h"
 #include "liberafx/engine/Package/LbLibraries.h"
 #include "liberafx/engine/Package/LbSpawnablePackage.h"
 #include <godot_cpp/variant/dictionary.hpp>
@@ -134,6 +135,56 @@ godot::Array LiberaLibraryResource::package_slots(const godot::PackedByteArray& 
     return slots;
 }
 
+godot::Ref<LiberaBoundPackage> LiberaLibraryResource::bind_package(const godot::PackedByteArray& packageBytes, bool importChecked,
+    const godot::Array& libraries, const godot::Ref<LiberaBoundPackage>& before)
+{
+    auto made = godot::Ref<LiberaBoundPackage>{};
+    made.instantiate();
+    auto& plans = host::processEffectPlans();
+    const auto size = static_cast<std::size_t>(packageBytes.size());
+    const auto read = packageBytes.is_empty() ? Result::InvalidArgument
+        : importChecked ? plans.getImported(packageBytes.ptr(), size, made->own) : plans.get(packageBytes.ptr(), size, made->own);
+    if (read != Result::Ok || made->own->package().softLibraries.empty()) { // the play says what is wrong with it
+        made->bytes = packageBytes;
+        return made;
+    }
+    const auto& slots = made->own->package().softLibraries;
+    auto files = std::vector<BoundLibrary>{};
+    auto bound = std::vector<const LiberaLibraryResource*>{};
+    for (auto index = std::size_t{}; index < slots.size(); ++index) {
+        const auto place = static_cast<int64_t>(index);
+        const auto* library = place < libraries.size() ? godot::Object::cast_to<LiberaLibraryResource>(static_cast<godot::Object*>(libraries[place])) : nullptr;
+        if (!library) {
+            made->waits = true;
+            made->problem = godot::String("The effect reads the soft Point Set library ") + librarySlotLabel(slots[index]) +
+                ", which is not bound (soft_libraries[" + godot::String::num_int64(place) + "]).";
+            return made;
+        }
+        bound.push_back(library);
+        files.push_back({library->data_.ptr(), static_cast<std::size_t>(library->data_.size()), library->key_});
+    }
+    auto slot = std::size_t{};
+    if (const auto result = plans.bind(made->own, files.data(), files.size(), made->plan, &slot); result != Result::Ok) {
+        made->problem = bound[slot]->fit_error(packageBytes, static_cast<int>(slot));
+        if (made->problem.is_empty())
+            made->problem = godot::String("soft_libraries[") + godot::String::num_int64(static_cast<int64_t>(slot)) +
+                (result == Result::NotReady ? "] did not register." : "] cannot be bound.");
+        return made;
+    }
+    if (before.is_valid() && before->plan == made->plan) return before;
+    const auto bytes = plans.bytes(*made->plan);
+    made->bytes.resize(static_cast<int64_t>(bytes.size()));
+    std::copy(bytes.begin(), bytes.end(), made->bytes.ptrw());
+    return made;
+}
+
+void LiberaBoundPackage::_bind_methods()
+{
+    godot::ClassDB::bind_method(godot::D_METHOD("get_bytes"), &LiberaBoundPackage::get_bytes);
+    godot::ClassDB::bind_method(godot::D_METHOD("get_problem"), &LiberaBoundPackage::get_problem);
+    godot::ClassDB::bind_method(godot::D_METHOD("get_waits"), &LiberaBoundPackage::get_waits);
+}
+
 godot::Array LiberaLibraryResource::read_bundle(const godot::PackedByteArray& bundleBytes)
 {
     auto out = godot::Array{};
@@ -168,6 +219,8 @@ void LiberaLibraryResource::_bind_methods()
     godot::ClassDB::bind_method(godot::D_METHOD("fit_error", "package_bytes", "slot"), &LiberaLibraryResource::fit_error);
     godot::ClassDB::bind_static_method("LiberaLibraryResource", godot::D_METHOD("package_slots", "package_bytes"),
         &LiberaLibraryResource::package_slots);
+    godot::ClassDB::bind_static_method("LiberaLibraryResource", godot::D_METHOD("bind_package", "package_bytes", "import_checked", "libraries", "before"),
+        &LiberaLibraryResource::bind_package);
     godot::ClassDB::bind_static_method("LiberaLibraryResource", godot::D_METHOD("read_bundle", "bundle_bytes"),
         &LiberaLibraryResource::read_bundle);
 }
@@ -200,6 +253,7 @@ godot::Variant LiberaLibraryFormatLoader::_load(const godot::String& path, const
 
 void registerLibraryClasses()
 {
+    godot::ClassDB::register_internal_class<LiberaBoundPackage>();
     godot::ClassDB::register_class<LiberaLibraryResource>();
     registerTextureAssets(); // #357
     godot::ClassDB::register_internal_class<LiberaLibraryFormatLoader>();

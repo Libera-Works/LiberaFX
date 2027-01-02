@@ -45,13 +45,13 @@ public static class RenderTargetTests
     public static GraphNodeSnapshot RingMaterial() => ProceduralPixelGraph.WithRecipe(Node("ProceduralMaterial", 0, 300), ProceduralResourceSchema.MaterialPreset(ProceduralResourceSchema.DistortionRingPreset), ownStages: false);
 
     // #343: (0.2, 0.2, 0) where the opacity, which rises with U, is 0.25 or more.
-    private static GraphNodeSnapshot MaskedMaterial()
+    private static GraphNodeSnapshot MaskedMaterial(float red = .2f, float green = .2f, float blue = 0, float cutoff = .25f)
     {
         var colour = ProceduralResourceSchema.CreatePixel(1, 0);
-        (colour.Values[0], colour.Values[1], colour.Values[2]) = (.2f, .2f, 0);
+        (colour.Values[0], colour.Values[1], colour.Values[2]) = (red, green, blue);
         return ProceduralPixelGraph.WithRecipe(Node("ProceduralMaterial", 0, 300), new ProceduralRecipe
         {
-            Blend = "masked", Cutoff = .25f, OutputRegister = 3,
+            Blend = "masked", Cutoff = cutoff, OutputRegister = 3,
             Operations = [colour, ProceduralResourceSchema.CreatePixel(4, 0), ProceduralResourceSchema.CreatePixel(29, 1) with { InputB = 2 }]
         });
     }
@@ -113,7 +113,7 @@ public static class RenderTargetTests
 
     /// <summary>
     /// Writes cpu-distortion.lfxp, gpu-distortion.lfxp, direct-distortion.lfxp (renderers under the Distortion slot,
-    /// builtin:distortion-ring material), direct-masked-distortion.lfxp (#343, the same with a masked material) and framebuffer-default.lfxp (the default CPU particle, Framebuffer only).
+    /// builtin:distortion-ring material), direct-masked-distortion.lfxp (#343, the same with a masked material), direct-front-distortion.lfxp (#525) and framebuffer-default.lfxp (the default CPU particle, Framebuffer only).
     /// </summary>
     public static void WriteFixtures(string directory)
     {
@@ -125,9 +125,12 @@ public static class RenderTargetTests
         Write("gpu-distortion.lfxp", GpuSample(out _));
         Write("direct-distortion.lfxp", DirectSample(out _));
         Write("direct-masked-distortion.lfxp", DirectSample(out _, material: MaskedMaterial()));
+        // #525: the same ring, and a quad at its place that says "in front" (B = 1) in its right half.
+        var (bent, front) = (DirectSample(out _), DirectSample(out _, material: MaskedMaterial(0, 0, 1, .5f)));
+        Write("direct-front-distortion.lfxp", new([.. bent.Nodes, .. front.Nodes], [.. bent.Connections, .. front.Connections]) { AutoDestroyWhenIdle = false });
         Write("framebuffer-default.lfxp", CpuSample(out _, null, material: false));
         Write("slot-default.lfxp", CpuSample(out _, material: false)); // #647: writes the particle's colour into the slot
-        foreach (var file in new[] { "cpu-distortion.lfxp", "gpu-distortion.lfxp", "direct-distortion.lfxp", "direct-masked-distortion.lfxp", "framebuffer-default.lfxp", "slot-default.lfxp" })
+        foreach (var file in new[] { "cpu-distortion.lfxp", "gpu-distortion.lfxp", "direct-distortion.lfxp", "direct-masked-distortion.lfxp", "direct-front-distortion.lfxp", "framebuffer-default.lfxp", "slot-default.lfxp" })
             Require(new FileInfo(Path.Combine(directory, file)).Length > 0, $"{file} was written.");
         RenderTargetLayerFixtures.Write(directory); // #132: models, ribbons, Engine Materials under the slot (Godot layers)
         // R4 (#132): models, ribbons, metaballs and Engine Material sprites under the Distortion slot.

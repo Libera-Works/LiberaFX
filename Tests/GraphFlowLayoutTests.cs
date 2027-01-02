@@ -208,12 +208,14 @@ internal static class GraphFlowLayoutTests
             problems.AddRange(SnapshotLayout.Problems(graph.Nodes, graph.Connections).Select(problem => path + ": " + problem));
             // A graph in blocks: every card in a frame, and the frames beside each other.
             var framed = SnapshotLayout.Frames(graph.Nodes, graph.Connections);
-            var count = graph.Nodes.Count(node => node.Kind != GraphNodeKind.Comment && node.Kind.Value is not ("Reroute" or "NamedRerouteDeclaration" or "NamedRerouteUsage"));
+            var count = graph.Nodes.Count(node => node.Kind != GraphNodeKind.Comment && node.ExpressionOwner is null && node.Kind.Value is not ("Reroute" or "NamedRerouteDeclaration" or "NamedRerouteUsage"));
             if (count >= GraphPlanBlocks.Required && framed.Count == 0)
                 problems.Add($"{path}: {count} nodes and no blocks (comment frames and named reroutes, or Graph Groups in a stage of a GPU particle)");
             if (framed.Count > 0)
             {
-                foreach (var loose in graph.Nodes.Where(node => node.Kind != GraphNodeKind.Comment && !framed.ContainsKey(node.Id)))
+                // A card without a wire, as that of an Attribute Graph, belongs to no block and may stand by itself.
+                var wired = graph.Connections.SelectMany(wire => new[] { wire.SourceNodeId, wire.TargetNodeId }).ToHashSet();
+                foreach (var loose in graph.Nodes.Where(node => node.Kind != GraphNodeKind.Comment && node.ExpressionOwner is null && wired.Contains(node.Id) && !framed.ContainsKey(node.Id)))
                     problems.Add($"{path}: {loose.Name} is in no frame");
                 var areas = graph.Nodes.Where(node => framed.Values.Contains(node.Id)).Select(node => (node.Name, Area: new Rect(node.X, node.Y,
                     node.Parameters!.Single(value => value.Id == "width").Value.GetDouble(), node.Parameters!.Single(value => value.Id == "height").Value.GetDouble()))).ToArray();
@@ -568,22 +570,20 @@ internal static class GraphFlowLayoutTests
                     var clock = System.Diagnostics.Stopwatch.StartNew();
                     graph.EnterGraph(graph.Nodes.Single(node => node.Name == names[^1]));
                     var model = clock.Elapsed.TotalMilliseconds;
-                    Dispatcher.UIThread.RunJobs(DispatcherPriority.Loaded); // everything before the filling of the outlines
+                    Dispatcher.UIThread.RunJobs(DispatcherPriority.Loaded); // everything before the filling
                     var shown = clock.Elapsed.TotalMilliseconds;
-                    var outlines = Cards(view).Count(card => card.IsOutline);
-                    // What the user looks at: the cards in the window. And the longest time that a click has to wait.
-                    var area = new Rect(view.Bounds.Size);
-                    var seen = Cards(view).Where(card => card.IsOutline &&
-                        card.TransformToVisual(view) is { } place && new Rect(card.Bounds.Size).TransformToAABB(place).Intersects(area)).ToArray();
-                    var (ready, step, pause) = (seen.Length == 0 ? shown : 0d, clock.Elapsed.TotalMilliseconds, 0d);
+                    var outlines = view.FindControl<GraphCardLayer>("NodeCards")!.Small.Cards.Count;
+                    // The longest time that a click has to wait.
+                    var layer = view.FindControl<GraphCardLayer>("NodeCards")!;
+                    var (ready, step, pause) = (layer.IsComplete ? shown : 0d, clock.Elapsed.TotalMilliseconds, 0d);
                     var (cleaned, ownPause) = (GC.GetTotalPauseDuration(), 0d); // the pause without the time of the garbage collector
                     void Look()
                     {
                         var now = clock.Elapsed.TotalMilliseconds;
                         ownPause = Math.Max(ownPause, now - step - (GC.GetTotalPauseDuration() - cleaned).TotalMilliseconds);
                         (pause, step, cleaned) = (Math.Max(pause, now - step), now, GC.GetTotalPauseDuration());
-                        if (ready == 0 && seen.All(card => !card.IsOutline)) ready = now;
-                        if (Cards(view).Count(card => !card.IsOutline && card.IsEffectivelyVisible) < graph.Nodes.Count)
+                        if (ready == 0 && layer.IsComplete) ready = now;
+                        if (ready == 0)
                             Dispatcher.UIThread.Post(Look, DispatcherPriority.Background);
                     }
                     Dispatcher.UIThread.Post(Look, DispatcherPriority.Background);
@@ -595,13 +595,13 @@ internal static class GraphFlowLayoutTests
                     var all = clock.Elapsed.TotalMilliseconds;
                     var cards = Cards(view).Where(card => card.IsEffectivelyVisible).ToArray();
                     Console.WriteLine($"round {round} visit {visit}: {graph.Nodes.Count} nodes, {cards.Length} cards, {cards.Sum(card => card.GetVisualDescendants().Count())} controls; " +
-                        $"model {model:0}, shown {shown:0} ({outlines} outlines), jobs {jobs - model:0}, layout {layout - jobs:0}, after {all - layout:0}, all {all:0} ms; processor {(Environment.CpuUsage.TotalTime - processor).TotalMilliseconds:0} ms, " +
+                        $"model {model:0}, shown {shown:0} ({outlines} small), jobs {jobs - model:0}, layout {layout - jobs:0}, after {all - layout:0}, all {all:0} ms; processor {(Environment.CpuUsage.TotalTime - processor).TotalMilliseconds:0} ms, " +
                         $"compiled {Costs().Methods - methods} methods in {(Costs().Compiling - compiling).TotalMilliseconds:0} ms, allocated {(Costs().Bytes - bytes) / 1e6:0} MB, {Costs().Collections - collections} collections of {(GC.GetTotalPauseDuration() - cleaning).TotalMilliseconds:0} ms");
                     clock.Restart();
                     graph.NavigateToGraph(names.Length - 1);
                     Pump(window);
                     var back = clock.Elapsed.TotalMilliseconds;
-                    Console.WriteLine($"  round {round} visit {visit}: in view {seen.Length} outlines, ready {ready:0}, longest pause {pause:0}, without the collector {ownPause:0}, back {back:0} ms, " +
+                    Console.WriteLine($"  round {round} visit {visit}: ready {ready:0}, longest pause {pause:0}, without the collector {ownPause:0}, back {back:0} ms, " +
                         $"kept {GC.GetTotalMemory(forceFullCollection: true) / 1e6:0} MB");
                 }
             }

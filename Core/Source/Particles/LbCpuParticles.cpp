@@ -240,6 +240,28 @@ void CpuParticleWorld::Impl::tellTooLargeToLinger()
     }
 }
 
+void CpuParticleWorld::Impl::tellCrowdedFields(const std::vector<world_field::Binding>& bindings)
+{
+    for (auto row = std::uint32_t{}; row < bindings.size() && row < worldFields.size(); ++row)
+    {
+        if (!worldFields[row].gpu || std::find(toldCrowded.begin(), toldCrowded.end(), row) != toldCrowded.end()) continue;
+        const auto segments = world_field::crowdedSegments(bindings[row]);
+        if (segments == 0) continue;
+        toldCrowded.push_back(row);
+        messages->add(world_field::crowdedText(worldFields[row], segments));
+    }
+}
+
+void CpuParticleWorld::Impl::tellLeftOutPoints(const std::vector<world_field::Binding>& bindings)
+{
+    for (auto row = std::uint32_t{}; row < bindings.size() && row < worldFields.size(); ++row)
+    {
+        if (bindings[row].leftOut == 0 || std::find(toldLeftOut.begin(), toldLeftOut.end(), row) != toldLeftOut.end()) continue;
+        toldLeftOut.push_back(row);
+        messages->add(world_field::leftOutText(worldFields[row], bindings[row].leftOut));
+    }
+}
+
 // Owner thread: resolve this world's Field definitions against the frame and
 // let every system sample them during the next advance. A null frame unbinds.
 // Bindings resolve once in effect world; each system samples them through its own Draw Matrix (#92).
@@ -264,10 +286,12 @@ void CpuParticleWorld::bindWorldFields(world_field::Frame* frame, world_field::E
             for (const auto& binding : *view->bindings)
                 if (binding.truncated)
                     ++(binding.kind == world_field::Kind::Gather ? impl_->particleFieldTruncations : impl_->fieldTruncations);
+        if (view && view->bindings && impl_->messages) impl_->tellLeftOutPoints(*view->bindings);
         if (impl_->gpuFields)
         {
             world_field::pack(*view, impl_->gpuFieldPack);
             impl_->rebuildGpuData();
+            if (impl_->messages) impl_->tellCrowdedFields(*view->bindings);
         }
     }
     if (view && impl_->ownPointSets)
@@ -357,6 +381,7 @@ Result CpuParticleWorld::readField(std::size_t field, std::size_t first, CpuPart
                 for (auto lane = 0u; lane < 4; ++lane) out.color[lane] = static_cast<float>(color[lane]);
             // #183: the strip Sort Points gave the point rides in the id's high word (Point Order splits there).
             out.id = (std::uint64_t{chains ? chains->strips[place] : set->strip(static_cast<std::uint32_t>(point))} << 32) | (place + 1);
+            out.random = math::particleRandom(static_cast<std::uint32_t>(place + 1)); // a point has no Seed: its number, so each has its own
             if (timings) timings[written] = {0, 0};
             ++written;
         }
@@ -371,8 +396,11 @@ Result CpuParticleWorld::readField(std::size_t field, std::size_t first, CpuPart
         auto& out = snapshots[written];
         out = {};
         out.id = memory.capturedOrder[index];
+        out.random = math::particleRandom(static_cast<std::uint32_t>(out.id));
         for (auto axis = 0; axis < 3; ++axis) out.position[axis] = static_cast<float>(memory.capturedPoints[index * 3 + axis]);
-        for (auto& channel : out.color) channel = 1;
+        double color[4]; // #654: a line through collected particles has their colours, as in their own effect
+        world_field::unpackColor(memory.capturedColors[index], color);
+        for (auto lane = 0u; lane < 4; ++lane) out.color[lane] = static_cast<float>(color[lane]);
         out.size[0] = out.size[1] = 1;
         if (timings) timings[written] = {memory.time - memory.capturedAt[index], 0};
     }
@@ -415,12 +443,14 @@ Result CpuParticleWorld::fieldGrid(std::size_t field, std::uint32_t dims[3], dou
 
 const std::vector<std::uint32_t>& CpuParticleWorld::gpuFieldData() const noexcept { return impl_->gpuFieldData; }
 
-void CpuParticleWorld::useEmitterJump(const bool* jumped, const bool* rested, const std::uint64_t* step) noexcept
+void CpuParticleWorld::useEmitterJump(const bool* jumped, const double* wayShare, const std::uint64_t* step) noexcept
 {
     impl_->emitterJumped = jumped;
-    impl_->emitterRested = rested;
+    impl_->wayShare = wayShare;
     impl_->hostStep = step;
 }
+
+void CpuParticleWorld::noteEmitterRest() noexcept { impl_->emitterRestedAlone = true; }
 
 void CpuParticleWorld::rehearse(bool on) noexcept
 {
@@ -446,22 +476,18 @@ void CpuParticleWorld::usePointSetMeshes(const std::shared_ptr<const PointSetMes
     impl_->ownPointSets->messages = messages;
 }
 
-std::vector<std::string> CpuParticleWorld::pointSetMeshIdentities() const
+std::vector<PointSetAsset> CpuParticleWorld::pointSetAssets() const
 {
-    auto identities = std::vector<std::string>{};
+    using Kind = PointSetAsset::Kind;
+    auto assets = std::vector<PointSetAsset>{};
     for (const auto& source : impl_->pointSets->sources)
-        if (source->engineMesh && !source->external) identities.push_back(source->meshIdentity);
-    return identities;
-}
-
-std::vector<std::string> CpuParticleWorld::pointSetTextureIdentities() const
-{
-    auto identities = std::vector<std::string>{};
-    for (const auto& source : impl_->pointSets->sources)
-        if (source->rule)
-            for (auto& identity : point_rule::textureIdentities(*source->rule))
-                if (std::find(identities.begin(), identities.end(), identity) == identities.end()) identities.push_back(std::move(identity));
-    return identities;
+    {
+        if (source->engineMesh && !source->external)
+            assets.push_back({source->skinned ? Kind::SkinnedMesh : Kind::Mesh, source->meshIdentity, source->name});
+        if (source->engineTextures)
+            for (auto& identity : point_rule::textureIdentities(*source->rule)) assets.push_back({Kind::Texture, std::move(identity), source->name});
+    }
+    return assets;
 }
 
 std::vector<PointSetCurveSlot> CpuParticleWorld::pointSetCurveSlots() const
@@ -516,14 +542,6 @@ auto CpuParticleWorld::pointSet(std::size_t index, point_set::PointSet& out) con
     if (!set || set->count(point_set::Domain::Point) == 0) return Result::NotReady;
     out = *set;
     return Result::Ok;
-}
-
-std::vector<std::string> CpuParticleWorld::pointSetSkinnedMeshIdentities() const
-{
-    auto identities = std::vector<std::string>{};
-    for (const auto& source : impl_->pointSets->sources)
-        if (source->skinned) identities.push_back(source->meshIdentity);
-    return identities;
 }
 
 CpuParticleWorld::~CpuParticleWorld() = default;
@@ -789,6 +807,7 @@ auto CpuParticleWorld::advance(Instance& root, double time, bool emitting, const
     const auto tier = quality.availability == HostQualityAvailability::Known
         ? std::min<std::uint32_t>(static_cast<std::uint32_t>(quality.tier), 4u) : 2u;
     if (!impl_->pointSets->movingShapes.empty()) impl_->pointSets->moveShapes(root, time);
+    const auto restedAlone = std::exchange(impl_->emitterRestedAlone, false); // #515
     for (auto& system : impl_->systems)
     {
         if (impl_->budgetStopped || ((system->stoppedTiers >> tier) & 1u))
@@ -805,7 +824,8 @@ auto CpuParticleWorld::advance(Instance& root, double time, bool emitting, const
         system->realTime = root.realEffectTime();
         system->ownerRealAge = root.realInstanceAge();
         system->realDelta = root.realFrameDelta();
-        auto result = system->tick(root, time, emitting, impl_->emitterJumped && *impl_->emitterJumped, impl_->emitterRested && *impl_->emitterRested,
+        auto result = system->tick(root, time, emitting, restedAlone || (impl_->emitterJumped && *impl_->emitterJumped),
+            restedAlone ? 0.0 : impl_->wayShare ? *impl_->wayShare : 1.0,
             impl_->hostStep ? *impl_->hostStep : 0, quality);
         if (result != Result::Ok)
         {
@@ -929,6 +949,7 @@ auto CpuParticleWorld::at(const std::uint8_t systemId[16], std::size_t index, Cp
         }
         const auto slot = system->activeIndices[index];
         out = system->particleData.snapshot(slot);
+        out.random = cpu_particle_detail::renderRandom(*system, slot);
         if (const auto* previous = cpu_particle_detail::renderPreviousFor(*system, slot, blend))
             cpu_particle_detail::blendSnapshot(*previous, slot, blend, out);
         return Result::Ok;
@@ -964,6 +985,7 @@ auto CpuParticleWorld::read(const std::uint8_t systemId[16], std::size_t first,
         for (auto index=std::size_t{};index<count;++index) {
             const auto slot=system->activeIndices[first+index];
             snapshots[index]=system->particleData.snapshot(slot);
+            snapshots[index].random=cpu_particle_detail::renderRandom(*system,slot);
             if (timings) timings[index]={system->particleData.age[slot],system->particleData.life[slot]};
             if (const auto* previous=cpu_particle_detail::renderPreviousFor(*system,slot,blend)) {
                 cpu_particle_detail::blendSnapshot(*previous,slot,blend,snapshots[index]);
@@ -1156,7 +1178,7 @@ auto CpuParticleWorld::canEmit() const noexcept -> bool
 {
     for (auto& system : impl_->systems)
     {
-        if (system->burst != 0 || system->rate > 0 ||
+        if ((system->burst != 0 && !system->burstDone) || system->rate > 0 ||
             (nonzero(system->emissionSource) && system->emissionCanContinue) || nonzero(system->rateSource))
         {
             return true;
@@ -1222,7 +1244,7 @@ auto cpu_particle_detail::System::holdStopped(Instance& root, double time) noexc
         }
         live = 0;
         remainder = 0;
-        burst = 0;
+        burstDone = true;
         incomingCount = 0;
         if (queues) queues->clear();
         eventPoints.clear();
@@ -1272,18 +1294,44 @@ std::size_t CpuParticleWorld::reservedCapacity() const noexcept
     for (const auto& system : impl_->systems) { total += system->capacity; }
     return total;
 }
-void CpuParticleWorld::setInstanceSeed(std::uint32_t seed, const std::vector<SystemSeed>& systems, std::uint32_t trulyRandom) noexcept
+void CpuParticleWorld::setInstanceSeed(std::uint32_t seed, const std::vector<SystemSeed>& systems, const math::DrawnSeeds& drawn) noexcept
 {
     for (auto& system : impl_->systems)
         system->seed = math::instanceSystemSeed(system->authoredSeed,
-            math::receivedSeed(seedSourceOf(systems, system->id), seed, trulyRandom));
+            math::receivedSeed(seedSourceOf(systems, system->id), seed, drawn));
 }
 
+auto cpu_particle_detail::System::restart() noexcept -> Result
+{
+    std::fill_n(particleData.active.values, particleData.slots, std::uint8_t{});
+    for (auto& chunk : slotChunks)
+        for (auto* stageVms : chunk.vms)
+            for (auto index = 0u; stageVms && index < kLbSlotChunk; ++index)
+                if (const auto status = stageVms[index].deinitialize(); status != Result::Ok) return status;
+    static_cast<SystemRun&>(*this) = {};
+    for (auto stage = 0u; stage < 2; ++stage) stages[stage].batched = plan(stage).enabled;
+    setCurrent(UINT32_MAX);
+    std::fill(boundInputs.begin(), boundInputs.end(), std::array<double, 4>{});
+    eventPoints.clear();
+    if (queues) queues->clear();
+    if (emitterMotion) *emitterMotion = {};
+    if (birthSpread) static_cast<BirthSpreadRun&>(*birthSpread) = {};
+    if (drawRows) drawRows->matrix = world_field::kLbIdentity;
+    if (fieldSpace) *fieldSpace = {};
+    renderPrevious.reset(); // #250: ids restart, so a previous step could name a new particle
+    // Spawn IDs restart at 1, so the Break lineage must restart too.
+    if (pathIndex) pathIndex->resetLineage();
+    // Constraint links name spawn ids: a new particle 2 has no link of the old one.
+    if (constraints)
+        for (auto& card : constraints->cards) card.core.restart();
+    return Result::Ok;
+}
+// The world as `make` leaves it, but for its room, what the host set (setQualityStops, rehearse, useEmitterJump, usePointSetMeshes)
+// and the messages that its author has had.
 Result CpuParticleWorld::resetForPoolReuse() noexcept
 {
     if (!supportsPoolReuse()) return Result::UnsupportedBinary;
-    clear();
-    impl_->budgetStopped = false; // #233
+    static_cast<CpuParticleWorldRun&>(*impl_) = {};
     for (auto& field : impl_->worldFields)
     {
         field.play = {};
@@ -1300,32 +1348,9 @@ Result CpuParticleWorld::resetForPoolReuse() noexcept
         }
         catch (const std::bad_alloc&) { return Result::InsufficientWork; }
     }
-    for (auto& pointer : impl_->systems) {
-        auto& system=*pointer;
-        for (auto& chunk : system.slotChunks) for (auto stage=0u;stage<2;++stage) {
-            if (!chunk.vms[stage]) continue;
-            for (auto i=0u;i<kLbSlotChunk;++i) {
-                const auto status=chunk.vms[stage][i].deinitialize();
-                if (status!=Result::Ok) return status;
-            }
-        }
-        system.burst=system.program->burst;
-        if (system.emitterMotion) *system.emitterMotion={};
-        if (system.birthSpread) { auto rates=std::move(system.birthSpread->rates); const auto placed=system.birthSpread->placed; *system.birthSpread={}; system.birthSpread->rates=std::move(rates); system.birthSpread->placed=placed; }
-        system.remainder=system.lastTotal=0; system.lastTime=-1; system.qualityStopped=false;
-        system.stepDelta=system.frameDelta=system.realTime=system.realDelta=system.ownerRealAge=0;
-        system.nextId=1; system.setCurrent(UINT32_MAX); system.failure=Result::Ok;
-        system.renderPrevious.reset(); // #250: ids restart, so a previous step could name a new particle
-        system.droppedSpawns=system.droppedEvents=system.droppedSignals=0;
-        // Spawn IDs restart at 1, so the Break lineage must restart too.
-        if (system.pathIndex) system.pathIndex->resetLineage();
-        // Constraint links name spawn ids, which restart too: a new particle 2 has no link of the old one.
-        if (system.constraints) {
-            for (auto& card : system.constraints->cards) card.core.restart();
-        }
-        for (auto stage=0u;stage<2;++stage) system.stages[stage].batched=system.plan(stage).enabled;
-    }
-    impl_->fieldTruncations = impl_->particleFieldTruncations = 0;
+    for (auto& system : impl_->systems)
+        if (const auto status = system->restart(); status != Result::Ok) return status;
+    setInstanceSeed(0);
     return Result::Ok;
 }
 

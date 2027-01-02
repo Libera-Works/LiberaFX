@@ -38,7 +38,11 @@ bool FLiberaSpawnableRenderState::FImpl::StageUpdate(double time)
     }
     for (auto& instance : Instances)
     {
-        if (instance->Procedural)
+        const auto pause = ReadPause(*instance); // #515
+        if (pause.can) instance->Started = pause.start;
+        const auto proceduralRests = pause.picture != 0 && pause.picture == instance->ProceduralPicture;
+        instance->ProceduralPicture = pause.picture;
+        if (instance->Procedural && !proceduralRests)
         {
             TRACE_CPUPROFILER_EVENT_SCOPE(Libera_Procedural_Update);
             auto error = FString{};
@@ -71,6 +75,7 @@ bool FLiberaSpawnableRenderState::FImpl::StageUpdate(double time)
         for (auto planeIndex = 0; planeIndex < instance->Ribbons.Num(); ++planeIndex)
         {
             auto& plane = instance->Ribbons[planeIndex];
+            if (pause.picture != 0 && pause.picture == plane->Picture) continue; // #515
             // Ribbon geometry is in effect world (its Draw Matrix, if any, is applied natively): the
             // effect basis maps it to host world, without the owner actor's transform.
             const auto transform = FTransform(Owner.EffectToWorldMatrix()); // #144 stage 5: relative to O
@@ -144,6 +149,7 @@ bool FLiberaSpawnableRenderState::FImpl::StageUpdate(double time)
                     return true;
                 }, error))
                 return error.IsEmpty() ? false : Fail(error);
+            plane->Picture = seen && !off ? pause.picture : 0;
         }
         if (instance->Debug)
         {
@@ -178,16 +184,27 @@ bool FLiberaSpawnableRenderState::FImpl::StageUpdate(double time)
                 hasPrimitive |= part.Primitive.IsValid() || part.GpuSpritePrimitive.IsValid() || part.MetaballPrimitive.IsValid() ||
                     (part.BatchMember && part.BatchMember->DrawnBy); // #265
             });
-            // #171 decals are engine components and #150 lights are none that the renderer stamps: always build them.
-            if (!ShouldBuildDraw(*instance, system.Id, system.Light ? 7 : system.bDecal ? 6 : system.bMetaball ? 3 : system.bModel ? 2 : 1,
+            // #171 decals are engine components and #150 lights and #302 draws of the project are none that the renderer stamps: always build them.
+            if (!ShouldBuildDraw(*instance, system.Id, system.Project ? 8 : system.Light ? 7 : system.bDecal ? 6 : system.bMetaball ? 3 : system.bModel ? 2 : 1,
                     LastRenderTime(batch), !system.TargetSlot.IsNone() || !hasPrimitive || system.bDecal,
                     // #236/#254: slot draws follow LOD themselves (DrawnAnywhere); a decal no view draws builds nothing.
                     !system.TargetSlot.IsNone() ? liberafx::levels::kLbNoLevels : system.Placement.LodEntry))
             {
                 if (system.bDecal && batch.Decals) batch.Decals->Show(0, false); // #254 its decals are not drawn either
                 batch.Light.Hide();
+                batch.Picture = 0;
+                if (batch.Project) batch.Project->Draw->Hide();
                 continue;
             }
+            if (system.Project)
+            {
+                if (!UpdateCpuProject(*instance, system, batch)) return false;
+                continue;
+            }
+            // #515: its scope stands still: what was built last is what is drawn.
+            if (pause.picture != 0 && pause.picture == batch.Picture)
+                continue;
+            batch.Picture = pause.picture;
             if (system.Light)
             {
                 if (!UpdateCpuLight(*instance, system, batch)) return false;
@@ -315,7 +332,7 @@ bool FLiberaSpawnableRenderState::FImpl::StageUpdate(double time)
             if (instance->GpuRuntimeIsFluid[gpuIndex] && gpu->IsFluid3D())
             {
                 if (!gpu->SetFluid3DPresentation(connected ? drawTransform : ownerMatrix, ownerMatrix, visible && !stopped,
-                        LiberaFluidSceneLight(Owner, *gpu).GetPtrOrNull()))
+                        LiberaFluidSceneLight(Owner, *gpu).GetPtrOrNull(), LiberaLightWorld(Owner), LiberaLightPlay(Owner)))
                     return Fail(gpu->LastError.IsEmpty()
                         ? TEXT("GPU Fluid 3D presentation transform is invalid.") : gpu->LastError);
             }

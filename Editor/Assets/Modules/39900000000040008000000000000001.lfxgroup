@@ -1,0 +1,62 @@
+{
+  "format": 1,
+  "module": {
+    "name": "Stay on Water",
+    "revision": 1,
+    "locked": true
+  },
+  "assetId": "39900000-0000-4000-8000-000000000001",
+  "settings": {
+    "ExposedItems": [
+      {
+        "Id": "39900000-0000-4000-8000-0000000000a1",
+        "Name": "Hold Speed",
+        "Description": "",
+        "Category": "Settings",
+        "Order": 0,
+        "Editor": "parameter",
+        "Targets": [{"NodeId":"39900000-0000-4000-8000-000000000013","ParameterId":"value"}]
+      }
+    ]
+  },
+  "graphs": {
+    "main": {
+      "code": [
+        "`Water Velocity` : input Vector3 = (0, 0, 0)",
+        "Density : input Scalar = 0",
+        "`Hold Speed` : input Scalar = 0.5",
+        "partOfWater = saturate(Density)",
+        "twice = partOfWater * 2",
+        "underOrAbove = twice - 1",
+        "upOrDown = underOrAbove * `Hold Speed`",
+        "toTheSurface = vector3(0, upOrDown, 0)",
+        "withTheWater = `Water Velocity` + toTheSurface",
+        "output Velocity = withTheWater"
+      ],
+      "layout": {
+        "Water Velocity": {"x":1810,"y":0},
+        "Density": {"x":0,"y":105},
+        "Hold Speed": {"x":1070,"y":291},
+        "partOfWater": {"x":330,"y":105,"title":"Part of water"},
+        "twice": {"x":700,"y":105,"title":"Twice"},
+        "underOrAbove": {"x":1070,"y":105,"title":"Under or above"},
+        "upOrDown": {"x":1440,"y":186,"title":"Up or down"},
+        "toTheSurface": {"x":1810,"y":138,"title":"To the surface"},
+        "withTheWater": {"x":2257,"y":57,"title":"With the water"},
+        "Velocity": {"x":2627,"y":57}
+      },
+      "ids": {
+        "Water Velocity": "39900000-0000-4000-8000-000000000011",
+        "Density": "39900000-0000-4000-8000-000000000012",
+        "Hold Speed": "39900000-0000-4000-8000-000000000013",
+        "partOfWater": "39900000-0000-4000-8000-000000000014",
+        "twice": "39900000-0000-4000-8000-000000000015",
+        "underOrAbove": "39900000-0000-4000-8000-000000000016",
+        "upOrDown": "39900000-0000-4000-8000-000000000017",
+        "toTheSurface": "39900000-0000-4000-8000-000000000018",
+        "withTheWater": "39900000-0000-4000-8000-000000000019",
+        "Velocity": "39900000-0000-4000-8000-00000000001a"
+      }
+    }
+  }
+}

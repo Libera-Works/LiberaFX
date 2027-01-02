@@ -105,7 +105,7 @@ auto bufferOf(gpu::Fluid3DField field) -> std::uint32_t { return field == gpu::F
 void checkPass(const Run& run, const gpu::Fluid3DDispatch& pass, std::uint32_t x, std::uint32_t y, std::uint32_t z)
 {
     LIBERAFX_CHECK(run.dispatch->module == module3D && run.dispatch->kernel == static_cast<std::uint32_t>(pass.pass));
-    LIBERAFX_CHECK(run.dispatch->constantsSize == 288);
+    LIBERAFX_CHECK(run.dispatch->constantsSize == 304);
     LIBERAFX_CHECK(run.buffers[0] == bufferOf(pass.read0) && run.buffers[1] == bufferOf(pass.read1));
     LIBERAFX_CHECK(run.buffers[2] == bufferOf(pass.write0) && run.buffers[3] == bufferOf(pass.write1));
     LIBERAFX_CHECK(run.buffers[4] == 20 && run.buffers[5] == none);
@@ -246,13 +246,13 @@ void readers()
     LIBERAFX_CHECK(gpu::makeFluid3DPlan(s, plan));
     LIBERAFX_CHECK(runs.size() == plan.count + 4u);
     // Column-major in the constants, and the way back.
-    LIBERAFX_CHECK(runs[0].buffers[6] == 30 && wordAt(runs[0], 71) == 99 && floatAt(runs[0], 36 + 12) == 5 && floatAt(runs[0], 52 + 12) == -5);
+    LIBERAFX_CHECK(runs[0].buffers[6] == 30 && wordAt(runs[0], 75) == 99 && floatAt(runs[0], 40 + 12) == 5 && floatAt(runs[0], 56 + 12) == -5);
 
     // Collect into a table that starts as zeros, all of which is read back.
     const auto& collect = runs[plan.count];
     LIBERAFX_CHECK(collect.dispatch->kernel == 10 && collect.buffers[0] == bufferOf(gpu::Fluid3DField::Published));
     LIBERAFX_CHECK(collect.buffers[2] == none && collect.buffers[5] == 31 && collect.dispatch->groups[2] == 5);
-    LIBERAFX_CHECK(wordAt(collect, 68) == 512 && floatAt(collect, 69) == .25f && floatAt(collect, 70) == s.publishThreshold && floatAt(collect, 3) == 0);
+    LIBERAFX_CHECK(wordAt(collect, 72) == 512 && floatAt(collect, 73) == .25f && floatAt(collect, 74) == s.publishThreshold && floatAt(collect, 3) == 0);
     LIBERAFX_CHECK(list.readbackCount == 2);
     LIBERAFX_CHECK(list.readbacks[0].tag == 7 && list.readbacks[0].after == plan.count + 1 && list.readbacks[0].bytes == 0);
     LIBERAFX_CHECK(list.resources[list.readbacks[0].resource].external == 31 && list.resources[list.readbacks[0].resource].clear == 1 &&
@@ -278,7 +278,60 @@ void readers()
     step.domainToEffect[0] = 0;
     builder.reset();
     LIBERAFX_CHECK(work::addFluid3DStep(builder, fluid, s, step).valid == 1);
-    LIBERAFX_CHECK(floatAt(runsOf(builder.view())[plan.count], 70) == std::numeric_limits<float>::max());
+    LIBERAFX_CHECK(floatAt(runsOf(builder.view())[plan.count], 74) == std::numeric_limits<float>::max());
+}
+
+// #528 (docs/design/fluid-fill.md): a Field gives a smoke its shape, once before the first step; one that stands still is only that shape.
+void shapes()
+{
+    auto s = gpu::Fluid3DSettings{};
+    s.width = s.height = s.depth = 16;
+    s.filledBy = 0;
+    s.fillAmount = 2;
+    s.fillErosion = .5f;
+    s.fillErosionSize = .25f;
+    LIBERAFX_CHECK(gpu::validFluid3DSettings(s));
+    const auto fill = gpu::Fluid3DDispatch{gpu::Fluid3DPass::Fill, gpu::Fluid3DField::None, gpu::Fluid3DField::None, gpu::Fluid3DField::State};
+    const auto output = gpu::Fluid3DDispatch{gpu::Fluid3DPass::Output, gpu::Fluid3DField::Velocity, gpu::Fluid3DField::State, gpu::Fluid3DField::Published};
+    auto plan = gpu::Fluid3DPlan{};
+    LIBERAFX_CHECK(gpu::makeFluid3DPlan(s, plan));
+    auto builder = work::Builder{};
+    auto fluid = work::Fluid3DWork{};
+    auto step = stepOf(gpu::maximumStableFluid3DStep(s) * .5);
+
+    // Without words there is no shape yet, and the smoke runs. The first frame that has them fills it, and no other.
+    LIBERAFX_CHECK(work::addFluid3DStep(builder, fluid, s, step).recorded == 1 && builder.view().dispatchCount == 1 + plan.count && fluid.filled == 0);
+    step.worldFields = 30;
+    step.worldFieldWords = 99;
+    builder.reset();
+    LIBERAFX_CHECK(work::addFluid3DStep(builder, fluid, s, step).recorded == 1 && fluid.filled == 1);
+    auto runs = runsOf(builder.view());
+    LIBERAFX_CHECK(runs.size() == 2 + plan.count);
+    checkPass(runs[0], fill, 16, 16, 16);
+    checkPass(runs[1], output, 16, 16, 16);
+    LIBERAFX_CHECK(runs[0].buffers[6] == 30 && wordAt(runs[0], 75) == 99);
+    LIBERAFX_CHECK(floatAt(runs[0], 36) == 1 && floatAt(runs[0], 37) == 2 && floatAt(runs[0], 38) == .5f && floatAt(runs[0], 39) == .25f);
+    builder.reset();
+    work::addFluid3DStep(builder, fluid, s, step);
+    LIBERAFX_CHECK(builder.view().dispatchCount == plan.count);
+
+    // Still: the shape, and nothing moves, however long the frame is. The engine asks fluid3DNeedsStep before it makes another list.
+    s.still = 1;
+    LIBERAFX_CHECK(gpu::validFluid3DSettings(s));
+    step.volumeFields = 40;
+    step.volumeHeat = 41;
+    step.delta = 100;
+    fluid = {};
+    for (auto frame = 0; frame < 2; ++frame)
+    {
+        builder.reset();
+        const auto result = work::addFluid3DStep(builder, fluid, s, step);
+        LIBERAFX_CHECK(result.valid == 1 && result.recorded == 1 && result.substeps == 0 && fluid.time == 0 && fluid.discarded == 0);
+        runs = runsOf(builder.view());
+        LIBERAFX_CHECK(runs.size() == 3 && runs[2].dispatch->module == moduleTexture);
+        checkPass(runs[0], fill, 16, 16, 16);
+        checkPass(runs[1], output, 16, 16, 16);
+    }
 }
 
 void spray()
@@ -354,7 +407,7 @@ void light()
     {
         if (!fire) s.light.fireStrength = 0;
         auto plan = gpu::Fluid3DLightPlan{};
-        LIBERAFX_CHECK(gpu::updateFluid3DLight(s, gpu::Fluid3DSceneLight{}, box, plan) && (plan.embers != 0) == fire);
+        LIBERAFX_CHECK(gpu::updateFluid3DLight(s, liberafx::SceneLight{}, box, plan) && (plan.embers != 0) == fire);
         for (const auto unwritten : {25u, none})
         {
             auto textures = work::Fluid3DLightTextures{};
@@ -387,6 +440,31 @@ void light()
                     : std::vector<std::uint32_t>{20, 21, fire ? 22u : 24u, none, unwritten, 23}));
             }
         }
+        // With lights of Light Renderers: the other module, the same textures, and the lights behind the constants.
+        auto reach = liberafx::draw::BoxLights{};
+        reach.count = 1;
+        reach.places[0] = {1, 2, 3, 4};
+        reach.colors[0] = {5, 6, 7, 0};
+        s.light.effectLights = 1;
+        LIBERAFX_CHECK(gpu::updateFluid3DLight(s, liberafx::SceneLight{}, box, plan, &reach) && plan.lights == 1);
+        s.light.effectLights = 0;
+        auto lit = work::Builder{};
+        auto given = work::Fluid3DLightTextures{};
+        given.fields = 20;
+        given.heat = 21;
+        given.embers = fire ? 22 : none;
+        given.grid = 23;
+        given.unread = 24;
+        LIBERAFX_CHECK(work::addFluid3DLight(lit, plan, given));
+        const auto several = liberafx::test::checkedSlots(lit.view());
+        LIBERAFX_CHECK(several.dispatchCount == (fire ? 2u : 1u));
+        for (auto index = 0u; index < several.dispatchCount; ++index)
+        {
+            const auto& dispatch = several.dispatches[index];
+            LIBERAFX_CHECK(dispatch.module == static_cast<std::uint32_t>(work::Module::Fluid3DLightPoints) && dispatch.constantsSize == 240);
+            LIBERAFX_CHECK(std::memcmp(several.data + dispatch.constants, plan.grid.data(), 112) == 0);
+            LIBERAFX_CHECK(std::memcmp(several.data + dispatch.constants + 112, plan.points.data(), 128) == 0);
+        }
         if (!fire) continue;
         auto builder = work::Builder{};
         LIBERAFX_CHECK(!work::addFluid3DLight(builder, plan, {}) && builder.view().resourceCount == 0); // no texture for its embers
@@ -401,6 +479,7 @@ int main()
     frames();
     refusals();
     readers();
+    shapes();
     spray();
     light();
     std::printf("Fluid 3D work lists: ok\n");

@@ -22,8 +22,9 @@ auto fluid3DModule() -> const GpuWorkModule&
         {"LiberaFX fluid-3d MoveWater", liberafx::gpu::shaders::kLbFluid3DMoveWater},
         {"LiberaFX fluid-3d WaterNormal", liberafx::gpu::shaders::kLbFluid3DWaterNormal},
         {"LiberaFX fluid-3d SharpenWater", liberafx::gpu::shaders::kLbFluid3DSharpenWater},
+        {"LiberaFX fluid-3d Fill", liberafx::gpu::shaders::kLbFluid3DFill},
     };
-    static const GpuWorkModule made{kernels, 17, 7, 288, 288};
+    static const GpuWorkModule made{kernels, 18, 7, 304, 304};
     return made;
 }
 }

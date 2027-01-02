@@ -43,6 +43,7 @@ enum LiberaProceduralShape {
     LIBERA_SHAPE_CROSS, LIBERA_SHAPE_SPIKE, LIBERA_SHAPE_LEAF, LIBERA_SHAPE_SWIRL,
     LIBERA_SHAPE_FLAME_RING, LIBERA_SHAPE_DOUBLE_HELIX, LIBERA_SHAPE_COIL, LIBERA_SHAPE_KNOT,
     LIBERA_SHAPE_EVEN_SPHERE, LIBERA_SHAPE_EVEN_HEMISPHERE,
+    LIBERA_SHAPE_ROUNDED_BOX,
     LIBERA_SHAPE_COUNT
 };
 
@@ -60,7 +61,6 @@ enum LiberaProceduralPivot {
 
 enum {
     LIBERA_PROCEDURAL_VERSION = 1,
-    LIBERA_PROCEDURAL_MAX_MODIFIERS = 16,
     LIBERA_PROCEDURAL_MAX_VERTICES = 65536,
     LIBERA_PROCEDURAL_MAX_TRIANGLES = 131072,
     LIBERA_PROCEDURAL_MAX_ANIMATED_VERTICES = 16384,
@@ -102,10 +102,11 @@ typedef struct LiberaProceduralModelDescriptor {
    Swirl: angle/radius. Noise: amplitude/frequency/phase/speed/roughness.
    Round: blend/radius. Inflate: distance.
    Transform/Array: translation.xyz, rotation.xyz, scale.xyz.
-   Solidify: thickness/offset. Disabled modifiers retain their authored order. */
+   Solidify: thickness/offset; smoothBelow: its side faces share their normal where the border turns by up to so many degrees,
+   0 to 180, as the mesh is when it is built (0: no two do). 0 for every other kind. Disabled modifiers retain their authored order. */
 typedef struct LiberaProceduralModelModifier {
     uint32_t kind, axis, flags, count;
-    uint32_t seed, reserved0, reserved1, reserved2;
+    uint32_t seed, smoothBelow, reserved1, reserved2;
     float values[16];
 } LiberaProceduralModelModifier;
 
@@ -324,6 +325,12 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_render_description_pr
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_render_description_procedural_asset_name(
     LiberaRenderDescriptionHandle description, uint32_t index, uint8_t destination[], uint64_t capacity,
     uint64_t* outByteCount);
+
+/* #645: this renderer cannot make the picture of a Procedural Texture, and no file shows it. Leave out the picture alone, bind a black,
+   fully transparent one in its place, and play the effect. text receives the line for the log, which names the card, NUL-terminated and
+   cut to capacity; *outBytes is its length without the NUL, 0 when this process has had it for this card. effect: its name there. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_render_description_procedural_left_out(
+    LiberaRenderDescriptionHandle description, uint32_t index, const char* effect, char* text, uint32_t capacity, uint32_t* outBytes);
 
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_procedural_adapter_create(
     LiberaRenderDescriptionHandle description, uint32_t index, LiberaProceduralAdapterHandle* outAdapter);

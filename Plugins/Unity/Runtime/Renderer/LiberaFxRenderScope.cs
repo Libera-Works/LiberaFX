@@ -41,13 +41,9 @@ namespace LiberaFx.Unity
     {
         private readonly bool rootScope;
         private readonly byte[] containerId;
-        private readonly ulong instanceId;
-        // Local Field: the spawning parent instance (0 = the root) and how to find a live scope by template and instance.
-        private ulong parentInstanceId;
-        private string[] parentScopes;
+        private ulong instanceId;
         /// <summary>#128: the Render View this scope draws into.</summary>
-        internal string RenderView { get; private set; } = LiberaFxRenderViewFilter.Game;
-        private Func<string, ulong, LiberaFxRenderScope> findScope;
+        internal LiberaFxName RenderView { get; private set; } = LiberaFxRenderViewFilter.Game;
         internal byte[] ContainerIdBytes => containerId;
         internal ulong InstanceId => instanceId;
         // #135: the owner's visibility tracker and switch (LiberaFxDrawVisibility), set before each Update.
@@ -59,7 +55,9 @@ namespace LiberaFx.Unity
             skipUnseenDraws = skip;
         }
         private uint[] worldFieldWords;
-        private readonly double startTime;
+        private double startTime; // moves on while a Paused pin holds the scope (#515)
+        private bool canPause;
+        private ulong proceduralPicture; // of its procedural resources, as LiberaFxCpuParticleRenderInstance.Picture
         private readonly Transform owner;
         private readonly List<LiberaFxRibbonRenderer> ribbons =
             new List<LiberaFxRibbonRenderer>();
@@ -99,6 +97,50 @@ namespace LiberaFx.Unity
         internal IEnumerable<ILiberaFxDrawInspection> DrawNodes =>
             cpuParticleRenderers.Where(renderer => renderer.Model != null).Select(renderer => (ILiberaFxDrawInspection)renderer.Model);
 
+        /// <summary>What it was made of.</summary>
+        internal LiberaFxPreparedScope Definition { get; private set; }
+        private bool hasObject;
+
+        /// <summary>#388: the play is over, and the scope stays for the next of the same definition (PlayAgain). False: it has something that
+        /// belongs to one play, and must be disposed: GPU particles, fluids, ribbons, debug draws, a procedural resource whose values change, or a
+        /// card that says no (LiberaFxCpuParticleRenderInstance.CanRest).</summary>
+        internal bool Rest()
+        {
+            if (disposed || !IsWhole || gpuPrograms.Count + gpuSystems.Count + fluidPrograms.Count + volumePrograms.Count + ribbons.Count + debugDraws.Count != 0)
+                return false;
+            foreach (var producer in proceduralResources.Values) if (!producer.IsConstant) return false;
+            foreach (var card in cpuParticleRenderers) if (!card.CanRest) return false;
+            if (scopeObject) scopeObject.SetActive(false);
+            foreach (var card in cpuParticleRenderers) card.Rest();
+            memory.Dispose();
+            visibility = null;
+            return true;
+        }
+
+        // The game can have destroyed the object under the effect's own.
+        private bool IsWhole => owner && !hasObject == !scopeObject;
+
+        /// <summary>After Rest, in the place of CreatePending; Initialize follows. False: dispose it and make a new one.</summary>
+        internal bool PlayAgain(ulong instance, double time, NativeSpawnableHost host)
+        {
+            if (!IsWhole) return false;
+            foreach (var card in cpuParticleRenderers) if (!card.CanRest) return false;
+            (instanceId, startTime, previousLocalTime) = (instance, time, -1);
+            skipUnseenDraws = true;
+            memory.UseFor(host);
+            foreach (var producer in proceduralResources.Values) memory.Take(producer.MemoryBytes, producer.number);
+            if (scopeObject)
+            {
+                scopeObject.layer = owner.gameObject.layer;
+                scopeObject.transform.localPosition = Vector3.zero;
+                scopeObject.transform.SetAsLastSibling(); // OrderForDiagnostics
+            }
+            foreach (var card in cpuParticleRenderers) card.PlayAgain();
+            foreach (var plane in ribbons) plane.Picture = 0;
+            proceduralPicture = 0; // #515: the pictures of another host have the same numbers
+            return true;
+        }
+
         private LiberaFxRenderScope(Transform owner, bool isRoot, byte[] id, ulong instance, double time,
             LiberaFxRenderStatisticsCounter statistics)
         {
@@ -114,14 +156,13 @@ namespace LiberaFx.Unity
             LiberaFxPreparedScope prepared, bool isRoot, byte[] containerId,
             ulong instanceId, double startTime, ulong seed, bool suppressDebugDraw = false,
             LiberaFxRenderStatisticsCounter statistics = null, CoordinateBasis? coordinateBasis = null,
-            ulong parentInstanceId = 0, Func<string, ulong, LiberaFxRenderScope> findScope = null, NativeSpawnableHost host = null,
+            NativeSpawnableHost host = null,
             LiberaGpuFrames frames = null, LiberaFxEffectAsset asset = null)
         {
             var scope = new LiberaFxRenderScope(owner, isRoot, containerId,
                 instanceId, startTime, statistics)
             {
-                parentInstanceId = parentInstanceId, parentScopes = prepared.parentScopes, findScope = findScope,
-                RenderView = LiberaFxRenderViewFilter.Effective(prepared.renderView)
+                RenderView = LiberaFxRenderViewFilter.Effective(prepared.renderView), Definition = prepared
             };
             var sources = new LiberaGpuSourceScope(host, isRoot ? null : containerId, instanceId);
             scope.memory = new LiberaEffectMemoryShares(host, statistics?.owner);
@@ -137,6 +178,7 @@ namespace LiberaFx.Unity
                     scope.scopeObject = new GameObject(isRoot
                         ? "Libera FX Root GPU Scope"
                         : "Libera FX Spawnable GPU " + prepared.templateId + " #" + instanceId);
+                    scope.hasObject = true;
                     scope.scopeObject.layer = owner.gameObject.layer;
                     // Parented only for lifetime, layer and visibility (hiding the owner hides the effect). Its
                     // transform places nothing: every draw maps effect world with the coordinate basis alone. #262: a
@@ -170,16 +212,16 @@ namespace LiberaFx.Unity
                 foreach (var fluid in prepared.fluidPrograms ?? Array.Empty<LiberaFxPreparedFluidProgram>())
                 {
                     scope.memory.TakeFluid(fluid.payload, LiberaNative.LIBERA_GPU_SYSTEM_FLUID2D, fluid.index);
-                    try { scope.fluidPrograms.Add(new LiberaFluid2DInstance(renderParent, fluid, statistics, sources)); }
+                    try { scope.fluidPrograms.Add(new LiberaFluid2DInstance(renderParent, fluid, statistics, unchecked((uint)seed), sources, scope.RenderView)); }
                     catch (LiberaFluidGridDroppedException refused) { scope.memory.LeftOut(refused, true); }
                 }
                 foreach (var material in scope.proceduralOrder)
-                    material.ConnectFluids((producer, output) => scope.TryGetOwnGeneratedOutput(producer, output, out var picture) ? picture : null);
+                    material.ConnectFluids((producer, output) => scope.TryGetGeneratedOutput(producer, output, out var picture) ? picture : null);
                 foreach (var volume in prepared.fluid3DPrograms ?? Array.Empty<LiberaFxPreparedFluid3DProgram>())
                 {
                     // A water that throws points is a GPU system, which counts by itself.
                     if (volume.surfaceEvents.Length == 0) scope.memory.TakeFluid(volume.payload, LiberaNative.LIBERA_GPU_SYSTEM_FLUID3D, volume.index);
-                    try { scope.volumePrograms.Add(new LiberaFluid3DInstance(renderParent, volume, unchecked((uint)seed), sources)); }
+                    try { scope.volumePrograms.Add(new LiberaFluid3DInstance(renderParent, volume, unchecked((uint)seed), sources, scope.RenderView)); }
                     catch (LiberaFluidGridDroppedException refused)
                     {
                         scope.memory.LeftOut(refused, volume.surfaceEvents.Length == 0);
@@ -223,17 +265,10 @@ namespace LiberaFx.Unity
                         : frames.Add(sources, gpu.program.Payload, LiberaNative.LIBERA_GPU_SYSTEM_PARTICLES, gpu.program.Index, statistics?.owner);
                     if (system == null) return Over();
                     if (!gpu.borrows) scope.gpuSystems.Add(system);
-                    var textures = new List<LiberaGpuTextureBinding>();
-                    foreach (var reference in gpu.generatedResources)
-                    {
-                        if (!scope.TryGetGeneratedOutput(reference.producerNodeId, reference.output, out var texture) || !texture)
-                            throw new InvalidOperationException("Generated GPU texture producer is unavailable in this scope.");
-                        textures.Add(new LiberaGpuTextureBinding { resourceId = reference.resourceId, texture = texture,
-                            premultipliedAlpha = reference.output == LiberaNative.LIBERA_GPU_OUTPUT_DYE });
-                    }
                     var runtime = new LiberaGpuParticleRuntime(scope.scopeObject.transform, gpu.nodeId);
                     scope.gpuPrograms.Add(runtime); // now: what follows may throw, and the scope gives back what it holds
-                    runtime.ConfigureForSpawnable(gpu.program, null, textures.ToArray(), 0, 0, gpu.sizeScale, gpu.borrows ? simulated : null,
+                    runtime.Quad = gpu.quad;
+                    runtime.ConfigureForSpawnable(gpu.program, null, 0, 0, gpu.sizeScale, gpu.borrows ? simulated : null,
                         gpu.spriteAnimation);
                     runtime.FrameSystem = system;
                     runtime.ShadowMode = gpu.castShadows ? UnityEngine.Rendering.ShadowCastingMode.On : UnityEngine.Rendering.ShadowCastingMode.Off;
@@ -246,7 +281,7 @@ namespace LiberaFx.Unity
                         runtime.ConfigureMetaball(gpu.metaballMaterial, gpu.metaballIsoLevel, gpu.metaballVoxelSize,
                             gpu.metaballMaxGridResolution, scope.proceduralResources, Resolve);
                     // #175 a GPU Decal Renderer: URP decals from the read-back Render Graph rows.
-                    else if (gpu.decal) runtime.ConfigureDecal(gpu.decalMaterial, scope.proceduralResources, Resolve);
+                    else if (gpu.decal) runtime.ConfigureDecal(gpu.decalMaterial, gpu.sort, scope.proceduralResources, Resolve);
                     // #150 a GPU Light Renderer: fake lights straight from its rows, or engine lights from the read-back rows.
                     else if (gpu.program.IsLight) runtime.ConfigureLight(gpu.nodeId, gpu.sort);
                     // A sprite's material (sprite-materials.md): a Procedural or an Engine Material.
@@ -287,6 +322,7 @@ namespace LiberaFx.Unity
         public void Initialize(NativeInstance.NativeSpawnableHostBase host)
         {
             if (disposed) throw new ObjectDisposedException(nameof(LiberaFxRenderScope));
+            canPause = !rootScope && host.ScopePause(containerId, instanceId).canPause != 0;
             HoldStoppedFluids(host);
             foreach (var volume in volumePrograms)
                 if (!volume.Stopped) volume.Start();
@@ -298,13 +334,22 @@ namespace LiberaFx.Unity
         public unsafe void Update(NativeInstance.NativeSpawnableHostBase host, double effectTime, NativeGpuFrame* frame)
         {
             if (disposed || !owner) return;
+            var picture = 0ul;
+            if (canPause && host.ScopePause(containerId, instanceId) is var pause && pause.canPause != 0) // #515
+            {
+                startTime = pause.start;
+                picture = pause.picture;
+            }
             var localTime = LocalTime(effectTime);
+            // A time that stands still is the same number, not one a rounding beside it.
+            if (canPause && Math.Abs(localTime - previousLocalTime) < 1e-9) localTime = previousLocalTime;
             var before = Math.Max(0, previousLocalTime);
-            Apply(host, localTime);
+            Apply(host, localTime, picture);
             var effectToHost = host.EffectToHostMatrix();
             foreach (var gpu in gpuPrograms)
             {
                 gpu.SkipUnseenDraws = skipUnseenDraws; // #135
+                gpu.PutElsewhere = host.PutElsewhere; // #573
                 if (gpu.FrameSystem.now != null) gpu.TakeFrame(frame, gpu.FrameSystem.now, effectToHost);
                 ReadDrivenModelInputs(host, gpu);
             }
@@ -350,7 +395,8 @@ namespace LiberaFx.Unity
                 if (gpu.Exists && gpu.IsRunning && gpu.FrameSystem.Step(frame, round) is var step && step != null) gpu.Step(frame, *step);
         }
 
-        private void Apply(NativeInstance.NativeSpawnableHostBase host, double localTime)
+        // picture: not 0 while the scope stands still (#515).
+        private void Apply(NativeInstance.NativeSpawnableHostBase host, double localTime, ulong picture)
         {
             if (scopeObject)
             {
@@ -362,16 +408,20 @@ namespace LiberaFx.Unity
                     scopeObject.transform.position != anchor)
                     scopeObject.transform.position = anchor;
             }
-            foreach (var producer in proceduralOrder) producer.Update(host, rootScope, containerId, instanceId, localTime);
+            if (picture == 0 || picture != proceduralPicture)
+                foreach (var producer in proceduralOrder) producer.Update(host, rootScope, containerId, instanceId, localTime);
+            proceduralPicture = picture;
             foreach (var plane in ribbons)
             {
+                if (picture != 0 && picture == plane.Picture) continue;
                 // #254 / #487: listed with the other cards: "off (quality/LOD)" while no camera draws it, skipped while none sees it.
                 var ribbonKey = LiberaFxDrawVisibility.Key(plane.NodeIdBytes, rootScope ? null : containerId, instanceId, 8u);
-                plane.Update(host, rootScope, containerId, instanceId, localTime, visibility, ribbonKey);
+                plane.Picture = plane.Update(host, rootScope, containerId, instanceId, localTime, visibility, ribbonKey) ? picture : 0;
             }
             foreach (var cpuParticleRenderer in cpuParticleRenderers)
             {
                 // #135: the simulation ran; skip the card's render data when no camera saw it for 2 frames.
+                var drawn = cpuParticleRenderer.Drawn;
                 cpuParticleRenderer.Drawn = 0;
                 var seen = cpuParticleRenderer.TakeSeen();
                 var visibilityKey = LiberaFxDrawVisibility.Key(cpuParticleRenderer.NodeIdBytes, rootScope ? null : containerId, instanceId,
@@ -382,15 +432,23 @@ namespace LiberaFx.Unity
                 {
                     visibility?.MarkOff(visibilityKey, cpuParticleRenderer.VisibilityKind, cpuParticleRenderer.NodeId);
                     cpuParticleRenderer.ForgetPostponed();
+                    cpuParticleRenderer.Picture = 0;
                     continue;
                 }
                 if (visibility != null && !visibility.Build(visibilityKey, seen, cpuParticleRenderer.VisibilityKind,
                         cpuParticleRenderer.NodeId))
                 {
                     cpuParticleRenderer.Postpone(host, rootScope ? null : containerId, instanceId); // #485
+                    cpuParticleRenderer.Picture = 0;
+                    continue;
+                }
+                if (picture != 0 && picture == cpuParticleRenderer.Picture)
+                {
+                    cpuParticleRenderer.Drawn = drawn; // #515: what it drew last is what it draws
                     continue;
                 }
                 cpuParticleRenderer.Update(host, rootScope ? null : containerId, instanceId);
+                cpuParticleRenderer.Picture = picture;
             }
             foreach (var draw in debugDraws)
                 draw.Update(host, rootScope, containerId, instanceId);
@@ -481,22 +539,6 @@ namespace LiberaFx.Unity
         }
 
         private bool TryGetGeneratedOutput(string nodeId, uint output, out RenderTexture texture)
-        {
-            if (TryGetOwnGeneratedOutput(nodeId, output, out texture)) return true;
-            if (parentScopes == null || findScope == null) return false;
-            // Local Field: walk the parent instances (nearest first) to the ancestor scope that owns the fluid.
-            var parentInstance = parentInstanceId;
-            foreach (var container in parentScopes)
-            {
-                var parent = findScope(container, parentInstance);
-                if (parent == null) return false;
-                if (parent.TryGetOwnGeneratedOutput(nodeId, output, out texture)) return true;
-                parentInstance = parent.parentInstanceId;
-            }
-            return false;
-        }
-
-        private bool TryGetOwnGeneratedOutput(string nodeId, uint output, out RenderTexture texture)
         {
             texture = null;
             foreach (var fluid in fluidPrograms)

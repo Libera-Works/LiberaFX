@@ -13,7 +13,7 @@ internal static class CodePictureTests
 {
     public static void Run()
     {
-        foreach (var test in new Action[] { Texts, Mistakes, Samples })
+        foreach (var test in new Action[] { Texts, Mistakes, Melting, Samples })
         {
             var clock = System.Diagnostics.Stopwatch.StartNew();
             test();
@@ -124,6 +124,36 @@ internal static class CodePictureTests
         Require(CodeText.Read("output y = image.sin(1)", Guid.NewGuid(), null, NodePlace.CpuUpdate).HasMistakes && CodeText.Read("x : input Scalar = 1\noutput y = x > 0 ? x.x : 2", Guid.NewGuid(), null, NodePlace.CpuUpdate).HasMistakes, "The CPU takes the words of a picture.");
     }
 
+    /// <summary>#530: the texts of the guide that let shapes melt into each other, as both languages have them.</summary>
+    private static void Melting()
+    {
+        static string[] Blocks(params string[] page)
+        {
+            var text = File.ReadAllText(Path.Combine([GodotPackagePreviewTests.FindRepositoryRoot(), "docs", "site", .. page])).ReplaceLineEndings("\n");
+            var part = text[text.IndexOf("{#melt}", StringComparison.Ordinal)..];
+            part = part[..part.IndexOf("\n### ", StringComparison.Ordinal)];
+            return [.. part.Split("```text\n").Skip(1).Select(block => block[..block.IndexOf("\n```", StringComparison.Ordinal)])];
+        }
+        static string WithoutComments(string text) => string.Join("\n", text.Split('\n').Where(line => !line.StartsWith("//", StringComparison.Ordinal)));
+        static byte Shown(string text, double u, double v)
+        {
+            var (picture, _, read) = Picture(text, "ProceduralTexture");
+            Require(!read.HasMistakes, $"The guide's text has a mistake: {read.Problems.FirstOrDefault()}");
+            var frame = Services.Procedural.ProceduralTexturePreview.Render(picture, 0, default, 128, asInput: true);
+            return frame.Pixels[((int)(v * frame.Height) * frame.Width + (int)(u * frame.Width)) * 4 + 2];
+        }
+        var guide = Blocks("procedural-resources.md");
+        Require(guide.Length == 2 && guide.Select(WithoutComments).SequenceEqual(Blocks("ja", "procedural-resources.md").Select(WithoutComments)), "Both languages have the two texts.");
+        foreach (var (a, b, melt, value) in new[] { (.2, .2, .4, .3), (.5, .3, .4, .525), (.8, .1, .4, .8), (.1, .8, .4, .8), (.2, .2, 0, .2), (.5, .3, 0, .5) })
+        {
+            string Number(double number) => number.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            var text = guide[0].Replace("A    : input Scalar = 0", $"A    : input Scalar = {Number(a)}").Replace("B    : input Scalar = 0", $"B    : input Scalar = {Number(b)}").Replace("= 0.4", $"= {Number(melt)}");
+            Require(Math.Abs(Shown(text, .5, .5) / 255.0 - value) < .006, $"{a} and {b} with Melt {melt} give {Shown(text, .5, .5) / 255.0}, not {value}.");
+        }
+        // The first two puffs stand at 0.2 and 0.32, 0.055 wide each: they meet in the middle, and the sky above is empty.
+        Require(Shown(guide[1], .2, .55) == 255 && Shown(guide[1], .26, .577) == 255 && Shown(guide[1], .26, .2) == 0, "Six puffs are one shape.");
+    }
+
     /// <summary>Every bundled picture without groups, as one Code node and as cards again: the program stays the same, byte for byte.</summary>
     private static void Samples()
     {
@@ -152,8 +182,11 @@ internal static class CodePictureTests
             graph.NavigateToNode([picture.Id], Guid.Empty, frameSelection: false);
             var inside = picture.ChildGraph!;
             var taken = inside.Nodes.Where(node => !ProceduralPixelGraph.IsResult(node.Kind) && node.Kind != GraphNodeKind.Comment).ToList();
+            // A name that is used stands behind the card that gives it, and goes into the text with it.
+            Guid? Given(Guid id) => inside.Nodes.Single(node => node.Id == id) is { Kind.Value: "NamedRerouteUsage" } usage
+                ? inside.Nodes.FirstOrDefault(node => node.Kind.Value == "NamedRerouteDeclaration" && LineNames.Parameter(node, "name") == LineNames.Parameter(usage, "name"))?.Id : null;
             foreach (var node in taken.ToArray())
-                if (CodeText.Write(new([node], [])).Text is null)
+                if (CodeText.Write(new([.. inside.Nodes.Where(item => item.Id == node.Id || item.Id == Given(node.Id))], [])).Text is null)
                 {
                     taken.Remove(node);
                     outside[node.Kind.Value] = outside.GetValueOrDefault(node.Kind.Value) + 1;
@@ -161,7 +194,7 @@ internal static class CodePictureTests
             if (taken.Count == 0) return;
             // The cards behind a card that stays outside are a text of their own: one card cannot stand before and behind another.
             var layers = new Dictionary<Guid, int>();
-            int Layer(Guid id) => layers.TryGetValue(id, out var known) ? known : layers[id] = inside.Connections.Where(wire => wire.TargetNodeId == id)
+            int Layer(Guid id) => Given(id) is { } given ? Layer(given) : layers.TryGetValue(id, out var known) ? known : layers[id] = inside.Connections.Where(wire => wire.TargetNodeId == id)
                 .Select(wire => Layer(wire.SourceNodeId) + (taken.Any(node => node.Id == wire.SourceNodeId) ? 0 : 1)).DefaultIfEmpty(0).Max();
             try
             {

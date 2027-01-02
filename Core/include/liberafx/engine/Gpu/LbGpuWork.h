@@ -28,13 +28,13 @@ enum class Module : std::uint32_t { ParticleSort = 0, InstanceParameters = 1, Sp
     PointSetParticles = 6, PointSetTopology = 7, PointSetInstall = 8,
     DrawBox = 9, StripBox = 10, Constraint = 11, FieldReduce = 12, FieldGather = 13,
     Topology = 14, TopologyCustom = 15, TopologyInterpolate = 16, TopologyRender = 17, TopologySurface = 18, Metaball = 19, ParticleBlend = 20, Reach = 21, Particles = 22, LiveInstances = 23,
-    FakeLightRows = 24,
+    FakeLightRows = 24, TopologyJoined = 25, MirroredModels = 26, ModelPlaces = 27,
     Fluid3D = 32, Fluid3DSurfaceEvents = 33, Fluid3DVolumeTexture = 34, Fluid2D = 35, Fluid3DLight = 36,
-    Procedural = 37 };
+    Procedural = 37, Fluid3DLightPoints = 38 };
 
 // The dispatches of one stage and step never read what another of them writes, so an executor may record those of several systems together (#336).
 // None: work that is never shared.
-enum class Stage : std::uint32_t { RenderGraph = 0, Sort = 1, SpriteInstances = 2, ModelInstances = 3, InstanceParameters = 4, None = 5 };
+enum class Stage : std::uint32_t { RenderGraph = 0, Sort = 1, SpriteInstances = 2, ModelInstances = 3, InstanceParameters = 4, None = 5, ModelPlaces = 6 };
 
 inline constexpr std::uint32_t kLbUnbound = 0xffffffffu; // a binding that the kernel does not read
 inline constexpr std::uint32_t kLbTexture = 1;           // Resource::kind
@@ -205,6 +205,61 @@ LIBERA_RUNTIME_CORE_API auto addSpriteInstances(Builder& builder, const Instance
 LIBERA_RUNTIME_CORE_API void addModelInstances(Builder& builder, const InstancesInput& input, const InstanceBuffers& buffers,
     const IndirectGroups& indirect = {});
 
+// ---- The models that mirror their mesh (#631; GpuMirroredModels.lsl) ----
+// An engine draws the instances of a draw with one front side. Only the GPU knows which models are mirrored: until the first one is seen the list
+// looks for it now and then, and the engine reads the answer back. From then on they are moved to a second draw with the other front side.
+
+struct MirroredModelsInput {
+    std::uint32_t structSize = sizeof(MirroredModelsInput);
+    std::uint32_t instances = 0;
+    std::uint32_t split = 0;                  // 1: move them; 0: look whether there are any
+    float firstRow = 1;                       // -1: the second draw stands in a space that is mirrored along its x axis
+    std::uint32_t turn = 0;                   // looking: counts the lists of this draw from 0 on; most of them do not look
+};
+inline constexpr std::uint32_t kLbMirrorLookTurns = 8; // after the first ones, one list of so many looks
+
+// After everything that reads the instances of both draws. instances and mirrored: external buffers, four float4 each; mirrored only with split,
+// zeros at first. Returns one word, 1 when a model is mirrored, or kLbUnbound when this list does not look.
+LIBERA_RUNTIME_CORE_API auto addMirroredModels(Builder& builder, const MirroredModelsInput& input, std::uint32_t instances, std::uint32_t mirrored,
+    const IndirectGroups& indirect = {}) -> std::uint32_t;
+
+// ---- Where the models of a draw were in the frame before (#573; GpuModelPlaces.lsl, docs/design/model-velocity.md) ----
+// For the engine's motion vectors. Asked for only while a view wants them, and never for a draw whose materials all blend: then there is
+// no step, and the engine keeps none of these buffers. The rule is that of LbDrawnPlaces.h.
+
+inline constexpr std::uint32_t kLbPlaceEntryBytes = 64;    // of an entry of a table
+inline constexpr std::uint32_t kLbInstancePlaceBytes = 48; // of an instance in places: the three rows of a matrix
+
+struct ModelPlacesInput {
+    std::uint32_t structSize = sizeof(ModelPlacesInput);
+    std::uint32_t count = 0;                  // instances, one for each particle
+    std::uint32_t particleBase = 0, particleLayout = 0; // as in SortInput
+    std::uint32_t entries = 0;                // in each of the two tables: the slots of the system, or the rows of addPlaceEntries
+    std::uint32_t discontinuity = 0;          // 1: the game said that the draw did not move here but was put here: no movement in this frame
+    std::uint64_t frame = 0;                  // of the engine: one more for each
+    double origin[3] = {};                    // that the instances are relative to, in the units of the host
+};
+
+// The external buffers, by index. The two tables are of the same size, and the draw keeps them. After new ones its state is {} again.
+struct ModelPlacesBuffers {
+    std::uint32_t particles = 0, instances = 0;
+    std::uint32_t order = kLbUnbound;         // as in InstanceBuffers
+    std::uint32_t placeEntries = kLbUnbound;  // CPU particles: liberafx::PlaceEntry for each; GPU particles: none
+    std::uint32_t tables[2] = {};
+    std::uint32_t places = 0;                 // written: kLbInstancePlaceBytes for each instance, relative to origin
+};
+
+// Of one draw and its two tables. Zero at first.
+struct ModelPlacesState {
+    std::uint64_t frame = 0;
+    std::uint32_t started = 0, follows = 0, table = 0, reserved = 0;
+    double origin[2][3] = {};
+};
+
+// Adds the pass, after addModelInstances.
+LIBERA_RUNTIME_CORE_API void addModelPlaces(Builder& builder, const ModelPlacesInput& input, const ModelPlacesBuffers& buffers,
+    ModelPlacesState& state, const IndirectGroups& indirect = {});
+
 // ---- Only the live instances of a draw (#295; GpuLiveInstances.lsl) ----
 // For an engine that draws one instance for each slot otherwise and can take the number of instances from a buffer. The counts are the
 // caller's, kept from frame to frame and zeros at first: the instance passes also cover the rows of the last time, so that a row past the
@@ -283,7 +338,7 @@ struct ConstraintSettings { // of one Constraint, from the package
     std::uint32_t idOffset = 0, prevOffset = 0, restOffset = 0, invMassOffset = 0, linkOffset = 0; // words of the particle
     std::uint32_t restScaleOffset = kLbUnbound, tensionOffset = kLbUnbound;
     std::uint32_t shapeCount = 0;
-    float compliance = 0, bendCompliance = 0, damping = 0, breakStretch = 0, collideRadius = 0, collideFriction = 0;
+    float compliance = 0, bendCompliance = 0, damping = 0, breakStretch = 0, collideRadius = 0, collideFriction = 0, tetherLength = 1;
 };
 struct ConstraintStep {
     std::uint32_t structSize = sizeof(ConstraintStep);
@@ -304,7 +359,7 @@ struct ConstraintBuffers {
 struct ConstraintGather {
     std::uint32_t points = 0, segments = 0, counters = 0; // external buffers
     std::uint32_t segmentCapacity = 0, pointCapacity = 0;
-    std::uint32_t bend = 0;                               // 1: Bend links, 0: Stretch links
+    std::uint32_t kind = 0;                               // 0: Stretch links, 1: Bend links, 2: Tethers
 };
 
 // Of Constraint `constraint` of the program, which has it; and the break events for a step of `capacity` particles (ConstraintStep::breakEvents):
@@ -374,6 +429,7 @@ struct TopologyInput {
     std::uint32_t particleLayout = 0; // as in SortInput
     std::uint32_t builtCapacity = 0; // gpu::TopologyDraw::builtCapacity
     std::uint32_t reset = 0;         // 1: History and Meta are new
+    std::uint32_t joinGroup = 0;     // gpu::TopologyDraw::joinGroup
     std::uint32_t rule = 0, metric = 0, falloff = 0, aggregate = 0, passes = 0, includeSelf = 0, links = 0;
     std::uint32_t trailPoints = 0, maxNeighbors = 0, subdivisions = 1, curve = 0, crossRibbon = 0, loop = 0, valueRows = 0, uvMode = 0;
     float time = 0, maxAge = 0, minDistance = 0, maxSegment = 0, maxLength = 0, tailWidth = 0, tailAlpha = 0, width = 0;
@@ -404,6 +460,24 @@ struct TopologyBuffers {
 // and tint when the ribbon reads them in every frame (TopologyDraw::look). It points into the description.
 LIBERA_RUNTIME_CORE_API auto topologyInput(const gpu_payload::TopologyDraw& from, std::uint32_t capacity) noexcept -> TopologyInput;
 LIBERA_RUNTIME_CORE_API auto topologySizes(const TopologyInput& input) noexcept -> TopologySizes;
+// #634: the words of what Count hands to Build (GpuStripPlaces.lsl), for so many slots. They start as zeros.
+constexpr auto stripPlaceWords(std::uint32_t capacity) noexcept -> std::uint32_t
+{
+    auto words = capacity > 1 ? capacity : 1u;
+    for (auto entries = capacity; entries > 16;)
+    {
+        entries = (entries + 15) / 16;
+        words += 2 * entries;
+    }
+    return words;
+}
+// #650: Shortest Path on GPU particles follows a way for at most so many links; what is further away is not joined. A pass is a link,
+// and the passes after the last change do nothing. TopologyInput::passes is for Neighbor Propagation alone.
+inline constexpr std::uint32_t kLbMostPathLinks = 128;
+constexpr auto shortestPathPasses(std::uint32_t capacity) noexcept -> std::uint32_t
+{
+    return capacity <= 2 ? 1 : capacity <= kLbMostPathLinks ? capacity - 1 : kLbMostPathLinks;
+}
 // The registers a particle that the rule graph needs; 0: no rule graph, or one that needs too much memory and does not run.
 LIBERA_RUNTIME_CORE_API auto customTopologyRegisters(const TopologyInput& input) noexcept -> std::uint32_t;
 // The draw arguments are then in words 4 to 7 of the counters that are drawn.
@@ -450,6 +524,7 @@ struct MetaballInput {
     std::uint32_t count = 0;                    // particles; 0: nothing runs
     std::uint32_t particleBase = 0, particleLayout = 0; // as in SortInput
     std::uint32_t outputStride = 0, positionSlot = 0, rightSlot = 0, upSlot = 0, colorSlot = 0; // of the Render Graph's outputs
+    std::uint32_t shapeSlot = 0;                // where the fourteen floats of a shape start in the row (RenderProgram::slots[4]); 0: all are balls
     std::uint32_t maxGridResolution = 0;        // taken as 8 to 96
     std::uint32_t maxVertices = 0;
     float isoLevel = 0, voxelSize = 0;
@@ -527,8 +602,6 @@ LIBERA_RUNTIME_CORE_API void addProceduralBand(Builder& builder, const Procedura
 // ---- A step of GPU particle systems (GpuParticle.lsl) ----
 // The particle and the event buffers have elements of 16 bytes (kLbGpuParticleRowBytes), however many rows a particle keeps.
 
-inline constexpr std::uint32_t kLbStepTextures = 4;
-
 struct ParticleStepInput {
     std::uint32_t structSize = sizeof(ParticleStepInput);
     std::uint32_t capacity = 0;                   // particles; 0: nothing runs
@@ -549,13 +622,13 @@ inline auto packetRemembers(const std::uint8_t* spawn, const std::uint8_t* updat
 {
     return (spawn[56] >> 1 & 1u) | (update[56] >> 1 & 1u) << 1;
 }
-// The external buffers and textures, by index. The sampler of the textures is linear and clamps: its binding is kLbUnbound.
+// The external buffers and the texture, by index. The sampler of the texture is linear and clamps: its binding is kLbUnbound.
 struct ParticleStepBuffers {
     std::uint32_t particles = 0;
     std::uint32_t registers = kLbUnbound;         // a batch may do without: its own buffer then
     std::uint32_t worldFields = 0;
     std::uint32_t spawnProgram = 0, updateProgram = 0;
-    std::uint32_t textures[kLbStepTextures] = {};
+    std::uint32_t sceneDepth = 0;                 // a texture; a black one when the program does not read Scene Depth
     std::uint32_t events = kLbUnbound, spawnState = kLbUnbound; // none: zeros that nobody reads
     std::uint32_t fieldMappings = kLbUnbound;     // of the Spawn part, for the Update part
 };
@@ -601,7 +674,7 @@ struct PooledWork {
     float alpha = 0;                                  // Blend
     std::uint32_t previous = kLbUnbound, drawn = kLbUnbound; // external, each from its own particle 0
     ParticleStepBuffers buffers;                      // Step: all but registers and fieldMappings, which the list makes. Else particles
-    std::uint64_t shows[kLbStepTextures] = {};        // Step: numbers of what the texture slots show; a batch binds one set of them
+    std::uint64_t shows = 0;                          // Step: a number of the Scene Depth texture; a batch binds one
     ParticleStepInput step;                           // Copy and Blend read capacity alone; particleBase follows from the slot
 };
 

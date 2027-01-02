@@ -90,6 +90,8 @@ struct Definition {
         desc.loop = loop ? 1u : 0u;
         return desc;
     }
+    // #524: topology.joinGroup compares this Custom slot of the CPU particle system's particles (ReadParticleGroups).
+    std::uint32_t joinSlot = 0;
     // Custom rule: the rule graph (LFTP bytes).
     std::vector<std::uint8_t> program;
     // Field topology (W4): >= 0 reads what this Field (index in the effect's
@@ -187,6 +189,12 @@ using ReadSurface = std::function<LiberaResult(std::shared_ptr<const point_set::
 using ReadParticleValues = std::function<LiberaResult(std::uint32_t first, float* output, std::uint32_t capacity,
     std::uint32_t& written)>;
 
+// #524: the group of each of those particles, one float, for the same first and capacity. Asked when topology.joinGroup is not 0.
+using ReadParticleGroups = ReadParticleValues;
+// #98: the age and life of each of those particles. Asked when the rule graph of a Custom Topology reads them; a Point Set's points have none.
+using ReadParticleTiming = std::function<LiberaResult(std::uint32_t first, LiberaCpuParticleTiming* output, std::uint32_t capacity,
+    std::uint32_t& written)>;
+
 // #88 (docs/design/topology-backend.md): runs a prepared topology frame on the engine's GPU and fills the readback
 // (engine-owned memory, read during the call that follows). Synchronous, on the owner thread.
 using TopologyComputeRun = std::function<LiberaResult(const LiberaTopologyComputeFrame&, LiberaTopologyComputeReadback&)>;
@@ -258,6 +266,7 @@ inline auto validate(const Definition& definition) -> bool
             definition.options.uvOrigin == 0 && topology.rule <= LIBERA_RIBBON_TOPOLOGY_SURFACE_EDGES &&
             (topology.rule == LIBERA_RIBBON_TOPOLOGY_SURFACE_EDGES) == (definition.surface >= 0) &&
             (topology.rule == LIBERA_RIBBON_TOPOLOGY_CUSTOM) == !definition.program.empty() &&
+            (topology.joinGroup == 0 || (!definition.pointSet && definition.field < 0)) &&
             topology.maxParticles >= 1 && topology.maxParticles <= LIBERA_RIBBON_TOPOLOGY_MAX_PARTICLES &&
             input(definition, "width")->defaults[0] >= 0;
     }

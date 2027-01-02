@@ -18,12 +18,17 @@ internal static class PictureCurveLines
     /// <summary>The strips, fitted into the picture with <paramref name="margin"/> on each side; none when nothing of the curves has a length seen from there.</summary>
     public static PictureLineStrip[] Strips(ProceduralCurve curve, PictureLineSource source)
     {
-        var lines = new List<((double X, double Y)[] Points, bool Closed)>();
-        var first = 0;
+        var lines = new List<((double X, double Y)[] Points, bool Closed, float Width)>();
+        var (first, strip) = (0, 0);
+        // #657: the lines of a Branches card get thinner from level to level.
+        var wide = curve.Parts?.Columns.FirstOrDefault(column => column is { Name: BranchCurves.WidthName, InPart: false })?.Values;
+        var partOf = wide is null ? [] : curve.Parts!.Strips.SelectMany((strips, part) => Enumerable.Repeat(part, strips)).ToArray();
         foreach (var (knots, closed) in curve.Strips ?? [(curve.KnotCount, curve.Closed)])
         {
-            if (knots > 1) lines.Add((Seen(curve.Knots.AsSpan(first * ProceduralCurve.KnotFloats, knots * ProceduralCurve.KnotFloats).ToArray(), curve.Type, closed, source.SeenFrom), closed));
+            if (knots > 1) lines.Add((Seen(curve.Knots.AsSpan(first * ProceduralCurve.KnotFloats, knots * ProceduralCurve.KnotFloats).ToArray(), curve.Type, closed, source.SeenFrom), closed,
+                source.Width * (wide is null ? 1 : Math.Max(wide[partOf[strip] * 4], 0))));
             first += knots;
+            strip++;
         }
         lines.RemoveAll(line => line.Points.Length < 2);
         if (lines.Count == 0) return [];
@@ -31,9 +36,9 @@ internal static class PictureCurveLines
         var (left, right, top, bottom) = (all.Min(at => at.X), all.Max(at => at.X), all.Min(at => at.Y), all.Max(at => at.Y));
         var size = Math.Max(right - left, bottom - top);
         var scale = (1 - 2 * source.Margin) / size;
-        PictureLinePoint Placed((double X, double Y) at) =>
-            new((float)(.5 + (at.X - (left + right) / 2) * scale), (float)(.5 + (at.Y - (top + bottom) / 2) * scale), source.Width);
-        return [.. lines.Select(line => (Points: Thin(line.Points, line.Closed, Tolerance / scale).Select(Placed).ToArray(), line.Closed))
+        PictureLinePoint Placed((double X, double Y) at, float width) =>
+            new((float)(.5 + (at.X - (left + right) / 2) * scale), (float)(.5 + (at.Y - (top + bottom) / 2) * scale), width);
+        return [.. lines.Select(line => (Points: Thin(line.Points, line.Closed, Tolerance / scale).Select(at => Placed(at, line.Width)).ToArray(), line.Closed))
             // A closed curve seen from its side is a line there and back.
             .Select(line => new PictureLineStrip(line.Points, line.Closed && line.Points.Select(at => (at.X, at.Y)).Distinct().Count() > 2))
             .Where(line => line.Points.Select(at => (at.X, at.Y)).Distinct().Count() > 1)];

@@ -17,6 +17,17 @@ scratch directory, runs each capture suite with its own fresh, empty
 checks for unreferenced images (pass `--remove-unreferenced` to prune them), and
 runs `python Tools/Test-DocumentationLinks.py`.
 
+Before a release, take only what is out of date. The pictures are made once, in a new folder, and the documentation stays as it is:
+
+```
+python Tools/Update-DocumentationScreenshots.py --compare <new folder>
+python Tools/Update-DocumentationScreenshots.py --take <that folder> root-cards-en root-cards-ja
+```
+
+`--compare` names the pictures that differ, the most different first, and writes `comparison.html` with the old picture, the new one
+and their difference. It also names pictures that no suite makes any more. A difference is no reason by itself: look at each picture,
+and read whether the text beside it is still right. `--take` copies only the pictures that you name. This needs Pillow.
+
 You can also invoke individual capture flags on `CommentImageSmokeTests` from the
 repository root with a fresh, empty `LIBERAFX_DATA_ROOT` and a new absolute
 output directory:

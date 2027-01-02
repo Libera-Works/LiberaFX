@@ -3,31 +3,32 @@ using LiberaFx.Models.Graph;
 
 namespace LiberaFx.Converter.Cpu;
 
-// SDF Field (#111, docs/design/sdf.md): analytic shapes chained through SDF Shape nodes, or a baked distance grid.
-public enum WorldFieldSdfSource : byte { Shapes = 0, Baked = 1 }
+// SDF Field (#111, docs/design/sdf.md): shapes chained through SDF Shape nodes. A grid of distances is one of them: a Point Set (#513), or
+// the whole Field when it plays its bake.
 public enum WorldFieldSdfForce : byte { Repel = 0, Attract = 1, Flow = 2, None = 3 }
 public enum WorldFieldSdfOperation : byte { Union = 0, Subtract = 1, Intersect = 2, SmoothUnion = 3, SmoothSubtract = 4, SmoothIntersect = 5 }
-public enum WorldFieldSdfPrimitive : byte { Sphere = 0, Box = 1, Capsule = 2, Torus = 3, Plane = 4 }
+public enum WorldFieldSdfPrimitive : byte { Sphere = 0, Box = 1, Capsule = 2, Torus = 3, Plane = 4, Grid = 5 }
 
 /// <summary>One shape in the Field's local space; Rotation is a unit quaternion (x, y, z, w).</summary>
 public sealed record WorldFieldSdfShape(WorldFieldSdfOperation Operation, WorldFieldSdfPrimitive Primitive, double Smooth,
     (double X, double Y, double Z) Center, (double X, double Y, double Z, double W) Rotation, (double X, double Y, double Z) Size)
 {
     public IReadOnlyList<WorldFieldLiveNumber> Live { get; init; } = [];
+    /// <summary>Grid: an LFBK Sdf (one channel, cubic cells).</summary>
+    public byte[]? Grid { get; init; }
+    /// <summary>Grid: the Point Set that it is made of (PointSetDistances.Resolve).</summary>
+    public WorldFieldSdfPoints? Points { get; init; }
 }
 
-public sealed record WorldFieldSdf(WorldFieldSdfSource Source, WorldFieldSdfForce Force, double Hover, IReadOnlyList<WorldFieldSdfShape> Shapes)
-{
-    /// <summary>Baked: the LFBK Sdf grid (one channel, cubic cells, at most 64 a side).</summary>
-    public byte[]? Baked { get; init; }
-}
+public sealed record WorldFieldSdf(WorldFieldSdfForce Force, double Hover, IReadOnlyList<WorldFieldSdfShape> Shapes);
 
 public sealed partial record WorldFieldTable
 {
     public const string SdfKind = "WorldFieldSdf";
     public const string SdfShapeKind = "WorldFieldSdfShape";
     public const int MaxSdfShapes = 32;
-    public const int MaxSdfAxisCells = 64;
+    /// <summary>Of one grid along an axis, and of all grids of a Field (Core kLbMaxSdfAxisCells, kLbMaxSdfCells).</summary>
+    public const int MaxSdfAxisCells = 256, MaxSdfCells = 262144;
 
     private static WorldFieldDefinition ReadSdf(GraphNodeSnapshot node, string name, double strength, (double, double, double) offset)
     {
@@ -46,11 +47,12 @@ public sealed partial record WorldFieldTable
         return Row(name, WorldFieldKind.Sdf, radius, strength, offset) with
         {
             Direction = direction,
-            Sdf = new WorldFieldSdf((WorldFieldSdfSource)source, (WorldFieldSdfForce)force, hover, []) { Baked = baked }
+            Sdf = new WorldFieldSdf((WorldFieldSdfForce)force, hover, baked is null ? [] :
+                [new(WorldFieldSdfOperation.Union, WorldFieldSdfPrimitive.Grid, 0, (0, 0, 0), (0, 0, 0, 1), (0, 0, 0)) { Grid = baked }])
         };
     }
 
-    // The node's hidden bakedData (base64 LFBK): a one-channel Sdf grid, cubic cells, at most 64 a side.
+    // The node's hidden bakedData (base64 LFBK): a one-channel Sdf grid, cubic cells.
     private static byte[] BakedSdf(GraphNodeSnapshot node, string name)
     {
         var text = node.Parameters?.FirstOrDefault(item => item.Id == "bakedData")?.Value is { ValueKind: JsonValueKind.String } value
@@ -62,9 +64,9 @@ public sealed partial record WorldFieldTable
         catch (FormatException) { throw new InvalidDataException($"SDF Field '{name}' has damaged baked data."); }
         var h = Services.Bake.BakeFile.Read(bytes).Header;
         var cell = h.BoxSize[0] / h.Dims[0];
-        if (h.Kind != Services.Bake.BakeFile.BakeKind.Sdf || h.Channels != 1 || h.Frames != 1 || h.Dims.Any(axis => axis > MaxSdfAxisCells) || !(cell > 0) ||
+        if (h.Kind != Services.Bake.BakeFile.BakeKind.Sdf || h.Channels != 1 || h.Frames != 1 || h.Dims.Any(axis => axis > MaxSdfAxisCells) || h.CellsPerFrame > MaxSdfCells || !(cell > 0) ||
             Enumerable.Range(0, 3).Any(k => Math.Abs(h.BoxSize[k] / h.Dims[k] - cell) > cell * 1e-6))
-            throw new InvalidDataException($"SDF Field '{name}': the baked data must be a one-channel SDF grid with cubic cells, at most {MaxSdfAxisCells} a side." + LimitRegistry.Cite("field-grid-cells"));
+            throw new InvalidDataException($"SDF Field '{name}': the baked data must be a one-channel SDF grid with cubic cells, at most {MaxSdfAxisCells} a side and {MaxSdfCells} in all." + LimitRegistry.Cite("sdf-grid-cells"));
         return bytes;
     }
 
@@ -90,7 +92,7 @@ public sealed partial record WorldFieldTable
 
     private static WorldFieldSdfShape ReadSdfShape(GraphNodeSnapshot node, string name)
     {
-        var primitive = Choice(node, "primitive", 4, name, "SDF Shape must be 0 (sphere), 1 (box), 2 (capsule), 3 (torus) or 4 (plane)");
+        var primitive = Choice(node, "primitive", 5, name, "SDF Shape must be 0 (sphere), 1 (box), 2 (capsule), 3 (torus), 4 (plane) or 5 (Point Set)");
         var operation = Choice(node, "operation", 5, name, "SDF Shape Operation must be 0 to 5");
         var smooth = Number(node, "smooth", 0.25);
         if (!(smooth >= 0 && smooth <= 1e6)) throw new InvalidDataException($"SDF Field '{name}': Smooth must be 0 to 1000000 metres.");
@@ -102,7 +104,24 @@ public sealed partial record WorldFieldTable
         foreach (var value in new[] { size.Item1, size.Item2, size.Item3 })
             if (!(value >= 0 && value <= 1e6)) throw new InvalidDataException($"SDF Field '{name}': a shape's Size must be 0 to 1000000.");
         return new WorldFieldSdfShape((WorldFieldSdfOperation)operation, (WorldFieldSdfPrimitive)primitive, smooth, center,
-            Quaternion(rotation.Item1, rotation.Item2, rotation.Item3), size) { Live = Wired(node) };
+            Quaternion(rotation.Item1, rotation.Item2, rotation.Item3), size)
+        {
+            // A Point Set has the size that it has.
+            Live = primitive == (int)WorldFieldSdfPrimitive.Grid ? [.. Wired(node).Where(live => live.Number != WorldFieldNumber.ShapeSize)] : Wired(node),
+            Points = primitive == (int)WorldFieldSdfPrimitive.Grid ? ReadSdfPoints(node, name) : null
+        };
+    }
+
+    private static WorldFieldSdfPoints ReadSdfPoints(GraphNodeSnapshot node, string name)
+    {
+        var points = Text(node, "pointSet").Trim();
+        if (points.Length == 0) throw new InvalidDataException($"SDF Field '{name}': choose the Point Set of its SDF Shape '{node.Name}'.");
+        var cells = Number(node, "cells", 0);
+        if (cells != 0 && !(cells >= 8 && cells <= MaxSdfAxisCells - 2 * Services.Bake.SdfBaker.MarginCells))
+            throw new InvalidDataException($"SDF Field '{name}': Cells must be 8 to {MaxSdfAxisCells - 2 * Services.Bake.SdfBaker.MarginCells}, or 0 for the cells that fit the shape.");
+        var thickness = Number(node, "thickness", 0.05);
+        if (!(thickness >= 0 && thickness <= 1e6)) throw new InvalidDataException($"SDF Field '{name}': Thickness must be 0 to 1000000 metres.");
+        return new(points, (int)Math.Round(cells), thickness);
     }
 
     /// <summary>Euler degrees (X, then Y, then Z, about the fixed axes) as a unit quaternion (x, y, z, w).</summary>
@@ -119,7 +138,7 @@ public sealed partial record WorldFieldTable
     private static WorldFieldDefinition ResolveSdfShapes(GraphSnapshot graph, WorldFieldDefinition field, Guid node)
     {
         var sdf = field.Sdf!;
-        if (sdf.Source == WorldFieldSdfSource.Baked) return field;
+        if (sdf.Shapes.Count > 0) return field; // it plays its bake
         var shapes = SdfShapes(graph, node, field.Name);
         if (shapes.Count == 0) throw new InvalidDataException($"SDF Field '{field.Name}' needs an SDF Shape wired to Shapes (or Source set to Baked).");
         return field with { Sdf = sdf with { Shapes = shapes } };
@@ -128,15 +147,8 @@ public sealed partial record WorldFieldTable
     // v11 tail for SDF (LbCpuParticlePackage.cpp readFieldKind; docs/design/sdf.md §3).
     private static void WriteSdf(BinaryWriter writer, WorldFieldSdf sdf)
     {
-        writer.Write((byte)sdf.Source);
         writer.Write((byte)sdf.Force);
         writer.Write(sdf.Hover);
-        if (sdf.Source == WorldFieldSdfSource.Baked)
-        {
-            writer.Write((uint)sdf.Baked!.Length);
-            writer.Write(sdf.Baked);
-            return;
-        }
         writer.Write((uint)sdf.Shapes.Count);
         foreach (var shape in sdf.Shapes)
         {
@@ -153,6 +165,10 @@ public sealed partial record WorldFieldTable
             writer.Write(shape.Size.X);
             writer.Write(shape.Size.Y);
             writer.Write(shape.Size.Z);
+            if (shape.Primitive != WorldFieldSdfPrimitive.Grid) continue;
+            var grid = shape.Grid ?? throw new InvalidOperationException($"The distances of the Point Set '{shape.Points?.Name}' were not made.");
+            writer.Write((uint)grid.Length);
+            writer.Write(grid);
         }
     }
 }

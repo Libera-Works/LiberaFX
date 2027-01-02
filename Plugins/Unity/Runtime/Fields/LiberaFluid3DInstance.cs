@@ -28,10 +28,13 @@ namespace LiberaFx.Unity
         readonly LiberaGpuKeptBuffers work = new LiberaGpuKeptBuffers();
         readonly uint seed;
         NativeGpuWorkFluid3DState state;
+        ulong shape, offered; // of a smoke that stands still (libera_gpu_work_fluid3d_needs_step): what it has, and what the Field is now
+        bool stands;          // both are the same, so the frame has nothing to do
         ComputeBuffer[] fields;
         LiberaFluidGrid grid;
         LiberaFluidGridKey gridKey;
         ComputeBuffer nodes, worldFieldData;
+        LiberaStillWords worldFieldSent;
         int worldFieldWords;
         readonly LiberaFluidGridReader fluidGrids;
         Material material;
@@ -49,9 +52,11 @@ namespace LiberaFx.Unity
         // Its dense cells as points of a World Field, already in effect space. Null: not a source, as FluidField.
         internal LiberaGpuSource CellsSource { get; private set; }
         internal LiberaFluidField FluidField { get; private set; }
-        internal bool UsesWorldFields => settings.pushedBy >= 0;
+        internal bool UsesWorldFields => settings.pushedBy >= 0 || settings.filledBy >= 0;
         internal uint StepOrder => settings.stepOrder;
         internal int LastSubsteps { get; private set; }
+        internal bool HeldBack { get; set; } // #622: it waited for room on the graphics card
+        internal LiberaFluidGridKey GridKey => gridKey;
         internal double SimulationTime => state.time;
         public ComputeBuffer Published => fields?[LiberaNative.LIBERA_FLUID_FIELD_PUBLISHED];
         internal LiberaFluid3DSettings Settings => settings;
@@ -68,7 +73,7 @@ namespace LiberaFx.Unity
         }
 
         internal LiberaFluid3DInstance(Transform owner, LiberaFxPreparedFluid3DProgram prepared,
-            uint seed = 0, in LiberaGpuSourceScope scope = default)
+            uint seed = 0, in LiberaGpuSourceScope scope = default, LiberaFxName renderView = default)
         {
             this.owner = owner;
             this.seed = seed;
@@ -76,7 +81,7 @@ namespace LiberaFx.Unity
             DrawRows = prepared.drawMatrixRowNodeBytes;
             settings = prepared.settings;
             fluidGrids = new LiberaFluidGridReader(settings.inLoop != 0);
-            var native = settings.Native();
+            var native = settings.Native(seed);
             NativeDescriptions.Require(LiberaNative.libera_fluid3d_validate(&native), "libera_fluid3d_validate");
             surfaceEvents = new LiberaFluid3DSurfaceEvents[prepared.surfaceEvents.Length];
             try
@@ -102,7 +107,7 @@ namespace LiberaFx.Unity
                 volumeSource = LiberaFluid3DVolumeSource.ForSimulation(settings.width, settings.height, settings.depth);
                 extent = settings.model == 2;
                 if (extent) LiberaFxWaterExtent.Add();
-                submission = new LiberaGpuBillboardSubmission(owner, (camera, _) => Draw(camera));
+                submission = new LiberaGpuBillboardSubmission(owner, (camera, _) => Draw(camera), () => renderView);
             }
             catch { Dispose(); throw; }
         }
@@ -121,6 +126,8 @@ namespace LiberaFx.Unity
                 LastSubsteps = 0;
                 FluidField?.Stop();
                 Run(0, stop: true);
+                shape = 0;
+                stands = false;
             }
             Stopped = stopped;
         }
@@ -131,7 +138,18 @@ namespace LiberaFx.Unity
         {
             if (disposed) throw new ObjectDisposedException(nameof(LiberaFluid3DInstance));
             if (double.IsNaN(delta) || double.IsInfinity(delta) || delta < 0) throw new ArgumentOutOfRangeException(nameof(delta));
-            Run(delta, stop: false);
+            if (delta > 0 && state.started != 0 && stands)
+            {
+                LastSubsteps = 0;
+                return;
+            }
+            var native = settings.Native();
+            NativeDescriptions.Require(LiberaNative.libera_fluid3d_pace(&native, ref state, LiberaFluidPictures.Now, ref delta, out var held), "libera_fluid3d_pace");
+            HeldBack |= held != 0;
+            Run(delta, stop: false); // a delta of 0 clears the spray of the last one
+            if (delta <= 0) return; // the frame may have no time for what the Field offers
+            shape = offered;
+            stands = shape != 0;
         }
 
         void Run(double delta, bool stop)
@@ -190,14 +208,31 @@ namespace LiberaFx.Unity
         {
             if (disposed || !UsesWorldFields) return;
             if (count < 0 || count > 0 && (words == null || count > words.Length)) throw new ArgumentOutOfRangeException(nameof(count));
+            stands = Stands(words, count);
+            if (stands) return;
             var block = fluidGrids.Read(words, count);
             if (count > 0 && (worldFieldData == null || worldFieldData.count < block))
             {
                 worldFieldData?.Release();
                 worldFieldData = new ComputeBuffer(Math.Max(1024, block), 4);
             }
-            if (count > 0) worldFieldData.SetData(words, 0, 0, count);
+            if (count > 0) worldFieldSent.Send(worldFieldData, words, count, count);
             worldFieldWords = block;
+        }
+
+        // Asked before the words go to the GPU: a smoke that stands still and has its shape costs only its drawing.
+        bool Stands(uint[] words, int count)
+        {
+            if (settings.still == 0) return false;
+            var native = settings.Native();
+            offered = shape;
+            uint needs;
+            var rows = stackalloc float[16];
+            NativeGpuWork.Matrix(rows, domainToEffect);
+            fixed (uint* from = words)
+                NativeDescriptions.Require(LiberaNative.libera_gpu_work_fluid3d_needs_step(&native, from, (uint)count, rows, ref offered, out needs),
+                    "libera_gpu_work_fluid3d_needs_step");
+            return needs == 0;
         }
 
         /// <summary>domainToWorld: the Draw Matrix (world space) or the effect space; effectToWorld for the force axes.</summary>
@@ -211,6 +246,7 @@ namespace LiberaFx.Unity
             for (var index = 0; index < 16; ++index)
                 if (float.IsNaN(domainToEffect[index]) || float.IsInfinity(domainToEffect[index])) domainToEffect = Matrix4x4.zero;
             FluidField?.Place(domainToEffect);
+            light?.Placed(domainToWorld);
             submission.Update(Vector3.zero, null);
         }
 

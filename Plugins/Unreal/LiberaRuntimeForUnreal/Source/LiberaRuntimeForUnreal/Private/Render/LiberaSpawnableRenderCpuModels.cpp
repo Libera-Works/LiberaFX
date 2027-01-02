@@ -335,6 +335,16 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateCpuModel(FInstance& instance, con
     batch.Transforms.Reset(count);
     batch.Colors.Reset(count);
     const auto hostOrigin = Owner.EffectOriginHost();
+    // #573: where each model was in the frame before, by particle.
+    auto places = TArray<liberafx::CpuParticlePlace>{};
+    auto before = TArray<FTransform>{};
+    const auto hasPlaces = ReadPlaces(instance, system, batch, count, places);
+    if (hasPlaces)
+    {
+        batch.ModelPlaces.frame(GFrameCounter, Owner.WasPutElsewhere());
+        before.Reserve(count);
+    }
+    else batch.ModelPlaces = {}; // its memory too
     for (auto rank = 0; rank < count; ++rank)
     {
         const auto index = static_cast<int32>(order[rank]);
@@ -353,6 +363,15 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateCpuModel(FInstance& instance, con
             for (auto c = 0; c < 4; ++c) matrix.M[c][r] = host[r * 4 + c];
         matrix.SetOrigin(matrix.GetOrigin() + hostOrigin); // #144 stage 5: relative to O -> host world, in double
         batch.Transforms.Add(FTransform(matrix));
+        if (hasPlaces)
+        {
+            auto last = FMatrix::Identity;
+            double now[12], then[12];
+            for (auto value = 0; value < 12; ++value) now[value] = matrix.M[value / 3][value % 3];
+            batch.ModelPlaces.move(places[index], particles[index].age, now, then);
+            for (auto value = 0; value < 12; ++value) last.M[value / 3][value % 3] = then[value];
+            before.Add(FTransform(last));
+        }
         batch.Colors.Add(FLinearColor(row[slots[5]], row[slots[5] + 1], row[slots[5] + 2], row[slots[5] + 3]));
     }
     batch.SpriteChannels.Reset();
@@ -381,7 +400,7 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateCpuModel(FInstance& instance, con
             return Fail(TEXT("Could not create the CPU model primitive."));
         batch.Primitive = MoveTemp(created);
     }
-    else if (batch.Primitive->VertexReach = vertexReach;
+    else if (batch.Primitive->VertexReach = vertexReach, batch.Primitive->Before = MoveTemp(before);
         !batch.Primitive->Update(batch.Transforms, batch.Colors, rootTransform, {}, batch.SpriteChannels))
     {
         return Fail(TEXT("Could not update the CPU model primitive."));

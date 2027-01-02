@@ -13,12 +13,12 @@
         "fadeSpeed = timeSinceTheHit01 * -12",
         "hitPulse10 = exp(fadeSpeed)",
         "flashRGBLinear = vector4(flashRed, flashGreen, flashBlue, 1)",
-        "flashRed = hitPulse10 * 0.9",
-        "flashGreen = hitPulse10 * 0.6",
-        "flashBlue = hitPulse10 * 0.3",
+        "flashRed = `Hit pulse (1 → 0)` * 0.9",
+        "flashGreen = `Hit pulse (1 → 0)` * 0.6",
+        "flashBlue = `Hit pulse (1 → 0)` * 0.3",
         "flashColor = vector4ToColor(flashRGBLinear)",
         "outputProperty(value: flashColor, name: 'PostProcess.Flash.Color', valueType: .Color)",
-        "radialBlur = hitPulse10 * 1",
+        "radialBlur = `Hit pulse (1 → 0)` * 1",
         "outputProperty2 = outputProperty(value: radialBlur, name: 'PostProcess.RadialBlur.Strength', valueType: .Scalar)",
         "blurEndsAt4M = 4",
         "outputProperty8 = outputProperty(value: blurEndsAt4M, name: 'PostProcess.RadialBlur.Reach', valueType: .Scalar)",
@@ -28,9 +28,9 @@
         "outputProperty10 = outputProperty(value: smearAThirdOfTheWay, name: 'PostProcess.RadialBlur.Length', valueType: .Scalar)",
         "theMiddleStaysSharp = 0.15",
         "outputProperty11 = outputProperty(value: theMiddleStaysSharp, name: 'PostProcess.RadialBlur.InnerRadius', valueType: .Scalar)",
-        "chromaticAberration = hitPulse10 * 0.01",
+        "chromaticAberration = `Hit pulse (1 → 0)` * 0.01",
         "outputProperty3 = outputProperty(value: chromaticAberration, name: 'PostProcess.ChromaticAberration.Strength', valueType: .Scalar)",
-        "vignette = hitPulse10 * 0.4",
+        "vignette = `Hit pulse (1 → 0)` * 0.4",
         "outputProperty4 = outputProperty(value: vignette, name: 'PostProcess.Vignette.Strength', valueType: .Scalar)",
         "fullStrengthUpTo10M = 10",
         "outputProperty5 = outputProperty(value: fullStrengthUpTo10M, name: 'PostProcess.FalloffStart', valueType: .Scalar)",
@@ -38,55 +38,92 @@
         "outputProperty6 = outputProperty(value: goneAt40M, name: 'PostProcess.FalloffEnd', valueType: .Scalar)",
         "goneWhenTheEffectIsOutOfView = true",
         "outputProperty7 = outputProperty(value: goneWhenTheEffectIsOutOfView, name: 'PostProcess.FadeOffScreen', valueType: .Bool)",
-        "ownerMatrix = ownerMatrix()"
+        "ownerMatrix = ownerMatrix()",
+        "`Hit pulse (1 → 0)` = hitPulse10"
       ],
       "layout": {
-        "Impact sparks": {"x":726,"y":834},
-        "Glow texture": {"x":0,"y":927},
-        "Glow material": {"x":356,"y":927},
-        "time": {"x":0,"y":466,"title":"Time"},
-        "oneHitEveryTwoSeconds": {"x":356,"y":465,"title":"One hit every two seconds"},
-        "timeSinceTheHit01": {"x":726,"y":465,"title":"Time since the hit (0-1)"},
-        "fadeSpeed": {"x":1259,"y":465,"title":"Fade speed"},
-        "hitPulse10": {"x":1629,"y":447,"title":"Hit pulse (1 → 0)"},
-        "flashRGBLinear": {"x":2369,"y":348,"title":"Flash (RGB, linear)"},
-        "flashRed": {"x":1999,"y":186,"title":"Flash red"},
-        "flashGreen": {"x":1999,"y":372,"title":"Flash green"},
-        "flashBlue": {"x":1999,"y":558,"title":"Flash blue"},
-        "flashColor": {"x":2739,"y":348,"title":"Flash color"},
-        "outputProperty": {"x":3069,"y":348,"title":"Flash"},
-        "radialBlur": {"x":1999,"y":0,"title":"Radial blur"},
-        "outputProperty2": {"x":2369,"y":0,"title":"Radial Blur"},
-        "blurEndsAt4M": {"x":0,"y":90,"title":"Blur ends at 4 m"},
-        "outputProperty8": {"x":356,"y":90,"title":"Reach"},
-        "weakerTowardsTheEnd": {"x":0,"y":278,"title":"Weaker towards the end"},
-        "outputProperty9": {"x":356,"y":278,"title":"Falloff"},
-        "smearAThirdOfTheWay": {"x":0,"y":651,"title":"Smear a third of the way"},
-        "outputProperty10": {"x":356,"y":651,"title":"Length"},
-        "theMiddleStaysSharp": {"x":0,"y":1188,"title":"The middle stays sharp"},
-        "outputProperty11": {"x":356,"y":1189,"title":"InnerRadius"},
-        "chromaticAberration": {"x":1999,"y":744,"title":"Chromatic aberration"},
-        "outputProperty3": {"x":2369,"y":744,"title":"Chromatic Aberration"},
-        "vignette": {"x":1999,"y":930,"title":"Vignette"},
-        "outputProperty4": {"x":2369,"y":930,"title":"Vignette"},
-        "fullStrengthUpTo10M": {"x":0,"y":1376,"title":"Full strength up to 10 m"},
-        "outputProperty5": {"x":356,"y":1375,"title":"Falloff Start"},
-        "goneAt40M": {"x":0,"y":1564,"title":"Gone at 40 m"},
-        "outputProperty6": {"x":356,"y":1563,"title":"Falloff End"},
-        "goneWhenTheEffectIsOutOfView": {"x":0,"y":1752,"title":"Gone when the effect is out of view"},
-        "outputProperty7": {"x":356,"y":1751,"title":"Fade Off Screen"},
-        "ownerMatrix": {"x":356,"y":789,"title":"Owner Matrix"}
+        "Impact sparks": {"x":749,"y":165},
+        "Glow texture": {"x":30,"y":258},
+        "Glow material": {"x":386,"y":258},
+        "time": {"x":30,"y":718,"title":"Time"},
+        "oneHitEveryTwoSeconds": {"x":360,"y":718,"title":"One hit every two seconds"},
+        "timeSinceTheHit01": {"x":730,"y":718,"title":"Time since the hit (0-1)"},
+        "fadeSpeed": {"x":1100,"y":718,"title":"Fade speed"},
+        "hitPulse10": {"x":1470,"y":700,"title":"Hit pulse (1 → 0)"},
+        "flashRGBLinear": {"x":2960,"y":282,"title":"Flash (RGB, linear)"},
+        "flashRed": {"x":2590,"y":120,"title":"Flash red"},
+        "flashGreen": {"x":2590,"y":306,"title":"Flash green"},
+        "flashBlue": {"x":2590,"y":492,"title":"Flash blue"},
+        "flashColor": {"x":3330,"y":282,"title":"Flash color"},
+        "outputProperty": {"x":3660,"y":282,"title":"Flash"},
+        "radialBlur": {"x":2590,"y":1046,"title":"Radial blur"},
+        "outputProperty2": {"x":2960,"y":1046,"title":"Radial Blur"},
+        "blurEndsAt4M": {"x":2260,"y":858,"title":"Blur ends at 4 m"},
+        "outputProperty8": {"x":2590,"y":858,"title":"Reach"},
+        "weakerTowardsTheEnd": {"x":2260,"y":1232,"title":"Weaker towards the end"},
+        "outputProperty9": {"x":2590,"y":1232,"title":"Falloff"},
+        "smearAThirdOfTheWay": {"x":2260,"y":1420,"title":"Smear a third of the way"},
+        "outputProperty10": {"x":2590,"y":1420,"title":"Length"},
+        "theMiddleStaysSharp": {"x":2260,"y":1608,"title":"The middle stays sharp"},
+        "outputProperty11": {"x":2590,"y":1608,"title":"InnerRadius"},
+        "chromaticAberration": {"x":2590,"y":1976,"title":"Chromatic aberration"},
+        "outputProperty3": {"x":2960,"y":1976,"title":"Chromatic Aberration"},
+        "vignette": {"x":2590,"y":2162,"title":"Vignette"},
+        "outputProperty4": {"x":2960,"y":2162,"title":"Vignette"},
+        "fullStrengthUpTo10M": {"x":30,"y":1084,"title":"Full strength up to 10 m"},
+        "outputProperty5": {"x":360,"y":1084,"title":"Falloff Start"},
+        "goneAt40M": {"x":30,"y":1272,"title":"Gone at 40 m"},
+        "outputProperty6": {"x":360,"y":1272,"title":"Falloff End"},
+        "goneWhenTheEffectIsOutOfView": {"x":30,"y":1460,"title":"Gone when the effect is out of view"},
+        "outputProperty7": {"x":360,"y":1460,"title":"Fade Off Screen"},
+        "ownerMatrix": {"x":386,"y":120,"title":"Owner Matrix"},
+        "Hit pulse (1 → 0)": {
+          "x": 1840,
+          "y": 718,
+          "title": "Named Reroute Declaration",
+          "uses": [
+            {"x":2260,"y":306,"to":["flashRed.a","flashGreen.a","flashBlue.a"]},
+            {"x":2260,"y":1046,"to":["radialBlur.a"]},
+            {"x":2260,"y":2069,"to":["chromaticAberration.a","vignette.a"]}
+          ]
+        }
       },
       "comments": [
         {
           "title": "Sample guide",
-          "x": 3458.6,
+          "x": 4080,
           "y": 0,
           "values": {
             "text": "Hit Flash: every two seconds a pulse asks the engine's post process for a warm flash, a radial blur of four metres around the effect with a sharp middle, chromatic aberration and a vignette. It fades from 10 m to 40 m away and when the effect leaves the view. Change the pulse curve or the scale nodes to retime the hit. The level needs a LIBERA Post Process Controller.",
             "width": 680,
-            "height": 220
+            "height": 240
           }
+        },
+        {"title":"Sparks","x":0,"y":0,"values":{"text":["What flies at the place of the hit.","当たった場所で飛ぶ火花です。"],"width":1222,"height":520}},
+        {
+          "title": "One pulse for each hit",
+          "x": 0,
+          "y": 580,
+          "values": {"text":["1 at the hit, then quickly to 0. Everything on the screen follows it.","当たった時に 1、すぐ 0 に近づきます。画面の効果は全部これに合わせます。"],"width":2110,"height":324}
+        },
+        {"title":"Flash","x":2230,"y":0,"values":{"text":["A warm light over the whole picture.","画面全体の暖かい光です。"],"width":1700,"height":678}},
+        {
+          "title": "Radial blur",
+          "x": 2230,
+          "y": 738,
+          "values": {"text":["Smears away from the hit; its middle stays sharp.","当たった場所から外へぼかします。真ん中はぼけません。"],"width":1000,"height":1058}
+        },
+        {
+          "title": "Colour fringes and dark corners",
+          "x": 2230,
+          "y": 1856,
+          "values": {"text":["Chromatic aberration and a vignette.","色ずれと、画面のすみの暗さです。"],"width":1000,"height":492}
+        },
+        {
+          "title": "How far it is seen",
+          "x": 0,
+          "y": 964,
+          "values": {"text":["From far away, or out of the view, the screen stays as it is.","遠い時と画面の外では、画面に何もしません。"],"width":630,"height":684}
         }
       ],
       "ids": {
@@ -124,7 +161,8 @@
         "outputProperty6": "9f21111c-f4b8-4904-81c1-97b0c309fc7a",
         "goneWhenTheEffectIsOutOfView": "605721a2-1618-4d4f-8a3b-fa5c21a776f7",
         "outputProperty7": "635cd2d1-b86c-4b81-ab5a-2219c201e5bb",
-        "ownerMatrix": "32069fec-27d4-d058-4e3e-ba023733bf5d"
+        "ownerMatrix": "32069fec-27d4-d058-4e3e-ba023733bf5d",
+        "Hit pulse (1 → 0)": "6f75c7e5-6657-4966-9061-b22bfd136bee"
       }
     },
     "Impact sparks": {
@@ -191,16 +229,16 @@
         "initialTint = color(value: (1, 0.6, 0.2, 1))"
       ],
       "layout": {
-        "spawn": {"x":810,"y":0,"title":"Spawn"},
-        "write": {"x":1307,"y":363,"title":"Spawn output"},
-        "emitterInput": {"x":370,"y":126,"title":"Emitter input"},
-        "emitterPosition": {"x":810,"y":138,"title":"Emitter position"},
-        "deterministicRandomDirection": {"x":0,"y":384,"title":"Deterministic random direction"},
-        "sphereDirection": {"x":370,"y":384,"title":"Sphere direction"},
-        "outwardSpeed": {"x":810,"y":372,"title":"Outward speed"},
-        "particleLifetime": {"x":810,"y":884,"title":"Particle lifetime"},
-        "glowDiameter": {"x":810,"y":696,"title":"Glow diameter"},
-        "initialTint": {"x":810,"y":558,"title":"Initial tint"}
+        "spawn": {"x":832,"y":0,"title":"Spawn"},
+        "write": {"x":1329,"y":363,"title":"Spawn output"},
+        "emitterInput": {"x":392,"y":126,"title":"Emitter input"},
+        "emitterPosition": {"x":832,"y":138,"title":"Emitter position"},
+        "deterministicRandomDirection": {"x":0,"y":366,"title":"Deterministic random direction"},
+        "sphereDirection": {"x":392,"y":384,"title":"Sphere direction"},
+        "outwardSpeed": {"x":832,"y":372,"title":"Outward speed"},
+        "particleLifetime": {"x":832,"y":884,"title":"Particle lifetime"},
+        "glowDiameter": {"x":832,"y":696,"title":"Glow diameter"},
+        "initialTint": {"x":832,"y":558,"title":"Initial tint"}
       },
       "ids": {
         "spawn": "9133cc3d-8d4c-4fb6-9ac6-529248cca5ab",

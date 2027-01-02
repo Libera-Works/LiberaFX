@@ -16,6 +16,10 @@ namespace LiberaFx.Services.Bake;
 public static class SdfBaker
 {
     public const int MaxTriangles = 1 << 20;
+    /// <summary>The most cells along a side that Bake resolution takes.</summary>
+    public const int MaxResolution = 64;
+    /// <summary>Cells on each side of a Point Set's grid, and those that it gets in all when the author names no number.</summary>
+    public const int MarginCells = 2, ChosenCells = 32768;
 
     public sealed record Mesh(IReadOnlyList<(double X, double Y, double Z)> Vertices, IReadOnlyList<(int A, int B, int C)> Triangles);
 
@@ -26,8 +30,8 @@ public static class SdfBaker
         if (sdfNode.Kind.Value != WorldFieldTable.SdfKind) throw new InvalidDataException("Bake an SDF Field node.");
         var name = Text(sdfNode, "fieldName")?.Trim() ?? sdfNode.Name;
         var resolution = (int)Math.Round(Number(sdfNode, "bakeResolution") ?? 32);
-        if (resolution is < 2 or > WorldFieldTable.MaxSdfAxisCells)
-            throw new InvalidDataException($"SDF Field '{name}': Bake resolution must be 2 to {WorldFieldTable.MaxSdfAxisCells}.");
+        if (resolution is < 2 or > MaxResolution)
+            throw new InvalidDataException($"SDF Field '{name}': Bake resolution must be 2 to {MaxResolution}.");
         var radius = Number(sdfNode, "radius") ?? 1;
         if (!(radius > 0) || !double.IsFinite(radius)) throw new InvalidDataException($"SDF Field '{name}' Radius must be positive.");
         var meshPath = Text(sdfNode, "bakeMesh")?.Trim() ?? "";
@@ -44,6 +48,8 @@ public static class SdfBaker
         if (WiredNumber(graph, sdfNode) is { } wired)
             throw new InvalidDataException($"SDF Field '{name}': a node gives {wired}, and a bake would freeze it. Leave the Field without a bake, or write the number into the box.");
         if (shapes.Count == 0) throw new InvalidDataException($"SDF Field '{name}': wire SDF Shapes, or set Bake from mesh file.");
+        if (shapes.Any(shape => shape.Points is not null))
+            throw new InvalidDataException($"SDF Field '{name}': a Point Set among its SDF Shapes gets its distances at each export, so it needs no bake.");
         return BakeShapes(shapes, resolution, radius, hash);
     }
 
@@ -147,8 +153,49 @@ public static class SdfBaker
             high = (Math.Max(high.X, v.X), Math.Max(high.Y, v.Y), Math.Max(high.Z, v.Z));
         }
         var distance = new MeshDistance(mesh);
-        return Grid(low, high, resolution, padding, hash,
-            positions => [.. Enumerable.Range(0, positions.Length / 3).Select(index => distance.Signed(positions[index * 3], positions[index * 3 + 1], positions[index * 3 + 2]))]);
+        return Grid(low, high, resolution, padding, hash, positions => Each(positions, distance.Signed));
+    }
+
+    private static double[] Each(double[] positions, Func<double, double, double, double> distance) =>
+        [.. Enumerable.Range(0, positions.Length / 3).Select(index => distance(positions[index * 3], positions[index * 3 + 1], positions[index * 3 + 2]))];
+
+    /// <summary>
+    /// #513 (docs/design/shape-fields.md): the grid of a shape that an effect made itself. What has no inside (a sheet, a line, a point) gets
+    /// <paramref name="thickness"/>. <paramref name="cells"/> along the longest side; 0: as many as ChosenCells in all allow.
+    /// </summary>
+    public static byte[] BakeSurface(Mesh mesh, int cells, double thickness, byte[] hash)
+    {
+        if (mesh.Triangles.Count > MaxTriangles) throw new InvalidDataException($"The shape has more than {MaxTriangles} triangles.");
+        var distance = new MeshDistance(mesh);
+        var low = new[] { double.PositiveInfinity, double.PositiveInfinity, double.PositiveInfinity };
+        var high = new[] { double.NegativeInfinity, double.NegativeInfinity, double.NegativeInfinity };
+        foreach (var vertex in mesh.Triangles.SelectMany(corner => new[] { corner.A, corner.B, corner.C }).Distinct().Select(at => mesh.Vertices[at]))
+            for (var axis = 0; axis < 3; axis++)
+            {
+                var value = axis == 0 ? vertex.X : axis == 1 ? vertex.Y : vertex.Z;
+                (low[axis], high[axis]) = (Math.Min(low[axis], value), Math.Max(high[axis], value));
+            }
+        if (!low.Concat(high).All(double.IsFinite)) throw new InvalidDataException("The shape has no faces, lines or points.");
+        (double Cell, int[] Dims, double Half) With(int along)
+        {
+            const double diagonal = .87; // half of it, in cells: a thinner shell lies between the places that are asked
+            var longest = Enumerable.Range(0, 3).Max(axis => high[axis] - low[axis]);
+            var half = distance.Closed ? 0 : thickness / 2;
+            var cell = (longest + 2 * half) / along;
+            if (!distance.Closed && half < diagonal * cell) (cell, half) = (longest / (along - 2 * diagonal), diagonal * longest / (along - 2 * diagonal));
+            if (!(cell > 0)) (cell, half) = (1e-3, diagonal * 1e-3); // one point without a thickness
+            return (cell, [.. Enumerable.Range(0, 3).Select(axis => (int)Math.Ceiling((high[axis] - low[axis] + 2 * half) / cell - 1e-9) + 2 * MarginCells)], half);
+        }
+        static long Count(int[] dims) => (long)dims[0] * dims[1] * dims[2];
+        if (cells == 0)
+        {
+            cells = 8;
+            while (cells < WorldFieldTable.MaxSdfAxisCells - 2 * MarginCells && Count(With(cells + 1).Dims) <= ChosenCells) cells++;
+        }
+        var (cell, dims, half) = With(cells);
+        var size = dims.Select(count => count * cell).ToArray();
+        var min = Enumerable.Range(0, 3).Select(axis => (low[axis] + high[axis] - size[axis]) / 2).ToArray();
+        return Fill(min, size, cell, dims, hash, positions => Each(positions, distance.Closed ? distance.Signed : (x, y, z) => distance.Unsigned(x, y, z) - half));
     }
 
     // Cubic cells: `resolution` cells along the longest side of the padded bounds, each axis at most 64.
@@ -159,7 +206,7 @@ public static class SdfBaker
         double[] size = [high.X - low.X + 2 * padding, high.Y - low.Y + 2 * padding, high.Z - low.Z + 2 * padding];
         var cell = size.Max() / resolution;
         if (!(cell > 0) || !double.IsFinite(cell)) throw new InvalidDataException("The bake has no size.");
-        var dims = size.Select(side => Math.Clamp((int)Math.Ceiling(side / cell - 1e-9), 1, WorldFieldTable.MaxSdfAxisCells)).ToArray();
+        var dims = size.Select(side => Math.Clamp((int)Math.Ceiling(side / cell - 1e-9), 1, MaxResolution)).ToArray();
         for (var k = 0; k < 3; ++k)
         {
             // Centre the box on the bounds after rounding up to whole cells.
@@ -167,6 +214,11 @@ public static class SdfBaker
             min[k] -= (grown - size[k]) / 2;
             size[k] = grown;
         }
+        return Fill(min, size, cell, dims, hash, distances);
+    }
+
+    private static byte[] Fill(double[] min, double[] size, double cell, int[] dims, byte[] hash, Func<double[], double[]> distances)
+    {
         var values = new float[dims[0] * dims[1] * dims[2]];
         Parallel.For(0, dims[2], z =>
         {

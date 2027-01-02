@@ -19,6 +19,7 @@
 #include "PropertyEditorModule.h"
 #include "RHIGlobals.h"
 #include "Render/LiberaPostProcessController.h"
+#include "Render/LiberaRenderTargets.h"
 #include "RendererInterface.h"
 #include "SceneManagement.h"
 #include "SceneView.h"
@@ -116,6 +117,21 @@ TPair<int32, int32> Halves(const TArray<FColor>& a, const TArray<FColor>& b)
                 ++(x < Wide / 4 ? halves.Key : halves.Value);
         }
     return halves;
+}
+
+// The first and the last column of the first view that differ.
+TPair<int32, int32> Columns(const TArray<FColor>& a, const TArray<FColor>& b)
+{
+    auto found = TPair<int32, int32>(Wide, -1);
+    for (auto x = 0; x < Wide / 2; ++x)
+        for (auto y = 0; y < High; ++y)
+        {
+            const auto at = y * Wide + x;
+            if (FMath::Max3(FMath::Abs(a[at].R - b[at].R), FMath::Abs(a[at].G - b[at].G), FMath::Abs(a[at].B - b[at].B)) <= Noise) continue;
+            found = {FMath::Min(found.Key, x), x};
+            break;
+        }
+    return found;
 }
 
 struct FStage
@@ -298,6 +314,17 @@ bool FLiberaPostProcessControllerTest::RunTest(const FString&)
         TestTrue(TEXT("Distortion moves the picture"), Different(plain, ring) > 100);
         controller->SetModuleWeight(EModule::Distortion, .5f);
         TestTrue(TEXT("Half the weight is half the distortion"), Different(ring, stage.Show(TEXT("direct-distortion.lfxp"), TEXT("half-Distortion"))) > 20);
+        controller->SetModuleWeight(EModule::Distortion, 1);
+        // #525: what is in front stays where it is, once the buffer keeps B. One that keeps only R and G shows the picture of before.
+        TestEqual(TEXT("A buffer of two channels knows nothing in front"), Different(ring, stage.Show(TEXT("direct-front-distortion.lfxp"), TEXT("front-not-kept")), Noise), 0);
+        auto* slots = scene.World->GetSubsystem<ULiberaRenderTargetSubsystem>();
+        TestTrue(TEXT("The buffer keeps four channels"), slots->RegisterRenderTargetFormat(TEXT("Distortion"), ELiberaRenderTargetFormat::RGBA16F, 1));
+        TestEqual(TEXT("Nothing in front is the same picture in a wider buffer"), Different(ring, stage.Show(TEXT("direct-distortion.lfxp"), TEXT("front-nothing")), Noise), 0);
+        const auto changed = Columns(plain, ring);
+        const auto inFront = Columns(plain, stage.Show(TEXT("direct-front-distortion.lfxp"), TEXT("front")));
+        TestTrue(*FString::Printf(TEXT("Distortion changes the columns %d to %d, with its right half in front %d to %d"), changed.Key, changed.Value, inFront.Key, inFront.Value),
+            inFront.Key == changed.Key && inFront.Value <= (changed.Key + changed.Value) / 2 + 2);
+        slots->RegisterRenderTargetFormat(TEXT("Distortion"), ELiberaRenderTargetFormat::RG16F, 1);
     }
 
     // All of the flash of .6 up to 5 m, none from 15 m on.

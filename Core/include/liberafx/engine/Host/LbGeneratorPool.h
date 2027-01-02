@@ -177,7 +177,8 @@ public:
     // result, then (when access is set) withInstance(access).
     struct InstanceFrame final {
         HostQualitySnapshot quality{};
-        double effectTime = 0, frameDelta = 0, realEffectTime = 0, realInstanceAge = 0, realFrameDelta = 0;
+        // time: of the host. effectTime: what the instance's graph reads, earlier when the instance stood still (#515).
+        double time = 0, effectTime = 0, frameDelta = 0, realEffectTime = 0, realInstanceAge = 0, realFrameDelta = 0;
         bool live = false;
         Result liveResult = Result::Ok;
         const GeneratorCapture *captures = nullptr;
@@ -186,6 +187,10 @@ public:
         void *context = nullptr;
     };
     Result prepareInstance(GeneratorInstanceId id, const InstanceFrame &frame) noexcept;
+    // #515: the host's time went on by `seconds` and the instance stood still: its start moves on with the time.
+    void moveStart(GeneratorInstanceId id, double seconds) noexcept;
+    // #515: whether these live values are others than the ones the instance has.
+    bool liveDiffers(GeneratorInstanceId id, const GeneratorCapture *values, std::size_t count) const noexcept;
     // #276: true when a pump could find work here: queued spawns, events or signal events, an instance that asked to
     // be ended, or the pool executing (a pump would report Busy).
     bool hasPendingWork() const noexcept;
@@ -195,7 +200,7 @@ public:
                          GeneratorInstancesAccess access, void *context) noexcept;
     Result setHostQuality(GeneratorInstanceId id, const HostQualitySnapshot& snapshot) noexcept;
     // #213: the instance's seed for its Effect Graph and Emission Random nodes.
-    Result setInstanceSeed(GeneratorInstanceId id, std::uint32_t seed, std::uint32_t trulyRandom = 0) noexcept;
+    Result setInstanceSeed(GeneratorInstanceId id, std::uint32_t seed, const math::DrawnSeeds& drawn = {}) noexcept;
     Result setDebugHooks(GeneratorInstanceId id, const ExecutionDebugHooks& hooks) noexcept;
     // Deferred-signal lifecycles require monotonic evaluation without skipping
     // their next due time. Other lifecycles retain random-access evaluation.
@@ -246,6 +251,7 @@ public:
     std::size_t pendingEventCount() const noexcept;
     std::size_t pendingSignalEventCount() const noexcept;
     std::size_t activeCount() const noexcept;
+    std::size_t waitingSpawns() const noexcept; // queued, for the next processSpawns
     /// #153 Bytes committed against memoryBudgetBytes (the pool's base plus every prepared slot).
     std::size_t reservedBytes() const noexcept;
 

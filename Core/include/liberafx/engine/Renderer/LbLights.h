@@ -44,6 +44,7 @@ struct LightCandidates final {
     const float* brightness = nullptr; // 1 each
     const float* radii = nullptr;      // 1 each
     std::array<double, 3> origin{};
+    const double* scores = nullptr;    // 1 each: how much each matters, 0 for none; null: by what it gives (LightSelection)
 };
 
 // The light that arrives at distance d, and 0 from radius on: (1 - (d / radius)^4)^2 / max(d, minimum)^2, d in metres.
@@ -101,7 +102,8 @@ struct LightRows final {
 class LIBERA_RUNTIME_CORE_API LightRowSelection final {
 public:
     explicit LightRowSelection(std::uint32_t maximum) : selection_(maximum) {}
-    void update(const LightRows& rows);
+    // all: LightSelection::takeAll.
+    void update(const LightRows& rows, bool all = false);
     void clear() noexcept { selection_.clear(); }
     auto lights() const noexcept -> const std::vector<Light>& { return selection_.lights(); }
 
@@ -137,6 +139,23 @@ private:
     std::array<std::size_t, 4> columns_{}; // position, color, brightness, radius
 };
 
+// Where a card puts its lights for what LIBERA FX lights itself (LbWorldLights.h).
+class LIBERA_RUNTIME_CORE_API CardLights final {
+public:
+    CardLights();
+    ~CardLights();
+    CardLights(const CardLights&) = delete;
+    auto operator=(const CardLights&) -> CardLights& = delete;
+    auto wanted(std::uint64_t world) const noexcept -> bool;
+    // tint, strength, position and radius are read. Does nothing while nobody reads that world.
+    void publish(std::uint64_t world, std::uint64_t play, const std::vector<Light>& lights);
+    void withdraw() noexcept;
+
+private:
+    struct State;
+    std::unique_ptr<State> state_;
+};
+
 // #574 what one Light Renderer card shows now, for CPU and GPU particles: the one place that decides between fake lights, engine
 // lights instead of them, and none. The engine says what it can and draws the answer.
 enum class LightMode : std::uint32_t { None = 0, Fake = 1, Engine = 2 };
@@ -149,6 +168,8 @@ struct LightCardInput final {
     // GPU particles: the rows that came back since the last call, and the ticket of the call that asked for them.
     const LightRows* rows = nullptr;
     std::uint64_t ticket = 0;
+    std::uint64_t world = 0;         // LbWorldLights.h: the smoke of this world may take the lights; 0: none
+    std::uint64_t play = 0;          // a number for the effect that plays: a fire leaves out the lights of its own; 0: not known
 };
 
 class LIBERA_RUNTIME_CORE_API LightCard final {
@@ -168,9 +189,9 @@ public:
     auto mode() const noexcept -> LightMode { return mode_; }
     // CPU particles: what to draw. GPU particles: the engine lights; fake ones are drawn from the rows on the GPU.
     auto lights() const noexcept -> const std::vector<Light>& { return lights_; }
-    // GPU particles with engine lights: read the rows of this frame back, and give them with this ticket. 0: not needed. Rows that
-    // were asked for before the lights went out are left out.
-    auto ticket() const noexcept -> std::uint64_t { return mode_ == LightMode::Engine && rows_ ? ticket_ : 0; }
+    // GPU particles whose lights somebody needs on the CPU, as engine lights or for the smoke of its world: read the rows of this frame
+    // back, and give them with this ticket. 0: not needed. Rows that were asked for before the lights went out are left out.
+    auto ticket() const noexcept -> std::uint64_t { return rows_ && (mode_ == LightMode::Engine || (mode_ == LightMode::Fake && shared_)) ? ticket_ : 0; }
     // For the log, only after the update in which a reason first made engine lights of fake ones; else null.
     auto notice() const noexcept -> const char* { return notice_.empty() ? nullptr : notice_.c_str(); }
     auto maximum() const noexcept -> std::uint32_t { return maximum_; }
@@ -181,15 +202,18 @@ private:
     explicit LightCard(const LightSettings& settings) : maximum_(settings.maximum), type_(settings.type) {}
     void decide(const LightCardInput& input);
     void clear() noexcept;
-    void take(const std::vector<Light>& lights, double unitsPerMetre);
+    static void take(const std::vector<Light>& from, double unitsPerMetre, std::vector<Light>& to);
     std::unique_ptr<LightFrame> frame_;         // CPU particles
     std::unique_ptr<LightRowSelection> rows_;   // GPU particles
     std::vector<Light> lights_;
+    std::vector<Light> fakes_;                  // GPU particles: the fake lights that the smoke of the world takes
+    CardLights world_;
     std::string notice_;
     std::uint64_t ticket_ = 1, oldest_ = 1;
     std::uint32_t maximum_ = 0;
     LightType type_ = LightType::Fake;
     LightMode mode_ = LightMode::None;
+    bool shared_ = false;                       // GPU particles with fake lights that somebody reads
 };
 
 } // namespace liberafx::draw

@@ -26,7 +26,7 @@ internal static class TextPointTests
 
     public static void Run(string? pictures = null)
     {
-        foreach (var part in new Action[] { SquareWithHole, CornersArePoints, AsCurves, PartsOnEachOther, JoinedParts, Layout, Damaged, Messages, Fonts, Card, Dialog })
+        foreach (var part in new Action[] { SquareWithHole, CornersArePoints, AsCurves, PartsOnEachOther, JoinedParts, Layout, Placed, Damaged, Messages, Fonts, Pairs, Vertical, Installed, Card, Dialog })
         {
             try { part(); }
             catch (Exception problem) { Failed.Add($"{part.Method.Name}: {problem}"); }
@@ -34,7 +34,7 @@ internal static class TextPointTests
         if (pictures is not null) Capture(pictures);
         if (Failed.Count > 0) throw new InvalidOperationException(string.Join("\n", Failed.Take(20)));
         Console.WriteLine("Text: outlines and inner points of a square with a hole, the same letters as curves, normals, attributes, parts on each other and joined ones, lines and align, damaged letters, messages, " +
-            "letters of a font and of a font file, a PC without the font, the undo steps of the card, and the dialog passed.");
+            "letters of a font and of a font file, a PC without the font, pairs, joined letters and vertical lines, the undo steps of the card, and the dialog passed.");
     }
 
     /// <summary>Writes the letters of the start text into the node file. Needed only when the start text or its font changes.</summary>
@@ -125,7 +125,7 @@ internal static class TextPointTests
         var node = Node(Letters("O O", Frame, new TextCurves.Letter(" ", TextLetterState.Drawn, 1024, [])), ("size", "float", 2d), ("points", "string", "curves"));
         var curve = TextPointSource.Instance.Curve(node, "Word")!;
         Require(curve is { Type: ProceduralCurve.Bezier, KnotCount: 16 } && curve.Strips!.SequenceEqual(Enumerable.Repeat((4, true), 4)), "Two letters of two outlines are four closed curves; the space has none.");
-        Require(TextPointSource.Instance.Points(node, "Word").Columns.Count == 0, "Curves have no attributes of letters.");
+        Require(TextPointSource.Instance.Points(node, "Word").Columns.Count == 0, "The curves are no points; their attributes come with them (Curve).");
         var points = Points(Node(Letters("O O", Frame, new TextCurves.Letter(" ", TextLetterState.Drawn, 1024, [])), ("size", "float", 2d), ("points", "string", "outline"), ("spacing", "float", .05)));
         for (var knot = 0; knot < curve.KnotCount; knot++)
         {
@@ -194,6 +194,52 @@ internal static class TextPointTests
         }
         Require(Near(Enumerable.Range(0, Count(file)).Min(i => Points(Card("left")).Values[i * BakeFile.PointChannels]), 0) &&
             Near(Enumerable.Range(0, Count(file)).Max(i => Points(Card("right")).Values[i * BakeFile.PointChannels]), 0), "Left starts at the origin, right ends there.");
+    }
+
+    // #540: three bars and a place for each: reading order from right to left, an offset, and two that touch.
+    private static TextCurves ThreePlaced(bool vertical)
+    {
+        var bar = new TextCurves.Letter("I", TextLetterState.Drawn, 1024, [[new(0, 0), new(1024, 0), new(1024, 2048), new(0, 2048)]]);
+        return Letters("III\nI", bar, bar with { Name = "J", Form = "7 8,1,-2" }) with
+        {
+            Vertical = vertical, Pairs = true,
+            Places = [[new(2, 0, 0, 1024), new(1, 0, 512, 1024, true), new(0, 0, 0, 512)], [new(0, 0, 0, 1024)]]
+        };
+    }
+
+    private static void Placed()
+    {
+        var across = ThreePlaced(false).Layout(4, .5, 1, 0);
+        // At size 4 a unit is 1/1024. Slots from the left: letter 2 (step 0.5), letter 1 (touches the next one), letter 0. Letter spacing is 2.
+        Require(across.Select(item => item.X).SequenceEqual([3.5, 2.5, 0, 0]) && across.Select(item => item.Line).SequenceEqual([0, 0, 0, 1]), $"Letters stay in reading order and stand in their slots ({string.Join(" ", across.Select(item => item.X))}).");
+        Require(Near(across[1].Y - across[0].Y, .5) && Near(across[0].Y - across[3].Y, 4), "An offset moves one letter; a line is one step below the other.");
+        var down = ThreePlaced(true).Layout(4, .5, 1, 0);
+        Require(down.Select(item => item.Y).SequenceEqual([-3.5, -2, 0, 0]) && down.Select(item => item.X).SequenceEqual([2.0, 2, 2, -2]), "Vertical: lines go down, the first one is at the right.");
+        Require(Near(ThreePlaced(true).Layout(4, .5, 1, 1)[2].Y, 4.5) && Near(ThreePlaced(false).Layout(4, .5, 1, 1)[2].X, -4.5), "Right, or bottom: the line ends at the origin.");
+
+        GraphNodeSnapshot Card(bool vertical) => Node(ThreePlaced(vertical), ("vertical", "bool", vertical), ("pairs", "bool", true), ("points", "string", "outline"), ("spacing", "float", .05));
+        var file = Points(Card(false));
+        var (letter, centre) = (Column(file, "Letter"), Column(file, "LetterCenter"));
+        float Middle(float number) => centre[Array.IndexOf(letter, number) * 3];
+        Require(letter.Distinct().SequenceEqual([0f, 1, 2, 3]) && Middle(0) > Middle(1) && Middle(1) > Middle(2), "Letter counts as one reads, also from right to left.");
+        try { _ = Points(Node(ThreePlaced(true), ("pairs", "bool", true))); Require(false, "Places for another direction are refused."); }
+        catch (InvalidDataException problem) { Require(problem.Message.Contains("are not those of its text", StringComparison.Ordinal), problem.Message); }
+
+        var bytes = ThreePlaced(true).Encode();
+        var back = TextCurves.Decode(bytes)!;
+        Require(back.Encode().SequenceEqual(bytes) && back is { Vertical: true, Pairs: true } && back.Letters[1].Form == "7 8,1,-2" && back.Places[0].SequenceEqual(ThreePlaced(true).Places[0]), "Places come back as they were written.");
+        for (var length = 0; length < bytes.Length; length++) Require(TextCurves.Decode(bytes.AsSpan(0, length)) is null, $"Places cut at byte {length} are refused.");
+        Require(TextCurves.Decode([.. bytes, 0]) is null, "Places with something behind them are refused.");
+        Require(TextCurves.Decode((ThreePlaced(true) with { Places = [[new(1, 0, 0, 1), new(1, 0, 0, 1), new(0, 0, 0, 1)], [new(0, 0, 0, 1)]] }).Encode()) is null, "Two letters in one slot are refused.");
+        for (var at = 0; at < bytes.Length; at++)
+            foreach (var value in new byte[] { 0, 1, 3, 127, 255 })
+            {
+                var damaged = bytes.ToArray();
+                damaged[at] = value;
+                if (TextCurves.Decode(damaged) is not { } read) continue;
+                try { _ = Points(Node(read, ("vertical", "bool", read.Vertical), ("pairs", "bool", read.Pairs), ("spacing", "float", .05))); }
+                catch (InvalidDataException) { }
+            }
     }
 
     // ---- what can go wrong
@@ -302,8 +348,8 @@ internal static class TextPointTests
         // Each letter once; a combining mark belongs to its letter; the ends of lines have one form.
         var twice = TextFonts.Read("AA\r\ne\u0301", "", "", 700, null, null);
         Require(twice.Text == "AA\ne\u0301" && twice.Lines is [[0, 0], [1]] && twice.Letters[1] is { Name: "\u00e9", State: TextLetterState.Drawn, Curves.Count: 3 }, "One letter is what a reader sees as one: e, its hole and its accent.");
-        Require(TextFonts.Read("\u3042", "", "", 700, null, null).Letters[0].State == TextLetterState.Missing && TextFonts.Read("\u0628", "", "", 700, null, null).Letters[0].State == TextLetterState.Joined,
-            "A letter that the font lacks and a joined script are named.");
+        Require(TextFonts.Read("\u3042", "", "", 700, null, null).Letters[0].State == TextLetterState.Missing && TextFonts.Read("\u0628", "", "", 700, null, null).Letters[0].State == TextLetterState.Missing,
+            "A letter that the font lacks is named, also one of a joined script.");
 
         // Without the font: what is stored stays, a new letter is marked, another font starts again.
         var stored = start with { Font = NoFont };
@@ -336,6 +382,89 @@ internal static class TextPointTests
         for (var length = 0; length < table.Length; length++) Require(TextFonts.Names(table.AsSpan(0, length)).Count == 0, "A cut name table gives nothing.");
     }
 
+    // #540, with the font of the editor: it is the same on every PC.
+    private static void Pairs()
+    {
+        static TextCurves Read(string text, bool pairs, TextCurves? before = null, string font = "") => TextFonts.Read(text, font, "", 700, before, null, pairs: pairs);
+        static double Width(TextCurves letters) => letters.Layout(1, 0, 1, 0)[0].X - letters.Layout(1, 0, 1, 1)[0].X;
+        var (plain, paired) = (Read("AVA", false), Read("AVA", true));
+        Require(plain.Places.Count == 0 && plain.Encode().AsSpan(0, 4).SequenceEqual("LFTC"u8) && paired.Pairs && paired.Places[0].Count == 3, "Without Pairs a text has no places, and its bytes are those of before.");
+        Require(Width(paired) < Width(plain) - .05 && paired.Letters.Count == 2 && paired.Letters.Zip(plain.Letters).All(pair => pair.First.Form == "" && pair.First.Advance == pair.Second.Advance &&
+            pair.First.Curves.Zip(pair.Second.Curves).All(curves => curves.First.SequenceEqual(curves.Second))), $"A and V stand closer ({Width(paired)}, {Width(plain)}), and their shapes do not change.");
+        Require(Near(Width(Read("HH", true)), Width(Read("HH", false))), "Letters that are no pair keep their distance.");
+        Require(Read("office", true).Lines[0].Count == 6 && Read("office", true).Letters.All(letter => letter.Form == ""), "Letters do not become one for ornament: f and i stay two.");
+
+        // Without the font.
+        var stored = Read("AVA\nTo", true) with { Font = NoFont };
+        var moved = Read("To\nVA", true, stored, NoFont);
+        Require(moved.Letters.All(letter => letter.State == TextLetterState.Drawn) && moved.Places[0].SequenceEqual(stored.Places[1]), "A line that stays keeps its pairs without the font.");
+        Require(moved.Places[1].SequenceEqual([new(0, 0, 0, moved.Letters[moved.Lines[1][0]].Advance), new(1, 0, 0, moved.Letters[moved.Lines[1][1]].Advance)]), "In another line its letters stand at their plain distance.");
+        Require(Read("AV", false, stored, NoFont).Letters.All(letter => letter.State == TextLetterState.NoFont), "Pairs off is another look, and needs the font.");
+    }
+
+    private static (double X0, double Y0, double X1, double Y1) Box(TextCurves letters, int entry)
+    {
+        var (index, x, y, _) = letters.Layout(1, 0, 1.2, .5)[entry];
+        var knots = letters.Letters[index].Curves.SelectMany(curve => curve).ToArray();
+        return (x + knots.Min(knot => knot.X) / 4096d, y + knots.Min(knot => knot.Y) / 4096d, x + knots.Max(knot => knot.X) / 4096d, y + knots.Max(knot => knot.Y) / 4096d);
+    }
+
+    private static void Vertical()
+    {
+        var (flat, turned) = (TextFonts.Read("HI", "", "", 700, null, null), TextFonts.Read("HI", "", "", 700, null, null, vertical: true));
+        Require(turned.Letters.All(letter => letter.Form == "~") && turned.Letters[0].Curves[0].Select(knot => (knot.X, knot.Y)).ToHashSet().SetEquals(flat.Letters[0].Curves[0].Select(knot => (knot.Y, -knot.X))),
+            "Latin letters are turned a quarter to the right.");
+        var (h, i) = (Box(turned, 0), Box(turned, 1));
+        Require(h.Y0 > i.Y1 && Math.Abs(h.X0 + h.X1) < .01 && Math.Abs(h.X1 - h.X0 - turned.CapHeight / 4096d) < .01, $"The word goes down, with the middle of its capitals on the line ({h}, {i}).");
+        var two = TextFonts.Read("H\nI", "", "", 700, null, null, vertical: true);
+        Require(Box(two, 0).X0 > Box(two, 1).X1, "The second line stands at the left of the first one.");
+    }
+
+    // What needs a font that the editor does not have: the first of these that is installed. CI without them proves only the part above.
+    private static void Installed()
+    {
+        static string? First(string letters, params string[] families) => families.FirstOrDefault(family =>
+        {
+            using var face = SKFontManager.Default.MatchFamily(family);
+            return face is not null && face.ContainsGlyphs(letters);
+        });
+        if (First("\u3042\u3001", "Yu Gothic", "Meiryo", "MS Gothic", "Hiragino Sans", "Noto Sans CJK JP", "Noto Sans JP") is { } kana)
+        {
+            var (flat, down) = (TextFonts.Read("\u6625\u3001\u300c\u3063\u30fc", kana, "", 400, null, null), TextFonts.Read("\u6625\u3001\u300c\u3063\u30fc", kana, "", 400, null, null, vertical: true));
+            Require(down.Letters[0].Form == "" && down.Letters.Skip(1).All(letter => letter.Form.Length > 0), $"{kana}: a kanji keeps its shape; the comma, the bracket, the small kana and the long sign have another one.");
+            var bar = Box(down, 4);
+            Require(bar.Y1 - bar.Y0 > 3 * (bar.X1 - bar.X0), $"{kana}: the long sign stands ({bar}).");
+            var (spring, comma) = (Box(down, 0), Box(down, 1));
+            Require(Math.Abs(spring.X0 + spring.X1) < .1 && comma.X0 > 0 && comma.Y1 < spring.Y0, $"{kana}: the comma is below the kanji, at the right ({spring}, {comma}).");
+            Require(Box(flat, 1).X0 > Box(flat, 0).X1, "Across it follows at the right.");
+            // A Latin word inside: turned, and the comma behind it still has its vertical form.
+            var mixed = TextFonts.Read("\u6625AV\u3001\uff11", kana, "", 400, null, null, vertical: true);
+            string Form(int entry) => mixed.Letters[mixed.Lines[0][entry]].Form;
+            Require(Form(0) == "" && Form(1) == "~" && Form(2) == "~" && Form(3) == down.Letters[1].Form && !Form(4).StartsWith('~'), $"{kana}: only the Latin word is turned.");
+            var away = TextFonts.Read("\u3001\u6625", "", "", 400, null, null);
+            Require(away.Letters[0].State == TextLetterState.Missing, "The font of the editor has no kana.");
+            var stored = down with { Font = NoFont };
+            var moved = TextFonts.Read("\u3001\u6625", NoFont, "", 400, stored, null, vertical: true);
+            Require(moved.Letters.All(letter => letter.State == TextLetterState.Drawn) && moved.Letters[0].Form == down.Letters[1].Form && moved.Places[0][0] == stored.Places[0][1] with { Slot = 0 }, "Without the font a vertical letter moves with its form.");
+        }
+        else Console.WriteLine("Text: no Japanese font is installed; its vertical forms were not looked at.");
+
+        if (First("\u0633\u0644\u0627\u0645", "Arial", "Segoe UI", "Geeza Pro", "Noto Sans Arabic", "DejaVu Sans") is { } arabic)
+        {
+            var peace = TextFonts.Read("\u0633\u0644\u0627\u0645", arabic, "", 400, null, null); // seen, lam, alif, meem
+            Require(peace.Lines[0].Select(index => peace.Letters[index].Name).SequenceEqual(["\u0633", "\u0644\u0627", "\u0645"]), $"{arabic}: lam and alif are one shape, so they are one letter of three.");
+            Require(peace.Letters[0].Form.Length > 0 && peace.Places[0].Select(place => place.Slot).SequenceEqual([2, 1, 0]) && Box(peace, 0).X0 > Box(peace, 2).X1, $"{arabic}: the first letter has its joined form and stands at the right.");
+            Require(peace.Places[0][1].Tied && peace.Places[0][2].Tied && !peace.Places[0][0].Tied, $"{arabic}: no gap opens inside the word.");
+            var file = Points(Node(peace, ("font", "string", arabic), ("weight", "int", 400)));
+            Require(Column(file, "Letter").Distinct().SequenceEqual([0f, 1, 2]), "Letter counts shapes, in reading order.");
+            // A number in it runs to the right.
+            var number = TextFonts.Read("\u0633 12", arabic, "", 400, null, null);
+            Require(number.Places[0].Select(place => place.Slot).SequenceEqual([3, 2, 0, 1]), $"{arabic}: a number behind an Arabic word stands at its left and runs to the right.");
+            Require(TextFonts.Read("\u0644", NoFont, "", 400, peace with { Font = NoFont }, null).Letters[0].State == TextLetterState.NoFont, "A joined letter alone is another shape, and needs the font.");
+        }
+        else Console.WriteLine("Text: no Arabic font is installed; joined letters were not looked at.");
+    }
+
     // ---- the card and the dialog
 
     private static GraphWorkspaceViewModel Open()
@@ -362,6 +491,9 @@ internal static class TextPointTests
         graph.SetParameter(node, TextPointSource.TextParameter, JsonSerializer.SerializeToElement("Yes"));
         graph.SetParameter(node, TextPointSource.WeightParameter, JsonSerializer.SerializeToElement(700));
         Require(GraphWorkspaceViewModel.LettersOf(node)!.IsOf("Yes", "", "", 700), "The letters follow a text that is set directly.");
+        graph.SetParameter(node, TextPointSource.PairsParameter, JsonSerializer.SerializeToElement(true));
+        graph.SetParameter(node, TextPointSource.VerticalParameter, JsonSerializer.SerializeToElement(true));
+        Require(GraphWorkspaceViewModel.TextOf(node) is { Pairs: true, Vertical: true } && GraphWorkspaceViewModel.LettersOf(node) is { Pairs: true, Vertical: true, Places.Count: 1 }, "The letters follow the two switches.");
         graph.SetParameter(node, "size", JsonSerializer.SerializeToElement(2.0));
         while (graph.Nodes.Count > 0 && graph.History.Undo()) { }
         Require(graph.Nodes.Count == 0, "Undo takes the card away again.");
@@ -382,6 +514,9 @@ internal static class TextPointTests
             Require(!dialog.CanAccept, "An empty text cannot be accepted.");
             dialog.Words.Text = "Hi\r\nyou";
             Require(dialog.CanAccept && dialog.Choice == new TextChoice("Hi\nyou", "", "", 700), "The dialog gives the text with one form of line ends.");
+            (dialog.Pairs.IsChecked, dialog.Vertical.IsChecked) = (true, true);
+            Pump(dialog);
+            Require(dialog.CanAccept && dialog.Choice is { Pairs: true, Vertical: true } && dialog.Letters is { Pairs: true, Vertical: true }, "The two switches change the letters at once.");
         }
         finally { dialog.Close(); }
 

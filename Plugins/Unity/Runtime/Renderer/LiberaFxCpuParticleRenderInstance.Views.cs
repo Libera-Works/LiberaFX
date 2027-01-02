@@ -121,9 +121,9 @@ namespace LiberaFx.Unity
         private void UpdateView(int group, NativeInstance.NativeSpawnableHostBase host, byte[] containerId, ulong instanceId)
         {
             viewGroup = group;
+            if (modelRenderer != null) modelRenderer.ViewGroup = group; // before: a batch holds the copies for one camera
             using (LiberaFxLodViews.BuildGroup(group)) UpdateCore(host, containerId, instanceId);
-            if (modelRenderer != null) modelRenderer.ViewGroup = group;
-            else if (metaballRenderer?.Submission != null) metaballRenderer.Submission.viewGroup = group;
+            if (metaballRenderer?.Submission != null) metaballRenderer.Submission.viewGroup = group;
             else if (submission != null) submission.viewGroup = group;
         }
     }

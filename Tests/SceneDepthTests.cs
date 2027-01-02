@@ -43,22 +43,20 @@ internal static class SceneDepthTests
         Require(table.Fields.Count == 0 && table.SceneDepth("Scene")?.Thickness == 0.25, "Scene Depth is a GPU-only Field with its thickness.");
         Expect(() => table.IndexOf("Scene", "Reader"), "Only GPU particles can read the scene depth");
 
-        // Compilation: World Field reads of it become SceneDepth; the slot follows the fields.
+        // Compilation: World Field reads of it become SceneDepth, and the program names no texture.
         var package = SpawnableGroupPackage.Compile(graph);
         var delivery = JsonNode.Parse(package.RootGpuPrograms)!["programs"]![0]!["delivery"]!;
-        Require(delivery["resourceAssetPaths"]?[GpuSceneDepth.SlotId]?.GetValue<string>() == "builtin:sceneDepth",
-            "The SceneDepth slot binds the engine's captured depth.");
+        Require(delivery["resourceAssetPaths"] is null && delivery["metadata"]!["resources"] is null, "A program names no texture: an engine gives its captured depth.");
         var bound = GpuWorldFieldBinding.Bind(graph, table).Graph;
         var program = GpuParticleEditorService.ReadState(bound.Nodes.Single(node => node.KindDomain == "GpuParticle")).Program;
         var reads = program.Kernels.SelectMany(kernel => kernel.Nodes).Where(node => node.Op is GpuOp.SceneDepth or GpuOp.SceneCollide).ToArray();
         Require(reads.Length == 5 && reads.All(node => node.Value.SequenceEqual([0.25])) && !program.Kernels.SelectMany(k => k.Nodes).Any(n => n.Op == GpuOp.WorldField),
             "World Field reads of Scene and Collide carry its thickness.");
         var compiled = GpuCompiler.Compile(program);
-        var slot = compiled.Resources.Single(resource => resource.Kind == ResourceKind.SceneDepth);
         var instructions = compiled.RegisterKernels.SelectMany(kernel => kernel.Instructions)
             .Where(instruction => instruction.Opcode is GpuInstructionOpcode.SceneDepth or GpuInstructionOpcode.SceneCollide).ToArray();
-        Require(instructions.Length == 5 && instructions.All(instruction => instruction.Aux == (uint)slot.Register && instruction.Immediate.X == 0.25f),
-            "Scene Depth instructions read the slot with the thickness.");
+        Require(compiled.ReadsSceneDepth && instructions.Length == 5 && instructions.All(instruction => instruction.Aux == 0 && instruction.Immediate.X == 0.25f),
+            "Scene Depth instructions read the one depth texture, with the thickness.");
         Require(GpuCompiler.Validate(program with
         {
             Kernels = program.Kernels.Select(kernel => kernel with { Nodes = kernel.Nodes.Select(node => node.Op == GpuOp.SceneCollide ? node with { ComponentIndex = 5 } : node).ToList() }).ToList()
@@ -197,7 +195,6 @@ internal static class SceneDepthTests
         var state = new GpuEditorState();
         state = state with
         {
-            ResourceAssetPaths = state.Program.Resources.ToDictionary(r => r.Id, _ => "builtin:white"),
             Program = state.Program with { Capacity = 16, InitialBurst = 16, SpawnRate = 0, Kernels = [spawn, GpuDsl.Compile(updateText, "update", KernelStage.Update)] }
         };
         var definition = Definition("GpuParticle");

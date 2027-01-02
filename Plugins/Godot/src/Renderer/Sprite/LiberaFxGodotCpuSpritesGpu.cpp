@@ -44,15 +44,6 @@ auto PackageRenderRenderer::updateCpuSpriteOnGpu(SpawnableHost& host, const Spaw
     const auto& program = *draw.gpuProgram;
     const auto parts = gpu.parts();
     const auto count = static_cast<std::uint32_t>(sourceCount);
-    auto error = godot::String{};
-    if (gpu.reserve(count, error) != Result::Ok)
-    {
-        // The device refused the buffers: this renderer draws on the CPU path from the next frame on.
-        godot::UtilityFunctions::push_warning(draw.model ? "LiberaFX: CPU model stays on the CPU path: "
-            : "LiberaFX: CPU sprite stays on the CPU path: ", error);
-        renderable.gpuSprites.reset();
-        return Result::Ok;
-    }
     // #265: a batch member lets go of its last frame first (the batch built from it is already queued), so the frame
     // is free again once the render thread has drawn it: takeFrame reuses it instead of making a new one every frame.
     if (renderable.batchMember) renderable.batchMember->frame.reset();
@@ -124,6 +115,19 @@ auto PackageRenderRenderer::updateCpuSpriteOnGpu(SpawnableHost& host, const Spaw
     // more than the plain draw (as #274's group of one).
     if (batchDrawsCpuSprite(draw, renderable))
         return submitCpuSpriteBatchMember(host, draw, renderable, sourceCount, effectToInstance, reachEstimate, frame, false);
+    // #617: the chain's buffers and uniform sets only now, for a draw that draws itself.
+    auto error = godot::String{};
+    if (gpu.refused() || gpu.reserve(count, error) != Result::Ok)
+    {
+        // The device refused them: this renderer draws on the CPU path from the next frame on. For a uniform set the reason has been said.
+        if (!error.is_empty())
+            godot::UtilityFunctions::push_warning(draw.model ? "LiberaFX: CPU model stays on the CPU path: "
+                : "LiberaFX: CPU sprite stays on the CPU path: ", error);
+        renderable.batchMember.reset();
+        renderable.gpuSprites.reset();
+        return Result::Ok;
+    }
+    renderable.drawsItself();
     if (renderable.batchMember && renderable.batchMember->drawn) gpu.bound.valid = false; // a batch drew it last frame
     if (batchesCpuSprite(draw, renderable))
     {

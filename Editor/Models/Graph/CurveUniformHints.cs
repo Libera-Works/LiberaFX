@@ -35,7 +35,7 @@ internal static class CurveUniformHints
                     foreach (var (at, name) in samples) yield return new(at, name, node.Name);
             }
             else if ((node.Kind == GraphNodeKind.GraphGroup || node.Kind == GraphNodeKind.SpawnableGroup) &&
-                     EffectNodeSchema.Read(node) is null && node.ChildGraph is { } child)
+                     EffectNodeSchema.TryRead(node) is null && node.ChildGraph is { } child)
                 foreach (var found in Of(child, here)) yield return found;
         }
     }

@@ -1292,6 +1292,7 @@ R"LFX(#define LIBERA_OP_NORMALIZE 12u
 #define LIBERA_OP_EASE_SPEEDS 88u
 #define LIBERA_OP_MULTIPLY_THEN_ADD 89u
 #define LIBERA_OP_RANDOM_INTEGER 90u
+#define LIBERA_OP_WORLD_FIELD_OUTPUT 91u
 #endif
 
 #ifndef LIBERA_IMPORT_GPUINTERPRETERCORE
@@ -1503,10 +1504,10 @@ vec4 LiberaGpuWithLane(vec4 v, uint lane, float value)
 // Returns false for the operations the importing kernel handles itself.
 // first = (op | type << 16, destination, a, b), second = (c, d, aux, integer): the operand words.
 bool LiberaGpuPureOperation(uint op, uint type, uvec4 first, uvec4 second,
-    uvec4 a, uvec4 b, uvec4 c, uvec4 d, inout uvec4 result)
-{
 )LFX"
-R"LFX(    uint aux = second.z;
+R"LFX(    uvec4 a, uvec4 b, uvec4 c, uvec4 d, inout uvec4 result)
+{
+    uint aux = second.z;
     if ((op >= LIBERA_OP_ADD && op <= LIBERA_OP_DIVIDE) || (op >= LIBERA_OP_CLAMP && op <= LIBERA_OP_MAX) || op == LIBERA_OP_MULTIPLY_THEN_ADD)
     {
         if (type == 1u || type == 2u)
@@ -1713,11 +1714,11 @@ void LiberaGpuRenderEvaluate(uint i, uint at, vec4 view0, vec4 view1, vec4 view2
 
 
 
-void RenderMain(uvec3 id)
+)LFX"
+R"LFX(void RenderMain(uvec3 id)
 {
     uint i = id.x;
-)LFX"
-R"LFX(    if (i >= pc.Capacity) return;
+    if (i >= pc.Capacity) return;
     LiberaGpuRenderEvaluate(i, pc.ParticleBase + i, pc.Rows[0], pc.Rows[1], pc.Rows[2], pc.Rows[3],
         pc.Rows[4], pc.Rows[5], pc.Rows[6], pc.Rows[7],
         pc.SizeScale, pc.QualityTier, vec2(pc.FinishTime, pc.FinishProgress),

@@ -77,7 +77,7 @@ using namespace spawnable_host_detail;
 
 // A step of the scope's particles with nothing chosen yet: the caller says which of prepare, deliver and advance run.
 auto SpawnableHost::Impl::cpuStep(const ScopeRef &scope, double at, double delta) noexcept -> CpuStep {
-  auto step = CpuStep{scope.world, at, delta, options.instructionBudget, scope.record.emitsAt(at)};
+  auto step = CpuStep{scope.world, contentTime(scope.record.scopeTag, at), delta, options.instructionBudget, scope.record.emitsAt(at)};
   step.advance = false;
   step.quality = &quality;
   // An error of the root's particles always stays with the host; an instance's comes back through its pool.
@@ -95,10 +95,14 @@ auto SpawnableHost::Impl::stepWorld(const ScopeRef &scope, CpuStep &step) noexce
 
 auto SpawnableHost::Impl::timesOf(const InstanceInfo &instance, double at) const noexcept -> GeneratorPool::InstanceFrame {
   auto frame = GeneratorPool::InstanceFrame{};
-  frame.effectTime = at;
+  frame.time = frame.effectTime = at;
   frame.frameDelta = frameDelta;
   frame.realEffectTime = realTimeAt(at);
   frame.realInstanceAge = std::max(0.0, ticks::elapsedSeconds(frame.realEffectTime, instance.realStart));
+  if (const auto *const pause = pauses ? pauses->find(instance.scopeTag) : nullptr; pause && (pause->standing != 0 || pause->realStanding > 0)) { // #515
+    frame.effectTime = PausedGroups::contentTime(pause, at);
+    frame.realEffectTime = ticks::elapsedSeconds(frame.realEffectTime, pause->realStanding);
+  }
   frame.realFrameDelta = realFrameDelta;
   return frame;
 }
@@ -255,7 +259,7 @@ auto SpawnableHost::Impl::advanceScope(const ScopeRef &scope, double at) -> Resu
   auto result = Result::Ok;
   auto step = cpuStep(scope, at, frameDelta);
   step.prepare = true;
-  if (scope.state && scope.instance->frozen && scope.world && scope.world->hasSentSignals()) {
+  if (scope.state && scope.instance->frozen && scope.instance->trailEnd < 0 && scope.world && scope.world->hasSentSignals()) {
     // #402: its Life Time is over, but its particles still send: its graph runs on, as for any late Signal
     // (runInstanceSignal). Handed to the graph as it was at the end, they would carry the time of that end.
     result = scope.state->pool->runAfterEnd(scope.instance->id, nullptr, timesOf(*scope.instance, at), options.instructionBudget);
@@ -307,7 +311,7 @@ auto SpawnableHost::Impl::advanceScope(const ScopeRef &scope, double at) -> Resu
   result = stepWorld(scope, step);
   // #264: an instance's particles advance together with those of its template's other instances.
   return result == Result::Ok
-             ? deferCpuStep(*scope.state, *scope.instance, at, frameDelta, step.emitting, quality)
+             ? deferCpuStep(*scope.state, *scope.instance, step.time, frameDelta, step.emitting, quality)
              : result;
 }
 
@@ -422,6 +426,7 @@ auto SpawnableHost::Impl::endIdleInstances(double at, bool &began) -> Result {
         continue;
       }
       for (auto &instance : state->instances) {
+        if (isHeld(instance)) continue; // #515: it stands still, it is not idle
         auto ended = false;
         const auto result = endScopeIfDone(instanceRef(*state, instance), at, ended);
         began = began || ended;

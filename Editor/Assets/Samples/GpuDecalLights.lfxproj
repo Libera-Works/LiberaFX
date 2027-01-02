@@ -5,15 +5,18 @@
     "main": {
       "code": [
         "`Lights on the floor` = particles(emitterMatrix: ownerMatrix, runsOn: .Gpu, capacity: 40)",
-        "ownerMatrix = ownerMatrix()"
+        "ownerMatrix = ownerMatrix()",
+        "attributeGraph = attributeLayer()"
       ],
       "layout": {
-        "Lights on the floor": {"x":330,"y":0},
-        "ownerMatrix": {"x":0,"y":0,"title":"Owner Matrix"}
+        "Lights on the floor": {"x":349,"y":0},
+        "ownerMatrix": {"x":0,"y":0,"title":"Owner Matrix"},
+        "attributeGraph": {"x":0,"y":138,"title":"Attribute Graph"}
       },
       "ids": {
         "Lights on the floor": "fac7f99d-a0b3-4973-946b-330d77c6ab99",
-        "ownerMatrix": "d0ea6a06-c4ca-5765-2606-ffd18def5821"
+        "ownerMatrix": "d0ea6a06-c4ca-5765-2606-ffd18def5821",
+        "attributeGraph": "04b500d7-6250-5baf-84d3-886cc289a71e"
       }
     },
     "Lights on the floor": {
@@ -90,73 +93,43 @@
         "on spawn {",
         "  particle.write(position: toTheEmitter, velocity: vector3_, color: toColor, size: vector2_, life: scalar)",
         "}",
+        "itsPoint = pointSet.sample(index: birthsBefore, pointSet: 'Lights', domain: 'vertex')",
+        "place = pointSet.read(location: itsPoint)",
         "vector4_ = (0, 0, 0, 0)",
         "toColor = vector4ToColor(vector4_)",
         "scalar = 1000",
         "particleID = particle.id()",
         "birthsBefore = particleID - 1",
-        "slot = modulo(birthsBefore, 40)",
-        "divide = slot / 8",
-        "floor = floor(divide)",
-        "multiply = floor * 8",
-        "subtract = slot - multiply",
-        "subtract2 = subtract - 3.5",
-        "multiply2 = subtract2 * 1.05",
-        "divide2 = slot / 8",
-        "floor2 = floor(divide2)",
-        "subtract3 = floor2 - 2",
-        "multiply3 = subtract3 * 1.05",
-        "composeVector3 = vector3(multiply2, 0, multiply3)",
-        "toTheEmitter = transformPoint(matrix: emitterInput, point: composeVector3)",
+        "toTheEmitter = transformPoint(matrix: emitterInput, point: place)",
         "emitterInput = particle.emitterInput()",
         "vector2_ = (1.9, 1.9)",
         "vector3_ = (0, 0, 0)"
       ],
       "layout": {
-        "spawn": {"x":3817,"y":0,"title":"Spawn"},
-        "write": {"x":4264,"y":316,"title":"Spawn output"},
-        "vector4_": {"x":3290,"y":489,"title":"Vector4"},
-        "toColor": {"x":3817,"y":488,"title":"To Color"},
-        "scalar": {"x":3817,"y":814,"title":"Scalar"},
-        "particleID": {"x":0,"y":234,"title":"Particle ID"},
-        "birthsBefore": {"x":330,"y":234,"title":"Births before"},
-        "slot": {"x":700,"y":234,"title":"Slot"},
-        "divide": {"x":1070,"y":234,"title":"Divide"},
-        "floor": {"x":1440,"y":234,"title":"Floor"},
-        "multiply": {"x":1810,"y":234,"title":"Multiply"},
-        "subtract": {"x":2180,"y":222,"title":"Subtract"},
-        "subtract2": {"x":2550,"y":222,"title":"Subtract"},
-        "multiply2": {"x":2920,"y":222,"title":"Multiply"},
-        "divide2": {"x":1810,"y":420,"title":"Divide"},
-        "floor2": {"x":2180,"y":408,"title":"Floor"},
-        "subtract3": {"x":2550,"y":408,"title":"Subtract"},
-        "multiply3": {"x":2920,"y":408,"title":"Multiply"},
-        "composeVector3": {"x":3290,"y":279,"title":"Compose Vector3"},
-        "toTheEmitter": {"x":3817,"y":138,"title":"To the emitter"},
-        "emitterInput": {"x":3290,"y":21,"title":"Emitter Input"},
-        "vector2_": {"x":3817,"y":626,"title":"Vector2"},
-        "vector3_": {"x":3817,"y":300,"title":"Vector3"}
+        "spawn": {"x":1597,"y":0,"title":"Spawn"},
+        "write": {"x":2044,"y":316,"title":"Spawn output"},
+        "itsPoint": {"x":700,"y":267,"title":"Its point"},
+        "place": {"x":1070,"y":267,"title":"Place in the grid"},
+        "vector4_": {"x":1070,"y":495,"title":"Vector4"},
+        "toColor": {"x":1597,"y":488,"title":"To Color"},
+        "scalar": {"x":1597,"y":814,"title":"Scalar"},
+        "particleID": {"x":0,"y":285,"title":"Particle ID"},
+        "birthsBefore": {"x":330,"y":285,"title":"Births before"},
+        "toTheEmitter": {"x":1597,"y":138,"title":"To the emitter"},
+        "emitterInput": {"x":1070,"y":9,"title":"Emitter Input"},
+        "vector2_": {"x":1597,"y":626,"title":"Vector2"},
+        "vector3_": {"x":1597,"y":300,"title":"Vector3"}
       },
       "ids": {
         "spawn": "a9c377b0-0cf0-294b-49f5-d6689ce710c1",
         "write": "0893578c-7fc6-d8b1-2100-f610b4184904",
+        "itsPoint": "a108df9e-6671-5d6c-9b0b-1d60ccee7ce4",
+        "place": "dc2aab11-5aff-5670-b83c-3cf0e59d01a5",
         "vector4_": "5890dd3e-cb8c-76e6-63b0-32a4ff5ecec4",
         "toColor": "14bdeb44-6e51-31b7-2204-ba76af8510db",
         "scalar": "39e381b7-da8b-a56b-6eef-0b20454c1bb2",
         "particleID": "6362d78e-ffab-3c3e-af31-9e123a42d44e",
         "birthsBefore": "36245a97-2e6f-6e43-7a77-4875574265e2",
-        "slot": "170595a0-0b4a-cdb1-4da5-52e43246c583",
-        "divide": "0d7dcb6b-63fd-3845-d6a4-5cd45e694425",
-        "floor": "f33648ef-d051-1762-f499-6abd5af559a8",
-        "multiply": "07c73646-43a3-769c-72fb-a148dd57ce81",
-        "subtract": "84560627-cadd-93e1-c14e-67df0a3176e5",
-        "subtract2": "fa194482-dda4-0a8d-0457-fc3c23b8c41b",
-        "multiply2": "d808a916-6732-580b-67cd-11bfa2699c73",
-        "divide2": "808b1969-4b18-c106-51d4-1adfc9c32664",
-        "floor2": "dd90eb9b-fbf0-d178-e49e-9fb46eb34878",
-        "subtract3": "7004dcc7-6e0b-55da-257d-ce6e7c2d2e57",
-        "multiply3": "944eccfe-948c-6650-9ce8-fc40de8170b0",
-        "composeVector3": "a6f005f1-4983-183c-6f45-4d55082f45ff",
         "toTheEmitter": "667eac33-f40f-f72b-de2d-9b3c9c5aef42",
         "emitterInput": "17d866cc-6bc3-cdd4-aedf-f7ae5b641563",
         "vector2_": "cd197f84-5b17-27e7-b8c3-d3bfef5bfc93",
@@ -243,6 +216,20 @@
         "composeVector4": "5318a8f4-2b59-4bd8-c892-c2afe3b098b0",
         "multiply10": "6f1ff095-3c3b-e91d-3859-1d96eba44536",
         "toColor": "ae67082d-ee35-4e06-f4b6-121bcf09e215"
+      }
+    },
+    "attributeGraph": {
+      "code": [
+        "grid = pointSet.grid(columns: 8, rows: 5, spacing: 1.05)",
+        "pointSet.output(model: grid, name: 'Lights')"
+      ],
+      "layout": {
+        "grid": {"x":0,"y":0,"title":"Point Grid"},
+        "output": {"x":330,"y":0,"title":"Lights"}
+      },
+      "ids": {
+        "grid": "a677d8b6-7663-5c98-a2e8-ed7ce17f823c",
+        "output": "2795bf1d-d393-5b2c-be55-247810b66068"
       }
     }
   },

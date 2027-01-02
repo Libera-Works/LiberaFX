@@ -78,8 +78,8 @@ void fluid3d()
     light.version = light.cells[0] = 7;
     // A box that is turned by a quarter about X: the world's Y is its Z.
     const double box[16] = {1, 0, 0, 5, 0, 0, 1, 6, 0, -1, 0, 7, 0, 0, 0, 1};
-    const auto sceneLight = LiberaFluid3DSceneLight{3, {0, 1, 0}, {1, 1, 1}, {0, 0, 0}};
-    require(libera_fluid3d_light(&settings, &sceneLight, box, &light) == LIBERA_OK && light.cells[0] == 0 && light.version == 0);
+    const auto sceneLight = LiberaSceneLight{3, {0, 1, 0}, {1, 1, 1}, {0, 0, 0}};
+    require(libera_fluid3d_light(&settings, &sceneLight, nullptr, box, &light) == LIBERA_OK && light.cells[0] == 0 && light.version == 0);
     native.model = 0;
     native.light.source = 1;
     settings = mirror<LiberaFluid3DSettings>(native);
@@ -87,12 +87,43 @@ void fluid3d()
     require(gpu::makeFluid3DLight(native, {3, {0, 0, 1}, {1, 1, 1}, {0, 0, 0}}, coreLight));
     coreLight.version = 1;
     for (auto frame = 0; frame < 2; ++frame)
-        require(libera_fluid3d_light(&settings, &sceneLight, box, &light) == LIBERA_OK && std::memcmp(&light.version, &coreLight, sizeof(coreLight)) == 0);
-    require(libera_fluid3d_light(&settings, &sceneLight, nullptr, &light) == LIBERA_INVALID_ARGUMENT);
+        require(libera_fluid3d_light(&settings, &sceneLight, nullptr, box, &light) == LIBERA_OK && std::memcmp(&light.version, &coreLight, sizeof(coreLight)) == 0);
+    require(libera_fluid3d_light(&settings, &sceneLight, nullptr, nullptr, &light) == LIBERA_INVALID_ARGUMENT);
+    // The lights of Light Renderers, chosen and then in the plan.
+    auto boxLights = LiberaBoxLightsHandle{};
+    auto reach = LiberaBoxLights{9};
+    const float boxSize[3] = {1, 1, 1};
+    require(libera_box_lights_create(nullptr) == LIBERA_INVALID_ARGUMENT && libera_box_lights_create(&boxLights) == LIBERA_OK && boxLights);
+    require(libera_box_lights_update(nullptr, 1, 0, box, boxSize, 0, &reach) == LIBERA_INVALID_HANDLE && reach.count == 0);
+    require(libera_box_lights_update(boxLights, 1, 0, nullptr, boxSize, 0, &reach) == LIBERA_INVALID_ARGUMENT);
+    require(libera_box_lights_update(boxLights, 1, 0, box, boxSize, 0, &reach) == LIBERA_OK && reach.count == 0);
+    auto lightCard = LiberaLightCardHandle{};
+    require(libera_light_card_create_gpu(0, 1, &lightCard) == LIBERA_OK);
+    auto cardInput = LiberaLightCardInput{sizeof(LiberaLightCardInput), 1, nullptr, 1};
+    cardInput.world = 1;
+    cardInput.play = 5;
+    auto cardOutput = LiberaLightCardOutput{sizeof(LiberaLightCardOutput)};
+    require(libera_light_card_update(lightCard, 0, nullptr, &cardInput, &cardOutput) == LIBERA_OK && cardOutput.mode == LIBERA_LIGHTS_FAKE && cardOutput.ticket != 0);
+    const float rowValues[9]{5, 6.5f, 7, 1, 0.5f, 0, 1, 2, 3}; // 0 0 0.5 in the box
+    auto lightRows = LiberaLightRows{sizeof(LiberaLightRows), 1, 9, {0, 3, 7, 8}, 0, rowValues, {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0}, 1, 0};
+    cardInput.rows = &lightRows;
+    cardInput.ticket = cardOutput.ticket;
+    require(libera_light_card_update(lightCard, 0, nullptr, &cardInput, &cardOutput) == LIBERA_OK && cardOutput.count == 0);
+    require(libera_box_lights_update(boxLights, 1, 0, box, boxSize, 0, &reach) == LIBERA_OK && reach.count == 1);
+    auto others = reach;
+    require(libera_box_lights_update(boxLights, 1, 5, box, boxSize, 0, &others) == LIBERA_OK && others.count == 0);
+    require(reach.places[0][2] == 0.5f && reach.places[0][3] == 3 && reach.colors[0][0] == 2 && reach.colors[0][1] == 1);
+    require(libera_fluid3d_light(&settings, &sceneLight, &reach, box, &light) == LIBERA_OK && light.lights == 0); // the setting is off
+    settings.light.effectLights = 1;
+    require(libera_fluid3d_light(&settings, &sceneLight, &reach, box, &light) == LIBERA_OK && light.lights == 1 && light.points[0][3] == 3 && light.points[4][0] == 2);
+    settings.light.effectLights = 0;
+    libera_light_card_destroy(lightCard);
+    libera_box_lights_destroy(boxLights);
+    libera_box_lights_destroy(nullptr);
     auto small = light;
     small.structSize = sizeof(light) - 1;
-    require(libera_fluid3d_light(&settings, &sceneLight, box, &small) == LIBERA_INVALID_ARGUMENT);
-    require(libera_fluid3d_light(&settings, nullptr, box, &light) == LIBERA_INVALID_ARGUMENT);
+    require(libera_fluid3d_light(&settings, &sceneLight, nullptr, box, &small) == LIBERA_INVALID_ARGUMENT);
+    require(libera_fluid3d_light(&settings, nullptr, nullptr, box, &light) == LIBERA_INVALID_ARGUMENT);
     auto grid = LiberaFluidFieldGrid{};
     grid.structSize = sizeof(grid);
     require(libera_fluid3d_field_grid(&settings, LIBERA_FLUID_READ_BY_CPU, &grid) == LIBERA_OK && grid.dims[0] * grid.dims[1] * grid.dims[2] <= 32768);
@@ -264,7 +295,7 @@ void layout()
     auto value = LiberaGpuParticleLayout{};
     value.structSize = sizeof(value);
     require(libera_gpu_particle_layout(&value) == LIBERA_OK);
-    require(value.particleStrideBytes == gpu::kLbGpuFullParticleBytes && value.maxTextureSlots == 4 &&
+    require(value.particleStrideBytes == gpu::kLbGpuFullParticleBytes && value.discontinuityRow == gpu::kLbGpuDiscontinuityRow &&
         value.fieldMappingRowCount == gpu::kLbGpuFieldMappingRowCount && value.attributeCount == 9 &&
         value.uniformByteOffsets[8] == 32 && value.instructionBytes == 32 &&
         value.maxRegisterWords == 512 && std::memcmp(value.packetMagic, "LGPK", 4) == 0);
@@ -280,11 +311,47 @@ void layout()
 
 } // namespace
 
+// #622: one limit for the work of all fluids in a picture; the state that the engine keeps holds the time that waits.
+void budget()
+{
+    constexpr auto frame = 1.0 / 60;
+    auto volume = gpu::Fluid3DSettings{};
+    volume.model = 2;
+    volume.width = volume.height = volume.depth = 64;
+    const auto settings = mirror<LiberaFluid3DSettings>(volume);
+    auto state = LiberaGpuWorkFluid3DState{};
+    auto held = 7u, sent = 0u;
+    auto delta = frame;
+    while (libera_fluid3d_pace(&settings, &state, 5, &delta, &held) == LIBERA_OK && delta != 0 && sent < 1000)
+    {
+        require(delta == frame && held == 0 && state.owed == 0);
+        ++sent;
+    }
+    require(sent > 2 && sent < 200 && held == 1 && state.owed == frame && state.ticket != 0);
+    // A Fluid 2D shares it: no room is left that the volume does not wait for.
+    const auto flat = mirror<LiberaFluid2DSettings>(gpu::Fluid2DSettings{});
+    auto flatState = LiberaGpuWorkFluid2DState{};
+    delta = 0;
+    require(libera_fluid2d_pace(&flat, &flatState, 5, &delta, &held) == LIBERA_OK && delta == 0 && held == 0);
+    delta = frame;
+    require(libera_fluid2d_pace(&flat, &flatState, 5, &delta, &held) == LIBERA_OK && delta == 0 && held == 1 && flatState.owed == frame);
+    libera_fluids_finished();
+    delta = frame;
+    require(libera_fluid3d_pace(&settings, &state, 5, &delta, &held) == LIBERA_OK && delta == 2 * frame && held == 0 && state.owed == 0);
+    delta = frame;
+    require(libera_fluid2d_pace(&flat, &flatState, 5, &delta, &held) == LIBERA_OK && delta == 2 * frame && held == 0);
+    require(libera_fluid2d_pace(nullptr, &flatState, 5, &delta, &held) == LIBERA_INVALID_ARGUMENT);
+    require(libera_fluid2d_pace(&flat, nullptr, 5, &delta, &held) == LIBERA_INVALID_ARGUMENT);
+    require(libera_fluid3d_pace(&settings, &state, 5, nullptr, &held) == LIBERA_INVALID_ARGUMENT);
+    require(libera_fluid3d_pace(&settings, &state, 5, &delta, nullptr) == LIBERA_INVALID_ARGUMENT);
+}
+
 int main()
 {
     fluid2d();
     fluid3d();
     fluid3dDraw();
+    budget();
     effectMemory();
     gridPool();
     particleField();

@@ -9,6 +9,7 @@ namespace LiberaFx.Unity
         internal float x, y, strength = 1, frequency = 1, roughness = .5f, animationSpeed;
         internal int seed, octaves = 3;
         internal int inputA, inputB;
+        internal uint eachPlay;
     }
     /// <summary>Statistics for the most recent simulation call.</summary>
     public struct LiberaFluid2DFrameStats
@@ -33,6 +34,8 @@ namespace LiberaFx.Unity
         public float exposureCompensation;
         // As a Field: how thick it is across its plane, in domain metres (0: any distance).
         public float fieldDepth;
+        // The ring that the source pours on (0: a circle), and the drain (strength 0: none).
+        public float sourceRing, drainX = .5f, drainY = .5f, drainRadius = .1f, drainStrength;
         public float gravity = 9.81f, initialWaterDepth = .25f, maximumWaterSpeed = 4, fuelBurnRate = 4;
         public float ignitionTemperature = .5f, heatYield = 2, coolingRate = 1, sourceTemperature = 1;
         // 0 Smoke, 1 FreeSurface, 2 ShallowWater, 3 Combustion.
@@ -42,8 +45,9 @@ namespace LiberaFx.Unity
         internal int pushedBy = -1;
         internal uint stepOrder, inLoop;
 
-        /// <summary>The settings as Core reads them (Fields.h LiberaFluid2DSettings).</summary>
-        internal unsafe NativeFluid2DSettings Native()
+        /// <summary>The settings as Core reads them (Fields.h LiberaFluid2DSettings). The seed of the effect instance is for a noise
+        /// with another pattern at each play.</summary>
+        internal unsafe NativeFluid2DSettings Native(uint instanceSeed = 0)
         {
             var forceNodes = forces ?? Array.Empty<LiberaFluid2DForceNode>();
             if (forceNodes.Length > 8)
@@ -61,7 +65,9 @@ namespace LiberaFx.Unity
                 fuelBurnRate = fuelBurnRate, ignitionTemperature = ignitionTemperature, heatYield = heatYield,
                 coolingRate = coolingRate, sourceTemperature = sourceTemperature, forceCount = (uint)forceNodes.Length,
                 pushedBy = pushedBy, stepOrder = stepOrder, inLoop = inLoop, colorR = colorR, colorG = colorG, colorB = colorB, colorA = colorA,
-                exposureCompensation = exposureCompensation, fieldDepth = fieldDepth
+                exposureCompensation = exposureCompensation, fieldDepth = fieldDepth,
+                sourceRing = sourceRing, drainX = drainX, drainY = drainY, drainRadius = drainRadius, drainStrength = drainStrength,
+                instanceSeed = instanceSeed
             };
             for (var index = 0; index < forceNodes.Length; ++index)
             {
@@ -69,7 +75,7 @@ namespace LiberaFx.Unity
                 var w = (uint*)(&s.forces0 + index);
                 w[0] = (uint)node.kind; w[1] = U(node.x); w[2] = U(node.y); w[3] = U(node.strength); w[4] = U(node.frequency);
                 w[5] = (uint)node.seed; w[6] = (uint)node.octaves; w[7] = (uint)node.inputA; w[8] = (uint)node.inputB;
-                w[9] = U(node.roughness); w[10] = U(node.animationSpeed);
+                w[9] = U(node.roughness); w[10] = U(node.animationSpeed); w[11] = node.eachPlay;
             }
             return s;
         }
@@ -88,7 +94,8 @@ namespace LiberaFx.Unity
                 maximumWaterSpeed = s.maximumWaterSpeed, fuelBurnRate = s.fuelBurnRate,
                 ignitionTemperature = s.ignitionTemperature, heatYield = s.heatYield, coolingRate = s.coolingRate,
                 sourceTemperature = s.sourceTemperature, colorR = s.colorR, colorG = s.colorG, colorB = s.colorB,
-                colorA = s.colorA, exposureCompensation = s.exposureCompensation, fieldDepth = s.fieldDepth, ModelId = (int)s.model,
+                colorA = s.colorA, exposureCompensation = s.exposureCompensation, fieldDepth = s.fieldDepth,
+                sourceRing = s.sourceRing, drainX = s.drainX, drainY = s.drainY, drainRadius = s.drainRadius, drainStrength = s.drainStrength, ModelId = (int)s.model,
                 pushedBy = s.pushedBy, stepOrder = s.stepOrder, inLoop = s.inLoop,
                 forces = new LiberaFluid2DForceNode[s.forceCount]
             };
@@ -100,7 +107,7 @@ namespace LiberaFx.Unity
                 {
                     kind = (int)w[0], x = F(w[1]), y = F(w[2]), strength = F(w[4]), frequency = F(w[5]),
                     seed = (int)w[6], octaves = (int)w[7], inputA = (int)w[8], inputB = (int)w[9],
-                    roughness = F(w[10]), animationSpeed = F(w[11])
+                    roughness = F(w[10]), animationSpeed = F(w[11]), eachPlay = w[12]
                 };
             }
             return settings;

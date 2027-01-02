@@ -40,7 +40,7 @@
 - ノード `WorldFieldComposite`。入力ピン **A** / **B** / **Weight**（どれも Field 型）に、Field ノードの出力 `field` をワイヤでつなぐ。すべての Field ノード（Primitive と Collect 系を含む）に出力 `field` がある。
 - 演算 `operation`: 0 **Add**（力と Velocity を足す。Influence / Inside は大きい方、Count は和、Distance は小さい方。方向・最寄り点・Along・Tangent・色は近い方から）、1 **Multiply**（A の力・Velocity・Influence に B の Influence を掛ける。Inside は小さい方。ほかは A）、2 **Blend**（`blend`、または Weight につないだ Field の Influence を t として力・Velocity・Influence・Inside・Count・Distance・Along・色を補間。方向などは t < 0.5 なら A、以上なら B）、3 **Max** / 4 **Min**（Influence が強い / 弱い方のサンプルを丸ごと）。
 - Weight は Blend のときだけ（ほかでつなぐとコンパイル エラー）。
-- **連鎖は A を通す。** Composite を次の Composite の A につなぐと、コンパイラが「first + 折りたたみの列（最大 8 段）」に平らにする。B / Weight に Composite はつなげない（エラー）。循環もエラー。これで GPU は再帰なしで、累積用と一時用の 2 つのサンプルだけで計算できる。
+- **連鎖は A を通す。** Composite を次の Composite の A につなぐと、コンパイラが「first + 折りたたみの列（最大 8 段）」に平らにする。3 つ目からの Field をカードにドロップすると増えるピン（`more0`…、C・D…、#346）も、同じ演算の 1 段ずつになる（Blend は A と B だけ。Core は変わらない）。B / Weight に Composite はつなげない（エラー）。循環もエラー。これで GPU は再帰なしで、累積用と一時用の 2 つのサンプルだけで計算できる。
 - **Primitive は自分のエフェクトから読める。** Primitive の binding は、同じインスタンスがこのフレームに出した自分のアトラクター（`Attractor::definition` で見分ける）を持ち、Collect Libera Fields と同じ計算で読む。タグは要らない。World Field ノードで直接読んでも同じ。
 - **運ぶ（2026-12-24、#455）。** Carry Field（`WorldFieldCarry`、入力 **Field** / **Flow**、**Seconds**）は Composite の連鎖の 1 段になる（`CompositeOp::Carry = 5`、1 つの連鎖に 1 つまで）。それより前の段は、流れをさかのぼった 2 つの場所で読んで混ぜる。Multiply の B と Blend の Weight は **By** で影響度・密度・温度から選ぶ。[fluid-fields.md](fluid-fields.md) §4。
 - ネイティブ: `Kind::Composite = 5`、`Definition::{first, steps}`（`CompositeStep{op, b, weight, blend, by, phase}`）、`detail::combine`。GPU パック: 4 語目 = 段数、5 = 段データ（1 段 4 語: op と by（8 ビット目から）, b, weight か 0xffffffff, blend。Carry は 5, b, phase, seconds）、6 = first、7 = Carry の段の番号（1 から、無ければ 0）。シェーダーは `LiberaWorldFieldEvaluate`（1 つの Field の全出力をワールド空間で返す）と `LiberaWorldFieldCombine` に分けた。
@@ -186,3 +186,28 @@ Local Field（エフェクトの中だけで読む Field）に、World Field と
 - 検証: .NET `--local-field-kinds`（places とメニュー、Local Field グラフの編集・Undo・MCP、読める名前、Field 表と各スコープの CPU パッケージの Local Field 表の深さ、名前の重複・Physics・ほかのスコープの粒の Derived・Collect のエラー、兄弟と親からの読み取りの拒否、World と Local で CPU の値が同じ（Composite / Primitive / SDF）、Local Derived の Ribbon と 1 フレーム遅れの表示、GPU の読み手の `Gpu` フラグと兄弟からの拒否）、ネイティブ `WorldFieldKindsTests`（`localPrimitiveStaysInside`: Match: none の Collect と問い合わせに出ない）、`--node-availability`（`localField` の場所）、`--world-fields`。
 - Particle Field（§10.6）の検証: ネイティブ `liberafx_world_field_gather_tests`（順番に依存しない・シェーダーの式と一致・上限と打ち切り・キャッシュ・GPU の格子と CPU が一致・Fluid としてのパック）、.NET `--local-field-kinds`（行とタグ、エラー、自分の粒の密度で押しのける、World と Local で同じ値、GPU の `particleFields`、遅れの表示）、`--world-fields`（2 つのサンプル）、`--past-assets`。
 - 残り: 子インスタンスでの Local Primitive の時間（親の年齢）はエンジンと .NET の実行で未確認（ネイティブの鎖の作り方だけ）。エンジン（UE / Godot / Unity）での GPU の読み取りの確認。Particle Field の GPU の集めるパスと読み戻しのエンジンでの実行（3 エンジンともコンパイルだけ）。GPU 粒 → GPU 読みを同じフレームにする経路。密度でよけるサンプル。
+
+## 11. One search for a World Field card (#520, #521, #523, 2027-01-02)
+
+A card searched its Field again for every output that was wired. Now a card is one search, and it can be switched off.
+
+**What the author sees.** The card World Field has two inputs: **Position** (#562: the place that is read, without a wire the particle's own) and **Enabled** (a Bool, on).
+Off means that no search runs: every output is as with nothing near, so Influence, Force and the others are 0, Distance is the Field's radius and Nearest Point is the
+place. A Composite has no radius of its own and gives the one of its first Field. It is the same in Spawn and Update, for World and Local Fields. Two cards are two searches, also with the same Field and place.
+
+**CPU.** One output at the particle stays the small read it was (0x70, 0x72, 0x75), so the packages of such effects are the same bytes. Everything else is one instruction
+**0x7A**, `CpuParticleWorldFieldValues`: the bits of the wanted outputs (bit 17: the graph gives the place), the Field, the place, Enabled. It gives four numbers, three Vector3 and one colour; a
+card with more begins a second search. 0x77 to 0x79 (one output at a place) are gone and their numbers stay unused. `world_field::sample` gives the same bits for a part
+whatever else is asked for (`NodeBodyBitsTests`), so no value changes. `world_field::nothingNear` has the values of a card that is off.
+
+**GPU.** `WorldField` (54) has an optional Bool input **skip**, and `WorldFieldOutput` (91) takes a further output from the search right before it: the interpreter and a
+written shader keep that one sample in a local variable. The operators of a card have its id (`GpuNode.Search`), and `GpuIr.Lower` writes them behind each other. The flag `follows` of
+`Operations.json` says that an instruction needs the one before it, so `IrPasses.ShareEqual` takes a search away only together with all that follow it. Core refuses a packet in which an output does
+not follow a search of its Field. Scene Depth has the same skip. Collide Field needs the distance, the normal and more of one place, and is one search too.
+
+A new instruction and an input that may be missing do not change the contract of the packets: packages from before play as they are, and an engine without 91 names it.
+
+**Not measured yet:** the time of the samples that read several outputs (FieldActorSwarm 9 reads to 3 searches, CpuDroneShowBreak 4 to 2, FieldPlasmaBall 2 to 1, on the GPU GpuRibbonDust 2 to 1 and Fluid3DWorldField 2 to 1), and of
+the interpreter with the kept sample in it.
+
+**Tests.** `--world-field-searches` (values and number of searches, CPU and GPU), `liberafx_node_body_bits_tests`, `liberafx_gpu_payload_tests`, `liberafx_gpu_particle_record_tests`, `--vela` and `Tests/Engines/field_reads.py`.

@@ -83,8 +83,8 @@ namespace LiberaFx
 
     internal unsafe partial struct NativeThreads
     {
-        internal static NativeThreads Workers() => new NativeThreads {
-            structSize = (uint)Marshal.SizeOf<NativeThreads>(), workerThreads = LiberaFxWorkerThreads.Handle };
+        internal static NativeThreads Workers() => Of(LiberaFxWorkerThreads.Handle);
+        internal static NativeThreads Of(ulong workers) => new NativeThreads { structSize = (uint)Marshal.SizeOf<NativeThreads>(), workerThreads = workers };
     }
 }
 
@@ -96,7 +96,7 @@ namespace LiberaFx
     {
         // #251: the threads a host advancing on its own may use for large systems' lanes (LiberaFxWorkerThreads).
         internal static NativeSpawnableHostOptions From(PreparedHostOptions options) => new NativeSpawnableHostOptions {
-            structSize = (uint)Marshal.SizeOf<NativeSpawnableHostOptions>(),
+            structSize = (uint)sizeof(NativeSpawnableHostOptions),
             maxActivePerTemplate = options.maxActivePerTemplate, memoryBudgetBytesPerTemplate = options.memoryBudgetBytesPerTemplate,
             eventCapacity = options.eventCapacity,
             instructionBudget = options.instructionBudget, cpuParticleBatching = 1, topologyBackend = options.topologyBackend,

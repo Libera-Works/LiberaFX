@@ -147,7 +147,7 @@ liberafx::Player& LiberaFxEffect::player()
 
 int LiberaFxEffect::play()
 {
-    if (wrongThread("play")) return code(Result::Busy);
+    if (wrongThread("play") || LiberaFxRandom::asking()) return code(Result::Busy); // #416: a generator that plays would ask itself again
     if (!is_inside_tree()) return code(Result::NotReady);
     static_cast<void>(shared_world()); // its frame tells the end, also of a play that cannot begin
     auto needsHost = false;
@@ -162,7 +162,7 @@ int LiberaFxEffect::play()
 
 int LiberaFxEffect::restart()
 {
-    if (wrongThread("restart")) return code(Result::Busy);
+    if (wrongThread("restart") || LiberaFxRandom::asking()) return code(Result::Busy);
     if (!is_inside_tree()) return code(Result::NotReady);
     stop();
     return play();
@@ -239,6 +239,7 @@ void LiberaFxEffect::chooseSeed(const PackedByteArray& packageBytes, bool inGame
 {
     playSeed_.reset();
     playTrulyRandom_.reset();
+    playShared_.reset();
     if (overrideSeed_) {
         playSeed_ = seed_;
         return;
@@ -248,8 +249,8 @@ void LiberaFxEffect::chooseSeed(const PackedByteArray& packageBytes, bool inGame
     auto* random = LiberaFxRandom::get_singleton();
     if (!random || !readPackageSeedSource(played.bytes, played.count, setting)) return; // startPlayback says why
     if (setting.takesShared) {
-        const auto shared = inGame && !inEditor() ? random->nextShared() : 0u;
-        if (setting.source == SeedSource::Shared) playSeed_ = shared;
+        playShared_ = inGame && !inEditor() ? random->nextShared() : 0u;
+        if (setting.source == SeedSource::Shared) playSeed_ = playShared_;
     }
     if (setting.takesTrulyRandom) playTrulyRandom_ = random->nextTrulyRandom();
     if (setting.source == SeedSource::TrulyRandom) playSeed_ = playTrulyRandom_;
@@ -299,6 +300,18 @@ Result LiberaFxEffect::packageBytes(PackedByteArray& out)
     return Result::InvalidArgument;
 }
 
+Ref<godot::RefCounted> LiberaFxEffect::_read_at_load(const PackedByteArray& packageBytes)
+{
+    auto held = Ref<LiberaFxHeldPlan>{};
+    held.instantiate();
+    const auto nodes = host::projectNodes();
+    const auto pictures = !withoutPicture();
+    // A thread that loads resources has no other to give the work to: it reads here.
+    held->atLoad = host::processEffectPlans().readAtLoad(packageBytes.ptr(), static_cast<std::size_t>(packageBytes.size()),
+        {{}, true, pictures, false, pictures ? std::string_view(rendererId()) : std::string_view{}, nodes.descriptors, nodes.count}, godotThreads());
+    return held;
+}
+
 void LiberaFxEffect::holdPlan(const std::shared_ptr<const liberafx::host::EffectPlan>& plan) const
 {
     if (!package_.is_valid()) return;
@@ -307,6 +320,7 @@ void LiberaFxEffect::holdPlan(const std::shared_ptr<const liberafx::host::Effect
     auto held = Ref<LiberaFxHeldPlan>{};
     held.instantiate();
     held->plan = plan;
+    held->pools = host::PreparedPools::of(plan);
     package_->set("plan", held); // a resource without the property leaves it
 }
 
@@ -390,18 +404,18 @@ int LiberaFxEffect::prewarmBytes(const PackedByteArray& bytes, int capacity, int
     auto plan = std::shared_ptr<const liberafx::host::EffectPlan>{}; // #394: read once, for the pool too
     auto problem = std::string{}; // the play says it
     if (const auto read = readPlan(bytes, played, plan, problem); read != Result::Ok) return code(read);
+    holdPlan(plan); // and with it the pools
     auto& prepared = shared_world()->prepared;
     // #153: the profile caps how far pools grow (preparedHostPool) and what they hold (preparedPoolMemoryMiB).
     if (const auto* profile = LiberaFxGlobals::get_singleton()->profile.get()) prepared.applyProfile(*profile, limitTier());
     prepared.setThreads(godotThreads()); // #259: preparation, growth and freeing on the WorkerThreadPool
-    const auto result = prepared.prepare(played.bytes, played.count, options);
+    const auto result = prepared.prepare(host::PreparedPools::of(plan), options);
     if (const auto* refusal = prepared.takeRefusal()) godot::UtilityFunctions::push_warning("LIBERA FX: ", get_name(), ": ", refusal);
     // One that no pool can keep, or has room for, starts from the plan too.
     if ((result == Result::Ok || result == Result::UnsupportedBinary || result == Result::InsufficientWork) && !withoutPicture())
     {
         // #304: the first play also makes the compute programs of the effect's GPU particles, and of its CPU sprites and
         // models (drawn through the GPU chain) and Procedural Textures; make them here, while the game loads.
-        holdPlan(plan);
         plan->readAhead(featureLevel(plan->package()), false);
         PackageGpuRenderer::prewarmPrograms(*plan, cpu_sprite_batches::enabled());
     }

@@ -22,7 +22,7 @@ struct CounterEntry final {
     bool engine;        // reported by the engine glue (SpawnableHost::addEngineCount)
 };
 
-inline constexpr std::uint32_t kLbLimitCount = 46;
+inline constexpr std::uint32_t kLbLimitCount = 47;
 inline constexpr LimitEntry kLbLimits[kLbLimitCount] = {
     {"cpu-particle-capacity", LimitClass::Constraint, "CPU particle capacity", "Capacity of each CPU Particle system (set on the node)"},
     {"cpu-particle-signal-queue", LimitClass::Constraint, "CPU particle signal queue", "The system's signal queue capacity"},
@@ -38,6 +38,7 @@ inline constexpr LimitEntry kLbLimits[kLbLimitCount] = {
     {"group-memory", LimitClass::Constraint, "Memory for the instances of a Spawnable Group", "4 MiB per group by default (usually 1 to 3 KiB per instance, its particles not counted); the component or memoryPerTemplateKiB of the platform profile sets it"},
     {"vertex-animation-size", LimitClass::Constraint, "Vertex Animation size", "8192 rows of 1024 texels, 4096 frames, 262144 vertices, 1048576 triangles, 65536 pieces"},
     {"field-grid-cells", LimitClass::Constraint, "Field grid size", "64 cells along an axis, 32768 cells in all"},
+    {"sdf-grid-cells", LimitClass::Constraint, "Distance grids of an SDF Field", "256 cells along an axis, 262144 cells in all shapes of the Field"},
     {"fields-per-effect", LimitClass::Constraint, "Fields per effect", "256 Fields (World and Local together)"},
     {"constraint-shapes", LimitClass::Constraint, "Constraint Shapes", "8 Constraint Shapes per Constraint"},
     {"fluid-memory-cap", LimitClass::Constraint, "Fluid memory cap", "fluidMemoryMiB of the platform profile"},
@@ -45,7 +46,6 @@ inline constexpr LimitEntry kLbLimits[kLbLimitCount] = {
     {"gpu-particle-capacity", LimitClass::Constraint, "GPU particle capacity", "Capacity of each GPU Particle system (bytes and 32-bit addressing)"},
     {"gpu-particle-stride", LimitClass::Constraint, "Bytes of one GPU particle", "512 bytes per particle"},
     {"gpu-registers", LimitClass::Constraint, "GPU interpreter registers", "512 register words per kernel"},
-    {"gpu-texture-slots", LimitClass::Constraint, "Textures per GPU Particle", "4 texture reads per GPU Particle (Spawn and Update together)"},
     {"unreal-srv-64", LimitClass::Constraint, "Unreal shader resource views", "64 SRVs per shader stage (SM5)"},
     {"unity-d3d11-uav-8", LimitClass::Constraint, "Unity D3D11 unordered access views", "8 UAVs per compute kernel on D3D11"},
     {"generated-draw-bindings", LimitClass::Constraint, "Generated draw textures per scope", "64 generated draw texture bindings per scope"},
@@ -61,11 +61,12 @@ inline constexpr LimitEntry kLbLimits[kLbLimitCount] = {
     {"repeated-picture", LimitClass::Constraint, "Repeat in a Procedural Texture", "256 cells a side, 100,000 steps, 64 pictures"},
     {"material-textures", LimitClass::Constraint, "Textures per Procedural Material", "12 different textures"},
     {"picture-line-pieces", LimitClass::Constraint, "Lines of a Distance to Lines node", "4,096 pieces"},
-    {"procedural-model-size", LimitClass::Constraint, "Size of a Procedural Model", "65,536 vertices and 131,072 triangles, or 16,384 and 32,768 when it changes while playing; 64 nodes"},
+    {"procedural-model-size", LimitClass::Constraint, "Size of a Procedural Model", "65,536 vertices and 131,072 triangles, or 16,384 and 32,768 when it changes while playing; 32 MiB of memory"},
     {"procedural-resources", LimitClass::Temporary, "Procedural resources per scope", "64 procedural resources"},
-    {"composite-field-steps", LimitClass::Temporary, "Composite Field chain", "8 chained Composites"},
+    {"composite-field-steps", LimitClass::Temporary, "Composite Field chain", "9 Fields in one chain"},
     {"render-config-size", LimitClass::Temporary, "Render configuration size", "4 MiB per scope"},
     {"package-size", LimitClass::Constraint, "Package size", "512 MiB per effect"},
+    {"live-preview-size", LimitClass::Constraint, "Live preview size", "128 MiB per effect"},
     {"gpu-particle-counts", LimitClass::Guard, "GPU particle live count", "Not read back"},
     {"gpu-time-per-effect", LimitClass::Guard, "GPU time per effect", "Engine-wide only"},
     {"rule-graph-tier", LimitClass::Guard, "Quality tier in rule graphs", "Reads High"},

@@ -9,10 +9,11 @@ auto gpuTopologyModule() -> const GpuWorkModule&
         {"LiberaFX gpu-topology Neighbors", liberafx::gpu::shaders::kLbGpuTopologyNeighbors},
         {"LiberaFX gpu-topology Seed", liberafx::gpu::shaders::kLbGpuTopologySeed},
         {"LiberaFX gpu-topology Relax", liberafx::gpu::shaders::kLbGpuTopologyRelax},
+        {"LiberaFX gpu-topology Count", liberafx::gpu::shaders::kLbGpuTopologyCount},
         {"LiberaFX gpu-topology Build", liberafx::gpu::shaders::kLbGpuTopologyBuild},
         {"LiberaFX gpu-topology Args", liberafx::gpu::shaders::kLbGpuTopologyArgs},
     };
-    static const GpuWorkModule made{kernels, 6, 9, 128, 128};
+    static const GpuWorkModule made{kernels, 7, 10, 128, 128};
     return made;
 }
 }

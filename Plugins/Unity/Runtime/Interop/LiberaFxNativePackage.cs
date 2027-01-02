@@ -184,12 +184,7 @@ namespace LiberaFx.Unity
         /// <summary>Reads a package's metadata; throws when the bytes are not a loadable .lfxp package.</summary>
         public static unsafe LiberaFxPackageInfo ReadInfo(byte[] bytes)
         {
-            if (bytes == null) throw new ArgumentNullException(nameof(bytes));
-            var info = new NativePackageInfo { structSize = (uint)sizeof(NativePackageInfo) };
-            NativeResult result;
-            fixed (byte* data = bytes) result = LiberaNative.libera_package_read_info(data, (ulong)bytes.LongLength, ref info);
-            if (result != NativeResult.Ok)
-                throw new InvalidOperationException("liberafx_native refused the package: " + result);
+            Read(bytes, out var info);
             var length = (int)Math.Min(info.targetEngineLength, 67u);
             var engine = length == 0 ? "" : Encoding.UTF8.GetString(info.targetEngine, length);
             // Big-endian GUID bytes.
@@ -198,6 +193,23 @@ namespace LiberaFx.Unity
             Array.Reverse(id, 0, 4); Array.Reverse(id, 4, 2); Array.Reverse(id, 6, 2);
             return new LiberaFxPackageInfo(info.packageVersion, info.templateCount, info.gameIoPortCount, info.flags, engine,
                 info.dependencyCount, info.softLibraryCount, info.missingLibraryCount, new Guid(id));
+        }
+
+        /// <summary>That number of ReadInfo, without an object: each start asks for it.</summary>
+        internal static uint SoftLibraryCount(byte[] bytes)
+        {
+            Read(bytes, out var info);
+            return info.softLibraryCount;
+        }
+
+        private static unsafe void Read(byte[] bytes, out NativePackageInfo info)
+        {
+            if (bytes == null) throw new ArgumentNullException(nameof(bytes));
+            info = new NativePackageInfo { structSize = (uint)sizeof(NativePackageInfo) };
+            NativeResult result;
+            fixed (byte* data = bytes) result = LiberaNative.libera_package_read_info(data, (ulong)bytes.LongLength, ref info);
+            if (result != NativeResult.Ok)
+                throw new InvalidOperationException("liberafx_native refused the package: " + result);
         }
 
         /// <summary>#203: the package's dependency table; throws when the bytes are not a loadable .lfxp package.</summary>

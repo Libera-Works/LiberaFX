@@ -4,11 +4,9 @@
 // nothing writes: 0. A named one comes from the last step, also when p is drawn between two (#277).
 // After GpuLayout.generated.lsl. Portable Libera shader source: see docs/design/shader-sdk.md.
 
-float LiberaRibbonPointLane(LiberaParticle p, uint source, uint lane)
+// The word of the particle in slot `source` at a packet slot.
+uint LiberaRibbonParticleBits(LiberaParticle p, uint source, uint slot)
 {
-    uint value = LIBERA_LOAD(PointValues, lane);
-    uint slot = value & 65535u;
-    uint kind = value >> 16u;
     uint bits = 0u;
     if (slot < LIBERA_PARTICLE_NAMED_SLOT)
     {
@@ -20,6 +18,15 @@ float LiberaRibbonPointLane(LiberaParticle p, uint source, uint lane)
         if (word / 4u < LiberaParticle_ROWS(LIBERA_LAYOUT(Particles)))
             bits = LiberaParticleNamedGet(LIBERA_LOAD_ROW(Particles, source, word / 4u), word % 4u, 0u).x;
     }
+    return bits;
+}
+
+float LiberaRibbonPointLane(LiberaParticle p, uint source, uint lane)
+{
+    uint value = LIBERA_LOAD(PointValues, lane);
+    uint slot = value & 65535u;
+    uint kind = value >> 16u;
+    uint bits = LiberaRibbonParticleBits(p, source, slot);
     if (kind == 1u) return float(asint(bits));
     if (kind == 2u) return float(bits);
     if (kind == 3u) return bits != 0u ? 1.0 : 0.0;

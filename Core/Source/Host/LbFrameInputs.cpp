@@ -16,6 +16,8 @@ constexpr const char* flagPort = "__LFX_DISCONTINUITY";
 constexpr const char* kindPort = "__LFX_DISCONTINUITY_KIND";
 constexpr const char* previousPort = "__LFX_DISCONTINUITY_PREVIOUS";
 constexpr const char* nextPort = "__LFX_DISCONTINUITY_NEXT";
+constexpr const char* lightDirectionPort = "__LFX_LIGHT_DIRECTION";
+constexpr const char* lightColorPort = "__LFX_LIGHT_COLOR";
 
 auto inputProperty(const SpawnablePackageGameIoPort& port, std::uint32_t width) -> bool
 {
@@ -44,6 +46,21 @@ auto unitsPerMetre(const SpawnableHost& host) -> double
 {
     const auto units = host.coordinateBasis().unitsPerMetre;
     return units > 0 ? units : 1.0;
+}
+
+// What the Scene Light card shows (#529): the way to the light in LIBERA's axes, length 1, and its colour. No light: straight up, and black.
+void lightValues(const SpawnableHost& host, const SceneLight& light, std::array<double, 3>& direction, std::array<double, 3>& color)
+{
+    direction = {0, 1, 0};
+    color = {0, 0, 0};
+    auto towards = std::array<double, 3>{light.towards[0], light.towards[1], light.towards[2]};
+    const auto length = std::sqrt(towards[0] * towards[0] + towards[1] * towards[1] + towards[2] * towards[2]);
+    const auto brightest = std::max({light.sun[0], light.sun[1], light.sun[2]});
+    if (!(light.known & kLbSceneSunKnown) || !(brightest > 0) || !(length > 0) || !std::isfinite(length + light.sun[0] + light.sun[1] + light.sun[2])) return;
+    for (auto& axis : towards) axis /= length;
+    if (convertCoordinates(host.coordinateBasis(), SpatialValueKind::Direction, false, towards.data(), towards.size(), towards.data()) != Result::Ok) return;
+    direction = towards;
+    color = {light.sun[0], light.sun[1], light.sun[2]};
 }
 
 auto distance(const HostTransform& a, const HostTransform& b) -> double
@@ -77,6 +94,12 @@ auto FrameInputPorts::of(const SpawnablePackage& package) -> FrameInputPorts
             if (!inputProperty(port, single ? 1 : 16)) found.result = Result::InvalidBinary;
             (port.name == flagPort ? found.flag : port.name == kindPort ? found.kind
                 : port.name == previousPort ? found.previous : found.next) = index;
+            continue;
+        }
+        if (port.name == lightDirectionPort || port.name == lightColorPort)
+        {
+            if (!inputProperty(port, 3)) found.result = Result::InvalidBinary;
+            (port.name == lightColorPort ? found.lightColor : found.lightDirection) = index;
             continue;
         }
         if (!splitCameraPort(port.name, base, view)) continue;
@@ -117,6 +140,14 @@ auto FrameInputs::needsGameCamera(const SpawnableHost& host) -> bool
 
 auto FrameInputs::needsOwner(const SpawnableHost& host) -> bool { return host.frameInputPorts().owner; }
 
+auto FrameInputs::needsLight(const SpawnableHost& host) -> bool
+{
+    const auto& ports = host.frameInputPorts();
+    return ports.lightDirection != FrameInputPorts::kLbNoPort || ports.lightColor != FrameInputPorts::kLbNoPort;
+}
+
+void FrameInputs::setLight(const SceneLight& light) { light_ = light; }
+
 void FrameInputs::reset()
 {
     const auto keep = settings;
@@ -128,7 +159,9 @@ void FrameInputs::beginFrame()
 {
     decided_ = false;
     frameDiscontinuity_ = false;
+    putElsewhere_ = false;
     ownerJumped_ = false;
+    light_ = {};
     for (auto& entry : views_)
     {
         entry.sampled = false;
@@ -203,12 +236,15 @@ void FrameInputs::decide(double unitsPerMetre)
         queue(primed_ ? lastOwner_ : next, next, gameKind_);
         gameReported_ = false;
     }
+    putElsewhere_ = report_.pending;
     if (hasOwner_ && primed_)
     {
+        const auto teleported = settings.teleportDistance > 0 && distance(owner_, lastOwner_) / unitsPerMetre > settings.teleportDistance;
+        putElsewhere_ = putElsewhere_ || teleported;
         // A reattach wins over a teleport found in the same frame.
         if (settings.detectReattach && parent_ != lastParent_)
             queue(lastOwner_, owner_, static_cast<std::int32_t>(DiscontinuityKind::Reattach));
-        else if (settings.teleportDistance > 0 && distance(owner_, lastOwner_) / unitsPerMetre > settings.teleportDistance)
+        else if (teleported)
             queue(lastOwner_, owner_, static_cast<std::int32_t>(DiscontinuityKind::Teleport));
     }
     // A cut of the camera is a discontinuity too, but the owner stays where it is.
@@ -274,6 +310,15 @@ auto FrameInputs::publish(SpawnableHost& host) -> Result
             const auto value = (port.value == FrameInputPorts::CameraValue::Valid ? valid : valid && entry->cut) ? 1.0 : 0.0;
             result = host.setGamePropertyAt(port.port, &value, 1);
         }
+        if (result != Result::Ok) return result;
+    }
+
+    if (needsLight(host))
+    {
+        auto direction = std::array<double, 3>{}, color = std::array<double, 3>{};
+        lightValues(host, light_, direction, color);
+        auto result = ports.lightDirection != FrameInputPorts::kLbNoPort ? host.setGamePropertyAt(ports.lightDirection, direction.data(), 3) : Result::Ok;
+        if (result == Result::Ok && ports.lightColor != FrameInputPorts::kLbNoPort) result = host.setGamePropertyAt(ports.lightColor, color.data(), 3);
         if (result != Result::Ok) return result;
     }
 

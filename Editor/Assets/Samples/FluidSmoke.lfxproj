@@ -67,7 +67,6 @@
             "gpuState": {
               "type": "gpuState",
               "value": {
-                "resourceAssetPaths": {},
                 "rendererSettings": {"renderStep":{"sizeScale":1,"spriteAnimation":null,"spriteComposition":null,"renderer":"Sprite"}},
                 "fluid2D": {
                   "version": 1,

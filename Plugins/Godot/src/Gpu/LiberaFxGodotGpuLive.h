@@ -57,8 +57,9 @@ auto recordLiveOrder(godot::RenderingDevice& device, const GpuWorkPrograms& prog
 // The instance kernels' dispatch inside a compute list: the live rows, or groups without the live draw.
 void dispatchInstances(godot::RenderingDevice& device, std::int64_t list, const GpuLiveResources& live, std::uint32_t offset,
     std::uint32_t groups);
-// After the instance kernels: the live count into the current MultiMesh's indirect commands.
+// After the instance kernels: the live count into the indirect commands of the MultiMesh, the current one or its mirrored models' (#631).
 auto recordLiveCommands(godot::RenderingDevice& device, Emitter& emitter) -> bool;
+auto recordLiveCommands(godot::RenderingDevice& device, const GpuLiveResources& live, const godot::Ref<godot::MultiMesh>& multiMesh) -> bool;
 void releaseLive(godot::RenderingDevice& device, GpuLiveResources& live);
 void releaseLiveMeshes(); // extension unload
 void setGpuLiveDraw(bool enabled) noexcept; // tests: draws attached while off keep one instance per slot

@@ -1,0 +1,47 @@
+{
+  "schemaVersion": 1,
+  "typeId": "648e0000-0000-4000-8000-000000000901",
+  "namespace": "TrialNodes",
+  "kind": "SoftLimit",
+  "name": "Soft Limit",
+  "group": "Trial",
+  "portType": "Any",
+  "portCategory": "Parameter",
+  "places": {
+    "default": "usable",
+    "gpuRender": "usable"
+  },
+  "inputPorts": [
+    {
+      "id": "value",
+      "name": "Value"
+    },
+    {
+      "id": "limit",
+      "name": "Limit",
+      "portType": "Float"
+    }
+  ],
+  "parameters": [
+    {
+      "id": "value",
+      "name": "Value",
+      "type": "float",
+      "defaultValue": 0
+    },
+    {
+      "id": "limit",
+      "name": "Limit",
+      "type": "float",
+      "defaultValue": 1
+    }
+  ],
+  "content": [
+    "Value : input Any",
+    "Limit : input Scalar",
+    "",
+    "// The result never reaches the limit, and keeps its sign. A limit of 0 or below gives almost 0.",
+    "size = max(Limit, 0.000001)",
+    "output Value = Value * size / (size + abs(Value))"
+  ]
+}

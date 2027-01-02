@@ -36,41 +36,41 @@
         "worldTopology = topology.layer()"
       ],
       "layout": {
-        "ring1": {"x":1983,"y":87,"title":"Ring 1"},
-        "ring1Age": {"x":0,"y":282,"title":"Ring 1 age"},
-        "ring1Degrees": {"x":349,"y":282,"title":"Ring 1 degrees"},
-        "ring1Angle3": {"x":719,"y":282,"title":"Ring 1 angle ×3"},
-        "ring1SpinAxis": {"x":1049,"y":282,"title":"Ring 1 spin axis"},
-        "ring1Turn": {"x":1516,"y":105,"title":"Ring 1 turn"},
-        "ring1Placement": {"x":1049,"y":0,"title":"Ring 1 placement"},
-        "ring2": {"x":1983,"y":555,"title":"Ring 2"},
-        "ring2Age": {"x":0,"y":750,"title":"Ring 2 age"},
-        "ring2Degrees": {"x":349,"y":750,"title":"Ring 2 degrees"},
-        "ring2Angle3": {"x":719,"y":750,"title":"Ring 2 angle ×3"},
-        "ring2SpinAxis": {"x":1049,"y":750,"title":"Ring 2 spin axis"},
-        "ring2Turn": {"x":1516,"y":573,"title":"Ring 2 turn"},
-        "ring2Placement": {"x":1049,"y":468,"title":"Ring 2 placement"},
-        "ring3": {"x":1983,"y":1054,"title":"Ring 3"},
-        "ring3Age": {"x":0,"y":1249,"title":"Ring 3 age"},
-        "ring3Degrees": {"x":349,"y":1249,"title":"Ring 3 degrees"},
-        "ring3Angle3": {"x":719,"y":1249,"title":"Ring 3 angle ×3"},
-        "ring3SpinAxis": {"x":1049,"y":1249,"title":"Ring 3 spin axis"},
-        "ring3Turn": {"x":1516,"y":1072,"title":"Ring 3 turn"},
-        "ring3Placement": {"x":1049,"y":967,"title":"Ring 3 placement"},
-        "ring4": {"x":1983,"y":1523,"title":"Ring 4"},
-        "ring4Age": {"x":0,"y":1718,"title":"Ring 4 age"},
-        "ring4Degrees": {"x":349,"y":1718,"title":"Ring 4 degrees"},
-        "ring4Angle3": {"x":719,"y":1718,"title":"Ring 4 angle ×3"},
-        "ring4SpinAxis": {"x":1049,"y":1718,"title":"Ring 4 spin axis"},
-        "ring4Turn": {"x":1516,"y":1541,"title":"Ring 4 turn"},
-        "ring4Placement": {"x":1049,"y":1436,"title":"Ring 4 placement"},
-        "attributeGraph": {"x":0,"y":973,"title":"Attribute Graph"},
-        "worldTopology": {"x":0,"y":1111,"title":"World Topology"}
+        "ring1": {"x":1994,"y":207,"title":"Ring 1"},
+        "ring1Age": {"x":30,"y":402,"title":"Ring 1 age"},
+        "ring1Degrees": {"x":360,"y":402,"title":"Ring 1 degrees"},
+        "ring1Angle3": {"x":730,"y":402,"title":"Ring 1 angle ×3"},
+        "ring1SpinAxis": {"x":1060,"y":402,"title":"Ring 1 spin axis"},
+        "ring1Turn": {"x":1527,"y":225,"title":"Ring 1 turn"},
+        "ring1Placement": {"x":1060,"y":120,"title":"Ring 1 placement"},
+        "ring2": {"x":1994,"y":855,"title":"Ring 2"},
+        "ring2Age": {"x":30,"y":1050,"title":"Ring 2 age"},
+        "ring2Degrees": {"x":360,"y":1050,"title":"Ring 2 degrees"},
+        "ring2Angle3": {"x":730,"y":1050,"title":"Ring 2 angle ×3"},
+        "ring2SpinAxis": {"x":1060,"y":1050,"title":"Ring 2 spin axis"},
+        "ring2Turn": {"x":1527,"y":873,"title":"Ring 2 turn"},
+        "ring2Placement": {"x":1060,"y":768,"title":"Ring 2 placement"},
+        "ring3": {"x":1994,"y":1503,"title":"Ring 3"},
+        "ring3Age": {"x":30,"y":1698,"title":"Ring 3 age"},
+        "ring3Degrees": {"x":360,"y":1698,"title":"Ring 3 degrees"},
+        "ring3Angle3": {"x":730,"y":1698,"title":"Ring 3 angle ×3"},
+        "ring3SpinAxis": {"x":1060,"y":1698,"title":"Ring 3 spin axis"},
+        "ring3Turn": {"x":1527,"y":1521,"title":"Ring 3 turn"},
+        "ring3Placement": {"x":1060,"y":1416,"title":"Ring 3 placement"},
+        "ring4": {"x":1994,"y":2151,"title":"Ring 4"},
+        "ring4Age": {"x":30,"y":2346,"title":"Ring 4 age"},
+        "ring4Degrees": {"x":360,"y":2346,"title":"Ring 4 degrees"},
+        "ring4Angle3": {"x":730,"y":2346,"title":"Ring 4 angle ×3"},
+        "ring4SpinAxis": {"x":1060,"y":2346,"title":"Ring 4 spin axis"},
+        "ring4Turn": {"x":1527,"y":2169,"title":"Ring 4 turn"},
+        "ring4Placement": {"x":1060,"y":2064,"title":"Ring 4 placement"},
+        "attributeGraph": {"x":0,"y":2592,"title":"Attribute Graph"},
+        "worldTopology": {"x":0,"y":2760,"title":"World Topology"}
       },
       "comments": [
         {
           "title": "Sample guide",
-          "x": 2433,
+          "x": 2474,
           "y": 0,
           "values": {
             "text": [
@@ -79,8 +79,32 @@
               "Attribute Graph で Procedural Disk を Point Set「Disk」にします。Sort Points が点を Y 軸まわりの角度で並べ、輪ごと（UV0.y）にストリップを分けます。Topology Graph の Point Order が各ストリップを順につないでリング ◆ Rim にします（Disk の中心は 1 点にまとまり、何も描きません）。4 つの Direct Draw がそれぞれ Direct Ribbon Renderer で Rim を描き、自分の Draw Matrix で大きさ・傾き・回転を変えます。リングは一度だけ作られ、毎フレーム動くのは行列だけです。"
             ],
             "width": 680,
-            "height": 220
+            "height": 240
           }
+        },
+        {
+          "title": "Ring 1",
+          "x": 0,
+          "y": 0,
+          "values": {"text":["Turns around its own axis: degrees a second, times its age.","自分の軸で回ります。1 秒に回る角度に、時間を掛けます。"],"width":2324,"height":588}
+        },
+        {
+          "title": "Ring 2",
+          "x": 0,
+          "y": 648,
+          "values": {"text":["Turns around its own axis: degrees a second, times its age.","自分の軸で回ります。1 秒に回る角度に、時間を掛けます。"],"width":2324,"height":588}
+        },
+        {
+          "title": "Ring 3",
+          "x": 0,
+          "y": 1296,
+          "values": {"text":["Turns around its own axis: degrees a second, times its age.","自分の軸で回ります。1 秒に回る角度に、時間を掛けます。"],"width":2324,"height":588}
+        },
+        {
+          "title": "Ring 4",
+          "x": 0,
+          "y": 1944,
+          "values": {"text":["Turns around its own axis: degrees a second, times its age.","自分の軸で回ります。1 秒に回る角度に、時間を掛けます。"],"width":2324,"height":588}
         }
       ],
       "ids": {

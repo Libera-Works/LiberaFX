@@ -58,7 +58,7 @@ public enum GpuInstructionOpcode : uint
     Ease = 48,
     /// <summary>Aux = index in the effect's Field table; Integer0 = output selector (0 influence … 19 capture order, 20 velocity).</summary>
     WorldField = 54,
-    /// <summary>Aux = the SceneDepth slot; Integer0 = output selector; Float0 = thickness (W7c).</summary>
+    /// <summary>Integer0 = output selector; Float0 = thickness (W7c).</summary>
     SceneDepth = 55,
     SceneCollide = 56,
     /// <summary>Aux = index in the scope's Point Set table (Sample, Count); Integer0 = domain or attribute; Float0 = random stream.</summary>
@@ -82,6 +82,8 @@ public enum GpuInstructionOpcode : uint
     EaseSpeeds = 88,
     Mad = 89,
     RandomInteger = 90,
+    /// <summary>#523 another output of the World Field (54) before it, whose value is a: the same node, so no search runs. Aux and Integer0 as there.</summary>
+    WorldFieldOutput = 91,
 }
 
 /// <summary>#294: the pack the shipped operators belong to by name, the first number of other packs, and the
@@ -186,6 +188,7 @@ public static class GpuBuiltInPack
         "libera.nodes.gpu/EaseSpeeds",
         "libera.nodes.gpu/Mad",
         "libera.nodes.gpu/RandomInteger",
+        "libera.nodes.gpu/WorldFieldOutput",
     ];
 
     /// <summary>The operation of Pyxis that every instruction is, by number.</summary>
@@ -282,6 +285,7 @@ public static class GpuBuiltInPack
         new(IrOp.EaseSpeeds, 88, IrFlags.None),
         new(IrOp.MultiplyThenAdd, 89, IrFlags.LaneByLane),
         new(IrOp.RandomInteger, 90, IrFlags.None),
+        new(IrOp.WorldFieldOutput, 91, IrFlags.ReadsOutside | IrFlags.Follows),
     ];
 
     /// <summary>The type of Pyxis of every <see cref="GpuType"/>.</summary>

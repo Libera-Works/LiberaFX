@@ -3,7 +3,8 @@ extends "res://fluid_smoke.gd"
 # What the light on a Fluid 3D costs (#349, docs/design/fluid-3d-light.md): the two lit samples in the middle of their life,
 # standing still, in a 1280 x 720 picture that they fill about as in the captures. Wall-clock ms per frame, vsync off:
 # "unlit" the same package with the light switched off, "lit" with a light that stands still (the light grid is kept),
-# "turning" with a light that turns (the grid is made again in every frame, as it is while the smoke moves).
+# "turning" with a light that turns (the grid is made again in every frame, as it is while the smoke moves), "coarse" the same with
+# the coarse grid.
 # The milliseconds count only from a run under the measure lock.
 const FRAMES := 600
 const Blocks := preload("res://package_blocks.generated.gd")
@@ -34,11 +35,11 @@ func pictures() -> void:
 	viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	look(0.0)
 	for sample: String in ["Fluid3DThickSmoke", "Fluid3DExplosion"]:
-		for kind: String in ["unlit", "lit", "turning", "unlit", "lit", "turning"]:
-			if not await start(sample, 60, kind != "unlit"):
+		for kind: String in ["unlit", "lit", "turning", "coarse", "unlit", "lit", "turning", "coarse"]:
+			if not await start(sample, 60, kind != "unlit", kind == "coarse"):
 				return
 			turn_sun(sun, 20.0)
-			print("OBS: %s %s: %.3f ms per frame" % [sample, kind, await measure(kind == "turning")])
+			print("OBS: %s %s: %.3f ms per frame" % [sample, kind, await measure(kind in ["turning", "coarse"])])
 
 
 # 0: from the right of the picture, 90: from the camera, 180: from the left.
@@ -53,8 +54,8 @@ func look(degrees: float) -> void:
 	camera.look_at(CENTRE, Vector3.UP)
 
 
-# lit false: the same package with its light switched off, to compare with.
-func start(sample: String, frames: int, lit: bool = true) -> bool:
+# lit false: the same package with its light switched off, to compare with. coarse: with the coarse grid.
+func start(sample: String, frames: int, lit: bool = true, coarse: bool = false) -> bool:
 	var bytes := FileAccess.get_file_as_bytes("res://" + sample + ".lfxp")
 	if not lit:
 		var places := Blocks.places(bytes, Blocks.LFGE, "GpuFluidLight", "source")
@@ -62,6 +63,9 @@ func start(sample: String, frames: int, lit: bool = true) -> bool:
 			return false
 		for place in places:
 			bytes.encode_u32(place, 0) # None
+	if coarse:
+		for place in Blocks.places(bytes, Blocks.LFGE, "GpuFluidLight", "detail"):
+			bytes.encode_u32(place, 1) # Coarse
 	if not check(player._play_package(bytes) == 0, sample + " loads: " + player.get_gpu_error()):
 		return false
 	player.set_process_internal(false)

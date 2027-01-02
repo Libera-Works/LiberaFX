@@ -160,7 +160,7 @@ public sealed partial record GraphNodeDefinition(
     /// <summary>#117: the definition file a project node type was loaded from (not part of the definition itself).</summary>
     [System.Text.Json.Serialization.JsonIgnore]
     public string? SourceFile { get; init; }
-    /// <summary>#411: the node pack whose file this definition was made from (PackNodes.Load); null for one that somebody wrote.</summary>
+    /// <summary>The node pack that this definition is of: made from the pack's file (#411), or a file in the pack's folder (#648, with <see cref="SourceFile"/>). Null for every other one.</summary>
     [System.Text.Json.Serialization.JsonIgnore]
     public string? NodePack { get; init; }
     public string? DescriptionKey { get; init; }
@@ -306,6 +306,14 @@ public sealed partial record GraphNodeDefinition(
         return loaded.AsReadOnly();
     }
 
+    /// <summary>The definition in one file, not registered yet.</summary>
+    internal static GraphNodeDefinition ReadProjectFile(Stream stream)
+    {
+        var parsed = new List<GraphNodeDefinition>();
+        AddDefinition(ReadFile(stream), parsed, [], []);
+        return parsed.Single();
+    }
+
     /// <summary>Adds a definition of the project, or gives the same one that is there already. Throws InvalidDataException for another one of its id or name.</summary>
     internal static GraphNodeDefinition RegisterProject(GraphNodeDefinition definition)
     {
@@ -317,7 +325,7 @@ public sealed partial record GraphNodeDefinition(
             var existing = _all.FirstOrDefault(item => item.TypeId == definition.TypeId ||
                 string.Equals(item.QualifiedName, definition.QualifiedName, StringComparison.OrdinalIgnoreCase));
             if (existing is not null)
-                return JsonSerializer.Serialize(existing, SerializerOptions) == JsonSerializer.Serialize(definition, SerializerOptions) ? existing
+                return existing.NodePack == definition.NodePack && JsonSerializer.Serialize(existing, SerializerOptions) == JsonSerializer.Serialize(definition, SerializerOptions) ? existing
                     : throw new InvalidDataException(
                         "This UUID or qualified name has a different registered definition. Use a unique type UUID and qualified name, or restart after updating its definition.");
             // Keep registered types immutable so project switching cannot invalidate open graphs or history.

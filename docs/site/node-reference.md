@@ -16,7 +16,7 @@ See [CPU particles](cpu-particles.md) and [Ribbon renderers](ribbon-renderer.md)
 
 See [quaternions and random values](quaternion-random.md) for rotation conventions and reproducible sampling.
 
-This reference covers 496 built-in authoring definitions. Some typed variants are selected by connections rather than listed separately in search. Pins and defaults come from the base definitions. Inclusion does not guarantee playback on every engine.
+This reference covers 502 built-in authoring definitions. Some typed variants are selected by connections rather than listed separately in search. Pins and defaults come from the base definitions. Inclusion does not guarantee playback on every engine.
 
 - [Flow and lifecycle](#category-control)
   - [Signal nodes (2)](#family-15)
@@ -65,12 +65,12 @@ This reference covers 496 built-in authoring definitions. Some typed variants ar
   - [Flow (3)](#family-group-flow)
   - [Noise (4)](#family-group-noise)
   - [Point Attributes (3)](#family-group-point-attributes)
-  - [Point Sets (16)](#family-group-point-sets)
+  - [Point Sets (19)](#family-group-point-sets)
   - [Preview (1)](#family-group-preview)
-  - [Procedural (95)](#family-group-procedural)
+  - [Procedural (98)](#family-group-procedural)
   - [Render Graph (10)](#family-group-render-graph)
   - [Topology (15)](#family-group-topology)
-- [Standard Group Modules (55)](#standard-modules)
+- [Standard Group Modules (57)](#standard-modules)
 
 <span id="category-control"></span>
 ## Flow and lifecycle
@@ -2420,6 +2420,7 @@ This reference covers 496 built-in authoring definitions. Some typed variants ar
   - Min `min` (`float`): `0`
   - Max `max` (`float`): `1`
   - Node Seed (integer 0..65535) `nodeSeed` (`float`): `0`
+  - Random from `seedFrom` (`RandomSeedSource`): As what it is in (0) — Options: As what it is in / Always the same / Shared (game) / Truly Random
 
 <span id="node-randominsphere"></span>
 #### Random In Sphere
@@ -2433,6 +2434,7 @@ This reference covers 496 built-in authoring definitions. Some typed variants ar
   - Seed (integer 0..4294967295) `seed` (`float`): `0`
   - Sample Index (integer 0..4294967295) `sampleIndex` (`float`): `0`
   - Node Seed (integer 0..65535) `nodeSeed` (`float`): `0`
+  - Random from `seedFrom` (`RandomSeedSource`): As what it is in (0) — Options: As what it is in / Always the same / Shared (game) / Truly Random
 
 <span id="node-randomint"></span>
 #### Random Integer (Scalar)
@@ -2448,6 +2450,7 @@ This reference covers 496 built-in authoring definitions. Some typed variants ar
   - Min (inclusive integer) `min` (`float`): `0`
   - Max (inclusive integer) `max` (`float`): `10`
   - Node Seed (integer 0..65535) `nodeSeed` (`float`): `0`
+  - Random from `seedFrom` (`RandomSeedSource`): As what it is in (0) — Options: As what it is in / Always the same / Shared (game) / Truly Random
 
 <span id="node-randomunitsphere"></span>
 #### Random Unit Sphere
@@ -2461,6 +2464,7 @@ This reference covers 496 built-in authoring definitions. Some typed variants ar
   - Seed (integer 0..4294967295) `seed` (`float`): `0`
   - Sample Index (integer 0..4294967295) `sampleIndex` (`float`): `0`
   - Node Seed (integer 0..65535) `nodeSeed` (`float`): `0`
+  - Random from `seedFrom` (`RandomSeedSource`): As what it is in (0) — Options: As what it is in / Always the same / Shared (game) / Truly Random
 
 <span id="node-randomvector3"></span>
 #### Random Vector3
@@ -2476,6 +2480,7 @@ This reference covers 496 built-in authoring definitions. Some typed variants ar
   - Min XYZ `min` (`vector3`): `[0, 0, 0]`
   - Max XYZ `max` (`vector3`): `[1, 1, 1]`
   - Node Seed (integer 0..65535) `nodeSeed` (`float`): `0`
+  - Random from `seedFrom` (`RandomSeedSource`): As what it is in (0) — Options: As what it is in / Always the same / Shared (game) / Truly Random
 
 ### Curve nodes {#family-0}
 
@@ -2510,13 +2515,15 @@ This reference covers 496 built-in authoring definitions. Some typed variants ar
 <span id="node-spawnablegroup"></span>
 #### Spawnable Group
 
-`SpawnableGroup` — Double-click to edit the spawned instance. Then fires immediately on Spawn; Destroy fires only on natural expiry, not manual stop.
+`SpawnableGroup` — Double-click to edit the spawned instance. Then fires immediately on Spawn; Destroy fires only on natural expiry, not manual stop. While Paused is on, its instances stand still: their time stops, nothing of them is computed, and they stay drawn as they were.
 
-- **Inputs:** Spawn `spawn`: `Signal`, Instance Matrix `instanceMatrix`: `Matrix`
+- **Inputs:** Spawn `spawn`: `Signal`, Instance Matrix `instanceMatrix`: `Matrix`, Paused `paused`: `Bool`
 - **Outputs:** Then (immediate) `then`: `Signal`, Destroy (natural) `destroy`: `Signal`
 - **Usable in:** Effect Graph, Spawnable Group
 - **Settings and defaults:**
   - Instance Matrix binding `instanceMatrixBinding` (`SpawnInputMode`): Capture at spawn (0) — Options: Capture at spawn / Live
+  - Random from `seedFrom` (`SystemSeedSource`): Effect (0) — Options: Effect / Always the same (its Seed) / Truly Random
+  - Seed `seed` (`float`): `0`
 
 ### Group boundary {#family-5}
 
@@ -2880,13 +2887,14 @@ This reference covers 496 built-in authoring definitions. Some typed variants ar
 <span id="node-cpuparticlemetaballrenderer"></span>
 #### CPU Metaball Renderer
 
-`CpuParticleMetaballRenderer` — Surfaces live CPU particles (or a Direct Draw point) as a smooth fused 3D metaball mesh via Marching Cubes. Wire an Engine Material or Procedural Material to Material, or leave unconnected for a plain surface that is lighter where it faces the camera. Particle colors blend smoothly across the surface as vertex colors. Cast Shadows makes an Opaque or Masked material cast shadows; it is off at first.
+`CpuParticleMetaballRenderer` — Surfaces live CPU particles (or a Direct Draw point) as a smooth fused 3D metaball mesh via Marching Cubes. Wire an Engine Material or Procedural Material to Material, or leave unconnected for a plain surface that is lighter where it faces the camera. Particle colors blend smoothly across the surface as vertex colors. Cast Shadows makes an Opaque or Masked material cast shadows; it is off at first. Shape makes every particle a Box, Capsule or Ring; connect the Shape output of the Render Graph (0 Sphere, 1 Box, 2 Capsule, 3 Ring) to choose for each particle, so that different shapes melt into each other. Size is the whole box around the shape in metres (a capsule stands along Y, a ring lies flat with Y as its thickness), the three axes turn it, and Melt Width is how far from its face it reaches for others (at least one Voxel Size). A Sphere uses Radius only.
 
 - **Inputs:** Material `material`: `Material`
 - **Outputs:** None
 - **Usable in:** particle level
 - **Needs from the engine:** CPU metaballs ([what each renderer can draw](engine-differences.md#renderers))
 - **Settings and defaults:**
+  - Shape `shape` (`string`): `"sphere"`
   - Iso Level `isoLevel` (`float`): `0.5`
   - Voxel Size `voxelSize` (`float`): `0.1`
   - Max Grid Resolution `maxGridResolution` (`int`): `48`
@@ -3001,13 +3009,15 @@ This reference covers 496 built-in authoring definitions. Some typed variants ar
 <span id="node-enginetexture"></span>
 #### Engine Texture
 
-`EngineTexture` — An engine texture asset (one per target engine). Wire it into a texture parameter pin of an Engine Material or a renderer material, or into a texture pin of a Procedural Material.
+`EngineTexture` — An engine texture asset (one per target engine). Wire it into a texture parameter pin of an Engine Material or a renderer material, or into a texture pin of a Procedural Material. On a Procedural Material, Edge says what is beyond the picture (Stop keeps the colour of the edge), and Read as makes a direction of a normal map.
 
 - **Inputs:** None
 - **Outputs:** Texture `value`: `Texture`
 - **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage
 - **Settings and defaults:**
   - Texture `assetPath` (`string`): `""`
+  - Edge `edge` (`string`): `"repeat"`
+  - Read as `readAs` (`string`): `"color"`
 
 <span id="node-vertexanimation"></span>
 #### Vertex Animation
@@ -3179,7 +3189,7 @@ This reference covers 496 built-in authoring definitions. Some typed variants ar
 <span id="node-pointsetreadattribute"></span>
 #### Read Point Attribute
 
-`PointSetReadAttribute` — Reads one of your own attributes of a Point Set at a Location, by name. Declare the attribute on a Point Attributes card (its Render Output's Point attributes, for example Size:Float), then type the same name here and pick its type. On a triangle the value is blended from the corners. A Point Set whose card does not declare the attribute reads 0. Of a shared name's attributes, Velocity, Rotation and Radius are converted from the game's axes and units, any other name arrives as sent; its Normal is on Read Point Attributes.
+`PointSetReadAttribute` — Reads one of your own attributes of a Point Set at a Location, by name. Declare the attribute on a Point Attributes card (its Render Output's Point attributes, for example Size:Float), then type the same name here and pick its type. On a triangle the value is blended from the corners. A Point Set whose card does not declare the attribute reads 0. Of a shared name's attributes, Velocity, Rotation and Radius are converted from the game's axes and units, any other name arrives as sent; its Normal is on Read Point Attributes. Without a Location it reads the vertex itself, for a value that goes to a pin of a Procedural Model: so each letter of a word can turn about its own middle.
 
 - **Inputs:** Location `location`: `Location`
 - **Outputs:** Value `value`: `FloatX4`
@@ -3300,7 +3310,7 @@ This reference covers 496 built-in authoring definitions. Some typed variants ar
 <span id="node-cpuparticleconstraintsolver"></span>
 #### Constraint Solver
 
-`CpuParticleConstraintSolver` — Holds particles together as ropes, chains, rubber bands and cloth. It is the last card of a Constraint in the particle's Connect, the stage after Update; when every particle has run Update, it pulls linked particles back to the distance at which the topology joined them. It does not make links itself: Stretch links picks a ◆ of a Topology card above this Constraint (for example Source → Chain → Topology Output), and every pair of particles that topology joins is a link. Bend links (optional) picks a second topology whose links are softer (Bend Compliance), for example Custom Topology with Link To = Index + 2, so the shape resists folding. The topology joins the particles in the same step, so a newborn particle is linked from its birth. InvMass (Particle Stage Output, advanced; on a GPU particle the attribute of that name) scales how much a particle moves: 0 (or a negative or non-finite value) pins it, so it only follows its own Update. RestScale (the same card, advanced, default 1) scales the rest length of the particle's links, the mean of both ends: below 1 tightens them, and a negative value counts as 0. Only particles with a live link are corrected and damped; the others keep their Update motion. Compliance sets the stiffness (0 is rigid, larger values stretch); Iterations and Substeps make the links reach it and cost more. Damping slows the motion each step. Break Stretch above 1 breaks a link when it stretches past that ratio; it stays broken while both particles live. Constraint Shape cards above it (Plane, Sphere or Box, at most 8) hold linked particles inside the same iterations, so a link cannot pull them through; Collide radius keeps them that far from every shape, and Collide friction (0 to 1) slows their sliding on one. Tension (Particle Stage Input, advanced) reads how far each particle's most stretched link is from its rest length (0.1 = 10%). A particle can have several Constraints; they run from top to bottom and the lower one wins. A lower Constraint without a floor can push a particle through the floor of an upper one: give both the same Constraint Shape. InvMass and RestScale are written in Spawn or Update.
+`CpuParticleConstraintSolver` — Holds particles together as ropes, chains, rubber bands and cloth. It is the last card of a Constraint in the particle's Connect, the stage after Update; when every particle has run Update, it pulls linked particles back to the distance at which the topology joined them. It does not make links itself: Stretch links picks a ◆ of a Topology card above this Constraint (for example Source → Chain → Topology Output), and every pair of particles that topology joins is a link. Bend links (optional) picks a second topology whose links are softer (Bend Compliance), for example Custom Topology with Link To = Index + 2, so the shape resists folding. Tether links (optional) picks a topology whose particles only may not go apart: each pair stays within Tether Length times the distance at which it was joined, and comes as near as it likes. Join every particle with the pinned one that it hangs from (Custom Topology with Link To = 0 for one rope), and a long rope or a cloth does not get longer although it has few Iterations. A pinned particle can hold any number of tethers; they never break and give no Tension. The topology joins the particles in the same step, so a newborn particle is linked from its birth. InvMass (Particle Stage Output, advanced; on a GPU particle the attribute of that name) scales how much a particle moves: 0 (or a negative or non-finite value) pins it, so it only follows its own Update. RestScale (the same card, advanced, default 1) scales the rest length of the particle's links, the mean of both ends: below 1 tightens them, and a negative value counts as 0. Only particles with a live link are corrected and damped; the others keep their Update motion. Compliance sets the stiffness (0 is rigid, larger values stretch); Iterations and Substeps make the links reach it and cost more. Damping slows the motion each step. Break Stretch above 1 breaks a link when it stretches past that ratio; it stays broken while both particles live. Constraint Shape cards above it (Plane, Sphere or Box, at most 8) hold linked particles inside the same iterations, so a link cannot pull them through; Collide radius keeps them that far from every shape, and Collide friction (0 to 1) slows their sliding on one. Tension (Particle Stage Input, advanced) reads how far each particle's most stretched link is from its rest length (0.1 = 10%). A particle can have several Constraints; they run from top to bottom and the lower one wins. A lower Constraint without a floor can push a particle through the floor of an upper one: give both the same Constraint Shape. InvMass and RestScale are written in Spawn or Update.
 
 - **Inputs:** Shapes `shapes`: `Constraint`
 - **Outputs:** Implicit definition port: `ConstraintSolver`
@@ -3308,11 +3318,13 @@ This reference covers 496 built-in authoring definitions. Some typed variants ar
 - **Settings and defaults:**
   - Stretch links `stretchTopology` (`string`): `""`
   - Bend links `bendTopology` (`string`): `""`
+  - Tether links `tetherTopology` (`string`): `""`
   - Iterations `iterations` (`int`): `8`
   - Substeps `substeps` (`int`): `1`
   - Compliance `compliance` (`float`): `0`
   - Bend Compliance `bendCompliance` (`float`): `0.001`
   - Damping `damping` (`float`): `0.01`
+  - Tether Length `tetherLength` (`float`): `1`
   - Break Stretch `breakStretch` (`float`): `0`
   - Collide radius `collideRadius` (`float`): `0`
   - Collide friction `collideFriction` (`float`): `0`
@@ -3760,18 +3772,19 @@ This reference covers 496 built-in authoring definitions. Some typed variants ar
 <span id="node-cpuparticleworldfield"></span>
 #### World Field
 
-`CpuParticleWorldField` — Reads a Field from this effect's World Field graph by its name. Fields see every Libera effect in the world as it was at the start of the frame. Influence is 1 at the nearest source and 0 at Radius; Direction points to the nearest source; Force is the combined push of collected Fields. With a ribbon-shaped Field, Along is 0 to 1 along the ribbons and Tangent is their direction. With a Field that remembers, Captured is 1 when the nearest particle is captured, Time Since Captured is the seconds since then and Capture Order its place in the order (0 first). With external shapes, Distance is signed, Direction is the surface normal and Velocity the nearest shape's velocity. An effect played on its own (such as the preview) sees only itself, so turn off Exclude this effect to read its own particles. Position is the place that it reads; without a wire that is the particle's own. Example: add Force to Velocity to pull particles toward another effect. Color (advanced) is the colour the nearest collected point carries: a particle's colour, or the Color of a Point Set's point (8 bits a channel). Channels (advanced) are the four values of the nearest external shape (Libera Field Source Channels), for example a charge the game sets.
+`CpuParticleWorldField` — Reads a Field from this effect's World Field graph by its name. Fields see every Libera effect in the world as it was at the start of the frame. Influence is 1 at the nearest source and 0 at Radius; Direction points to the nearest source; Force is the combined push of collected Fields. With a ribbon-shaped Field, Along is 0 to 1 along the ribbons and Tangent is their direction. With a Field that remembers, Captured is 1 when the nearest particle is captured, Time Since Captured is the seconds since then and Capture Order its place in the order (0 first). With external shapes, Distance is signed, Direction is the surface normal and Velocity the nearest shape's velocity. An effect played on its own (such as the preview) sees only itself, so turn off Exclude this effect to read its own particles. Position is the place that it reads; without a wire that is the particle's own. While Enabled is off, it does not search the Field: the outputs are as with nothing near, and Distance is the Radius. Several outputs of one node cost one search. Example: add Force to Velocity to pull particles toward another effect. Color (advanced) is the colour the nearest collected point carries: a particle's colour, or the Color of a Point Set's point (8 bits a channel). Channels (advanced) are the four values of the nearest external shape (Libera Field Source Channels), for example a charge the game sets.
 
-- **Inputs:** Position `position`: `FloatX3`
+- **Inputs:** Position `position`: `FloatX3`, Enabled `enabled`: `Bool`
 - **Outputs:** Influence `influence`: `Float`, Inside `inside`: `Float`, Distance `distance`: `Float`, Direction `direction`: `FloatX3`, Force `force`: `FloatX3`, Count `count`: `Float`, Nearest Point `nearest`: `FloatX3`, Along `along`: `Float`, Tangent `tangent`: `FloatX3`, Captured `captured`: `Float`, Time Since Captured `sinceCaptured`: `Float`, Capture Order `captureOrder`: `Float`, Velocity `velocity`: `FloatX3`, Density `density`: `Float`, Temperature `temperature`: `Float`, Color `color`: `Color`, Channels `channels`: `FloatX4`
 - **Usable in:** CPU stage, GPU stage
 - **Settings and defaults:**
   - Field `field` (`string`): `""`
+  - Enabled `enabled` (`bool`): `true`
 
 <span id="node-cpuparticleworldfieldcolor"></span>
 #### World Field (Color)
 
-`CpuParticleWorldFieldColor` — Reads a Field from this effect's World Field graph by its name. Fields see every Libera effect in the world as it was at the start of the frame. Influence is 1 at the nearest source and 0 at Radius; Direction points to the nearest source; Force is the combined push of collected Fields. With a ribbon-shaped Field, Along is 0 to 1 along the ribbons and Tangent is their direction. With a Field that remembers, Captured is 1 when the nearest particle is captured, Time Since Captured is the seconds since then and Capture Order its place in the order (0 first). With external shapes, Distance is signed, Direction is the surface normal and Velocity the nearest shape's velocity. An effect played on its own (such as the preview) sees only itself, so turn off Exclude this effect to read its own particles. Position is the place that it reads; without a wire that is the particle's own. Example: add Force to Velocity to pull particles toward another effect. Color (advanced) is the colour the nearest collected point carries: a particle's colour, or the Color of a Point Set's point (8 bits a channel). Channels (advanced) are the four values of the nearest external shape (Libera Field Source Channels), for example a charge the game sets.
+`CpuParticleWorldFieldColor` — Reads a Field from this effect's World Field graph by its name. Fields see every Libera effect in the world as it was at the start of the frame. Influence is 1 at the nearest source and 0 at Radius; Direction points to the nearest source; Force is the combined push of collected Fields. With a ribbon-shaped Field, Along is 0 to 1 along the ribbons and Tangent is their direction. With a Field that remembers, Captured is 1 when the nearest particle is captured, Time Since Captured is the seconds since then and Capture Order its place in the order (0 first). With external shapes, Distance is signed, Direction is the surface normal and Velocity the nearest shape's velocity. An effect played on its own (such as the preview) sees only itself, so turn off Exclude this effect to read its own particles. Position is the place that it reads; without a wire that is the particle's own. While Enabled is off, it does not search the Field: the outputs are as with nothing near, and Distance is the Radius. Several outputs of one node cost one search. Example: add Force to Velocity to pull particles toward another effect. Color (advanced) is the colour the nearest collected point carries: a particle's colour, or the Color of a Point Set's point (8 bits a channel). Channels (advanced) are the four values of the nearest external shape (Libera Field Source Channels), for example a charge the game sets.
 
 - **Inputs:** Result `kind`: `Float`, Field `field`: `Float`
 - **Outputs:** Value `value`: `Color`
@@ -3783,7 +3796,7 @@ This reference covers 496 built-in authoring definitions. Some typed variants ar
 <span id="node-cpuparticleworldfieldscalar"></span>
 #### World Field (Scalar)
 
-`CpuParticleWorldFieldScalar` — Reads a Field from this effect's World Field graph by its name. Fields see every Libera effect in the world as it was at the start of the frame. Influence is 1 at the nearest source and 0 at Radius; Direction points to the nearest source; Force is the combined push of collected Fields. With a ribbon-shaped Field, Along is 0 to 1 along the ribbons and Tangent is their direction. With a Field that remembers, Captured is 1 when the nearest particle is captured, Time Since Captured is the seconds since then and Capture Order its place in the order (0 first). With external shapes, Distance is signed, Direction is the surface normal and Velocity the nearest shape's velocity. An effect played on its own (such as the preview) sees only itself, so turn off Exclude this effect to read its own particles. Position is the place that it reads; without a wire that is the particle's own. Example: add Force to Velocity to pull particles toward another effect. Color (advanced) is the colour the nearest collected point carries: a particle's colour, or the Color of a Point Set's point (8 bits a channel). Channels (advanced) are the four values of the nearest external shape (Libera Field Source Channels), for example a charge the game sets.
+`CpuParticleWorldFieldScalar` — Reads a Field from this effect's World Field graph by its name. Fields see every Libera effect in the world as it was at the start of the frame. Influence is 1 at the nearest source and 0 at Radius; Direction points to the nearest source; Force is the combined push of collected Fields. With a ribbon-shaped Field, Along is 0 to 1 along the ribbons and Tangent is their direction. With a Field that remembers, Captured is 1 when the nearest particle is captured, Time Since Captured is the seconds since then and Capture Order its place in the order (0 first). With external shapes, Distance is signed, Direction is the surface normal and Velocity the nearest shape's velocity. An effect played on its own (such as the preview) sees only itself, so turn off Exclude this effect to read its own particles. Position is the place that it reads; without a wire that is the particle's own. While Enabled is off, it does not search the Field: the outputs are as with nothing near, and Distance is the Radius. Several outputs of one node cost one search. Example: add Force to Velocity to pull particles toward another effect. Color (advanced) is the colour the nearest collected point carries: a particle's colour, or the Color of a Point Set's point (8 bits a channel). Channels (advanced) are the four values of the nearest external shape (Libera Field Source Channels), for example a charge the game sets.
 
 - **Inputs:** Result `kind`: `Float`, Field `field`: `Float`
 - **Outputs:** Value `value`: `Float`
@@ -3795,7 +3808,7 @@ This reference covers 496 built-in authoring definitions. Some typed variants ar
 <span id="node-cpuparticleworldfieldvec3"></span>
 #### World Field (Vector3)
 
-`CpuParticleWorldFieldVec3` — Reads a Field from this effect's World Field graph by its name. Fields see every Libera effect in the world as it was at the start of the frame. Influence is 1 at the nearest source and 0 at Radius; Direction points to the nearest source; Force is the combined push of collected Fields. With a ribbon-shaped Field, Along is 0 to 1 along the ribbons and Tangent is their direction. With a Field that remembers, Captured is 1 when the nearest particle is captured, Time Since Captured is the seconds since then and Capture Order its place in the order (0 first). With external shapes, Distance is signed, Direction is the surface normal and Velocity the nearest shape's velocity. An effect played on its own (such as the preview) sees only itself, so turn off Exclude this effect to read its own particles. Position is the place that it reads; without a wire that is the particle's own. Example: add Force to Velocity to pull particles toward another effect. Color (advanced) is the colour the nearest collected point carries: a particle's colour, or the Color of a Point Set's point (8 bits a channel). Channels (advanced) are the four values of the nearest external shape (Libera Field Source Channels), for example a charge the game sets.
+`CpuParticleWorldFieldVec3` — Reads a Field from this effect's World Field graph by its name. Fields see every Libera effect in the world as it was at the start of the frame. Influence is 1 at the nearest source and 0 at Radius; Direction points to the nearest source; Force is the combined push of collected Fields. With a ribbon-shaped Field, Along is 0 to 1 along the ribbons and Tangent is their direction. With a Field that remembers, Captured is 1 when the nearest particle is captured, Time Since Captured is the seconds since then and Capture Order its place in the order (0 first). With external shapes, Distance is signed, Direction is the surface normal and Velocity the nearest shape's velocity. An effect played on its own (such as the preview) sees only itself, so turn off Exclude this effect to read its own particles. Position is the place that it reads; without a wire that is the particle's own. While Enabled is off, it does not search the Field: the outputs are as with nothing near, and Distance is the Radius. Several outputs of one node cost one search. Example: add Force to Velocity to pull particles toward another effect. Color (advanced) is the colour the nearest collected point carries: a particle's colour, or the Color of a Point Set's point (8 bits a channel). Channels (advanced) are the four values of the nearest external shape (Libera Field Source Channels), for example a charge the game sets.
 
 - **Inputs:** Result `kind`: `Float`, Field `field`: `Float`
 - **Outputs:** Value `value`: `FloatX3`
@@ -3848,12 +3861,13 @@ This reference covers 496 built-in authoring definitions. Some typed variants ar
 
 `Fluid3D` — Simulate a smoke, fire or water volume on a 3D grid; see Fluid 3D.
 
-- **Inputs:** Draw Matrix `drawMatrix`: `Matrix`, Pushed by `pushedBy`: `Field`, Strength of the Field `fieldStrength`: `Float`
+- **Inputs:** Draw Matrix `drawMatrix`: `Matrix`, Pushed by `pushedBy`: `Field`, Filled by `filledBy`: `Field`, Strength of the Field `fieldStrength`: `Float`
 - **Outputs:** Field `field`: `Field`
 - **Usable in:** Local Field
 - **Needs from the engine:** Fluids ([what each renderer can draw](engine-differences.md#renderers))
 - **Settings and defaults:**
   - Pushed by `pushedBy` (`string`): `""`
+  - Filled by `filledBy` (`string`): `""`
   - Write to World Field `fieldWrite` (`bool`): `false`
   - Strength of the Field `fieldStrength` (`float`): `1`
   - Field readback cell (tagged fluids) `fieldCell` (`float`): `0.5`
@@ -4061,10 +4075,10 @@ This reference covers 496 built-in authoring definitions. Some typed variants ar
 <span id="node-topologypoint"></span>
 #### Topology Point
 
-`TopologyPoint` — The point the rule runs for. Index counts the live points in birth order (0 is the oldest); Count is how many are alive.
+`TopologyPoint` — The point the rule runs for. Index counts the live points in birth order (0 is the oldest); Count is how many are alive. Age and Life are in seconds, and Normalized Age goes from 0 at birth to 1 at the end; the points of a Point Set have none, so all three are 0.
 
 - **Inputs:** None
-- **Outputs:** Index `index`: `Float`, Count `count`: `Float`, Position `position`: `FloatX3`, Color `color`: `Color`, Size `size`: `Float`, ID `id`: `Float`
+- **Outputs:** Index `index`: `Float`, Count `count`: `Float`, Position `position`: `FloatX3`, Color `color`: `Color`, Size `size`: `Float`, Age `age`: `Float`, Life `life`: `Float`, Normalized Age `normalizedAge`: `Float`, ID `id`: `Float`
 - **Usable in:** Custom Topology
 
 ### Field {#family-group-field}
@@ -4151,9 +4165,9 @@ This reference covers 496 built-in authoring definitions. Some typed variants ar
 <span id="node-worldfieldcomposite"></span>
 #### Composite Field
 
-`WorldFieldComposite` — Combines two Fields of this graph, wired to A and B (wire a Field node's output). Add sums their forces (Influence is the stronger). Multiply masks A by B's Influence (or by its Density or Temperature, see By): Noise × a Primitive sphere is turbulence only inside the sphere. Blend mixes A to B by Blend, or by the Influence, Density or Temperature of the Field wired to Weight. Max and Min keep whichever has the stronger or weaker Influence. To combine more Fields, wire a Composite into the next one's A (up to 8 in a chain). Example: (Noise × Bounds) + Bounds swirls inside a ball and pulls strays back.
+`WorldFieldComposite` — Combines Fields of this graph, wired to A and B (wire a Field node's output). Drop a third Field and more on the card, and they join in the same way (C, D …). Add sums their forces (Influence is the stronger). Multiply masks A by B's Influence (or by its Density or Temperature, see By): Noise × a Primitive sphere is turbulence only inside the sphere. Blend takes only A and B and mixes them by Blend, or by the Influence, Density or Temperature of the Field wired to Weight. Max and Min keep whichever has the stronger or weaker Influence. For another Operation, wire a Composite into the next one's A (at most 9 Fields in a chain). Example: (Noise × Bounds) + Bounds swirls inside a ball and pulls strays back.
 
-- **Inputs:** A `a`: `Field`, B `b`: `Field`, Weight `weight`: `Field`, Blend `blend`: `Float`
+- **Inputs:** A `a`: `Field`, B `b`: `Field`, Weight `weight`: `Field`, Blend `blend`: `Float`, C, D, … `more0..6`: `Field` (dynamic 0–7, default 0)
 - **Outputs:** Field `field`: `Field`
 - **Usable in:** World Field, Local Field
 - **Settings and defaults:**
@@ -4300,18 +4314,21 @@ This reference covers 496 built-in authoring definitions. Some typed variants ar
 <span id="node-worldfieldsdfshape"></span>
 #### SDF Shape
 
-`WorldFieldSdfShape` — One shape of an SDF Field: Sphere (Size X = radius), Box (Size = half size), Capsule (X = radius, Y = half length along Y), Torus (X = ring radius, Y = tube radius, around Y) or Plane (the XZ plane facing +Y). Chain shapes through Previous; each folds into the ones before it by Operation (the first one starts the surface). Smooth operations blend over Smooth metres.
+`WorldFieldSdfShape` — One shape of an SDF Field: Sphere (Size X = radius), Box (Size = half size), Capsule (X = radius, Y = half length along Y), Torus (X = ring radius, Y = tube radius, around Y) Plane (the XZ plane facing +Y) or Point Set (a shape of the Attribute Graph that stands still: a model, letters, a curve; Thickness is for what has no inside). Chain shapes through Previous; each folds into the ones before it by Operation (the first one starts the surface). Smooth operations blend over Smooth metres.
 
 - **Inputs:** Previous `previous`: `SdfShape`, Smooth (m) `smooth`: `Float`, Centre `center`: `FloatX3`, Rotation (degrees) `rotation`: `FloatX3`, Size `size`: `FloatX3`
 - **Outputs:** Shape `shape`: `SdfShape`
 - **Usable in:** World Field, Local Field
 - **Settings and defaults:**
-  - Shape `primitive` (`WorldFieldSdfPrimitive`): Sphere (0) — Options: Sphere / Box / Capsule / Torus / Plane
+  - Shape `primitive` (`WorldFieldSdfPrimitive`): Sphere (0) — Options: Sphere / Box / Capsule / Torus / Plane / Point Set
   - Operation `operation` (`WorldFieldSdfOperation`): Union (0) — Options: Union / Subtract / Intersect / Smooth Union / Smooth Subtract / Smooth Intersect
   - Smooth (m) `smooth` (`float`): `0.25`
   - Centre `center` (`vector3`): `[0, 0, 0]`
   - Rotation (degrees) `rotation` (`vector3`): `[0, 0, 0]`
   - Size `size` (`vector3`): `[0.5, 0.5, 0.5]`
+  - Point Set `pointSet` (`string`): `""`
+  - Cells (0: automatic) `cells` (`int`): `0`
+  - Thickness (m) `thickness` (`float`): `0.05`
 
 <span id="node-worldfieldsimulation"></span>
 #### Simulation Field
@@ -4466,11 +4483,42 @@ This reference covers 496 built-in authoring definitions. Some typed variants ar
 <span id="node-pointsetattributes"></span>
 #### Point Attributes
 
-`PointSetAttributes` — Computes each point's Color with a small graph, once when the Point Set is built. Click Edit Graph on the card: Point Set Point gives the point's Position, Normal, Color, U, V, Index, Count and Fraction, and Point Noise a soft noise of its position (0 to 1). Wire your result into Color. Example: Point Noise → Vector4 (R, G, B = noise, A = 1) → Color makes soft patches; a Point Set Weight after it can then emit only from the bright ones. Point Set Weight reads the colours this card wrote. On a Skeletal Mesh the colours come from the reference pose.
+`PointSetAttributes` — Computes each point's Color, and if you like its Normal, with a small graph, once when the Point Set is built. Click Edit Graph on the card: Point Set Point gives the point's Position, Normal, Color, U, V, Index, Count and Fraction, and Point Noise a soft noise of its position (0 to 1). Wire your result into Color. Example: Point Noise → Vector4 (R, G, B = noise, A = 1) → Color makes soft patches; a Point Set Weight after it can then emit only from the bright ones. Point Set Weight reads the colours this card wrote. Wire a direction into Normal when particles must fly another way from the same shape: whoever reads the points gets it at length 1. A drawn model does not change. With nothing connected, or where the result is zero, a point keeps its own Normal. On a Skeletal Mesh both come from the reference pose, and the bones turn the Normal.
 
 - **Inputs:** Source `value`: `Model`
 - **Outputs:** Points `points`: `Model`
 - **Usable in:** Attribute
+
+<span id="node-pointsetbranches"></span>
+#### Branches
+
+`PointSetBranches` — Puts smaller lines on lines, and smaller ones on those, by calculation: lightning, cracks, roots, a tree, the veins of a leaf. Connect a Procedural Spline, a Text with Points set to Curves, or another Branches card. Levels: how often lines branch; 0 only kinks the lines that come in. Branches on each line: how many start on each line, between From and To (0 is its start, 1 its end). Angle: how far they lean away from it. Around the line: left and right in one plane, each a turn further than the last one, or at random. Length: of a branch, as a part of its line; Length by place changes it along the line. Width: the attribute Width of a branch, as a part of that of its line; it changes nothing by itself. Kinks: how many points between the ends of a line move to the side, and Kink size how far, as a part of its length; Smooth bends the line there and makes no corners. Pull bends branches in a direction, such as down. Random: how much place, length and angle differ. Seed: another number gives another shape, and the same one always the same. Variants: as many different shapes in this one Point Set.
+
+Each line has attributes: Level (0 for the lines that came in), Width (1 there), Begin and Span (where on the way from the root to the farthest tip it starts, and how much of it it covers, 0 to 1), Variant (from 0) and Random (0 to 1). In a Geometry Sweep along them, the formula Radius = Width * 0.05 makes branches thinner, and End = (Grow - Begin) / Span lets all of it grow from the root while Grow goes from 0 to 1. The shape is calculated when the effect is exported.
+
+- **Inputs:** Lines `value`: `Model`
+- **Outputs:** Points `points`: `Model`
+- **Usable in:** Attribute
+- **Settings and defaults:**
+  - Levels `levels` (`int`): `2`
+  - Branches on each line `count` (`int`): `5`
+  - From `from` (`float`): `0.15`
+  - To `to` (`float`): `0.95`
+  - Angle (degrees) `angle` (`float`): `35`
+  - Around the line `around` (`string`): `"random"`
+  - Plane `plane` (`string`): `"upright"`
+  - Turn (degrees) `turn` (`float`): `137.5`
+  - Length `length` (`float`): `0.5`
+  - Length by place `lengthCurve` (`curve`): `[{"time": 0, "value": 1, "interpolation": "linear"}, {"time": 1, "value": 1, "interpolation": "linear"}]`
+  - Width `width` (`float`): `0.6`
+  - Kinks `kinks` (`int`): `7`
+  - Kink size `kinkSize` (`float`): `0.08`
+  - Kink the lines that come in `kinkGiven` (`bool`): `true`
+  - Smooth `smooth` (`bool`): `false`
+  - Pull `pull` (`vector3`): `[0, 0, 0]`
+  - Random `random` (`float`): `0.5`
+  - Seed `seed` (`int`): `1`
+  - Variants `variants` (`int`): `1`
 
 <span id="node-pointsetconstrain"></span>
 #### Constrain Points
@@ -4486,11 +4534,13 @@ This reference covers 496 built-in authoring definitions. Some typed variants ar
   - Gravity `gravity` (`vector3`): `[0, -9.81, 0]`
   - Field `field` (`string`): `""`
   - Field Strength `fieldStrength` (`float`): `1`
+  - Tether links `tetherTopology` (`string`): `""`
   - Iterations `iterations` (`int`): `8`
   - Substeps `substeps` (`int`): `1`
   - Compliance `compliance` (`float`): `0`
   - Bend Compliance `bendCompliance` (`float`): `0.001`
   - Damping `damping` (`float`): `0.01`
+  - Tether Length `tetherLength` (`float`): `1`
   - Break Stretch `breakStretch` (`float`): `0`
   - Collide radius `collideRadius` (`float`): `0`
   - Collide friction `collideFriction` (`float`): `0`
@@ -4538,7 +4588,7 @@ This reference covers 496 built-in authoring definitions. Some typed variants ar
 <span id="node-pointsetevents"></span>
 #### Event Points
 
-`PointSetEvents` — The particles of a CPU or GPU particle system that had an event in the last frame, as a Point Set with no triangles (the same attributes as Particle Points, taken at the moment of the event). Events: Deaths (Life ran out, or the graph set Life to 0) and Emit Event (the Emit Event node in Spawn or Update). Event name: only the Emit Events of that name, or (any). Broken links: one point for each link that a Constraint broke (Break Stretch above 1), from a CPU or GPU particle system or from a Point Set with Constrain Points: Position = the middle of the link, Normal = its direction, UV0 = (how far it was stretched, random), UV1.x = its rest length, PointA and PointB = its two ends (spawn number of a particle, index of a point). Spray of water: the places where the surface of a Fluid 3D's water meets water of another speed, by more than From speed. Position = on the surface, Normal = the direction in which a drop leaves (up, and a little away from the water), UV1 = (the difference of the speeds in m/s, how far above From speed, 0 to 1), Color = the water's. Amount = points a second from a square metre at full strength, which is reached at twice From speed. Only GPU particles read it. Readers see the events of the previous frame, those of a water in the same frame. At most 4096 events a system or Point Set each frame; the rest are dropped and counted. To spawn K particles per event, wire Point Set Count (Events so far) × K into the Emission card's Requested total, and read each event's values in Spawn with Point Set Sample (Pick Vertex, Index = Floor(Spawn Index ÷ K)). In a GPU particle system's Emission the same wiring spawns the K particles on the GPU, without the CPU (K a whole number from 1 to 1024). Example: Event Points "Burst" of the launch rockets' deaths → each dead rocket becomes 40 sparks.
+`PointSetEvents` — The particles of a CPU or GPU particle system that had an event in the last frame, as a Point Set with no triangles (the same attributes as Particle Points, taken at the moment of the event). Events: Deaths (Life ran out, or the graph set Life to 0) and Emit Event (the Emit Event node in Spawn or Update). Event name: only the Emit Events of that name, or (any). Broken links: one point for each link that a Constraint broke (Break Stretch above 1), from a CPU or GPU particle system or from a Point Set with Constrain Points: Position = the middle of the link, Normal = its direction, UV0 = (how far it was stretched, random), UV1.x = its rest length, PointA and PointB = its two ends (spawn number of a particle, index of a point). Spray of water: the places where the surface of a Fluid 3D's water meets water of another speed, by more than From speed. Position = on the surface, Normal = the direction in which a drop leaves (up, and a little away from the water), UV1 = (the difference of the speeds in m/s, how far above From speed, 0 to 1), Color = the water's. Foam of water: the places where the surface is churned on many sides. Position = on the surface, Normal × UV1.x = the velocity of the water there. Amount = points a second from a square metre at full strength, which is reached at twice From speed. Only GPU particles read it. Readers see the events of the previous frame, those of a water in the same frame. At most 4096 events a system or Point Set each frame; the rest are dropped and counted. To spawn K particles per event, wire Point Set Count (Events so far) × K into the Emission card's Requested total, and read each event's values in Spawn with Point Set Sample (Pick Vertex, Index = Floor(Spawn Index ÷ K)). In a GPU particle system's Emission the same wiring spawns the K particles on the GPU, without the CPU (K a whole number from 1 to 1024). Example: Event Points "Burst" of the launch rockets' deaths → each dead rocket becomes 40 sparks.
 
 - **Inputs:** Implicit definition port: `Model`
 - **Outputs:** Points `points`: `Model`
@@ -4574,7 +4624,7 @@ This reference covers 496 built-in authoring definitions. Some typed variants ar
 <span id="node-pointsetfile"></span>
 #### Point File
 
-`PointSetFile` — The points of an OBJ, PLY, glTF or FBX file: a model, or a cloud from a scanner. The editor reads the file once and keeps the points in the project, so neither the game nor another PC needs the file. A model keeps its faces, so Surface spreads particles over them by area; a cloud has points only. Position, Normal, UV0 and Color come from the file. OBJ and PLY do not say which way is up or how long one unit is: check Up, Front and Metres for one unit. A change of a setting reads the file again. Example: Point File "statue.ply" → Point Set Output "Statue", then emit dust from Statue.
+`PointSetFile` — The points of an OBJ, PLY, glTF or FBX file: a model, or a cloud from a scanner. The editor reads the file once and keeps the points in the project, so neither the game nor another PC needs the file. A model keeps its faces, so Surface spreads particles over them by area; a cloud has points only. Points can also be a count of your own, spread evenly over the faces or through the inside. Position, Normal, UV0 and Color come from the file. OBJ and PLY do not say which way is up or how long one unit is: check Up, Front and Metres for one unit. A change of a setting reads the file again. Example: Point File "statue.ply" → Point Set Output "Statue", then emit dust from Statue.
 
 - **Inputs:** Implicit definition port: `Model`
 - **Outputs:** Points `points`: `Model`
@@ -4591,6 +4641,31 @@ This reference covers 496 built-in authoring definitions. Some typed variants ar
   - Count (spread) `count` (`int`): `10000`
   - Seed (spread) `seed` (`int`): `0`
   - Read when it is saved `readOnSave` (`bool`): `false`
+
+<span id="node-pointsetgrid"></span>
+#### Point Grid
+
+`PointSetGrid` — Points in columns, rows and layers around the origin, with Spacing metres between neighbours. On the Floor the rows go along +Z and the layers up; on a Wall the rows go down from the top and the layers away from a reader who looks along +Z. The index counts along a row, then row by row, then layer by layer. Read Point Attribute gives each particle its Column, Row and Layer, counted from 0; UV0 goes from 0 to 1 along a row and from the first row to the last. At most 65,536 points. For one particle for each point, connect Point Set Count to the burst. Example: Point Grid (14 columns, 10 rows) → Point Set Output "Cloth"; in Spawn, Point Set Sample "Cloth" with the Particle ID as its Index gives each particle its place.
+
+- **Inputs:** Implicit definition port: `Model`
+- **Outputs:** Points `points`: `Model`
+- **Usable in:** Attribute
+- **Also found by:** `rows`, `columns`, `array`, `lattice`, `格子`, `グリッド`, `整列`, `列`, `行`
+- **Settings and defaults:**
+  - Columns `columns` (`int`): `10`
+  - Rows `rows` (`int`): `10`
+  - Layers `layers` (`int`): `1`
+  - Spacing `spacing` (`float`): `0.2`
+  - Lies on `stands` (`string`): `"floor"`
+
+<span id="node-pointsetjoinlines"></span>
+#### Join Lines
+
+`PointSetJoinLines` — Makes one Point Set of the lines of up to eight cards: Procedural Splines, Texts with Points set to Curves, Branches. Each line stays a line of its own, open or closed, with its own width and values. Use it where one card has to know several lines together: an outer ring and the hole in it for a Fill, or a few strokes for one Sweep or Distance to Lines.
+
+- **Inputs:** Lines 1 `lines1`: `Model`, Lines 2 `lines2`: `Model`, Lines 3 `lines3`: `Model`, Lines 4 `lines4`: `Model`, Lines 5 `lines5`: `Model`, Lines 6 `lines6`: `Model`, Lines 7 `lines7`: `Model`, Lines 8 `lines8`: `Model`
+- **Outputs:** Points `points`: `Model`
+- **Usable in:** Attribute
 
 <span id="node-pointsetoutput"></span>
 #### Point Set Output
@@ -4784,6 +4859,22 @@ This reference covers 496 built-in authoring definitions. Some typed variants ar
   - Rotation to (degrees) `rotationTo` (`vector3`): `[0, 0, 0]`
   - Seed `seed` (`int`): `1`
 
+<span id="node-geometryfill"></span>
+#### Fill
+
+`GeometryFill` — A flat surface inside the closed lines of a Point Set, with holes. Solidify gives it thickness.
+
+- **Inputs:** None
+- **Outputs:** Geometry `value`: `Geometry`
+- **Usable in:** Procedural Model
+- **Settings and defaults:**
+  - Lines `pointSet` (`string`): `""`
+  - Holes `holes` (`string`): `"byDirection"`
+  - Precision `precision` (`float`): `0.002`
+  - Inner points `innerPoints` (`bool`): `false`
+  - Distance `distance` (`float`): `0.05`
+  - Flip faces `flipped` (`bool`): `false`
+
 <span id="node-geometryinflate"></span>
 #### Inflate
 
@@ -4800,6 +4891,17 @@ This reference covers 496 built-in authoring definitions. Some typed variants ar
   - Center X `centerX` (`float`): `0`
   - Center Y `centerY` (`float`): `0`
   - Center Z `centerZ` (`float`): `0`
+
+<span id="node-geometrykeeppart"></span>
+#### Keep Part
+
+`GeometryKeepPart` — Keeps the triangles of the selected part and removes the others.
+
+- **Inputs:** Geometry `geometry`: `Geometry`
+- **Outputs:** Geometry `value`: `Geometry`
+- **Usable in:** Procedural Model
+- **Settings and defaults:**
+  - The rest instead `rest` (`bool`): `false`
 
 <span id="node-geometrymerge"></span>
 #### Merge
@@ -4851,6 +4953,27 @@ This reference covers 496 built-in authoring definitions. Some typed variants ar
   - Center X `centerX` (`float`): `0`
   - Center Y `centerY` (`float`): `0`
   - Center Z `centerZ` (`float`): `0`
+
+<span id="node-geometrypart"></span>
+#### Part
+
+`GeometryPart` — Selects a part. The steps after it change only this part, up to the next Part.
+
+- **Inputs:** Geometry `geometry`: `Geometry`
+- **Outputs:** Geometry `value`: `Geometry`
+- **Usable in:** Procedural Model
+- **Settings and defaults:**
+  - Select by `by` (`string`): `"box"`
+  - Center `center` (`vector3`): `[0, 0.5, 0]`
+  - Size `size` (`vector3`): `[10, 1, 10]`
+  - Direction `direction` (`vector3`): `[0, 1, 0]`
+  - Angle `angle` (`float`): `45`
+  - UV from `uvFrom` (`vector2`): `[0, 0]`
+  - UV to `uvTo` (`vector2`): `[1, 0.5]`
+  - First `first` (`int`): `0`
+  - How many `run` (`int`): `1`
+  - Out of `every` (`int`): `2`
+  - The rest instead `rest` (`bool`): `false`
 
 <span id="node-geometrypointset"></span>
 #### Point Set
@@ -4921,7 +5044,7 @@ This reference covers 496 built-in authoring definitions. Some typed variants ar
 <span id="node-geometryshape"></span>
 #### Shape
 
-`GeometryShape` — Configure base mesh shape, segments, size, and pivot. A Plane stands upright (X and Y); for a floor, turn it 90 degrees about X. Even Sphere and Even Hemisphere spread their points evenly, each place once: only the U segments count. Their texture lies on them as seen from above.
+`GeometryShape` — Configure base mesh shape, segments, size, and pivot. A Plane stands upright (X and Y); for a floor, turn it 90 degrees about X. Even Sphere and Even Hemisphere spread their points evenly, each place once: only the U segments count. Their texture lies on them as seen from above. A Rounded Box has its U segments on the flat part of a side and its V segments on each half of a rounded edge; Tube radius is the radius of its edges, as a share of its shortest side (0.5 = as round as can be).
 
 - **Inputs:** None
 - **Outputs:** Geometry `value`: `Geometry`
@@ -4953,6 +5076,7 @@ This reference covers 496 built-in authoring definitions. Some typed variants ar
   - Animate values `animated` (`bool`): `false`
   - Thickness `thickness` (`float`): `0.05`
   - Offset `offset` (`float`): `0`
+  - Smooth below (degrees) (The side is smooth where the border turns by no more than this, and has a hard edge where it turns by more. 0: every edge is hard.) `smoothBelow` (`int`): `30`
   - Use custom modifier center `customPivot` (`bool`): `false`
   - Center X `centerX` (`float`): `0`
   - Center Y `centerY` (`float`): `0`
@@ -5292,9 +5416,9 @@ This reference covers 496 built-in authoring definitions. Some typed variants ar
 <span id="node-imagecurve"></span>
 #### Curve
 
-`ImageCurve` — Sends each channel through a curve that you draw. The input goes from 0 to 1.
+`ImageCurve` — Sends each channel through a curve that you draw. The input goes from 0 to 1. Outside 0 to 1 says what a value below 0 or above 1 gives: the value of that end, or the curve again.
 
-- **Inputs:** Input A `a`: `FloatX4`
+- **Inputs:** Input (0 to 1; what is outside: see Outside 0 to 1) `a`: `FloatX4`
 - **Outputs:** Value `value`: `FloatX4`
 - **Usable in:** Procedural Texture, Procedural Material
 - **Settings and defaults:**
@@ -6118,12 +6242,13 @@ This reference covers 496 built-in authoring definitions. Some typed variants ar
 <span id="node-topologychain"></span>
 #### Chain
 
-`TopologyChain` — Joins the live particles in the order they were born, like a string of beads. Break longer than splits the line where neighbours are farther apart (0 never splits). Use with a CPU particle system or a Field that remembers as the Source (a Field joins in capture order). On a Point Set it makes one line through all strips and all Point Sources; Point Order draws them apart.
+`TopologyChain` — Joins the live particles in the order they were born, like a string of beads. Points per line makes many lines of the same length of them. Break longer than splits the line where neighbours are farther apart (0 never splits). Use with a CPU particle system or a Field that remembers as the Source (a Field joins in capture order). On a Point Set it makes one line through all strips and all Point Sources; Point Order draws them apart.
 
 - **Inputs:** Points `points`: `Topology`
 - **Outputs:** Implicit definition port: `Topology`
 - **Usable in:** Topology
 - **Settings and defaults:**
+  - Points per line (0 one line) `pointsPerLine` (`int`): `0`
   - Break longer than (0 never) `maxSegment` (`float`): `0`
   - Width at the tail `tailWidth` (`float`): `1`
   - Opacity at the tail `tailAlpha` (`float`): `1`
@@ -6206,6 +6331,9 @@ This reference covers 496 built-in authoring definitions. Some typed variants ar
 - **Settings and defaults:**
   - Neighbour radius `radius` (`float`): `100`
   - Neighbours per particle (1-64) `maxNeighbors` (`int`): `4`
+  - Min Distance (0 off) `minDistance` (`float`): `0`
+  - Group `group` (`string`): `""`
+  - Connect `joinGroup` (`string`): `"other"`
   - Combine neighbours by `aggregate` (`TopologyAggregate`): Average (0) — Options: Average / Maximum / Minimum / Sum
   - Passes (1-4) `passes` (`int`): `1`
   - Blend (0-1) `blendWeight` (`float`): `0.5`
@@ -6249,6 +6377,9 @@ This reference covers 496 built-in authoring definitions. Some typed variants ar
 - **Settings and defaults:**
   - Neighbour radius `radius` (`float`): `100`
   - Neighbours per particle (1-64) `maxNeighbors` (`int`): `4`
+  - Min Distance (0 off) `minDistance` (`float`): `0`
+  - Group `group` (`string`): `""`
+  - Connect `joinGroup` (`string`): `"other"`
   - Reach (0 unlimited) `maxDistance` (`float`): `0`
   - Distance by `metric` (`TopologyMetric`): Length (0) — Options: Length / Steps
   - Fade with distance `falloff` (`TopologyFalloff`): None (0) — Options: None / Linear / Smooth
@@ -6277,6 +6408,9 @@ This reference covers 496 built-in authoring definitions. Some typed variants ar
 - **Settings and defaults:**
   - Neighbour radius `radius` (`float`): `100`
   - Neighbours per particle (1-64) `maxNeighbors` (`int`): `4`
+  - Min Distance (0 off) `minDistance` (`float`): `0`
+  - Group `group` (`string`): `""`
+  - Connect `joinGroup` (`string`): `"other"`
   - Width at the tail `tailWidth` (`float`): `1`
   - Opacity at the tail `tailAlpha` (`float`): `1`
 
@@ -6427,10 +6561,10 @@ Animate red, green, blue and alpha independently over effect time.
 
 Builds a world-facing transform. Connect an explicit world point, or the Translation of Current Camera via Matrix Axes, to Target. Axis Locked preserves World Up.
 
-- **Inputs:** Position, Target, World Up, Local Forward, Local Up, Scale, Pivot, and Tolerance. Target is explicit (use camera position for a camera-facing effect); no engine camera singleton is read.
+- **Inputs:** Position, Target, World Up, Local Forward, Local Up, Scale, and Pivot. Target is explicit (use camera position for a camera-facing effect); no engine camera singleton is read.
 - **Outputs:** World Matrix (Matrix) and Valid (Scalar: 1 for a valid orientation, 0 for a degenerate frame; invalid matrix is zero).
 - **Phase:** Caller-invoked orientation / render-transform preparation
-- **Units:** Position and Target are world positions in the caller's coordinate units; Pivot is mesh-local. World Up and local axes are dimensionless directions; Scale is dimensionless. Tolerance is the caller-selected degeneracy threshold. World Matrix maps mesh-local coordinates into world space.
+- **Units:** Position and Target are world positions in the caller's coordinate units; Pivot is mesh-local. World Up and local axes are dimensionless directions; Scale is dimensionless. World Matrix maps mesh-local coordinates into world space.
 - **State:** Stateless. No hidden particle state, scheduler, or random seed.
 - **Backend:** Generic graph bytecode / portable C++ Core. Host rendering is separate.
 - **Mode:** Select spherical camera facing, axis-locked facing, or explicit look-at.
@@ -6441,7 +6575,6 @@ Builds a world-facing transform. Connect an explicit world point, or the Transla
 - **Mesh Up Axis:** Mesh-local up axis; keep it perpendicular to Local Forward. Default is +Z.
 - **Mesh Scale:** Nonuniform mesh-local scale. Negative components deliberately flip the corresponding facing axis.
 - **Mesh Pivot:** Mesh-local point mapped onto World Position.
-- **Degeneracy Tolerance:** Positive minimum distance/axis threshold, clamped to at least 1e-12. Invalid orientation returns a zero matrix.
 
 ### Sphere Glow Texture
 
@@ -6954,3 +7087,35 @@ Light and colour for the crystals of Snow Crystal, for a Procedural Material. Wi
 - **Fresh ice:** How bright the edge is where the crystal grows now.
 - **Crystals:** The same number as Crystals of Snow Crystal.
 - **Soft dot below:** A crystal smaller than so many pixels is drawn as a soft dot, because its thin arms would glitter. 0: never.
+
+### Toon Shading
+
+Flat tones of light and shadow, and a clean cut, for toon smoke. One node for a sprite and for a fluid: wire how thick the smoke is to Density, and Color to the Result.
+
+- **Inputs:** Density, Light
+- **Outputs:** Color; Light steps, 0 to 1, for a Color Ramp of your own
+- **Phase:** Each pixel
+- **Units:** UV 0-1
+- **State:** Stateless. No hidden particle state, scheduler, or random seed.
+- **Backend:** Generic graph bytecode / portable C++ Core. Host rendering is separate.
+- **Density:** How thick the smoke is at each place. A picture, or the blue of FieldOutput of a fluid (Channel 2). Without a wire it is full everywhere.
+- **Light:** How much light falls on a place without relief: 0 shadow, 1 light. For a model, wire the Dot of Surface Normal and a direction.
+- **Light angle:** Where the light comes from in the picture, in degrees: 0 right, 90 above, 180 left.
+- **Light distance:** How far towards the light it looks for thicker smoke, as a part of the picture. More makes wider shadows.
+- **Relief:** How strongly the Density makes light and shadow. 0: flat.
+- **Steps:** How many tones there are from the shadow to the light.
+- **Edge softness:** How soft the edges of the tones and of the cut are. 0: hard.
+- **Cut out below:** Where the Density is lower, nothing is drawn.
+- **Shadow color:** The darkest tone. Its alpha is the opacity.
+- **Light color:** The brightest tone. Its alpha is the opacity.
+
+### Stay on Water
+
+Lets a particle float: it goes with the water of a Fluid 3D, and up or down to its surface. Wire the Velocity and the Density of a World Field that reads the water at the particle's Position. Add the Velocity of this module × the step to the Position.
+
+- **Inputs:** Water Velocity, Density, Hold Speed.
+- **Outputs:** Velocity (Vector3).
+- **Phase:** Update step (caller invoked)
+- **Units:** Velocities in m/s. Density 0 to 1 (1 = all water, 0.5 = the surface). Hold Speed: how fast it goes to the surface.
+- **State:** Stateless. No hidden particle state, scheduler, or random seed.
+- **Backend:** Generic graph bytecode / portable C++ Core. Host rendering is separate.

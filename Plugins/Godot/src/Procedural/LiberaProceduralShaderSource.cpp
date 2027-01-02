@@ -1471,7 +1471,7 @@ struct ParticleMaterialValues
     vec4 spriteTime;
     // The scene around the pixel (soft-particles.md), in metres: x how far the scene's depth lies behind the pixel
     // along the view axis, y the pixel's distance from the camera. 65504 (far) where unknown: nothing fades.
-    // z is 1 where the material sees U from 0 to 1 in every repeat: a ribbon with Tile or Tile (World).
+    // z is -1 where the material sees U from 0 to 1 in every repeat: a ribbon with Tile or Tile (World).
     vec4 view;
     // The draw's LOD transition in this view (quality-lod.md 8.2.9), as engines store it: 1 - fade, 1 - progress,
     // direction. Zero (nothing set) reads fully shown.
@@ -1530,6 +1530,23 @@ float ParticleMaterialLane(ParticleMaterialValues particle, uint channel, uint k
     if(channel<8u) return particle.color[channel-4u];
     return LIBERA_PARTICLE_CUSTOM_READ(particle,channel-8u,kind);
 }
+// How many texels the texture of a slot has (#423).
+vec2 PixelTextureSize(uint slot)
+{
+    if(slot==0u) return vec2(textureSize(_Texture_0,0));
+    if(slot==1u) return vec2(textureSize(_Texture_1,0));
+    if(slot==2u) return vec2(textureSize(_Texture_2,0));
+    if(slot==3u) return vec2(textureSize(_Texture_3,0));
+    if(slot==4u) return vec2(textureSize(_Texture_4,0));
+    if(slot==5u) return vec2(textureSize(_Texture_5,0));
+    if(slot==6u) return vec2(textureSize(_Texture_6,0));
+    if(slot==7u) return vec2(textureSize(_Texture_7,0));
+    if(slot==8u) return vec2(textureSize(_Texture_8,0));
+    if(slot==9u) return vec2(textureSize(_Texture_9,0));
+    if(slot==10u) return vec2(textureSize(_Texture_10,0));
+    if(slot==11u) return vec2(textureSize(_Texture_11,0));
+    return vec2(1.0,1.0);
+}
 // The texture of a material's slot (#356). One place calls it, so the shader holds each texture once.
 vec4 PixelTexture(uint slot, vec2 uv, vec4 slope)
 {
@@ -1558,7 +1575,8 @@ vec4 ParticleMaterialStandard(float age, float life, float seed)
 vec3 PixelSeenNormal(ParticleMaterialValues particle)
 {
     vec3 plane = cross(particle.acrossX, particle.acrossY);
-    // No plane outside a pixel shader: then the side is that of the camera.
+)LFX"
+R"LFX(    // No plane outside a pixel shader: then the side is that of the camera.
     float side = dot(plane, plane) > 0.0 ? dot(plane, particle.toward) * dot(plane, particle.normal) : dot(particle.toward, particle.normal);
     float size = dot(particle.normal, particle.normal);
     return size > 0.0 ? particle.normal * ((side < 0.0 ? -1.0 : 1.0) / sqrt(size)) : vec3(0.0, 0.0, 0.0);
@@ -1573,8 +1591,7 @@ vec3 PixelLengthOne(vec3 value)
     float size = dot(value, value);
     return size > 0.0 ? value / sqrt(size) : vec3(0.0, 0.0, 0.0);
 }
-)LFX"
-R"LFX(// The normal of the material (#490): what its Normal slot says, in LIBERA's axes of the world. slope: how the UV changes to the next pixel, x and y
+// The normal of the material (#490): what its Normal slot says, in LIBERA's axes of the world. slope: how the UV changes to the next pixel, x and y
 // in one direction of the screen, z and w in the other, as acrossX and acrossY do for the place. All turns between spaces are here.
 vec4 PixelBendNormal(ParticleMaterialValues particle, vec3 value, bool world, vec4 slope)
 {
@@ -1812,7 +1829,8 @@ vec4 PixelParticleParam(ParticleMaterialValues particle, uint table)
     return v;
 }
 
-// ---- The noises of PixelNoise.lsl, as the Noise and Curl operations read them
+)LFX"
+R"LFX(// ---- The noises of PixelNoise.lsl, as the Noise and Curl operations read them
 uint PixelNoiseSeed(vec4 scale, vec4 shape)
 {
     uint seed = uint(clamp(scale.z, 0.0, 65535.0)) | (uint(clamp(scale.w, 0.0, 65535.0)) << 16u);
@@ -1823,8 +1841,7 @@ uint PixelNoiseSeed(vec4 scale, vec4 shape)
 vec2 PixelNoiseScale(vec4 scale) { return clamp(floor(scale.xy + 0.5), vec2(1.0, 1.0), vec2(4096.0, 4096.0)); }
 vec4 PixelNoise(vec2 uv, uint kind, vec4 scale, vec4 shape, vec4 waves)
 {
-)LFX"
-R"LFX(    return LiberaNoise(uv, kind, PixelNoiseScale(scale), PixelNoiseSeed(scale, shape), uint(clamp(shape.z, 0.0, 2.0)),
+    return LiberaNoise(uv, kind, PixelNoiseScale(scale), PixelNoiseSeed(scale, shape), uint(clamp(shape.z, 0.0, 2.0)),
         uint(clamp(shape.x, 1.0, 16.0)), clamp(shape.y, 0.0, 1.0),
         vec3(waves.x * 0.0174532925199433, waves.y, waves.z * 0.0174532925199433));
 }
@@ -1922,11 +1939,11 @@ vec4 PixelLines(vec2 uv, uint table, bool isRound)
         }
         else
         {
-            // Both sides, and an end only where the strip is open. A strip is one shape: its pieces are put together first.
+            // Both sides, and an end only where the strip is open. A strip is one shape: its pieces are put together first. 4: no side is an edge (a tight corner).
             uint ends = uint(how.z);
             for (uint side = 0u; side < 4u; ++side)
             {
-                if (side < 2u || (ends & (side == 2u ? 1u : 2u)) != 0u)
+                if (side < 2u ? (ends & 4u) == 0u : (ends & (side == 2u ? 1u : 2u)) != 0u)
                 {
                     vec2 a = side == 0u ? left.xy : side == 1u ? right.xy : side == 2u ? left.xy : left.zw;
                     vec2 b = side == 0u ? left.zw : side == 1u ? right.zw : side == 2u ? right.xy : right.zw;
@@ -1958,6 +1975,31 @@ vec4 PixelLines(vec2 uv, uint table, bool isRound)
 }
 #endif
 
+// ---- Pictures of the project (#423): how a material reads one is in the program, beside the slot (EngineTextureWiring.Reading).
+#ifndef LIBERA_NORMAL_TEXEL
+#define LIBERA_NORMAL_TEXEL(value) vec2((value).x, (value).y)
+#endif
+// The place from which no mipmap in use takes a texel of the other side: half a texel of the coarser one away from the edge. So the
+// samplers of the engines can all repeat.
+vec2 PixelStopAtEdge(vec2 place, vec2 size, vec4 slope)
+{
+    if (size.x <= 0.0 || size.y <= 0.0) return vec2(saturate(place.x), saturate(place.y)); // nobody knows it
+    float change = max(abs(slope.x * size.x) + abs(slope.y * size.y), abs(slope.z * size.x) + abs(slope.w * size.y));
+    float coarse = 1.0;
+    for (uint level = 0u; level < 15u; ++level)
+        if (coarse < change) coarse *= 2.0;
+    vec2 edge = vec2(0.5 / max(floor(size.x / coarse), 1.0), 0.5 / max(floor(size.y / coarse), 1.0));
+    return vec2(clamp(place.x, edge.x, 1.0 - edge.x), clamp(place.y, edge.y, 1.0 - edge.y));
+}
+// The texel of a normal map as the Normal Map operation gives it: 0 to 1, red towards U = 1, green towards V = 1, so down. Two numbers are
+// enough, and the formats for normal maps keep no more. No direction is a white picture, which stands for a missing one: straight.
+vec4 PixelNormalTexel(vec2 texel, bool greenUp)
+{
+    vec2 across = vec2(texel.x * 2.0 - 1.0, texel.y * 2.0 - 1.0);
+    if (greenUp) across.y = -across.y;
+    if (dot(across, across) > 1.5) across = vec2(0.0, 0.0);
+    return vec4(across.x * 0.5 + 0.5, across.y * 0.5 + 0.5, sqrt(max(1.0 - dot(across, across), 0.0)) * 0.5 + 0.5, 1.0);
+}
 // ---- The program
 // Every operation with a number of its own; firstConstant + table is the first row of its table.
 vec4 PixelImage(uint op, uint variant, uint table, uint firstConstant, vec4 a, vec4 b, vec4 c, vec4 d,
@@ -2037,7 +2079,8 @@ vec4 PixelImage(uint op, uint variant, uint table, uint firstConstant, vec4 a, v
     {
         vec4 lanes = PixelRow(firstConstant + table);
         v = PixelRow(firstConstant + table + 1u);
-        v = vec4(lanes.x < 0.0 ? v.x : PixelLane(a, uint(max(lanes.x, 0.0))), lanes.y < 0.0 ? v.y : PixelLane(b, uint(max(lanes.y, 0.0))),
+)LFX"
+R"LFX(        v = vec4(lanes.x < 0.0 ? v.x : PixelLane(a, uint(max(lanes.x, 0.0))), lanes.y < 0.0 ? v.y : PixelLane(b, uint(max(lanes.y, 0.0))),
             lanes.z < 0.0 ? v.z : PixelLane(c, uint(max(lanes.z, 0.0))), lanes.w < 0.0 ? v.w : PixelLane(d, uint(max(lanes.w, 0.0))));
         break;
     }
@@ -2075,8 +2118,7 @@ vec4 PixelImage(uint op, uint variant, uint table, uint firstConstant, vec4 a, v
     case LIBERA_STEP_POLAR_UV:
     {
         // Variant 1 is on a sphere, 2 the place on it around the middle.
-)LFX"
-R"LFX(        vec2 polar = variant == 0u ? LiberaPolar(a.xy, b.xy, c.y / 360.0, c.x) : LiberaSpherePolar(a.xy, b.xy, c.y / 360.0, c.x, variant == 2u);
+        vec2 polar = variant == 0u ? LiberaPolar(a.xy, b.xy, c.y / 360.0, c.x) : LiberaSpherePolar(a.xy, b.xy, c.y / 360.0, c.x, variant == 2u);
         v = variant == 2u ? vec4(polar, 0.0, 1.0) : vec4(polar, a.z, a.w);
         break;
     }
@@ -2093,8 +2135,19 @@ R"LFX(        vec2 polar = variant == 0u ? LiberaPolar(a.xy, b.xy, c.y / 360.0, 
     {
         uint slot = uint(max(b.x, 0.0)); // PixelTexture knows how many there are
         // #647: a picture with mipmaps is read as fine as the pixels of the surface are. A cell covers a part of its picture.
-        v = PixelTexture(slot, place, op == LIBERA_STEP_SPRITE_FLIPBOOK ? ParticleSpriteCellSlope(slope, particle.spriteCurrent) : slope);
-        if (blend > 0.0) v = mix(v, PixelTexture(slot, nextPlace, ParticleSpriteCellSlope(slope, particle.spriteNext)), blend);
+        uint reading = uint(max(b.y, 0.0)); // 1 stops at the edge, 2 is a normal map, 4 with green up
+        bool cells = op == LIBERA_STEP_SPRITE_FLIPBOOK;
+        vec4 placeSlope = cells ? ParticleSpriteCellSlope(slope, particle.spriteCurrent) : slope;
+        vec4 nextSlope = cells ? ParticleSpriteCellSlope(slope, particle.spriteNext) : slope;
+        if ((reading & 1u) != 0u)
+        {
+            vec2 size = PixelTextureSize(slot);
+            place = PixelStopAtEdge(place, size, placeSlope);
+            nextPlace = PixelStopAtEdge(nextPlace, size, nextSlope);
+        }
+        v = PixelTexture(slot, place, placeSlope);
+        if (blend > 0.0) v = mix(v, PixelTexture(slot, nextPlace, nextSlope), blend);
+        if ((reading & 2u) != 0u) v = PixelNormalTexel(LIBERA_NORMAL_TEXEL(v), (reading & 4u) != 0u);
     }
     return v;
 }

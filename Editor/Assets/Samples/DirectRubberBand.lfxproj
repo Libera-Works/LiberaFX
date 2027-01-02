@@ -138,7 +138,7 @@
         "_1000Centre": {"x":1770,"y":186,"title":"× 1000 (centre)"},
         "freeOnTheRim": {"x":2140,"y":162,"title":"Free on the rim"},
         "invMass": {"x":2510,"y":81,"title":"InvMass"},
-        "output": {"x":2880,"y":57,"title":"Render Output"}
+        "output": {"x":2880,"y":33,"title":"Render Output"}
       },
       "ids": {
         "thisPoint": "c9840d32-8c8d-47fb-92bf-bb9e151e6f89",

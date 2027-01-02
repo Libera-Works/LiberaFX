@@ -34,8 +34,9 @@ inline auto userValue(const point_set::PointSet& set, std::int32_t column, std::
 constexpr auto kGone = std::uint64_t{1} << 63;
 }
 
-// u32 stretch source, u32 stretch count, u32 bend source (UINT32_MAX none), u32 bend count, u32 iterations, u32 substeps,
-// f64 compliance, bend compliance, damping, break stretch, 3 f64 gravity, f64 collide radius and friction, the shapes
+// u32 stretch source, u32 stretch count, u32 bend source (UINT32_MAX none), u32 bend count, the same two of the tethers,
+// u32 iterations, u32 substeps,
+// f64 compliance, bend compliance, damping, break stretch, 3 f64 gravity, f64 collide radius, friction and tether length, the shapes
 // (readConstraintShapes), then i32 InvMass, RestScale and Tension user columns (-1 none); with `fields` also i32 the Field's
 // row and f64 its strength.
 auto ConstrainedPoints::read(const std::uint8_t*& cursor, std::size_t& left, bool fields) -> bool
@@ -43,15 +44,18 @@ auto ConstrainedPoints::read(const std::uint8_t*& cursor, std::size_t& left, boo
     using constrained_points_detail::readValue;
     auto& s = core.settings;
     auto ok = readValue(cursor, left, stretchSource) && readValue(cursor, left, stretchCount) && readValue(cursor, left, bendSource) &&
-        readValue(cursor, left, bendCount) && readValue(cursor, left, s.iterations) && readValue(cursor, left, s.substeps) &&
+        readValue(cursor, left, bendCount) && readValue(cursor, left, tetherSource) && readValue(cursor, left, tetherCount) &&
+        readValue(cursor, left, s.iterations) && readValue(cursor, left, s.substeps) &&
         readValue(cursor, left, s.compliance) && readValue(cursor, left, s.bendCompliance) && readValue(cursor, left, s.damping) &&
         readValue(cursor, left, s.breakStretch);
     for (auto axis = 0u; ok && axis < 3; ++axis) ok = readValue(cursor, left, gravity[axis]) && std::isfinite(gravity[axis]);
     ok = ok && readValue(cursor, left, s.collideRadius) && std::isfinite(s.collideRadius) && s.collideRadius >= 0 &&
-        readValue(cursor, left, s.collideFriction) && s.collideFriction >= 0 && s.collideFriction <= 1 && readConstraintShapes(cursor, left, core.shapes);
+        readValue(cursor, left, s.collideFriction) && s.collideFriction >= 0 && s.collideFriction <= 1 &&
+        readValue(cursor, left, s.tetherLength) && std::isfinite(s.tetherLength) && s.tetherLength > 0 && readConstraintShapes(cursor, left, core.shapes);
     ok = ok && readValue(cursor, left, invMassColumn) && readValue(cursor, left, restScaleColumn) && readValue(cursor, left, tensionColumn);
     if (fields) ok = ok && readValue(cursor, left, field) && field >= 0 && readValue(cursor, left, fieldStrength) && std::isfinite(fieldStrength);
     return ok && stretchCount >= 1 && stretchCount <= 64 && bendCount <= 64 && (bendCount == 0) == (bendSource == UINT32_MAX) &&
+        tetherCount <= 64 && (tetherCount == 0) == (tetherSource == UINT32_MAX) &&
         s.iterations >= 1 && s.iterations <= 32 && s.substeps >= 1 && s.substeps <= 8 && std::isfinite(s.compliance) &&
         s.compliance >= 0 && std::isfinite(s.bendCompliance) && s.bendCompliance >= 0 && std::isfinite(s.damping) &&
         s.damping >= 0 && s.damping <= 1 && std::isfinite(s.breakStretch) && (s.breakStretch == 0 || s.breakStretch > 1) &&
@@ -207,13 +211,13 @@ auto ConstrainedPoints::step(PointSetSource& source, const PointSetLibrary& libr
     core.clearLinks();
     // The links are between places in the set as it was when its topologies were built: the last output's.
     const auto* linked = output ? output->chains() : nullptr;
-    const auto add = [&](std::uint32_t first, std::uint32_t sets, bool bend) noexcept {
+    const auto add = [&](std::uint32_t first, std::uint32_t sets, ConstraintLinkKind kind) noexcept {
         for (auto set = std::size_t{first}; set < std::size_t{first} + sets && set < library.sources.size(); ++set)
             if (const auto* topology = library.sources[set]->topology)
             {
                 if (!linked)
                 {
-                    core.setLinks(topology->links.data(), topology->links.size(), bend);
+                    core.setLinks(topology->links.data(), topology->links.size(), kind);
                     continue;
                 }
                 const auto key = [&](std::uint64_t id) {
@@ -222,13 +226,14 @@ auto ConstrainedPoints::step(PointSetSource& source, const PointSetLibrary& libr
                 };
                 keyedLinks.clear();
                 for (const auto& pair : topology->links) keyedLinks.push_back({key(pair[0]), key(pair[1])});
-                core.setLinks(keyedLinks.data(), keyedLinks.size(), bend);
+                core.setLinks(keyedLinks.data(), keyedLinks.size(), kind);
             }
     };
     try
     {
-        add(stretchSource, stretchCount, false);
-        if (bendCount != 0) add(bendSource, bendCount, true);
+        add(stretchSource, stretchCount, ConstraintLinkKind::Stretch);
+        if (bendCount != 0) add(bendSource, bendCount, ConstraintLinkKind::Bend);
+        if (tetherCount != 0) add(tetherSource, tetherCount, ConstraintLinkKind::Tether);
     }
     catch (const std::bad_alloc&) { return Result::InsufficientWork; }
     core.step(dt);

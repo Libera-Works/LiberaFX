@@ -43,7 +43,8 @@
           { "value": "emitted", "name": "Emit Event", "displayNameKey": "PointSet.Events.Emitted" },
           { "value": "all", "name": "Deaths and Emit Event", "displayNameKey": "PointSet.Events.All" },
           { "value": "broken", "name": "Broken links", "displayNameKey": "PointSet.Events.Broken" },
-          { "value": "spray", "name": "Spray of water", "displayNameKey": "PointSet.Events.Spray" }
+          { "value": "spray", "name": "Spray of water", "displayNameKey": "PointSet.Events.Spray" },
+          { "value": "foam", "name": "Foam of water", "displayNameKey": "PointSet.Events.Foam" }
         ]
       }
     },
@@ -62,7 +63,7 @@
       "displayNameKey": "PointSet.SprayAmount",
       "type": "float",
       "defaultValue": 5000,
-      "enabledWhen": { "parameter": "events", "equals": "spray" }
+      "enabledWhen": { "parameter": "events", "equals": ["spray", "foam"] }
     },
     {
       "id": "fromSpeed",
@@ -70,7 +71,7 @@
       "displayNameKey": "PointSet.SprayFromSpeed",
       "type": "float",
       "defaultValue": 1.25,
-      "enabledWhen": { "parameter": "events", "equals": "spray" }
+      "enabledWhen": { "parameter": "events", "equals": ["spray", "foam"] }
     }
   ]
 }

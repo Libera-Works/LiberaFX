@@ -244,6 +244,51 @@ deep. Spawnable nesting stays limited to 12 levels.
 - **MCP**: `libera_effect_node_add`, `libera_effect_node_status` and `libera_effect_node_update`.
 - **Preview**: preview plays the expanded content like any Spawnable Group.
 
+## Pause from the graph (#515): built, not proven yet
+
+**What the author had to do:** a part had finished moving and only stood there, but its particles were computed in every frame. To save that time, the author made a second, light effect, exchanged the two Effect nodes, and matched the time and the order of the particles by hand.
+
+**What is there now:** every Spawnable Group, and so every Effect node, has a Bool pin **Paused**. While it is on, the instances of the group stand still. `Player::setPaused`, the pause by the game, is the measure: where a detail was open, the group does what the whole effect does then.
+
+**Decisions** (2027-01-02):
+
+1. **One Bool pin, and not two Signals.** A Bool has no order of events to get wrong, can be computed (`Time > 2`) and can come from the game through an Input Property.
+2. **On Spawnable Groups too.** An Effect node is a Spawnable Group; without it, two kinds of one thing would differ.
+3. **Its whole time stands still:** Instance Age, Effect Age and the real ages, Delay, Life Time, particles, its Fields, and every group in it.
+4. **It does not follow its Matrix.** Nothing of it is read or computed, which is the purpose. In the first step after the pause it goes to its new place.
+5. **No births for the time of the pause.** The first step after it is as long as the part of the frame that is not paused. This is #638 for one group.
+6. **What was drawn stays drawn.** It is not computed or sent to the graphics card again.
+7. **Who wires no Paused pays nothing:** no byte in the package and none for an instance, and no time. A host has one null pointer.
+
+**Rules:**
+
+- **When the value counts.** Core reads it at the beginning of every part of a frame, and it holds for that part. A value that the game gives before the frame counts in that frame, so Core first lets the pure nodes of the owner take it. A Delay that changes the value cuts the frame there, as every Delay does.
+- **An instance that starts while Paused is on** starts, and then stands still.
+- **Signals** are heard at once, at the time that stands still. Births wait, and so does a Delay. A Delay of 0 seconds runs at once.
+- **Births after the pause** are spread over the step as always when everything that the instance gets from its owner is what it was. If something changed, the step begins with a jump after a rest, as after a pause of the whole effect, so nothing is born on the way between the two places.
+- **A paused instance is not idle.** **End automatically when idle** of its owner waits for it.
+- **An owner that ends** holds nothing any more: what it paused plays to its own end. Otherwise the effect could never end. Stop and forced ends take it at once.
+- **A start that waits for the end of a group** (Destroy, then a Delay) waits on with what was left of its time.
+
+**How:** the host keeps one clock. Everything in an instance is counted from its start (`ScopeRecord::start`, and `start` of its slot in `GeneratorPool`), so its time stands still when its start moves on with the clock (`standStill`). What its graph and its particles read as effect time is the time of the host less the time that it stood (`PausedGroups::contentTime`). Nothing in them learns of the pause, and no clock of a particle system has to be moved.
+
+| Where | What |
+| --- | --- |
+| Package, header flag 4194304 | for each group with a wire: its index, the node of the owner that gives the Bool, and the component. The group's program has no instruction for it, so groups still share their programs |
+| `LbPausedGroups.h` | a list for the host, with a row for each running instance of such a group and of all in it. A host without such a group has no list |
+| `LbSpawnableHostPause.cpp` | reads the pins (`updatePauses`), moves the starts (`standStill`), and numbers the pictures (`endPictures`) |
+| `advanceInstanceLoop`, `endIdleInstances`, `advanceFrames` | pass by what is held; its Life Time and its Delays do not cut a frame |
+| `gpuStep`, `GpuFrameMaker` | its GPU systems have no step. They are not stopped (`gpuSystemStopped`), which would clear them |
+| `SpawnableHost::scopePause`, `libera_spawnable_host_scope_pause` | what an engine has to know |
+
+**What an engine does.** `ScopePause` has three things. `can` is false for everything that no Paused can hold; an engine asks once, when the instance starts. `start` is the start in effect time as it is now: effect time less `start` is always the time of the instance, so Trails, ribbons, procedural pictures and fluids stand still with it. `picture` is not 0 while the instance stands still, and the same number means the same picture. Then an engine keeps what it made: CPU particles, ribbons and procedural pictures in all three engines, and the draws of GPU particles in Unreal and Godot. It builds them again when the number changes, and when a card was not built for this picture because no camera saw it. A camera that moves does not count, as in a pause by the game: what was built to face the camera stays as it was. Unity writes the draws of GPU particles for each camera, paused or not, so they go on there.
+
+**What is still done in a paused frame:** one value is read for each instance, and the pure nodes of its owner run once more. Its scene objects are placed, debug lines are updated, and the World Fields are bound to the particles, although nothing reads them. A ribbon that no camera sees goes on until one has seen it.
+
+**Limits:** a pause that begins within the first step of an instance changes the ages of the births of that step.
+
+**The test that proves it:** `Core/tests/Host/PausedGroupTests.cpp`. An effect has a group with a CPU system, a GPU system, a Life Time, a group that runs, and a start that waits. It is paused at 1 s for 2 s. At every later time the group has the same particles and the same GPU steps, bit for bit, as the same effect had 2 s earlier without a pause, also with a fixed step. The package: `--paused-groups`. Not covered by a test: a pause that begins within a frame, a Signal during the pause, and the pictures in the engines.
+
 ## Limits
 
 - The [post process values](post-process.md) of the source effect become pins of the node, like its other Output Properties (#526).

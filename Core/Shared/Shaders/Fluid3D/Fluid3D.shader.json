@@ -9,7 +9,7 @@
   "prefix": "LiberaFluid3D",
   "source": "Fluid3D.lsl",
   // Pushed by (fluid-fields.md §6) reads the packed World Field bindings of W6-1.
-  "imports": [ "../GpuShared/LiberaMath.lsl", "../GpuShared/Random.lsl", "../GpuShared/GradientNoise.lsl", "../WorldField/WorldField.lsl" ],
+  "imports": [ "../GpuShared/LiberaMath.lsl", "../GpuShared/Random.lsl", "../GpuShared/GradientNoise.lsl", "../GpuShared/Shapes.lsl", "../WorldField/WorldField.lsl" ],
   "resources": [
     { "name": "Read0", "kind": "buffer", "type": "float4" },
     { "name": "Read1", "kind": "buffer", "type": "float4" },
@@ -41,6 +41,8 @@
     { "name": "Color", "type": "float4" },
     // x simulation time, y force node count, z 1 with a push, w maximum water speed.
     { "name": "Time", "type": "float4" },
+    // The Field that fills it (docs/design/fluid-fill.md): x its index plus 1 (0: none), y density, z how much noise eats from the edge, w size of the noise (m).
+    { "name": "Fill", "type": "float4" },
     // Domain metres to effect space and back (column vectors).
     { "name": "DomainToEffect", "type": "float4x4" },
     { "name": "EffectToDomain", "type": "float4x4" },
@@ -71,7 +73,9 @@
     { "name": "WaterSides", "threads": [4, 4, 4] },
     { "name": "MoveWater", "threads": [4, 4, 4] },
     { "name": "WaterNormal", "threads": [4, 4, 4] },
-    { "name": "SharpenWater", "threads": [4, 4, 4] }
+    { "name": "SharpenWater", "threads": [4, 4, 4] },
+    // Write0 the state of smoke that has the shape of a Field (docs/design/fluid-fill.md).
+    { "name": "Fill", "threads": [4, 4, 4] }
   ],
   "profiles": {
     "compute": {

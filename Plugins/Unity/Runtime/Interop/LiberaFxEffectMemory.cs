@@ -7,7 +7,7 @@ namespace LiberaFx.Unity
     internal sealed unsafe class LiberaEffectMemoryShares : IDisposable
     {
         readonly System.Collections.Generic.List<IntPtr> shares = new System.Collections.Generic.List<IntPtr>();
-        readonly NativeInstance.NativeSpawnableHostBase host;
+        NativeInstance.NativeSpawnableHostBase host;
         readonly byte[] effect;
 
         internal LiberaEffectMemoryShares(NativeInstance.NativeSpawnableHostBase host, UnityEngine.Object effect)
@@ -15,6 +15,9 @@ namespace LiberaFx.Unity
             this.host = host;
             this.effect = NameOf(effect);
         }
+
+        /// <summary>#388: after Dispose, for the next play of what had them.</summary>
+        internal void UseFor(NativeInstance.NativeSpawnableHostBase next) => host = next;
 
         /// <summary>UTF-8 with its NUL, for Core's messages.</summary>
         internal static byte[] NameOf(UnityEngine.Object effect) => System.Text.Encoding.UTF8.GetBytes(effect ? effect.name + "\0" : "\0");
@@ -43,6 +46,14 @@ namespace LiberaFx.Unity
             if (!counted) return;
             LiberaNative.libera_effect_memory_release(shares[shares.Count - 1]);
             shares.RemoveAt(shares.Count - 1);
+        }
+
+        /// <summary>#622: a fluid waited for room on the graphics card. Core says it once.</summary>
+        internal void HeldBack(LiberaFluidGridKey fluid)
+        {
+            if (host == null) return;
+            var depth = fluid.kind == LiberaFluidGridKind.Fluid3D ? (uint)fluid.depth : 0u;
+            LiberaNative.libera_spawnable_host_fluid_held_back(host.RuntimeHandle, (uint)fluid.width, (uint)fluid.height, depth);
         }
 
         /// <summary>For CPU particles, whose buffers on the card grow as they play: no more than one effect may hold.</summary>

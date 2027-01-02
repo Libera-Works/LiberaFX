@@ -241,14 +241,14 @@ named calls. A pass does not look into them; an equal call to a pure one is made
 
 | Pass | CPU particles | Root, child, Render Graph on the CPU | GPU | Pixel |
 | --- | --- | --- | --- | --- |
-| Fold constants (new) | not yet | no | not yet | yes |
+| Fold constants (new) | inside the content of one card | no | inside the content of one card | yes |
 | Calculate an equal value once | yes | no | yes (new) | yes |
 | Remove unread values | all | no | all | all |
 | Read a lane directly | registers are lanes already | – | yes | yes |
 | Give out registers | yes | yes | yes, at most 512 words | yes, at most 8 |
 
-- Only pictures fold constants today. The pass is there for all (`IrPasses.FoldConstants`) and takes the calculation from the target; the converter has no exact one for the
-  operations of the GPU and of Core, and folding changes the packets.
+- Pictures fold any constants. CPU particles and the GPU fold only inside the content of one card, from numbers of that card (#648, `nodes-out-of-the-body.md`, section 4.2). The pass is one (`IrPasses.FoldConstants`)
+  and takes the calculation from the target; for particles and the GPU, Core calculates (`CoreValues`).
 - The second column stays without passes because games set parameters there by node.
 - **Registers are given out for a straight list:** a value lives from its instruction to its last reader (`IrRegisters`). A jump, or a loop whose turns are known only in play, would need another way to find how long a value lives.
 - No calculation can stop an effect (#581), on no target, so none stays only for an error. What does more than give a value stays: a call of a custom node, a Signal, a curve that is a table of the host.

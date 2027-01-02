@@ -2,8 +2,8 @@
   "asset": "GpuCurlTurbulence",
   "load": {
     "problems": [],
-    "nodes": 57,
-    "connections": 60,
+    "nodes": 75,
+    "connections": 67,
     "historyEntries": 1,
     "gpuBirths": [
       {

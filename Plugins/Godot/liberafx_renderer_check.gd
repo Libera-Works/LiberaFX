@@ -34,7 +34,7 @@ static func problem(source_file: String, package_bytes: PackedByteArray, whose: 
 	var advice := "" if whose == PackedStringArray([WEB]) else " To play all of it, use Forward+ or Mobile (Project Settings > Rendering > Renderer)."
 	return "LIBERA FX: %s: %s, Compatibility, cannot play its %s. %s%s" % [
 		source_file, " and ".join(whose), last if names.is_empty() else "%s and %s" % [", ".join(names), last],
-		"The other parts of the effect play." if drawn.is_empty() else "An effect with such a texture does not start there.", advice]
+		"The other parts of the effect play." + ("" if drawn.is_empty() else " The materials of such a texture read black, fully transparent, in its place."), advice]
 
 
 ## Where the project uses Compatibility: everywhere, or only in exports for some platforms. platforms: those of its export presets.

@@ -45,8 +45,9 @@ func feed(messages: Array, seconds := 0.0) -> bool:
 	sent.clear()
 	problems.clear()
 	for message: PackedByteArray in messages:
-		if _connection.socket_received(_socket_id, message, false) != 0:
-			return false
+		for from in range(0, message.size(), _connection.get_maximum_message()):
+			if _connection.socket_received(_socket_id, message.slice(from, from + _connection.get_maximum_message()), false) != 0:
+				return false
 	_process(seconds)
 	return problems.is_empty() and get_state() == State.CONNECTED
 

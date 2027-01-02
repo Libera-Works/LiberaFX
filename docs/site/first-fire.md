@@ -68,7 +68,7 @@ Draw the smoke behind the flames, or it makes them grey: see [Draw order](draw-o
 
 When the effect starts, there is no smoke yet: the first puff needs 2 to 3 seconds to rise. For a campfire that burns when the player arrives, set the **Effect Warmup**: click empty space on the root and give it **3** seconds in the Inspector. The effect then starts as if it had already played for 3 seconds.
 
-Choose a time as long as the longest **Life**: after that, as many particles die as are born, and more warmup changes nothing. All of it is computed in the first frame, so do not make it longer than needed. For a fire that is lit in front of the player, leave it at 0. [What the warmup does and does not do](time-and-determinism.md#effect-warmup).
+Choose a time as long as the longest **Life**: after that, as many particles die as are born, and more warmup changes nothing. All of it is computed when the effect starts, so do not make it longer than needed. For a fire that is lit in front of the player, leave it at 0. [What the warmup does and does not do](time-and-determinism.md#effect-warmup).
 
 ## Let an AI do it
 

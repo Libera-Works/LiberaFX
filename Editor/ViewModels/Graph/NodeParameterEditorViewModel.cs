@@ -27,9 +27,9 @@ public sealed partial class NodeParameterEditorViewModel : ObservableObject, IDi
     private bool _shownReadOnly;
 
     public string Name => IsMaterialSlot ? LocalizationService.Shared.Get("Resources.MaterialSlot", MaterialSlot) :
-        _exposed is { Category.Length: > 0 } item
-        ? $"{item.Category} / {_definition.Name}"
-        : LocalizationService.Shared.GetOrDefault(_definition.DisplayNameKey, _definition.Name);
+        LocalizationService.Shared.GetOrDefault(_definition.DisplayNameKey, _definition.Name);
+    /// <summary>What stands once above this row and the next ones: the node that their values come from. Empty: nothing.</summary>
+    public string Heading { get; init; } = "";
     public string Description => _exposed is { } item && LocalizationService.Shared.GetOrDefault(_exposedDescriptionKey, item.Description) is { Length: > 0 } own ? own
         : LocalizationService.Shared.GetOrDefault(_definition.DescriptionKey, "") is { Length: > 0 } help ? help
         : _exposed is not null ? "" : _definition.DisplayNameKey is { } key ? LocalizationService.Shared.GetOrDefault(key + "Help", Name) : Name;
@@ -168,6 +168,9 @@ public sealed partial class NodeParameterEditorViewModel : ObservableObject, IDi
     {
         // Another value of the same card, such as the system whose events it reads.
         string Other(string id) => _node.Definition.Parameters.FirstOrDefault(parameter => parameter.Id == id) is { } choice ? _node.GetParameterValue(choice).GetString() ?? "" : "";
+        // #524: a neighbour rule's Group is an attribute of the particles that flow into it, not of a stage around it.
+        if (thing == NamedThings.Attribute && TopologyLayer.IsNeighbourRule(_node.Definition.Kind))
+            return TopologyLayer.GroupAttributes(_graph.Document.CreateSnapshot(), _node.Id).Select(name => (name, name));
         if (thing == NamedThings.Attribute)
             return _graph.RenderedGpuProgram is { } program
                 ? RenderParticleCustomSchema.Choices(program).Select(attribute => (attribute.Id, $"{attribute.Id} ({attribute.Type})"))
@@ -179,7 +182,7 @@ public sealed partial class NodeParameterEditorViewModel : ObservableObject, IDi
             NamedThings.Field => _graph.Document.ReadableFieldNames(_node.Id),
             NamedThings.PointSet => _graph.Document.PointSetNames(),
             NamedThings.Variable => _graph.VariableNames(),
-            // A particle system, for Broken links (#193) also a Point Set with Constrain Points, for Spray (#399) a water.
+            // A particle system, for Broken links (#193) also a Point Set with Constrain Points, for spray and foam (#399) a water.
             NamedThings.ParticleSystem => _graph.Document.EventSourceNames(Other("events")),
             NamedThings.Event => _graph.Document.EventNames(Other("system")),
             _ => []

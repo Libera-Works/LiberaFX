@@ -20,6 +20,7 @@ public sealed record SpawnableLifecycle(Guid? OnStartNodeId, Guid? LifeNodeId, G
 // takes Width lanes from the start of that port's value.
 public sealed record SpawnableRouteCapture(Guid TargetNodeId, int Width, Guid? SourceContainerId,
     Guid SourceNodeId, int SourceComponent);
+public sealed record SpawnablePauseSource(Guid SourceNodeId, int SourceComponent);
 public sealed record SpawnableDestroyRoute(Guid SourceContainerId, Guid TargetContainerId,
     IReadOnlyList<SpawnableRouteCapture> Captures, Guid? DelayNodeId = null);
 public sealed record SpawnableTemplate(Guid ContainerId, Guid SignalTypeId, byte[] Bytecode,
@@ -43,13 +44,16 @@ public sealed record SpawnableTemplate(Guid ContainerId, Guid SignalTypeId, byte
     // #180: an Effect node's template ends naturally once idle, like an effect root with End automatically when idle.
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool EndWhenIdle { get; init; }
-    /// <summary>#416: every instance has this seed (header flag 32); null: each its own.</summary>
+    /// <summary>#416: where the seeds of its instances come from (header flag 32); null: each its own, from the play.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public uint? Seed { get; init; }
+    public PackageGroupSeed? Seed { get; init; }
     // #369: how long an Effect node's GPU particles can outlive emission (header flag 2048); null: it has none, or this
     // is an ordinary Spawnable Group, whose Destroy (natural) does not wait for them.
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public PackageGpuLifetime? GpuLifetime { get; init; }
+    /// <summary>#654: the longest Trail of its CPU particles in seconds (header flag 2048), which an instance is drawn on for after its end; 0: none.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public double TrailSeconds { get; init; }
     /// <summary>#369: On Destroy of the group's own graph: once, when nothing of the instance is left, before its Destroy (natural).</summary>
     public Guid? OnDestroyNodeId { get; init; }
     /// <summary>#377: a placed effect that has Fields, or tags a Field can collect: for them it is an effect of its own.</summary>
@@ -61,6 +65,9 @@ public sealed record SpawnableTemplate(Guid ContainerId, Guid SignalTypeId, byte
     // #262: the index in Inputs of row 0 of the instance's Instance Matrix (rows 0..3 follow), null without one.
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public int? InstanceMatrixInput { get; init; }
+    /// <summary>#515: the Bool of the owner that holds the instances still, as SourceNodeId and SourceComponent (header flag 4194304); null: the pin is not wired.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public SpawnablePauseSource? PausedBy { get; init; }
     public bool UsesExtendedCaptureInputs => Inputs.Count > 4 || Inputs.Sum(input => input.Width) > 16;
 }
 /// <summary>#290: seconds the GPU particles of the root or of an Effect node can outlive the end of emission; Known is
@@ -139,6 +146,9 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
     /// <summary>Something in the effect asks the game's shared source: a play takes one seed from it (header flag 131072).</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool TakesSharedSeed { get; init; }
+    /// <summary>A system, a group or a Random node is Truly Random: a play takes one number from that source (header flag 1048576).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool TakesTrulyRandom { get; init; }
     /// <summary>#416: the CPU and GPU systems that do not follow the effect's seed, in the package's order.</summary>
     public IReadOnlyList<PackageSystemSeed> SystemSeeds { get; init; } = [];
     // #251: the static cost weight (header flag 128, thread-provider.md §6b): orders the effect on its first frames
@@ -147,6 +157,9 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
     // #290: how long GPU particles at the root can outlive emission (header flag 512); null: the root has none.
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public PackageGpuLifetime? RootGpuLifetime { get; init; }
+    /// <summary>#654: as of a template, for the particles of the root (header flag 8388608).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public double RootTrailSeconds { get; init; }
     // #369: the effect's own Life Time node (header flag 4096); null: it has none.
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public Guid? RootLifeNodeId { get; init; }
@@ -231,7 +244,8 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
         // #147: root-only; read before the lowering passes rebuild the root snapshot.
         var fixedStep = (Rate: graph.FixedStepRate, MaxSteps: graph.FixedStepMaxSteps);
         var seed = graph.Seed ?? SeedSetting.Default; // #416, read here as the fixed step
-        var groupSeeds = new Dictionary<Guid, uint>();
+        var draws = SystemSeedLowering.Draws(graph);
+        var groupSeeds = new Dictionary<Guid, PackageGroupSeed>();
         // #127: each scope's Render View, read from the authored document (the lowerings below rebuild scopes).
         var renderViews = RenderViews.Collect(graph);
         // #180: Effect node templates that end when idle, read from the authored document for the same reason.
@@ -244,9 +258,7 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
             {
                 if (node.ChildGraph is not { } inner) continue;
                 if (node.Kind == GraphNodeKind.SpawnableGroup && inner.EndWhenIdle) endWhenIdle.Add(node.Id);
-                if (node.Kind == GraphNodeKind.SpawnableGroup && inner.Seed is { } typed)
-                    groupSeeds[node.Id] = typed.Source == SeedSource.Fixed ? typed.Number
-                        : throw new InvalidDataException($"The seed of '{node.Name}' can only be a number.");
+                if (node.Kind == GraphNodeKind.SpawnableGroup && PackageGroupSeed.Of(node) is { } own) groupSeeds[node.Id] = own;
                 if (node.Kind == GraphNodeKind.SpawnableGroup && (inner.ResourceIdentities?.Uses.Count > 0 || inner.ResourceIdentities?.ParameterUses.Count > 0)) ownBodies.Add(node.Id);
                 CollectEndWhenIdle(inner);
             }
@@ -265,7 +277,7 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
         graph = ConstraintMatrixLowering.Lower(graph); // #461, before anything asks what reads the owner
         if (NodeContent.Contains(graph)) // #648, before any step that knows a node by its name
         {
-            graph = NodeContent.Expand(graph, owners);
+            graph = ContentCards.Mark(NodeContent.Expand(graph, owners), owners);
             NodeAvailability.RequireUsable(graph);
         }
         graph = Services.Gpu.GpuKernelGroups.Expand(graph); // #360, the Graph Groups in the kernels of GPU Particles
@@ -275,6 +287,8 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
         // number of a Field go with them, before any pass looks for names, variables, Game Inputs or Owner Matrix in the graphs of the effect.
         graph = LocalFieldLowering.Hoist(graph);
         graph = VariableLowering.Lower(graph); // #359, with the check of every variable of the document
+        graph = PreviewLineCards.Add(graph, options?.Lines ?? PreviewLines.None, options?.HiddenPreviewNodeIds); // #510, for the CPU and the GPU alike
+        graph = RandomSeedLowering.Lower(graph); // #416, while a card on the GPU still has its stages
         graph = RunsOnLowering.Lower(graph); // #562, while custom attributes have their names
         CpuParticleSchema.RefuseGpuRenderers(graph); // what runs on the GPU is a GPU Particle now, and each Ribbon is still in its particle
         graph = ParticleAttributeLowering.Lower(graph); // #359, custom attributes of CPU particles from names to places
@@ -348,12 +362,20 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
         graph = EffectNodeSchema.EachEffect(graph, (own, effect) =>
         {
             if (!pointSets.ContainsKey(effect ?? Guid.Empty) && (GraphLayers.Find(own, GraphLayer.Attribute) is not null || WorldFieldTable.DerivedTopologies(own).Count > 0 ||
-                    CpuParticleCompilation.ConstraintTopologies(own).Count > 0))
+                    CpuParticleCompilation.ConstraintTopologies(own).Count > 0 || GeometryCopyAttributes.Read(own).Count > 0))
                 pointSets[effect ?? Guid.Empty] = PointSetTable.Extract(own, derivedNumbers);
             // #534 Point Set nodes of the Effect Graph, the Spawnable Groups and the Emissions, while no step has bound an id of them.
-            var (lowered, read) = HostPointSetLowering.Lower(own, PointSets(effect));
+            // #539 Before that, what a geometry card takes from an attribute of its own vertices, which needs no Location.
+            var (cut, vertices) = GeometryValueLowering.Lower(own, PointSets(effect));
+            var (lowered, read) = HostPointSetLowering.Lower(cut, vertices);
             if (!ReferenceEquals(read, PointSets(effect))) pointSets[effect ?? Guid.Empty] = read;
             return lowered;
+        });
+        // #513 SDF Shapes that are Point Sets.
+        EachFieldTable(graph, (own, effect) =>
+        {
+            if (Fields(effect) is { IsEmpty: false } fields) fieldTables[effect ?? Guid.Empty] = PointSetDistances.Resolve(fields, PointSets(effect), own);
+            return own;
         });
         if (pointSets.Count != 0)
         {
@@ -429,12 +451,9 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
         var bodyNodes = new Dictionary<GraphSnapshot, GraphNodeSnapshot>(ReferenceEqualityComparer.Instance);
 
         ScopeBuild BuildScope(GraphSnapshot source, Guid? ownerContainerId, IRenderResourceBindingContext? scopeResources,
-            GpuAncestorContext ancestors, Guid? effect = null, Guid? ownerMatrixInput = null, bool publishesPointSets = true)
+            IReadOnlyList<Guid?> parentScopes, Guid? effect = null, Guid? ownerMatrixInput = null, bool publishesPointSets = true)
         {
-            // Local Field: nested scopes see this scope's fluids and every ancestor's; this scope is their nearest parent.
-            var visibleToChildren = new GpuAncestorContext(
-                ancestors.Fluids.Concat(GpuProgramDeliveryService.ScopeFluids(source, ownerContainerId)).ToArray(),
-                [ownerContainerId, .. ancestors.ParentScopes]);
+            IReadOnlyList<Guid?> scopesOfChildren = [ownerContainerId, .. parentScopes]; // nearest first
             var emissionScope = GroupBoundaryLowering.Lower(source);
             // #290: in a scope that ends when idle (the root, #369 an Effect node) an emission that only counts events
             // or bursts from its start (EmissionEnds) ends with them. In a Spawnable Group it counts as one that may go on: it does not wait for its GPU particles.
@@ -451,7 +470,7 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
             ValidateScope(source, ownerContainerId);
             var cpuSource = source;
             // Local Fields (#120): the package records how many scopes up each Local Field's owner is.
-            IReadOnlyList<Guid> fieldScopes = [ownerContainerId ?? Guid.Empty, .. ancestors.ParentScopes.Select(scope => scope ?? Guid.Empty)];
+            IReadOnlyList<Guid> fieldScopes = [ownerContainerId ?? Guid.Empty, .. parentScopes.Select(scope => scope ?? Guid.Empty)];
             // #377: in a table of its own a placed effect's scope is the root.
             if (ownFields && effect is { } placed) fieldScopes = [.. fieldScopes.TakeWhile(scope => scope != placed), Guid.Empty];
             var scopeOptions = options is null && fieldTables.Count == 0 ? null : (options ?? VfxCompileOptions.Distribution) with
@@ -525,8 +544,8 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
                 var isEffect = EffectNodeSchema.IsEffect(node);
                 if (isEffect) bodyNodes.TryAdd(body, node);
                 var childBuild = isEffect
-                    ? BuildScope(body, node.Id, childResources, visibleToChildren, bodyNodes[body].Id, InstanceMatrixLowering.InputOf(bodyNodes[body]))
-                    : BuildScope(body, node.Id, childResources, visibleToChildren, effect, OwnerMatrixLowering.InputOf(node.Id, body), publishesPointSets: false);
+                    ? BuildScope(body, node.Id, childResources, scopesOfChildren, bodyNodes[body].Id, InstanceMatrixLowering.InputOf(bodyNodes[body]))
+                    : BuildScope(body, node.Id, childResources, scopesOfChildren, effect, OwnerMatrixLowering.InputOf(node.Id, body), publishesPointSets: false);
                 var gpuChild = HostReadOutputLowering.Lower(body);
                 var life = childBuild.Graph.Nodes.Where(item => item.Kind.Value == "LifeTime").ToArray();
                 var onStart = childBuild.Graph.Nodes.Where(item => item.Kind.Value == "OnStart").ToArray();
@@ -544,37 +563,40 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
                         SignalInputProxyNodeId(node.Id, item.Id))).ToArray();
                 var signalOutputs = child.Nodes.Where(item => SpawnableGroupSchema.IsSignalOutput(item.Kind))
                     .Select(item => new SpawnableSignalPort(SpawnableGroupSchema.OutputPortId(item.Id), item.Id)).ToArray();
-                var liveInputs = new List<SpawnableRouteCapture>();
-                foreach (var input in inputs.Where(input => input.IsLive))
+                // What the host reads from the owner in every step: a live input, and the pin Paused (#515).
+                (Guid Node, int Component)? OwnerValue(string port)
                 {
-                    var edge = flat.Connections.SingleOrDefault(item =>
-                        item.TargetNodeId == node.Id && item.TargetPortId == input.PortId);
-                    if (edge is null) continue;
+                    var edge = flat.Connections.SingleOrDefault(item => item.TargetNodeId == node.Id && item.TargetPortId == port);
+                    if (edge is null) return null;
                     var binding = nodes[edge.SourceNodeId];
                     if (binding.Kind == GraphNodeKind.SpawnableGroup)
                         throw new InvalidDataException("Live cannot read a completed Spawnable's local output. Use CaptureAtSpawn on Destroy routes.");
                     // A valued Input Signal's Value pin: as for a captured input above.
-                    liveInputs.Add(GameIoSchema.IsSignalValueSource(binding, edge.SourcePortId)
-                        ? new(input.TemplateNodeId, input.Width, null, GameIoSchema.SignalValueNodeId(binding.Id), 0)
-                        : new(input.TemplateNodeId, input.Width, null, binding.Id, ParameterSourceComponent(binding, edge.SourcePortId)));
+                    return GameIoSchema.IsSignalValueSource(binding, edge.SourcePortId)
+                        ? (GameIoSchema.SignalValueNodeId(binding.Id), 0) : (binding.Id, ParameterSourceComponent(binding, edge.SourcePortId));
                 }
+                var liveInputs = new List<SpawnableRouteCapture>();
+                foreach (var input in inputs.Where(input => input.IsLive))
+                    if (OwnerValue(input.PortId) is { } from) liveInputs.Add(new(input.TemplateNodeId, input.Width, null, from.Node, from.Component));
                 var gpuLifetime = endWhenIdle.Contains(node.Id) ? PackageGpuLifetime.Of(childBuild.Graph, instance: true) : null;
                 templates.Add(new(node.Id, SignalTypeId(node.Id, child), childBuild.Bytecode, inputs,
                     childBuild.RenderConfiguration, PackageGpuContainers.Collect(gpuChild).ToArray(),
                     new(onStart.SingleOrDefault()?.Id, life.SingleOrDefault()?.Id, ownerDestroy.SingleOrDefault()?.Id),
                     outputs, liveInputs.AsReadOnly(), capturedInputs.AsReadOnly(), signalInputs, signalOutputs)
                 {
-                    GpuPrograms = CreateGpuPrograms(gpuChild, childBuild.RenderConfiguration, childResources, visibleToChildren, options),
+                    GpuPrograms = CreateGpuPrograms(gpuChild, childBuild.RenderConfiguration, childResources, options),
                     LargestInterpolate = GpuProgramDeliveryService.LargestInterpolate(gpuChild),
                     ParentContainerId = ownerContainerId,
                     Name = SpawnableGroupPackageBinary.StoredName(node.Name),
                     InstanceMatrixInput = InstanceMatrixInput(node, inputs),
                     CpuPrograms = childBuild.CpuPrograms,
                     GpuLifetime = gpuLifetime,
+                    TrailSeconds = RibbonTrails.Longest(childBuild.RenderConfiguration),
                     OnDestroyNodeId = onDestroy.SingleOrDefault()?.Id,
                     DynamicEmissionKeepAlive = KeepsAlive(childBuild, gpuLifetime) || HasDynamicEmission(childBuild.CpuPrograms, childBuild.RenderConfiguration, childBuild.Graph),
                     EndWhenIdle = endWhenIdle.Contains(node.Id),
-                    Seed = groupSeeds.TryGetValue(node.Id, out var groupSeed) ? groupSeed : null,
+                    Seed = groupSeeds.GetValueOrDefault(node.Id),
+                    PausedBy = OwnerValue(SpawnableGroupSchema.PausedPortId) is { } pause ? new(pause.Node, pause.Component) : null,
                     OwnFields = OwnFields(node.Id),
                     FieldsAtMatrix = OwnFields(node.Id) && fieldsAtMatrix[node.Id]
                 });
@@ -583,7 +605,7 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
             return new(program.ToPackageBinary(), render, cpu.Payload, flat, program.GameIoPorts, emissionKeepAlive, countsOnGpu);
         }
 
-        var rootBuild = BuildScope(graph, null, resourceContext, GpuAncestorContext.Root);
+        var rootBuild = BuildScope(graph, null, resourceContext, []);
         if (sharedIds.Count != 0)
         {
             ShareTemplateIds(templates, destroyRoutes, signalRoutes, sharedIds);
@@ -621,7 +643,8 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
             WarmupFps = graph.WarmupFps,
             Seed = seed.Source == SeedSource.Fixed ? seed.Number : 0,
             SeedSource = seed.Source,
-            TakesSharedSeed = seed.Source == SeedSource.Shared,
+            TakesSharedSeed = seed.Source == SeedSource.Shared || draws.Shared,
+            TakesTrulyRandom = draws.TrulyRandom,
             SystemSeeds = systemSeeds,
             FixedStepRate = fixedStep.Rate,
             FixedStepMaxSteps = fixedStep.MaxSteps,
@@ -642,11 +665,12 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
             DynamicEmissionKeepAlive = rootBuild.Graph.Nodes.Any(node => node.Kind == GpuParticleEditorService.Kind && ParticleStaySetting.Stays(node)) ||
                 KeepsAlive(rootBuild, rootGpuLifetime) || HasDynamicEmission(rootBuild.CpuPrograms, rootBuild.RenderConfiguration, rootBuild.Graph),
             RootGpuContainers = PackageGpuContainers.Collect(rootBuild.Graph).ToArray(),
-            RootGpuPrograms = CreateGpuPrograms(rootBuild.Graph, rootBuild.RenderConfiguration, resourceContext, GpuAncestorContext.Root, options),
+            RootGpuPrograms = CreateGpuPrograms(rootBuild.Graph, rootBuild.RenderConfiguration, resourceContext, options),
             RootLargestInterpolate = GpuProgramDeliveryService.LargestInterpolate(rootBuild.Graph),
             PointSetLibraries = options?.PointSets?.LibraryPayloads.Entries ?? [],
             CostWeight = PackageCostWeight.Of(graph),
             RootGpuLifetime = rootGpuLifetime,
+            RootTrailSeconds = RibbonTrails.Longest(rootBuild.RenderConfiguration),
             RootLifeNodeId = rootLife?.Id
         };
         // #391: a texture or material that only draws which are off at a Feature Level use is off there too.
@@ -737,9 +761,9 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
     }
 
     private static byte[] CreateGpuPrograms(GraphSnapshot graph, byte[] renderConfiguration,
-        IRenderResourceBindingContext? resources, GpuAncestorContext ancestors, VfxCompileOptions? options)
+        IRenderResourceBindingContext? resources, VfxCompileOptions? options)
     {
-        var bytes = GpuProgramDeliveryService.CreateExecutablePayload(graph, resources: resources, ancestors: ancestors, hidden: options?.HiddenPreviewNodeIds);
+        var bytes = GpuProgramDeliveryService.CreateExecutablePayload(graph, resources: resources, hidden: options?.HiddenPreviewNodeIds);
         PackageReferences.Require(renderConfiguration, bytes, graph);
         if (renderConfiguration.Length == 0) return bytes;
         var render = JsonNode.Parse(renderConfiguration)!;

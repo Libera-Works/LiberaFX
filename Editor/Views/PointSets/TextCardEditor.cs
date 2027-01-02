@@ -47,6 +47,7 @@ internal sealed class TextCardEditor : StackPanel
     {
         var choice = GraphWorkspaceViewModel.TextOf(_node);
         _words.Text = choice.Text;
-        _font.Text = string.Join(" + ", new[] { choice.Font, choice.SecondFont }.Where((font, i) => i == 0 || font.Length > 0).Select(TextFonts.DisplayName)) + $" · {choice.Weight}";
+        _font.Text = string.Join(" + ", new[] { choice.Font, choice.SecondFont }.Where((font, i) => i == 0 || font.Length > 0).Select(TextFonts.DisplayName)) + $" · {choice.Weight}" +
+            (choice.Vertical ? $" · {LocalizationService.Shared.Get("Text.Vertical")}" : "");
     }
 }

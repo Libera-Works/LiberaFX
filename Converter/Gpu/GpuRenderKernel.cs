@@ -203,6 +203,6 @@ public static class GpuRenderKernel
             Add("The GPU Render Graph contains a cycle.");
         if (errors.Count != 0) throw new GpuValidationException(errors);
         var lowered = GpuIr.Lower(kernel);
-        return new CompiledRegisterKernel(lowered, [], record(lowered));
+        return new CompiledRegisterKernel(lowered, record(lowered));
     }
 }

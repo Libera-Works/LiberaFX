@@ -47,6 +47,7 @@ auto forces(const BlockReader& in, blocks::Rows<blocks::GpuForceRecord> rows, co
         node.octaves = force.octaves;
         node.roughness = force.roughness;
         node.animationSpeed = force.animationSpeed;
+        node.eachPlay = force.eachPlay ? 1 : 0;
         if (volume && (force.seed > 16777215 || !within(force.octaves, 1u, 8u))) return in.fail(at, "invalid force parameters");
     }
     count = static_cast<std::uint32_t>(list.size());
@@ -126,6 +127,11 @@ auto settings2D(const BlockReader& in, const blocks::GpuFluid2DSettingsRecord& v
     settings.sourceTemperature = values.sourceTemperature;
     settings.exposureCompensation = values.exposureCompensation;
     settings.fieldDepth = values.fieldDepth;
+    settings.sourceRing = values.sourceRing;
+    settings.drainX = values.drainX;
+    settings.drainY = values.drainY;
+    settings.drainRadius = values.drainRadius;
+    settings.drainStrength = values.drainStrength;
     if (!forces(in, values.forces, where + ".forces", settings.forces, settings.forceCount)) return false;
     if (!gpu::validFluid2DSettings(settings)) return in.fail(where, "Fluid 2D settings are outside supported limits", Result::UnsupportedBinary);
     return true;
@@ -156,6 +162,7 @@ void light3D(const blocks::GpuFluidLightRecord& values, gpu::Fluid3DLight& light
     light.smokeB = values.smokeB;
     light.fireStrength = values.fireStrength;
     light.fireReach = values.fireReach;
+    light.effectLights = values.effectLights ? 1u : 0u;
 }
 
 auto settings3D(const BlockReader& in, const blocks::GpuFluid3DSettingsRecord& values, const std::string& where, gpu::Fluid3DSettings& settings) -> bool
@@ -203,13 +210,17 @@ auto settings3D(const BlockReader& in, const blocks::GpuFluid3DSettingsRecord& v
     settings.emission = values.emission;
     settings.foam = values.foam;
     settings.publishThreshold = values.publishThreshold;
+    settings.fillAmount = values.fillAmount;
+    settings.fillErosion = values.fillErosion;
+    settings.fillErosionSize = values.fillErosionSize;
+    settings.still = values.still != 0 ? 1 : 0;
     if (const auto* light = in.row(values.light)) light3D(*light, settings.light);
     if (!forces(in, values.forces, where + ".forces", settings.forces, settings.forceCount)) return false;
     if (!gpu::validFluid3DSettings(settings)) return in.fail(where, "Fluid 3D settings are outside supported limits", Result::UnsupportedBinary);
     return true;
 }
 
-// surfaceEvents: { set, points, amount, fromSpeed } for each Point Set that the water fills (#399).
+// surfaceEvents: { set, points, amount, fromSpeed, foam } for each Point Set that the water fills (#399).
 auto surfaceEvents(const BlockReader& in, blocks::Rows<blocks::GpuSurfaceEventsRecord> rows, const std::string& where, const gpu::Fluid3DSettings& settings,
     std::vector<SurfaceEvents>& out) -> bool
 {
@@ -225,6 +236,7 @@ auto surfaceEvents(const BlockReader& in, blocks::Rows<blocks::GpuSurfaceEventsR
         auto row = SurfaceEvents{};
         row.events.amount = item.amount;
         row.events.fromSpeed = item.fromSpeed;
+        row.events.foam = item.foam != 0 ? 1 : 0;
         row.events.set = row.publish.set = item.set;
         if (!gpu::validFluid3DEvents(settings, row.events)) return in.fail(at, "needs water, and an amount and a fromSpeed within their limits");
         if (item.points != gpu::fluid3DEventPoints(settings)) return in.fail(at, "a water gives one point for each block of 4 x 4 x 4 cells");
@@ -263,10 +275,23 @@ auto fluid2D(const BlockReader& in, const blocks::GpuFluid2DRecord& entry, const
     return true;
 }
 
+// filledBy: the Field that gives a smoke its shape (docs/design/fluid-fill.md). One that stands still makes no step, so it has nothing for the readers
+// of a fluid, which ask in every frame: they read that Field.
+auto filledBy(const BlockReader& in, const blocks::GpuFluid3DRecord& entry, const std::string& where, gpu::Fluid3DSettings& settings) -> bool
+{
+    if (!within(entry.filledBy, -1, 255)) return in.fail(where + ".filledBy", "must be a Field index 0..255", Result::UnsupportedBinary);
+    if (entry.filledBy >= 0 && settings.model != 0) return in.fail(where + ".filledBy", "only smoke takes the shape of a Field", Result::UnsupportedBinary);
+    if (settings.still != 0 && (in.row(entry.fieldSource) || in.row(entry.fieldGrid)))
+        return in.fail(where + ".settings.still", "a fluid that stands still is no Field", Result::UnsupportedBinary);
+    settings.filledBy = entry.filledBy;
+    return true;
+}
+
 auto fluid3D(const BlockReader& in, const blocks::GpuFluid3DRecord& entry, const std::string& where, Fluid3D& out) -> bool
 {
     out.nodeId = entry.nodeId;
     return settings3D(in, *in.row(entry.settings), where + ".settings", out.settings) && pushedBy(in, entry, where, out.settings) &&
+        filledBy(in, entry, where, out.settings) &&
         surfaceEvents(in, entry.surfaceEvents, where + ".surfaceEvents", out.settings, out.surfaceEvents) &&
         fieldSource(in, entry.fieldSource, where + ".fieldSource", out.fieldSource) &&
         fieldGrid(in, entry.fieldGrid, where + ".fieldGrid", gpu::kLbFluid3DFieldGrid(out.settings),

@@ -212,6 +212,27 @@ void collected()
     LIBERAFX_CHECK(!gpu);
 }
 
+// #654: a captured particle keeps the colour it has now, in capture order, so a line of another effect is drawn in it.
+void capturedColors()
+{
+    const double red[4] = {1, 0, 0, 1}, blue[4] = {0, 0, 1, .5};
+    const auto definitions = std::vector<wf::Definition>{field()};
+    auto memory = std::vector<wf::Memory>(1);
+    auto f = wf::Frame{};
+    int consumer = 0;
+    f.addSource(2, 7, kTags, {10, 0, 0}, {5}, nullptr, {wf::packColor(blue)});
+    f.bind(&consumer, 1, definitions, wf::kLbIdentity, 0, &memory);
+    LIBERAFX_CHECK(memory[0].capturedColors == std::vector<std::uint32_t>{wf::packColor(blue)});
+    // A second effect sends a particle; the first one's has another colour now, stands second in the frame and stays first.
+    f.clear();
+    f.addSource(3, 7, kTags, {11, 0, 0}, {5}); // without colours: white
+    f.addSource(2, 7, kTags, {20, 0, 0, 10, 0, 0}, {4, 5}, nullptr, {wf::packColor(blue), wf::packColor(red)});
+    f.bind(&consumer, 1, definitions, wf::kLbIdentity, .1, &memory);
+    LIBERAFX_CHECK((memory[0].capturedColors == std::vector<std::uint32_t>{wf::packColor(red), 0xFFFFFFFFu}));
+    memory[0].clear();
+    LIBERAFX_CHECK(memory[0].capturedColors.empty());
+}
+
 } // namespace
 
 // #103: each point carries an RGBA8 colour; a sample reads the nearest point's, on the CPU as in the GPU pack.
@@ -242,10 +263,38 @@ void carried()
     LIBERAFX_CHECK(s.color[0] == 1 && s.color[1] == 1 && s.color[2] == 1 && s.color[3] == 1);
 }
 
+namespace {
+
+// Forget 0: one that stays inside keeps its first capture; one frame away is a new capture.
+void forgetAtOnce()
+{
+    auto definitions = std::vector<wf::Definition>{field()};
+    definitions[0].forget = 0;
+    auto memory = std::vector<wf::Memory>(1);
+    auto f = wf::Frame{};
+    int consumer = 0;
+    for (const auto time : {0.0, 0.1, 0.2})
+    {
+        frame(f, {{1, 10}});
+        f.bind(&consumer, 1, definitions, wf::kLbIdentity, time, &memory);
+        LIBERAFX_CHECK(memory[0].capturedOrder.size() == 1 && memory[0].capturedOrder[0] == 1 && memory[0].capturedAt[0] == 0);
+    }
+    frame(f, {{1, 30}});
+    f.bind(&consumer, 1, definitions, wf::kLbIdentity, 0.3, &memory);
+    LIBERAFX_CHECK(memory[0].entries.empty());
+    frame(f, {{1, 10}});
+    f.bind(&consumer, 1, definitions, wf::kLbIdentity, 0.4, &memory);
+    LIBERAFX_CHECK(memory[0].capturedOrder.size() == 1 && memory[0].capturedOrder[0] == 2 && memory[0].capturedAt[0] == 0.4);
+}
+
+} // namespace
+
 int main()
 {
     carried();
     capture();
+    forgetAtOnce();
+    capturedColors();
     limits();
     packed();
     collected();

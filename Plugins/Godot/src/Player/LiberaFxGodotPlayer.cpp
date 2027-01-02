@@ -6,12 +6,12 @@
 #include "LiberaFxGodotThreads.h"
 #include "LiberaFxGodotRenderViews.h"
 #include "LiberaFxGodotViewPlace.h"
-#include "../Renderer/LiberaFxGodotDrawOrder.h"
 #include "LiberaFxGodotPostProcess.h"
 #include "LiberaFxGodotRenderTarget.h"
 #include "LiberaFxGodotFluidPool.h"
+#include "../Fields/LiberaFxGodotSceneLight.h"
+#include "../Gpu/LiberaFxGodotFluidGrids.h"
 #include "../Gpu/LiberaFxGodotGpuMaterialParameters.h"
-#include "../Gpu/LiberaFxGodotProjectShader.h"
 #include "../Renderer/LiberaFxGodotMaterialParameters.h"
 #include "../Renderer/LiberaFxGodotSharedMaterials.h"
 #include "../Renderer/Sprite/LiberaFxGodotCpuSpriteBatches.h"
@@ -70,6 +70,7 @@ int LiberaFxEffect::set_seed(std::int64_t seed)
     if (get_state() == STATE_LOADING) {
         playSeed_ = seed_;
         playTrulyRandom_.reset();
+        playShared_.reset();
     }
     set_override_seed(true);
     return code(Result::Ok);
@@ -231,7 +232,7 @@ int LiberaFxEffect::startPlayback(const PackedByteArray& packageBytes)
     candidate->package = packageBytes;
     candidate->plan = plan;
     result = shared_world()->prepared.acquireCompatible(
-        played.bytes, played.count, options, host,
+        host::PreparedPools::of(plan), options, host,
         projectNodes.descriptors, projectNodes.count);
     const auto prepared = result == Result::Ok;
     if (result == Result::NotReady) {
@@ -242,31 +243,9 @@ int LiberaFxEffect::startPlayback(const PackedByteArray& packageBytes)
     if (result != Result::Ok) return refused(result, result == Result::UnsupportedBinary
         ? "The effect was exported by another version of LIBERA FX. Export it again" : result == Result::InvalidBinary
         ? "The effect cannot be made from its package. If another version of LIBERA FX exported it, export it again" : "The effect cannot be made from its package");
-    auto views = std::optional<draw_order::ScopedViews>{};
-    views.emplace(placeView_); // #125
-    result = PackageGpuRenderer::create(*plan, *host, textureBindings_, candidate->gpu, gpuError_,
-        [this](const draw::Model& model, godot::Ref<godot::Mesh>& mesh, godot::Ref<godot::Material>& material, std::vector<GpuModelInput>& inputs) {
-            return PackageRenderRenderer::prepareModelMesh(model, meshBindings_, textureBindings_, materialBindings_, mesh,
-                material, inputs);
-        },
-        [this](const sprites::MaterialSource& renderer, sprites::MaterialChoice& choice) {
-            return PackageRenderRenderer::prepareSpriteMaterial(renderer, textureBindings_, materialBindings_, choice);
-        }, String(get_name()).utf8().get_data());
-    if (result == Result::Ok) {
-        result = PackageRenderRenderer::create(*plan, meshBindings_, textureBindings_, materialBindings_,
-            candidate->renderer, gpuError_, candidate->gpu.get());
-    }
-    if (result != Result::Ok)
-    {
-        const auto missing = host::missingEngineAssets(package, [this](host::EngineAssetKind kind, std::string_view path) {
-            return hasResourceBinding(kind, std::string(path)); });
-        if (!missing.empty()) gpuError_ = String::utf8(missing.c_str());
-        return refused(result, "What the effect draws cannot be prepared");
-    }
-    if (candidate->gpu)
-        for (const auto& pack : candidate->gpu->nodePacks()) project_shader::note(pack, get_name()); // #326
-    const auto viewLayers = views->layers;
-    views.reset();
+    auto viewLayers = std::uint32_t{};
+    result = prepareDraws(plan, *host, *candidate, viewLayers);
+    if (result != Result::Ok) return refused(result, "What the effect draws cannot be prepared");
     warnOfEmptyValues(*host, package_.is_valid() ? package_->get_path() : String{}, get_name());
     if (result == Result::Ok) result = host->setCoordinateBasis(coordinateBasis_);
     if (result == Result::Ok) result = reportRenderer(*host, package_.is_valid() ? package_->get_path() : String{}, get_name());
@@ -276,6 +255,7 @@ int LiberaFxEffect::startPlayback(const PackedByteArray& packageBytes)
     if (result == Result::Ok) result = host->setValuedSignalFiringsPerFrame(options.valuedSignalFiringsPerFrame);
     if (result == Result::Ok && playSeed_) result = host->setSeed(*playSeed_); // #213: before the first advance
     if (result == Result::Ok && playTrulyRandom_) result = host->setTrulyRandomSeed(*playTrulyRandom_);
+    if (result == Result::Ok && playShared_) result = host->setSharedSeed(*playShared_);
     if (result == Result::Ok) result = applyGameTags(*host); // #289
     if (result == Result::Ok && hasEffectOrigin_) {
         // NotReady: the effect reads no Owner Matrix and keeps O at the world origin.
@@ -294,7 +274,10 @@ int LiberaFxEffect::startPlayback(const PackedByteArray& packageBytes)
         if (const auto held = package_.is_valid() ? Ref<LiberaFxHeldPlan>(package_->get("plan")) : Ref<LiberaFxHeldPlan>{}; held.is_valid() && held->plan == plan)
             candidate->renderer->setKept(held->kept);
         result = candidate->renderer->attach(*this, coordinateBasis_, *host, String(get_name()).utf8().get_data(), gpuError_);
-        if (result == Result::Ok) candidate->renderer->reportMissingRenderers(*host, get_name()); // #302
+        if (result == Result::Ok) {
+            candidate->renderer->reportMissingRenderers(*host, get_name()); // #302
+            candidate->renderer->reportPlainSlots(*host);
+        }
     }
     if (result == Result::Ok && candidate->gpu) {
         result = candidate->gpu->attach(*this, gpuError_);
@@ -337,6 +320,13 @@ LiberaFxEffect* LiberaFxEffect::of(std::uint64_t instanceId)
 int LiberaFxEffect::advance(double delta)
 {
     return advance_together({}, delta);
+}
+
+int LiberaFxEffect::advance_for_picture(double delta)
+{
+    if (wrongThread("_advance_for_picture")) return code(Result::Busy);
+    const auto apart = gpu_detail::FluidStepApart{};
+    return advance(delta);
 }
 
 int LiberaFxEffect::advance_together(const godot::Array& others, double delta)
@@ -424,6 +414,7 @@ int LiberaFxEffect::drawFrame()
 {
     if (!playback_ || !playing()) return code(Result::Ok); // a scope of it could not be drawn: it has failed already
     auto& host = *playing();
+    apply_budget_visibility(host.displayHidden()); // #233, #289; #630: also in the first frame, inside Play
     const auto clock = host.timeSnapshot();
     const auto placed = render_views::ScopedPlaceCamera{LiberaFxViewPlace::cameraWith(*this)}; // #125
     auto& renderer = *playback_->renderer;
@@ -705,6 +696,8 @@ Result LiberaFxEffect::updateCurrentCamera(SpawnableHost& host) const
     // #128: a camera an effect maps to a view draws that view (its cull mask gets the view's layer).
     for (const auto& [id, view] : cameraViews_)
         render_views::map(view.name, godot::Object::cast_to<Camera3D>(get_node_or_null(view.camera)));
+    if (host::FrameInputs::needsLight(host) && is_inside_tree()) // #529
+        if (auto* viewport = get_viewport()) frameInputs_.setLight(fluid3d::sceneLight(const_cast<LiberaFxEffect&>(*this), *viewport));
     followBones();
     frameInputs_.setOwner(hostTransform(ownerHostTransform()), ownerParentIdentity());
     auto result = frameInputs_.publish(host);

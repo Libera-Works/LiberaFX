@@ -266,10 +266,8 @@ internal static class CommonModuleTests
                 Require(Export<ValueLogicTests.GraphCreate>("libera_render_graph_create")(compiled.Binary, (ulong)compiled.Binary.Length, out var graph) == 0, module.Asset.Name + " must load.");
                 try
                 {
-                    var (output, particle) = (new double[compiled.Stride], new byte[160]);
-                    foreach (var (offset, value) in new[] { (0, x), (48, 1d), (56, 1), (64, 1), (72, .5), (80, 2), (88, 2), (96, age), (104, 10) }) BitConverter.TryWriteBytes(particle.AsSpan(offset), value);
-                    BitConverter.TryWriteBytes(particle.AsSpan(112), (ulong)seed);
-                    Require(Export<ValueLogicTests.GraphEvaluate>("libera_render_graph_evaluate")(graph, particle, 1, IntPtr.Zero, 0, output) == 0, module.Asset.Name + " must run.");
+                    var (output, particle) = (new double[compiled.Stride], RenderParticles.One(position: [x, 0, 0], color: [1, 1, 1, .5], size: [2, 2], age: age, life: 10, id: (ulong)seed));
+                    Require(Export<GraphEvaluate>("libera_render_graph_evaluate")(graph, particle, 1, IntPtr.Zero, 0, output) == 0, module.Asset.Name + " must run.");
                     return (output[compiled.Outputs.Single(item => item.Id == "color").Offset + 3], output[compiled.Outputs.Single(item => item.Id == "size").Offset]);
                 }
                 finally { Export<ValueLogicTests.GraphDestroy>("libera_render_graph_destroy")(graph); }

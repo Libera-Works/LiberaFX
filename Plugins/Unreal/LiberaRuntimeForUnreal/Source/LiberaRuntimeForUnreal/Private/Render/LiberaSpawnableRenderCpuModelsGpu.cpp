@@ -6,6 +6,7 @@
 // (EnsureUsedWithInstances), and where it cannot a material without it is not drawn and the warning names the material
 // and the fix (CheckInstancedUsage).
 #include "LiberaSpawnableRenderStateImpl.h"
+#include "Gpu/LiberaGpuModelPlaces.h"
 #include "liberafx/engine/Math/LbCoordinateBasis.h"
 #include "HAL/IConsoleManager.h"
 #include "MaterialShared.h"
@@ -62,7 +63,10 @@ bool FLiberaSpawnableRenderState::FImpl::MakeCpuGpuFrame(const FInstance& instan
     {
         // #388: the arrays that the render thread has read go back to the draw; everything else starts anew.
         auto particles = MoveTemp(frame.Particles);
+        auto places = MoveTemp(frame.Places);
         frame = FLiberaGpuCpuSpriteFrame{};
+        places.Reset();
+        frame.Places = MoveTemp(places);
         frame.Particles = MoveTemp(packed.Particles);
         packed.Particles = MoveTemp(particles);
         packed.Particles.Reset();
@@ -111,6 +115,30 @@ bool FLiberaSpawnableRenderState::FImpl::MakeCpuGpuFrame(const FInstance& instan
     return true;
 }
 
+bool FLiberaSpawnableRenderState::FImpl::ReadPlaces(const FInstance& instance, const FCpuParticleDraw& system,
+    const LiberaCpuParticleRendering::FBatch& batch, int32 count, TArray<liberafx::CpuParticlePlace>& places) const
+{
+    places.Reset();
+    if (!LiberaModelVelocity::IsAsked() || !FLiberaNativeInstancedMeshPrimitive::HasSolid(batch.ModelMaterials)) return false;
+    places.SetNumUninitialized(count, EAllowShrinking::No);
+    if (count == 0) return true;
+    auto scope = liberafx::SpawnableScope{};
+    if (instance.Container.IsValid())
+    {
+        scope.kind = liberafx::SpawnableScopeKind::Instance;
+        LiberaNodeIdBytes(instance.Container, scope.containerId);
+        scope.instanceId = static_cast<liberafx::GeneratorInstanceId>(instance.Id);
+    }
+    uint8 id[16]{};
+    LiberaNodeIdBytes(system.SystemId, id);
+    const auto* host = Owner.RenderHost();
+    auto written = std::size_t{};
+    if (host && host->cpuParticlePlaces(scope, id, 0, static_cast<std::size_t>(count), places.GetData(), written) == liberafx::Result::Ok &&
+        written == static_cast<std::size_t>(count)) return true;
+    places.Reset();
+    return false;
+}
+
 bool FLiberaSpawnableRenderState::FImpl::CheckInstancedUsage(FDraw& draw, const TCHAR* what)
 {
     for (const auto& material : draw.Materials)
@@ -153,6 +181,11 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateCpuModelOnGpu(FInstance& instance
     const auto mesh = batch.ModelMesh->GetBounds(); // a Procedural Model's mesh is the batch's, not the definition's
     frame->MeshCentre = mesh.Origin;
     frame->MeshExtent = mesh.BoxExtent;
+    if (ReadPlaces(instance, system, batch, count, frame->Places)) // #573
+    {
+        for (const auto& place : frame->Places) frame->PlaceRows = FMath::Max(frame->PlaceRows, place.slot + 1);
+        frame->bPutElsewhere = Owner.WasPutElsewhere();
+    }
     // The CPU path's primitive and instances are not drawn meanwhile.
     batch.Primitive.Reset();
     batch.Transforms.Reset();
@@ -220,6 +253,11 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateCpuModelOnGpu(FInstance& instance
     primitive.LiveInstanceCount = count;
     // False only while the new primitive has no scene proxy yet (new instances are hidden until the first write).
     if (batch.bMirrored) primitive.ExpectMirrored();
+    if (const auto tables = frame->PlaceRows > 0 ? primitive.ReservePlaces(frame->PlaceRows) : 0u) // #573
+    {
+        liberafx::addPlaceEntries(batch.Places, tables, GFrameCounter, 0, nullptr, 0, nullptr, frame->bPutElsewhere);
+        frame->PlaceMembers.Add(batch.Places);
+    }
     primitive.WriteShares([&](auto& part, const auto& share)
         { sprites.Write(part.GetScene(), part.GetSceneDesc(), batch.GpuSpriteCapacity, frame, share); });
     batch.ModelRoute = TEXT("instanced-gpu");

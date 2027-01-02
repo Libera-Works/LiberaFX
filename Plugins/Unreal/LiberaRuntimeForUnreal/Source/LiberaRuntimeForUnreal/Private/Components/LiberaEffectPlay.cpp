@@ -137,7 +137,6 @@ auto FLiberaEffectPlay::CreateHost() -> ELiberaRuntimeResult
     auto plan = std::shared_ptr<const liberafx::host::EffectPlan>{}; // #394: what other plays of the effect have read already
     // #141: a new host plays the asset's transferred package if the editor sent one (development builds).
     const auto played = LiberaPlayedPackage(*Package);
-    auto packageBytes = played.Bytes;
     auto result = liberafx::Result::Ok;
     auto problem = FString{};
     {
@@ -152,20 +151,11 @@ auto FLiberaEffectPlay::CreateHost() -> ELiberaRuntimeResult
     const auto ownPlan = plan;
     // #215/#244: an effect with soft Point Set libraries plays the package with each slot bound to the asset's library,
     // once they are loaded (no half-drawn frames).
-    auto boundBytes = TArray<uint8>{};
     if (!plan->package().softLibraries.empty())
     {
-        const auto bound = BindSoftLibraries(packageBytes, plan->package(), boundBytes);
+        const auto bound = BindSoftLibraries(ownPlan, plan);
         if (bLoading) return Effect().LastResult = ELiberaRuntimeResult::Ok; // it starts by itself (FinishLoading)
         if (bound != ELiberaRuntimeResult::Ok) return Refuse(bound);
-        packageBytes = boundBytes;
-        result = liberafx::host::processEffectPlans().get(packageBytes.GetData(), packageBytes.Num(), plan);
-        if (result != liberafx::Result::Ok) return Refuse(ToLiberaResult(result));
-        if (liberafx::missingLibraries(plan->package()) != 0)
-        {
-            Effect().LastError = FString::Printf(TEXT("%s: a bound soft Point Set library did not register."), *Package->GetName());
-            return Refuse(ELiberaRuntimeResult::NotReady);
-        }
     }
     Package->HoldPlans(ownPlan, plan == ownPlan ? nullptr : plan);
     Effect().LastError.Reset();
@@ -195,7 +185,7 @@ auto FLiberaEffectPlay::CreateHost() -> ELiberaRuntimeResult
     preparedOptions.registryCount = projectNodes.Num();
     {
     TRACE_CPUPROFILER_EVENT_SCOPE(Libera_Start_Host);
-    result = Effect().bUsePreparedHosts ? LiberaSharedEffects::Acquire(GetWorld(), packageBytes.GetData(), packageBytes.Num(),
+    result = Effect().bUsePreparedHosts ? LiberaSharedEffects::Acquire(GetWorld(), plan,
                                                              preparedOptions, host)
                                : liberafx::Result::NotReady;
     if (result==liberafx::Result::NotReady) {
@@ -214,6 +204,7 @@ auto FLiberaEffectPlay::CreateHost() -> ELiberaRuntimeResult
     if (result == liberafx::Result::Ok && Effect().RenderInterpolation) result = host->setRenderInterpolation(*Effect().RenderInterpolation); // #250
     if (result == liberafx::Result::Ok && PlaySeed) result = host->setSeed(*PlaySeed); // #213: before the first advance
     if (result == liberafx::Result::Ok && PlayTrulyRandom) result = host->setTrulyRandomSeed(*PlayTrulyRandom);
+    if (result == liberafx::Result::Ok && PlayShared) result = host->setSharedSeed(*PlayShared);
     if (result == liberafx::Result::Ok) result = ApplyInstanceOptions(*host); // #289
     if (result == liberafx::Result::Ok && bHasEffectOriginOverride)
     {
@@ -231,13 +222,14 @@ auto FLiberaEffectPlay::CreateHost() -> ELiberaRuntimeResult
     ++HostGeneration;
     bPlayingAssetOverride = played.Override != nullptr;
     RenderState = MoveTemp(rendering);
-    if (!SupplyPointSetMeshes()) return Refuse(ELiberaRuntimeResult::InvalidArgument); // it has said why
+    SupplyPointSetMeshes(*starting);
     {
         TRACE_CPUPROFILER_EVENT_SCOPE(Libera_Start_SpawnDraws);
         if (!RenderState->Spawn(FGuid{}, 0, 0, starting->instanceSeed())) // #213: the root's GPU programs get its seed
             return Refuse(ELiberaRuntimeResult::UnsupportedBinary);
     }
     RenderState->CountMissingRenderers(FGuid{}, *starting); // #302
+    RenderState->ReportPlainSlots(*starting);
     JoinGlobals(*starting);
     Effect().CheckSignalBindings();
 
@@ -434,7 +426,7 @@ void FLiberaEffectPlay::ScopeChanged(const liberafx::StageScopeChange& change)
         RenderState->Stop(container, instance);
         return;
     }
-    const auto spawned = RenderState->Spawn(container, instance, change.event.time, change.event.seed, static_cast<int64>(change.event.parentInstanceId));
+    const auto spawned = RenderState->Spawn(container, instance, change.event.time, change.event.seed);
     if (!spawned) Fail(ELiberaRuntimeResult::UnsupportedBinary);
     else if (RenderState && NativeHost()) RenderState->CountMissingRenderers(container, *NativeHost()); // #302
 }
@@ -651,27 +643,22 @@ ELiberaRuntimeResult FLiberaEffectPlay::Prewarm(ULiberaSpawnableAsset& package)
     options.registry = projectNodes.GetData();
     options.registryCount = projectNodes.Num();
     const auto played=LiberaPlayedPackage(package); // #141: warm what the next Play will create
-    auto bytes = played.Bytes;
     auto plan = std::shared_ptr<const liberafx::host::EffectPlan>{}; // #394: Play finds it
     auto problem = FString{}; // Play says it
     if (const auto read = LiberaReadPlayedPackage(package, played, plan, problem); read != liberafx::Result::Ok)
         return ToLiberaResult(read);
     const auto ownPlan = plan;
-    auto bound = TArray<uint8>{};
     // #244: what Play creates is the package with its soft library slots bound.
     if (!plan->package().softLibraries.empty())
     {
         auto load = TArray<FSoftObjectPath>{};
         auto error = FString{};
-        if (LiberaBindSoftLibraries(package, bytes, plan->package(), bound, load, error) != ELiberaRuntimeResult::Ok) return ELiberaRuntimeResult::NotReady;
-        bytes = bound;
-        if (const auto read = liberafx::host::processEffectPlans().get(bytes.GetData(), bytes.Num(), plan); read != liberafx::Result::Ok)
-            return ToLiberaResult(read);
+        if (LiberaBindSoftLibraries(package, ownPlan, plan, load, error) != ELiberaRuntimeResult::Ok) return ELiberaRuntimeResult::NotReady;
     }
     package.HoldPlans(ownPlan, plan == ownPlan ? nullptr : plan);
     if (!LiberaWithoutGraphics()) plan->readAhead(plan->featureLevel(LiberaRendererId(GetWorld())), true);
     const char* refusal = nullptr;
-    const auto prepared = LiberaSharedEffects::Prepare(GetWorld(), bytes.GetData(), bytes.Num(), options, refusal);
+    const auto prepared = LiberaSharedEffects::Prepare(GetWorld(), plan, options, refusal);
     if (refusal) UE_LOG(LogTemp, Warning, TEXT("LIBERA FX: %s: %s"), *Effect().ShownName(), UTF8_TO_TCHAR(refusal));
     return ToLiberaResult(prepared);
 }

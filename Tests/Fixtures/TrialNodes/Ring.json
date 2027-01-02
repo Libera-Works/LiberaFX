@@ -1,0 +1,67 @@
+{
+  "schemaVersion": 1,
+  "typeId": "648e0000-0000-4000-8000-000000000904",
+  "namespace": "TrialNodes",
+  "kind": "Ring",
+  "name": "Ring",
+  "group": "Trial",
+  "portType": "FloatX3",
+  "portCategory": "Parameter",
+  "places": {
+    "default": "usable",
+    "gpuRender": "usable"
+  },
+  "inputPorts": [
+    {
+      "id": "place",
+      "name": "Place"
+    },
+    {
+      "id": "middle",
+      "name": "Middle"
+    },
+    {
+      "id": "radius",
+      "name": "Radius",
+      "portType": "Float"
+    }
+  ],
+  "parameters": [
+    {
+      "id": "place",
+      "name": "Place",
+      "type": "vector3",
+      "defaultValue": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "middle",
+      "name": "Middle",
+      "type": "vector3",
+      "defaultValue": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "radius",
+      "name": "Radius",
+      "type": "float",
+      "defaultValue": 1
+    }
+  ],
+  "content": [
+    "Place  : input Vector3",
+    "Middle : input Vector3",
+    "Radius : input Scalar",
+    "",
+    "// The nearest point of a level ring. A place right above or below the middle has none, and gives the middle.",
+    "flat = multiplyVector3(Place - Middle, (1, 0, 1))",
+    "size = max(lengthVector3(flat), 0.000001)",
+    "output Value = Middle + flat * (Radius / size)"
+  ]
+}

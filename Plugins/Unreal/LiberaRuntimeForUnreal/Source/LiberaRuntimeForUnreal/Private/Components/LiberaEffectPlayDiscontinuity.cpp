@@ -4,6 +4,7 @@
 // _PREVIOUS and _NEXT properties. Detected kinds: -1 re-attached, -2 teleport, -3 camera cut.
 #include "Transport/LiberaSharedEffectWorld.h"
 #include "LiberaEffectPlayPrivate.h"
+#include "Render/LiberaSceneLight.h"
 
 #include "Components/SceneComponent.h"
 #include "GameFramework/Actor.h"
@@ -74,6 +75,8 @@ void FLiberaEffectPlay::ReportOwnerJump(int32 Kind)
     FrameInputs->reportDiscontinuity(FMath::Max(Kind, 0));
 }
 
+bool FLiberaEffectPlay::WasPutElsewhere() const { return FrameInputs && FrameInputs->putElsewhere(); }
+
 liberafx::Result FLiberaEffectPlay::PublishFrameInputs(liberafx::SpawnableHost& host)
 {
     LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
@@ -106,6 +109,7 @@ liberafx::Result FLiberaEffectPlay::PublishFrameInputs(liberafx::SpawnableHost& 
             inputs.setCamera(ports.viewIds[index], ToCoreCameraSample(sample));
         }
     }
+    if (liberafx::host::FrameInputs::needsLight(host)) inputs.setLight(LiberaReadSceneLight(*this)); // #529
     // Owner Matrix: the owning actor's transform (#92). It is the only way an effect follows its actor; nothing
     // applies the actor transform implicitly. Core writes it only when the package reads it.
     {

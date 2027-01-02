@@ -171,20 +171,20 @@
         "particleColor = vector4ToColor(tint)"
       ],
       "layout": {
-        "update": {"x":2801,"y":0,"title":"Update"},
+        "update": {"x":2841,"y":0,"title":"Update"},
         "particleAttributes": {"x":0,"y":100,"title":"Particle attributes"},
         "hand": {"x":342,"y":308,"title":"Hand"},
         "step": {"x":342,"y":170,"title":"Step"},
-        "forceStep": {"x":672,"y":190,"title":"Force × step"},
-        "velocityForce": {"x":1042,"y":166,"title":"Velocity + force"},
-        "drag": {"x":1412,"y":166,"title":"Drag"},
-        "move": {"x":1879,"y":142,"title":"Move"},
-        "write": {"x":3268,"y":104,"title":"Update output"},
-        "backOnTheGlass": {"x":2361,"y":138,"title":"Back on the glass"},
-        "glassRadius": {"x":2801,"y":138,"title":"Glass radius"},
-        "glowNearTheHand": {"x":1879,"y":468,"title":"Glow near the hand"},
-        "tint": {"x":2361,"y":324,"title":"Tint"},
-        "particleColor": {"x":2801,"y":324,"title":"Particle color"}
+        "forceStep": {"x":712,"y":190,"title":"Force × step"},
+        "velocityForce": {"x":1082,"y":166,"title":"Velocity + force"},
+        "drag": {"x":1452,"y":166,"title":"Drag"},
+        "move": {"x":1919,"y":142,"title":"Move"},
+        "write": {"x":3308,"y":104,"title":"Update output"},
+        "backOnTheGlass": {"x":2401,"y":138,"title":"Back on the glass"},
+        "glassRadius": {"x":2841,"y":138,"title":"Glass radius"},
+        "glowNearTheHand": {"x":1919,"y":468,"title":"Glow near the hand"},
+        "tint": {"x":2401,"y":324,"title":"Tint"},
+        "particleColor": {"x":2841,"y":324,"title":"Particle color"}
       },
       "ids": {
         "update": "7c8df2ba-8527-48bc-9605-f65a80c05747",

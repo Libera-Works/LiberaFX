@@ -13,7 +13,6 @@ internal static class MatrixDecomposeParityTests
 {
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int GraphCreate(byte[] bytes, ulong size, out IntPtr graph);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int GraphDestroy(IntPtr graph);
-    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int GraphEvaluate(IntPtr graph, byte[] particles, ulong count, IntPtr custom, ulong customStride, double[] output);
 
     // Rows 0..2 (row 3 is 0, 0, 0, 1); the same matrices as the GPU canonical math references (MathNoiseTests).
     private static (Vector4 Row0, Vector4 Row1, Vector4 Row2)[] Matrices()
@@ -55,8 +54,7 @@ internal static class MatrixDecomposeParityTests
                     try
                     {
                         var values = new double[compiled.Stride];
-                        var particle = new byte[160];
-                        BitConverter.TryWriteBytes(particle.AsSpan(104), 1.0); // life
+                        var particle = RenderParticles.One();
                         Require(evaluate(graph, particle, 1, IntPtr.Zero, 0, values) == 0, "evaluate");
                         var selector = LiberaFx.Converter.Gpu.GpuOperationRegistry.DecomposeOutputs.ToList().IndexOf(output);
                         var expected = CoreValues.DecomposeOutput(row0, row1, row2, selector);

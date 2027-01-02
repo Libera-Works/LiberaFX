@@ -30,7 +30,7 @@ namespace LiberaFx.Unity.Editor
             using (var link = new LiberaFxTestPreviewLink())
             {
                 var preview = link.Preview;
-                Require(link.Sent.Count == 1 && link.Sent[0].Contains("\"capabilities\":[\"unityPackagePreview\",\"assets\",\"resourceIdentity\",\"statistics\"]"),
+                Require(link.Sent.Count == 1 && link.Sent[0].Contains("\"capabilities\":[\"unityPackagePreview\",\"assets\",\"resourceIdentity\",\"previewPictureSequence\",\"statistics\"]"),
                     "The greeting does not say what this preview takes: " + string.Join(" ", link.Sent));
                 Require(link.Feed(Control("{\"type\":\"preview_quality\",\"tier\":2}")) && preview.QualityTier == 2,
                     "The preview did not keep the tier sent before its program.");

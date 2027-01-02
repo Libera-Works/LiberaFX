@@ -29,6 +29,7 @@ namespace LiberaFx.Unity
         public int PointKind => pointKind;
         public byte[] LibraryBytes => libraryBytes;
         public bool IsRegistered => key != null;
+        internal byte[] ContentKey => key; // another array for other content
 
         /// <summary>Validates and stores a .lfxpts file, and registers it in place of the previous content.</summary>
         public bool SetLibraryBytes(byte[] bytes)

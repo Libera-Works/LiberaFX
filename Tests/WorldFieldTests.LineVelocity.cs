@@ -47,6 +47,8 @@ internal static partial class WorldFieldTests
         foreach (var rate in new[] { 24, 144 }) Near(Read(graph with { FixedStepRate = 60 }, rate), [2, 4, 1], $"With a fixed step at {rate} frames a second");
         Near(Read(graph, 60, teleport: true), [2, 4, 1], "A jump of the effect");
 
+        MovingRibbon();
+
         // The numbers that the GPU dust of every engine is compared with (Tests/Engines/line_velocity.py).
         var (slow, fast) = LineCarryOnCpu();
         Require(Math.Abs(slow - 1.69) < .03 && Math.Abs(fast - 2.89) < .03, $"The slow line carries its dust 1.69 m, the fast one 2.89 m: {slow}, {fast}.");
@@ -89,6 +91,35 @@ internal static partial class WorldFieldTests
         finally { native.Release(host); NativeLibrary.Free(library); }
     }
 
+    // #84: a Derived Field of a topology follows its ribbon: what the ribbon has reached is inside, and what it has left is not.
+    // One head at x = 2 x age, whose Trail keeps a quarter of a second: half a metre, which ends at the head.
+    private static void MovingRibbon()
+    {
+        var close = Kind("WorldFieldDerived", "Close", ("source", 1d), ("topology", LineTopology), ("radius", .2));
+        var fields = Fields([close]);
+        fields = fields with { Nodes = [.. fields.Nodes, TrailHeads("Heads", LineTopology, 1, [0, 0, 0], [0, 5, 0], [2, 0, 0], fasterById: true, [0, 0, 0], maxAge: .25)] };
+        var graph = Staying(Reader("Leaf", fields, "Close", ("force", "x"), ("force", "y"), ("influence", null), ("count", null)));
+        var field = (uint)WorldFieldTable.Extract(graph).Find("Close");
+        using var native = new BakeHost(PreviewNativeLibrary.ResolveLibraryPath());
+        var host = native.Create(SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(graph)));
+        try
+        {
+            for (var frame = 0; frame <= 120; ++frame)
+            {
+                native.Check(native.Advance(host, frame / 60d, frame == 0 ? 0 : 1 / 60d), "step");
+                if (frame is not (30 or 60 or 120)) continue;
+                var head = frame / 30d;
+                // In its middle, beside it at half the radius, in front of it, and where it was before.
+                double[] read = [Reaches(head - .25, 5), Reaches(head - .25, 5.1), Reaches(head + .3, 5), Reaches(head - .9, 5), Reaches(head - .25, 5.3)];
+                Require(read[0] > .95 && read[1] > .05 && read[1] < read[0] && read.Skip(2).All(value => value == 0),
+                    $"The Field is where the ribbon is at frame {frame}: {string.Join(", ", read)}.");
+            }
+        }
+        finally { native.Release(host); }
+
+        double Reaches(double x, double y) => native.Sample(host, field, [x, y, 0])[3];
+    }
+
     // Two heads (ids 1 and 2) set by their Position: x = 2 × age × id, y = 5 × id. Their Velocity attribute stays 0.
     // Carry = Speed × (Close, a Derived Field of the same lines). A Leaf reads Carry, so the Fields are filled.
     private static GraphSnapshot Movers(bool local)
@@ -103,24 +134,29 @@ internal static partial class WorldFieldTests
         return Staying(Reader("Leaf", fields with { Nodes = [.. fields.Nodes, heads] }, "Carry", ("velocity", "x"), ("velocity", "y"), ("influence", null), ("count", null)));
     }
 
-    private static GraphSnapshot LineReader(bool velocity)
+    // heads 24 (#559): a point a frame for each head, so the lines pass the 4096 points of a Derived Field after 171 frames.
+    private static GraphSnapshot LineReader(bool velocity, int heads = 2)
     {
         var field = velocity ? Kind(WorldFieldTable.LineVelocityKind, "Speed", ("topology", LineTopology))
             : Kind("WorldFieldDerived", "Speed", ("source", 1d), ("topology", LineTopology));
         var fields = Fields([field]);
-        fields = fields with { Nodes = [.. fields.Nodes, TrailHeads("Heads", LineTopology, 2, [0, 0, 0], [0, 5, 0], [2, 0, 0], fasterById: true, [0, 0, 0])] };
+        fields = fields with { Nodes = [.. fields.Nodes, TrailHeads("Heads", LineTopology, heads, [0, 0, 0], [0, 5, 0], [2, 0, 0], fasterById: true, [0, 0, 0])] };
         return Staying(Reader("Leaf", fields, "Speed", ("force", "x"), ("force", "y"), ("influence", null), ("count", null)));
     }
 
     // What every engine plays (Tests/Engines/line_velocity.py): two heads pass two heaps of still GPU dust at 3 and 6 m/s, 1.2 and 2.4 m up. The
     // dust reads Carry, so the heap of the fast line ends further away.
-    internal static GraphSnapshot LineCarry()
+    // crowded (#559): Close reads a stream of 4200 particles as one ribbon and reaches all of it: more segments than GPU particles read.
+    internal static GraphSnapshot LineCarry(bool crowded = false)
     {
         var speed = Kind(WorldFieldTable.LineVelocityKind, "Speed", ("topology", LineTopology));
-        var close = Kind("WorldFieldDerived", "Close", ("source", 1d), ("topology", LineTopology));
+        var close = crowded
+            ? WithFlag(Field("WorldFieldCollectParticles", "Close", ["Libera.Stream"], ("radius", 40d), ("shape", 1d), ("maxSources", 10000d)), excludeSelf: false)
+            : Kind("WorldFieldDerived", "Close", ("source", 1d), ("topology", LineTopology));
         var carry = Kind("WorldFieldComposite", "Carry", ("operation", 1d));
         var fields = Fields([speed, close, carry], Wire(speed, carry, "a"), Wire(close, carry, "b"));
         var heads = TrailHeads("Heads", LineTopology, 2, [-3, 0, 0], [0, 1.2, 0], [3, 0, 0], fasterById: true, [0, 0, 0], maxAge: .5);
+        if (crowded) fields = fields with { Nodes = [.. fields.Nodes, Stream(4200)] };
         var spawn = GpuDsl.Compile("""
             let place = float3(random(@Seed, 1u), random(@Seed, 2u), random(@Seed, 3u)) - float3(0.5, 0.5, 0.5);
             @Position = place * 0.3 + float3(0, select(lessthan(random(@Seed, 4u), 0.5), 1.2, 2.4), 0);
@@ -136,7 +172,6 @@ internal static partial class WorldFieldTests
         var state = new GpuEditorState();
         state = state with
         {
-            ResourceAssetPaths = state.Program.Resources.ToDictionary(r => r.Id, _ => "builtin:white"),
             Program = state.Program with { Capacity = 600, InitialBurst = 600, SpawnRate = 0, Kernels = [spawn, update] }
         };
         var definition = Definition("GpuParticle");
@@ -145,6 +180,25 @@ internal static partial class WorldFieldTests
             Parameters: [new(GpuParticleEditorService.ParameterId, "gpuState", JsonSerializer.SerializeToElement(state, GpuParticleEditorService.Json))],
             ChildGraph: new GraphSnapshot([ParticleEmission.Create(id, 0, 600)], [])));
         return OwnerPlaced(fields with { Nodes = [.. fields.Nodes, heads, dust], AutoDestroyWhenIdle = false });
+    }
+
+    // `count` still particles in a row, 1 cm apart, tagged Libera.Stream.
+    private static GraphNodeSnapshot Stream(int count)
+    {
+        var stream = System("Stream", (_, output, nodes, edges) =>
+        {
+            var id = Node("CpuParticleId");
+            var row = Node("ScalarToVector3");
+            var place = Node("MultiplyVector3", Parameter("b", "vector3", new[] { .01d, 0, 0 }));
+            var life = Node("Float", Parameter("value", "float", 1000d));
+            nodes.AddRange([id, row, place, life]);
+            edges.RemoveAll(edge => edge.TargetNodeId == output.Id && edge.TargetPortId == "life");
+            edges.AddRange([new(id.Id, row.Id, "a", "value"), new(row.Id, place.Id, "a"), new(place.Id, output.Id, "position"), new(life.Id, output.Id, "life")]);
+        }, (_, _, _, _) => { }, count);
+        return stream with
+        {
+            Parameters = GraphLayers.WithTags([.. stream.Parameters!.Where(item => item.Id != "capacity"), Parameter("capacity", "int", count)], ["Libera.Stream"])
+        };
     }
 
     // The middle of LineCarry's two heaps after 3 s, moved by the rule of its GPU kernel with the Field read on the CPU.

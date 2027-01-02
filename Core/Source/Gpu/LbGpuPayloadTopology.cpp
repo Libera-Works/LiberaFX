@@ -58,9 +58,16 @@ auto topologyDraw(const BlockReader& in, const blocks::GpuTopologyDrawRecord& en
         !whole(entry.aggregate, 0, 3, draw.aggregate) || !whole(entry.passes, 0, 255, draw.passes) || !real(entry.blendWeight, 0, 1, draw.blendWeight) ||
         !real(entry.filterLength, 0, 1e15f, draw.filterLength) ||
         (draw.neighbours() && (draw.radius <= 0 || draw.maxNeighbors < 1 || capacity > kLbMaxNeighbourCapacity)) ||
-        ((draw.rule == TopologyRule::ShortestPath || draw.rule == TopologyRule::Propagation) && draw.passes < 1) ||
+        (draw.rule == TopologyRule::Propagation && draw.passes < 1) ||
         (draw.rule == TopologyRule::Custom && capacity > kLbMaxNeighbourCapacity))
-        return reader.fail(where, "neighbour rules need a radius above 0, 1..64 neighbours, capacity up to 8192 and passes 1..255");
+        return reader.fail(where, "neighbour rules need a radius above 0, 1..64 neighbours, capacity up to 8192, and Propagation passes 1..255");
+    if (entry.joinGroup != 0) // #524
+    {
+        if (!draw.neighbours() || entry.joinGroup > LIBERA_RIBBON_JOIN_SAME_GROUP || entry.joinSlot > gpu::kLbGpuPointValueNone || entry.joinType > 3 ||
+            !gpu::validGpuPointValue(gpu::gpuPointValue(entry.joinSlot, entry.joinType), particleLayout))
+            return reader.fail(where + ".joinGroup", "a neighbour rule joins by the slot and the type of a scalar attribute");
+        draw.joinGroup = gpu::gpuJoinGroup(entry.joinGroup, entry.joinSlot, entry.joinType);
+    }
     const auto vector = [](const auto& values, auto& out) {
         std::copy(values.begin(), values.end(), out.begin());
         return std::all_of(values.begin(), values.end(), [](float value) { return within(value, -3.0e38f, 3.0e38f); });
@@ -83,7 +90,7 @@ auto topologyDraw(const BlockReader& in, const blocks::GpuTopologyDrawRecord& en
     if (const auto* problem = draw::detail::viewDependenceProblem(entry.viewDependent, true, false)) // #285
         return reader.fail(where + ".viewDependent", problem);
     draw.viewDependent = entry.viewDependent;
-    if (!whole(entry.links, 0, 2, draw.links)) return reader.fail(where + ".links", "expected 0, 1 (Stretch) or 2 (Bend)");
+    if (!whole(entry.links, 0, 3, draw.links)) return reader.fail(where + ".links", "expected 0, 1 (Stretch), 2 (Bend) or 3 (Tether)");
     if (!whole(entry.constraint, 0, 7, draw.constraint) || !whole(entry.group, 0, 7, draw.group))
         return reader.fail(where + ".constraint", "expected the index of a Constraint and the number of Constraints that run before");
 
@@ -109,9 +116,16 @@ auto topologyDraw(const BlockReader& in, const blocks::GpuTopologyDrawRecord& en
             return reader.fail(where, "a trail needs 2..4096 points, a max age above 0 and capacity x points up to 2Mi");
         draw.trailPoints = trailPoints;
     }
+    else if (draw.rule == TopologyRule::Chain && trailPoints != 0)
+    {
+        // The particles lie in a ring of capacity slots: only whole lines keep their places when it starts again.
+        if (trailPoints < 2 || capacity % trailPoints != 0)
+            return reader.fail(where + ".trailPoints", "the lines of a chain need 2 or more points each, and a capacity that is a multiple of them");
+        draw.trailPoints = trailPoints;
+    }
     else if (trailPoints != 0)
     {
-        return reader.fail(where + ".trailPoints", "only a trail has trail points");
+        return reader.fail(where + ".trailPoints", "only a trail has trail points, and a chain the points of a line");
     }
     if (draw.rule != TopologyRule::Trail && draw.maxLength != 0)
         return reader.fail(where + ".maxLength", "only a trail has a max length");

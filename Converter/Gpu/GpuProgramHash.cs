@@ -9,7 +9,7 @@ namespace LiberaFx.Converter.Gpu;
 /// </summary>
 internal static class GpuProgramHash
 {
-    public static string Of(uint capacity, int particleStride, IEnumerable<CompiledRegisterKernel> kernels, IReadOnlyList<ResourceMetadata> resources,
+    public static string Of(uint capacity, int particleStride, IEnumerable<CompiledRegisterKernel> kernels,
         IReadOnlyList<GpuConstraintMetadata>? constraints, bool recordsEvents = false)
     {
         using var stream = new MemoryStream();
@@ -30,14 +30,12 @@ internal static class GpuProgramHash
             writer.Write(operators.Count);
             foreach (var item in operators) { writer.Write(item.Op); Text(item.Name); }
         }
-        writer.Write(resources.Count);
-        foreach (var resource in resources) { Text(resource.Id); Text(resource.Kind.ToString()); }
         writer.Write(constraints?.Count ?? 0);
         foreach (var item in constraints ?? [])
         {
             writer.Write(item.Iterations);
             writer.Write(item.Substeps);
-            foreach (var number in new[] { item.Compliance, item.BendCompliance, item.Damping, item.BreakStretch, item.CollideRadius, item.CollideFriction }) writer.Write((float)number);
+            foreach (var number in new[] { item.Compliance, item.BendCompliance, item.Damping, item.BreakStretch, item.CollideRadius, item.CollideFriction, item.TetherLength }) writer.Write((float)number);
             writer.Write(item.Shapes.Length);
             foreach (var number in item.Shapes.SelectMany(shape => shape)) writer.Write((float)number);
             foreach (var word in new[] { item.IdOffset, item.PrevOffset, item.LinkOffset, item.RestOffset, item.InvMassOffset, item.RestScaleOffset, item.TensionOffset }) writer.Write(word);

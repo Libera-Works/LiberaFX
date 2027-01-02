@@ -14,12 +14,10 @@ namespace LiberaFx.Services.PointSets;
 /// Point File; a library holds no Point Attributes card, the effect's own card makes such columns); a package
 /// slot lists the columns of the library the effect reads. A library fits a slot when it gives every column the slot
 /// lists with the same type; extra columns are fine.
-/// Encoding: u8 count, then per column u8 width (1..4 floats), u8 name length (1..64), ASCII name.
+/// Encoding: u16 count, then per column u8 width (1..4 floats), u8 name length (1..64), ASCII name.
 /// </summary>
 public static class PointSetLibraryColumns
 {
-    public const int Maximum = 32;
-
     private static readonly PointAttributeColumns.Column[] Mesh =
     [
         new("Position", 3), new("Normal", 3), new("Tangent", 4), new("UV0", 2), new("UV1", 2), new("Color", 4)
@@ -44,15 +42,14 @@ public static class PointSetLibraryColumns
     /// <summary>The built-in columns of the payload's source followed by the columns that its points bring (#447).</summary>
     public static IReadOnlyList<PointAttributeColumns.Column> Of(byte[] payload) => [.. BuiltIn(payload), .. Own(payload)];
 
-    // Source 8: u8 8, u32 length, the LFBK, which names its columns.
-    private static IEnumerable<PointAttributeColumns.Column> Own(byte[] payload) => payload is not [8, _, _, _, _, ..] ? []
+    // Source 5: the attributes of its parts. Source 8: u8 8, u32 length, the LFBK, which names its columns.
+    private static IEnumerable<PointAttributeColumns.Column> Own(byte[] payload) => payload is [5, ..] ? ProceduralCurve.Columns(payload) : payload is not [8, _, _, _, _, ..] ? []
         : BakeFile.Read(payload.AsSpan(5, BinaryPrimitives.ReadInt32LittleEndian(payload.AsSpan(1)))).Columns
             .Select(column => new PointAttributeColumns.Column(column.Name, column.Width));
 
     public static void Write(BinaryWriter writer, IReadOnlyList<PointAttributeColumns.Column> columns)
     {
-        if (columns.Count > Maximum) throw new InvalidDataException($"A Point Set library lists at most {Maximum} attributes.");
-        writer.Write((byte)columns.Count);
+        writer.Write(checked((ushort)columns.Count));
         foreach (var column in columns)
         {
             var name = Encoding.ASCII.GetBytes(column.Name);
@@ -66,8 +63,7 @@ public static class PointSetLibraryColumns
 
     public static IReadOnlyList<PointAttributeColumns.Column> Read(BinaryReader reader)
     {
-        var count = reader.ReadByte();
-        if (count > Maximum) throw new InvalidDataException("Invalid Point Set library attribute list.");
+        var count = reader.ReadUInt16();
         var columns = new PointAttributeColumns.Column[count];
         for (var index = 0; index < count; index++)
         {

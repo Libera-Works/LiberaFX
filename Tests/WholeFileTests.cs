@@ -111,7 +111,8 @@ internal static class WholeFileTests
     private static void NoOtherWriter()
     {
         // The pictures of a sequence and the files of a skill change places together; a request to a game must not replace one that waits.
-        string[] known = ["WholeFile.cs", "PictureSequenceFiles.cs", "OperatorSkillPackage.cs", "LiveGameSpoolClient.cs"];
+        // A plugin is complete in a folder of its own before its files go to their places.
+        string[] known = ["WholeFile.cs", "PictureSequenceFiles.cs", "OperatorSkillPackage.cs", "LiveGameSpoolClient.cs", "PluginInstall.cs"];
         var editor = Path.Combine(GodotPackagePreviewTests.FindRepositoryRoot(), "Editor");
         var others = Directory.EnumerateFiles(editor, "*.cs", SearchOption.AllDirectories)
             .Where(file => !file.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}") && !known.Contains(Path.GetFileName(file)) &&

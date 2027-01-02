@@ -209,9 +209,9 @@ public sealed partial class GraphWorkspaceViewModel
         {
             foreach (var node in graph.Nodes)
             {
-                if (EffectNodeSchema.Read(node) is { } link)
+                if (EffectNodeSchema.TryRead(node) is { } link)
                 {
-                    if (!old.TryGetValue(node.Id, out var previous) || EffectNodeSchema.Read(previous)?.Revision != link.Revision) count++;
+                    if (!old.TryGetValue(node.Id, out var previous) || EffectNodeSchema.TryRead(previous)?.Revision != link.Revision) count++;
                 }
                 else if (node.ChildGraph is { } child) Compare(child);
             }

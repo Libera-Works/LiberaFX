@@ -17,6 +17,7 @@ namespace LiberaFx.Unity
         private readonly Dictionary<string, LiberaFxUnityMaterialBinding> materials;
         private readonly Dictionary<string, Dictionary<string, string>> materialPropertyMappings;
         internal string effectName = ""; // in the log line about a changed node pack (#327)
+        internal string playView; // #580: LiberaFxEffect.RenderView as this play begins
 
         public LiberaFxUnityBindingLookup(LiberaFxUnityBindingAsset source, LiberaFxEffectAsset packageAsset = null)
         {
@@ -148,12 +149,13 @@ namespace LiberaFx.Unity
             if (LiberaFxGraphics.DrawsNothing) return LiberaFxPreparedScope.WithoutDraws(templateId, (int)payload.Info.containerCount);
             cannotPass.Clear();
             var generatedDrawBindings = GeneratedDrawBindings(payload);
-            ReadRender(renderBytes, describe, generatedDrawBindings, payload.Info.programCount != 0, out var renderView, out var cpuParticles, out var unmerged, out var missingRenderers, out var renderNodes);
+            ReadRender(renderBytes, describe, generatedDrawBindings, payload.Info.programCount != 0, out var renderView, out var cpuParticles, out var unmerged, out var projectDraws, out var renderNodes);
             var procedural = renderBytes == null || renderBytes.Length == 0 ? null
                 : LiberaFxProceduralDescription.Read(describe());
             LiberaFxTextureBinding.Apply(textureFiles, procedural);
             foreach (var resource in procedural?.resources ?? Array.Empty<LiberaFxProceduralDefinition>())
                 if (resource.path != null) resource.file = ProjectTexture(resource.path, "Procedural Material");
+            LiberaProceduralNative.LeaveOutPictures(procedural, effectName);
             var info = payload.Info;
             if (info.fluid2DCount != 0) LiberaFluid2DInstance.ValidateAssets();
             if (info.fluid3DCount != 0) LiberaFluid3DInstance.ValidateAssets();
@@ -171,12 +173,11 @@ namespace LiberaFx.Unity
                 levels = scopeLevels,
                 renderView = renderView,
                 gpuContainerCount = (int)info.containerCount,
-                parentScopes = ParentScopes(payload),
                 procedural = procedural,
                 renderNodes = nodes,
                 cpuParticles = cpuParticles,
                 unmerged = unmerged.Concat(cannotPass).ToArray(),
-                missingRenderers = missingRenderers,
+                projectDraws = projectDraws,
                 gpuPrograms = programs,
                 fluidPrograms = Enumerable.Range(0, (int)info.fluid2DCount).Select(index => Fluid2D(payload, (uint)index)).ToArray(),
                 fluid3DPrograms = Enumerable.Range(0, (int)info.fluid3DCount).Select(index => Fluid3D(payload, (uint)index)).ToArray()
@@ -209,22 +210,6 @@ namespace LiberaFx.Unity
                 };
             }
             return bindings;
-        }
-
-        // Local Field: the scopes above this one, nearest first (null = the root); null when no ancestor fluid is read.
-        private static unsafe string[] ParentScopes(NativeGpuPayload payload)
-        {
-            if (payload.Info.parentScopeCount == 0) return null;
-            // One element per scope: 16 id bytes (capacity counts elements, not bytes); System.Guid only carries them.
-            var ids = payload.Values<Guid>(LiberaNative.LIBERA_GPU_VALUES_PARENT_SCOPES);
-            var scopes = new string[ids.Length];
-            fixed (Guid* first = ids)
-            {
-                var id = (byte*)first;
-                for (var index = 0; index < scopes.Length; ++index)
-                    scopes[index] = NativeDescriptions.IsZero(id + index * 16) ? null : NativeDescriptions.Guid(id + index * 16);
-            }
-            return scopes;
         }
 
         // The texture of a Flow Map; null for a fluid that flows.
@@ -274,9 +259,9 @@ namespace LiberaFx.Unity
             var events = new LiberaFluid3DEventsPayload[count];
             for (var index = 0u; index < count; ++index)
             {
-                var publish = payload.Fluid3DEvents(fluid, index, out var amount, out var fromSpeed);
+                var publish = payload.Fluid3DEvents(fluid, index, out var amount, out var fromSpeed, out var foam);
                 events[index] = new LiberaFluid3DEventsPayload
-                    { publish = LiberaGpuPointSetPublishPayload.FromCore(publish, 0), amount = amount, fromSpeed = fromSpeed };
+                    { publish = LiberaGpuPointSetPublishPayload.FromCore(publish, 0), amount = amount, fromSpeed = fromSpeed, foam = foam };
             }
             return events;
         }

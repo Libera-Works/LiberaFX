@@ -36,8 +36,80 @@ class Nodes(unittest.TestCase):
         self.assertEqual(found["BreakVector3"]["forms"], [])
         self.assertEqual(found["CpuParticleMove"]["uses"][2], ("Uniform", "deltaTime"))
 
-    def test_the_order_of_operands_that_matters(self):
-        """Without "inputs" an entry takes the pins in the order of the node's file: a pin that moves there must show here."""
+    def test_a_pin_that_moves_in_the_file_of_a_node(self):
+        """The operands are found by name, or the move is refused. So no change that looks like layout makes b - a out of a - b."""
+        gpu = GpuNodes()
+        gpu.setUp()
+        def read(known):
+            found = {("cpu", node["kind"]): (node["op"], node["operands"], node["forms"]) for node in vm_nodes.read(self.catalogue, known)}
+            found.update({("gpu", node["kind"]): (node["op"], node["operands"]) for node in vm_nodes.read(self.catalogue, known, "gpu", gpu.operators)})
+            for node in vm_nodes.read(self.catalogue, known, "picture"):
+                pins = [port["id"] for port in known[node["kind"]].get("inputPorts") or []]
+                found["picture", node["kind"]] = node["step"], [pins[index] for index in node["operands"]]
+            vm_nodes.check_calls(self.catalogue, known)
+            return found
+        shipped, moved, refused = read(NODES), 0, set()
+        for name in sorted({name for _, name in shipped} | {name for name, node in NODES.items() if node.get("runtime")}):
+            for side in ("inputPorts", "outputPorts"):
+                ports = NODES[name].get(side) or []
+                for first in range(len(ports) - 1):
+                    if any(port.get("category", "Parameter") != "Parameter" for port in ports[first:first + 2]):
+                        continue
+                    changed = [*ports[:first], ports[first + 1], ports[first], *ports[first + 2:]]
+                    moved += 1
+                    try:
+                        self.assertEqual(read({**NODES, name: {**NODES[name], side: changed}}), shipped, name)
+                        self.assertEqual(side, "inputPorts", name)  # no list says which output is which, so a move there is always refused
+                    except vm_catalogue.Problem as problem:
+                        self.assertIn(name, str(problem))
+                        refused.add((name, side))
+        self.assertGreater(moved, 200)
+        self.assertTrue({(name, "inputPorts") for name in ("Pow", "Lerp", "Clamp", "ComposeVector4", "QuaternionSlerp", "CpuParticleCustomWrite")} <= refused)
+        self.assertTrue({(name, "outputPorts") for name in ("BreakVector3", "MatrixAxes", "DecomposeTransform", "CollideBox")} <= refused)
+        self.assertFalse({(name, "inputPorts") for name in ("Subtract", "Divide", "TransformPoint", "MatrixMultiply", "ImageSubtract")} & refused)
+
+    def test_other_names_than_the_operation_has(self):
+        self.entry("MatrixMultiply")["cpu"]["nodes"] = ["MatrixMultiply"]
+        self.refused("MatrixMultiply, cpu, nodes, 'MatrixMultiply'", "its pins are parent, local", "the operation takes a, b", "'inputs'")
+
+    def test_each_call_names_its_pins_in_order(self):
+        def refuse(change, *texts):
+            self.setUp()
+            change(self.entry("CallParameter")["cpu"]["pins"])
+            with self.assertRaises(vm_catalogue.Problem) as caught:
+                vm_nodes.check_calls(self.catalogue, self.nodes)
+            for text in ("Operations.json: CallParameter, pins", *texts):
+                self.assertIn(text, str(caught.exception))
+        refuse(lambda pins: pins["a, b"].remove("Pow"), "'Pow'", "no line", "a, b")
+        refuse(lambda pins: pins["a, b, c"].append("Pow"), "'Pow'", "there twice")
+        refuse(lambda pins: pins["a, b"].append("Powe"), "nearest known name is 'Pow'")
+        refuse(lambda pins: pins.update({"b, a": [pins["a, b"].pop(pins["a, b"].index("Pow"))]}), "'Pow'", "its file has a, b")
+
+    def test_names_of_what_a_call_uses(self):
+        def refuse(operation, node, uses, *texts):
+            self.setUp()
+            next(item for item in self.entry(operation)["cpu"]["nodes"] if item["node"] == node)["uses"] = uses
+            self.refused(f"'{node}'", *texts)
+        refuse("ReadAttribute", "CpuParticlePosition", ["reads Postion"], "'Postion'", "nearest known name is 'Position'")
+        refuse("ReadAttribute", "CpuParticleStepDelta", ["uniform deltaTme"], "nearest known name is 'deltaTime'")
+        refuse("CallParameter", "CpuParticleSpawnIndex", ["reads Age"], "stands under ReadAttribute")
+        for operation, node in [("ReadAttribute", "CpuParticlePosition"), ("CallSignal", "CpuParticleSetPosition")]:
+            self.setUp()
+            nodes = self.entry(operation)["cpu"]["nodes"]
+            nodes.remove(next(item for item in nodes if item["node"] == node))
+            with self.assertRaises(vm_catalogue.Problem) as caught:
+                vm_nodes.read(self.catalogue, self.nodes)
+                vm_nodes.ahead(self.catalogue, self.nodes)
+                vm_nodes.check_calls(self.catalogue, self.nodes)
+            self.assertIn(f"'{node}'", str(caught.exception))
+
+    def test_nodes_that_no_target_reads(self):
+        """The graph of a picture has nodes of its own, so "nodes" beside a lone "picture" would be read by nobody."""
+        entry = next(item for item in self.catalogue.operations if "picture" in item and "cpu" not in item and "gpu" not in item)
+        entry["nodes"] = ["Nonsense"]
+        self.refused(f"{entry['id']}: 'nodes'", "under 'picture'")
+
+    def test_the_operands_of_some_nodes(self):
         found = self.read()
         pair = [(name, name) for name in ("a", "b")]
         for kind in ("Subtract", "Divide"):
@@ -77,7 +149,7 @@ class Nodes(unittest.TestCase):
         self.entry("Mask")["cpu"]["nodes"][0]["inputs"] = ["channels", "a"]
         self.refused("Mask, cpu, nodes, 'MaskVector2'", "no form of the operation takes")
         self.setUp()
-        self.nodes["TransformPoint"] = {**NODES["TransformPoint"], "inputPorts": NODES["TransformPoint"]["inputPorts"][::-1]}  # the file of a node changes, and the operation would without a word
+        self.nodes["TransformPoint"] = {**NODES["TransformPoint"], "inputPorts": [{**port, "portType": "FloatX3"} for port in NODES["TransformPoint"]["inputPorts"]]}
         self.refused("TransformPoint, cpu, nodes, 'TransformPoint'", "no form of the operation takes")
 
     def test_calls(self):
@@ -102,6 +174,29 @@ class Nodes(unittest.TestCase):
         self.setUp()
         self.entry("Move")["cpu"]["nodes"][0] = 3
         self.refused("an entry is the name of a node")
+
+    def test_each_call_says_whether_it_may_be_calculated_ahead(self):
+        found = vm_nodes.ahead(self.catalogue, self.nodes)
+        self.assertTrue({"Max", "Fraction", "NormalizeVector3", "LengthVector3", "CrossVector3", "Lerp", "Step"} <= set(found))
+        self.assertEqual((found["Max"], found["Sqrt"]), (False, True))
+        self.assertFalse({"RandomFloat", "QuaternionSlerp", "QualityTier", "DeltaTime", "CpuParticlePosition", "EmitterRate"} & set(found))
+        call = self.entry("CallParameter")["cpu"]
+
+        def refused(*texts):
+            with self.assertRaises(vm_catalogue.Problem) as caught:
+                vm_nodes.ahead(self.catalogue, self.nodes)
+            for text in ("Operations.json: CallParameter", *texts):
+                self.assertIn(text, str(caught.exception))
+
+        self.nodes["NewCall"] = self.nodes["Max"]
+        refused("'NewCall' is a call and has no answer")
+        del self.nodes["NewCall"]
+        call["notAhead"]["random numbers"].append("Max")
+        refused("'Max': it has an answer already, in 'its inputs alone decide the value'")
+        call["notAhead"]["random numbers"][-1] = "CpuParticlePosition"
+        refused("it has an answer already, in 'uses'")
+        call["notAhead"]["random numbers"][-1] = "RandomFlat"
+        refused("The nearest known name is 'RandomFloat'")
 
 
 class GpuNodes(unittest.TestCase):

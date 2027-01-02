@@ -307,7 +307,7 @@ public static class PointSetLibrary
         // A letter without an outline or a damaged file: whoever saves should hear it before a second effect uses the library.
         foreach (var node in graph.Nodes)
             if (BakedPointSources.Find(node.Kind.Value) is { } source)
-                if (source.Curve(node, PointSetTable.OutputName(output)) is null) _ = source.Points(node, PointSetTable.OutputName(output)).Bytes;
+                if (source.Curve(PointSetTable.Alone(graph, node), PointSetTable.OutputName(output)) is null) _ = source.Points(node, PointSetTable.OutputName(output)).Bytes;
         return asset;
     }
 

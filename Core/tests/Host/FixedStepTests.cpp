@@ -386,7 +386,7 @@ void ownerFollow(const std::filesystem::path& directory)
         m[11] -= origin[11];
         return m;
     };
-    auto corrected = 0, lagged = 0;
+    auto between = 0, lagged = 0;
     constexpr auto kLbFps = 144;
     for (auto frame = 1; frame <= kLbFps; ++frame) {
         const auto t = static_cast<double>(frame) / kLbFps;
@@ -404,15 +404,14 @@ void ownerFollow(const std::filesystem::path& directory)
             const auto present = multiply(relative(ownerAt(t, true)), local[group]);
             // The interpolating host draws at the owner's present pose (the Draw Matrix rows are float values).
             LIBERAFX_CHECK(largestDifference(drawn, present) < 1e-3);
-            // A frame that ran a step read the owner it draws at: the rows are the step's, bit for bit.
-            if (stepped) LIBERAFX_CHECK(drawn == last);
-            if (!stepped && largestDifference(last, present) > 0.05) ++lagged; // without it the draw lags the owner
-            if (!stepped) ++corrected;
+            // A step reads the owner at its own time, which is up to one step before the frame (#632): without the correction the draw lags.
+            LIBERAFX_CHECK(largestDifference(last, present) < 20.0 / 30 + 0.2);
+            if (largestDifference(last, present) > 0.05) ++(stepped ? lagged : between);
             const auto still = readMatrix(standing, groups[group]);
             LIBERAFX_CHECK(largestDifference(still, multiply(relative(ownerAt(0, true)), local[group])) < 1e-3);
         }
     }
-    LIBERAFX_CHECK(corrected > 0 && lagged > 0);
+    LIBERAFX_CHECK(between > 0 && lagged > 0);
     // The simulation never saw the correction: with interpolation off both hosts read the same particles.
     LIBERAFX_CHECK(libera_spawnable_host_set_render_interpolation(following, 0) == LIBERA_OK);
     for (const auto& name : {std::string("cpu"), std::string("world")}) {

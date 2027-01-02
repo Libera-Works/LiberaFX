@@ -55,7 +55,7 @@ namespace LiberaFx.Unity
         // #265: a member's segment in a batch (gpu-render-graph-batch Segments, as every engine): 0-3 view rows, 4-7 draw
         // rows, 8 (origin offset, Draw scale), 9 (quality tier + 1 as float bits). One binding, so per-view batch constants (#285) can replace the view rows later.
         internal const int SegmentVectors = 12;
-        // The drawn mesh's box the reach is measured with: the built-in unit quad (LiberaFxCpuParticleRenderInstance.CreateQuad),
+        // The drawn mesh's box the reach is measured with: the built-in unit quad (LiberaFxSpriteQuad),
         // or #285 stage 2 a model's mesh box in its host space.
         readonly double[] meshCentre = { 0, 0, 0 }, meshExtent = { 0.5, 0.5, 0 };
 
@@ -192,6 +192,9 @@ namespace LiberaFx.Unity
         }
 
         internal int PositionSlot => program.slots[0];
+        // #573, models: has read which particles the next Draw gets, for the motion vectors; null: no camera asks.
+        internal LiberaModelVelocity Velocity { private get; set; }
+        internal bool PutElsewhere { private get; set; }
 
         static ComputeShader Load(string name, string kernel)
         {
@@ -363,6 +366,7 @@ namespace LiberaFx.Unity
                 item.animation = animated ? 1u : 0u;
                 item.SetRows(3, Matrix4x4.identity);
             }
+            if (model) Velocity?.AddCpu(work, particles, program.particleLayout, Instances, count, PutElsewhere);
             Parameters?.Add(program.stride, count, model ? 1 : parts, !model, effectToWorld);
             LiberaGpuWork.Run();
         }
@@ -470,6 +474,13 @@ namespace LiberaFx.Unity
 
         readonly LiberaGpuKeptBuffers reachWork = new LiberaGpuKeptBuffers(); // the two words
         const int ReachBytes = 4;
+        /// <summary>#388: the next play measures its own reach; an answer that is still on its way is of the last one.</summary>
+        internal void ForgetReach()
+        {
+            ++generation;
+            latest = previous = -1;
+        }
+
         int WorldOffsetSlot => Parameters?.WorldOffsetSlot ?? -1; // no material reads it: nothing moves
         /// <summary>Tests (#307): the chains run (Draw and DrawBatch) and the bytes asked back since the start, all draws.</summary>
         internal static long Chains, ReadBackBytes;
@@ -499,6 +510,20 @@ namespace LiberaFx.Unity
             var reach = latest >= 0 ? Math.Max(latest, previous) : estimate;
             margin = 1.25 * reach;
             return reach >= 0;
+        }
+
+        // Auto bounds (bounds.md): the position box grown by the margin; the scene-wide box while one of the two is not known.
+        internal Bounds DrawBounds(NativeCpuSpriteGpuBox box, double estimate, Matrix4x4 effectToWorld)
+        {
+            if (box.valid == 0 || !ReachMargin(estimate, out var margin))
+            {
+                var extent = 1.0e5f * LiberaFxDrawSort.UnitsPerMetre(effectToWorld);
+                return new Bounds(Vector3.zero, 2 * new Vector3(extent, extent, extent));
+            }
+            var bounds = new Bounds();
+            bounds.SetMinMax(new Vector3((float)(box.min[0] - margin), (float)(box.min[1] - margin), (float)(box.min[2] - margin)),
+                new Vector3((float)(box.max[0] + margin), (float)(box.max[1] + margin), (float)(box.max[2] + margin)));
+            return bounds;
         }
 
         // Explicit diagnostics only: count * parts instances (rows and colour) and their channels 4-19.

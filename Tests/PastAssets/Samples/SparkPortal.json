@@ -2,8 +2,8 @@
   "asset": "SparkPortal",
   "load": {
     "problems": [],
-    "nodes": 2260,
-    "connections": 2834,
+    "nodes": 2370,
+    "connections": 2878,
     "historyEntries": 1,
     "gpuBirths": [
       {

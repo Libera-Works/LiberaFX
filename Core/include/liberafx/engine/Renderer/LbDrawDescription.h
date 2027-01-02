@@ -308,10 +308,11 @@ struct Draw final {
     // The Render Graph each particle (or ribbon point) is evaluated with; null when the renderer has none.
     std::shared_ptr<const RenderGraphProgram> renderGraph;
     std::vector<std::uint8_t> renderGraphBytes; // the same program as LFRG bytes (C ABI hosts load it themselves)
-    // Offsets (in the Render Graph's output floats) of the outputs this kind requires, in this order; -1 past them.
+    // Offsets (in the Render Graph's output floats) of the outputs this kind requires, in this order; -1 past them. A Metaball
+    // without shapes has -1 in slot 4.
     //   Sprite:   position 3, right 3, up 3, size 2, color 4
     //   Model:    position 3, xAxis 3, yAxis 3, zAxis 3, scale 3, color 4
-    //   Metaball: position 3, radius 1, weight 1, color 4
+    //   Metaball: position 3, radius 1, weight 1, color 4; with shapes (#489) shape 1, and size 3, melt 1, xAxis 3, yAxis 3, zAxis 3 right after it
     //   Decal:    position 3, xAxis 3, yAxis 3, zAxis 3, size 3, color 4 (the box projects along -yAxis; size in
     //             metres is width X, projection depth Y, length Z)
     //   Light:    position 3, color 4, brightness 1, radius 1
@@ -385,6 +386,7 @@ struct ProceduralResource final {
     // 3 per pixel operation, in order) and, for a material, the mask of its texture slots.
     procedural_adapter::Definition definition;
     std::vector<Id> textures; // material slots, at most LIBERA_PIXEL_MAX_TEXTURES: the Procedural Texture or Engine Texture resource or the Fluid 2D feeding each, or an empty id
+    std::uint32_t normalMaps = 0; // #423 a bit for each slot that the program reads as a normal map: its picture has numbers and no colours
     std::vector<TextureOutput> textureOutputs; // for each of them, which of the two it is and the output of the fluid
     // Constant resources only (no connected input, no animation; a material's textures constant too): equal bytes
     // mean equal output, so adapters may share one result between effects. Empty otherwise.
@@ -428,6 +430,12 @@ LIBERA_RUNTIME_CORE_API auto findProcedural(const RenderDescription& description
 // file system or an engine refuses, cut to 96 bytes; "Texture", "Material" or "Model" when it is empty. Two resources can have
 // the same one: an import adds a number, in the order of the package.
 LIBERA_RUNTIME_CORE_API auto assetName(const ProceduralResource& resource) -> std::string;
+
+// #645: a renderer that cannot make the picture of a Procedural Texture while the game runs, and no file shows it: the picture alone is
+// left out, and the effect plays. Its materials read black, fully transparent, in its place, as of a fluid without a picture (#488): what
+// the picture lights or covers is not there, and the rest of the material stays. White would be a full square.
+// Returns the line for the engine's log, which names the card: once for each card (node) and process, then empty. effect: its name there.
+LIBERA_RUNTIME_CORE_API auto pictureLeftOut(std::string_view effect, std::string_view node, std::string_view card, bool changes) -> std::string;
 
 struct DescribeError final {
     Result result = Result::Ok;

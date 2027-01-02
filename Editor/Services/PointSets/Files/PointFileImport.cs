@@ -11,17 +11,22 @@ namespace LiberaFx.Services.PointSets.Files;
 /// <summary>Where the zero of the points lies.</summary>
 public enum PointFileOrigin { File, Middle, Bottom }
 
+/// <summary>Where the points are: the vertices of the file, or a chosen number of them spread over its faces (<see cref="PointFileSpread"/>) or through its inside (<see cref="PointFileFill"/>).</summary>
+public enum PointFilePlaces { Vertices, Surface, Inside }
+
 /// <summary>
 /// What an author says about a file (docs/design/point-files.md §4). <paramref name="Up"/> and <paramref name="Front"/> are axes of
 /// the file: 1, 2, 3 for X, Y, Z, and negative for the other way. <paramref name="Values"/>: a <see cref="PointFilePick"/> each line. <paramref name="Mirror"/>: a left-handed tool wrote it.
-/// <paramref name="Surface"/>: <paramref name="Count"/> points spread over the faces (<see cref="PointFileSpread"/>) in place of the vertices.
+/// <paramref name="Count"/> and <paramref name="Seed"/> are for points that are spread (<paramref name="From"/>).
 /// </summary>
 public sealed record PointFileSettings(int Up, int Front, double MetresPerUnit = 1, bool Mirror = false,
     PointFileOrigin Origin = PointFileOrigin.File, int MostPoints = PointFileSettings.DefaultMostPoints, string Values = "",
-    bool Surface = false, int Count = PointFileSettings.DefaultCount, int Seed = 0)
+    PointFilePlaces From = PointFilePlaces.Vertices, int Count = PointFileSettings.DefaultCount, int Seed = 0)
 {
     public const int DefaultCount = 10_000;
     public const int DefaultMostPoints = 100_000;
+    /// <summary>The points are spread by a count, in place of the vertices of the file.</summary>
+    public bool Spreads => From != PointFilePlaces.Vertices;
     /// <summary>The axes as the card writes them.</summary>
     public static readonly IReadOnlyList<string> AxisNames = ["+x", "-x", "+y", "-y", "+z", "-z"];
 
@@ -80,6 +85,7 @@ public sealed record PointFileSettings(int Up, int Front, double MetresPerUnit =
             throw new InvalidDataException("One unit in metres must be a number above 0.");
         if (MostPoints is < 1 or > PointFiles.MaxPoints) throw new InvalidDataException($"Most points is a number from 1 to {PointFiles.MaxPoints}.");
         if (Count is < 1 or > PointFiles.MaxPoints) throw new InvalidDataException($"Count is a number from 1 to {PointFiles.MaxPoints}.");
+        if (From == PointFilePlaces.Inside && Count > PointFileFill.MostPoints) throw new InvalidDataException($"Count is at most {PointFileFill.MostPoints} for points inside a model.");
         _ = Picks;
     }
 
@@ -87,7 +93,7 @@ public sealed record PointFileSettings(int Up, int Front, double MetresPerUnit =
     public IReadOnlyList<PointFilePick> Picks => PointFilePick.Parse(Values);
 
     public string Describe() => string.Create(CultureInfo.InvariantCulture,
-        $"{AxisName(Up)} {AxisName(Front)} {MetresPerUnit:R} {Mirror} {Origin} {MostPoints}{(Surface ? $" surface {Count} {Seed}" : "")}") + (Values.Length == 0 ? "" : "\n" + PointFilePick.Text(Picks));
+        $"{AxisName(Up)} {AxisName(Front)} {MetresPerUnit:R} {Mirror} {Origin} {MostPoints}{(Spreads ? $" {From.ToString().ToLowerInvariant()} {Count} {Seed}" : "")}") + (Values.Length == 0 ? "" : "\n" + PointFilePick.Text(Picks));
 }
 
 /// <summary>The points of a file as a card keeps them.</summary>
@@ -153,7 +159,7 @@ public static class PointFileImport
         var cloud = data.Triangles.Length == 0 && data.Lines.Length == 0;
         var kept = Keep(data, cloud, settings.MostPoints, out var dropped);
         if (kept.Length == 0) throw new InvalidDataException("No point of the file has a place that is a number.");
-        if (kept.Length > PointFiles.MaxPoints && !settings.Surface)
+        if (kept.Length > PointFiles.MaxPoints && !settings.Spreads)
             throw new InvalidDataException($"The model has {kept.Length} points. A Point Set holds {PointFiles.MaxPoints}; make the model simpler in the tool that wrote it.");
 
         var low = new double[3];
@@ -178,9 +184,10 @@ public static class PointFileImport
         }
 
         // The zero and the size are those of the model, so that another count or seed does not move it.
-        if (settings.Surface)
+        if (settings.Spreads)
         {
-            data = PointFileSpread.Over(data, settings.Count, settings.Seed, settings.Picks.Where(pick => pick.Name == "Rotation").Select(pick => pick.Value).ToHashSet(StringComparer.Ordinal));
+            var rotations = settings.Picks.Where(pick => pick.Name == "Rotation").Select(pick => pick.Value).ToHashSet(StringComparer.Ordinal);
+            data = settings.From == PointFilePlaces.Inside ? PointFileFill.Inside(data, settings.Count, settings.Seed, rotations) : PointFileSpread.Over(data, settings.Count, settings.Seed, rotations);
             (kept, cloud) = ([.. Enumerable.Range(0, data.Count)], true);
         }
 

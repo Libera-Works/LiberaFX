@@ -1,11 +1,12 @@
 """Two effects whose sprites have one Engine Material of the project are both drawn, and so is one that begins when they are there (#652).
 
 An engine may draw them together or each by itself. In Unity a shader that does not read LIBERA FX's rows of a sprite is asked too, also the one for
-Unity's own particles: each sprite is at its place, those of one effect too."""
+Unity's own particles: each sprite is at its place, those of one effect too, and so are the sprites and the models of GPU particles."""
 from liberatools.engine_tests import Effect, Record, Scene, View, must
 
 OWN = ('/Game/LiberaTests/M_Parameters',)
 PLACES = (-4, 0, 4)
+CUBE = {'/Engine/BasicShapes/Cube.Cube': 'cube'}
 
 
 def scene(only: str = '', **material) -> Scene:
@@ -13,13 +14,14 @@ def scene(only: str = '', **material) -> Scene:
     return Scene(*effects, view=VIEW, only=only).step(30, rendered=True).picture('end')
 
 
-def rising(**material) -> Scene:
+def rising(renderer: str = 'cpu-sprite', **material) -> Scene:
     """A particle begins in each second and rises 1 m in it."""
-    return Scene(Effect('material-parameters/plain-cpu-sprite.lfxp', **material), view=VIEW, only='unity').step(270, rendered=True).picture('end')
+    return Scene(Effect(f'material-parameters/plain-{renderer}.lfxp', meshes=CUBE, **material), view=VIEW, only='unity').step(270, rendered=True).picture('end')
 
 
 VIEW = View(16, (0, 0, -10), (0, 0, 0), (0, 1, 0), sun=(0, -1, 1))
-SCENES = {'three': scene(lit=OWN), 'particles': scene('unity', particle=OWN), 'rising': rising(lit=OWN), 'particles rising': rising(particle=OWN)}
+SCENES = {'three': scene(lit=OWN), 'particles': scene('unity', particle=OWN), 'rising': rising(lit=OWN), 'particles rising': rising(particle=OWN),
+          'GPU rising': rising('gpu-sprite', lit=OWN), 'GPU particles rising': rising('gpu-sprite', particle=OWN), 'GPU models rising': rising('gpu-model', lit=OWN)}
 
 
 def check(records: dict[str, Record]) -> None:

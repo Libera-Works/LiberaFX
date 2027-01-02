@@ -84,6 +84,8 @@ auto PackageRenderRenderer::updateScope(SpawnableHost& host,
         auto& renderable = renderables[index];
         if (draw.ribbon)
         {
+            if (stillPicture_ != 0 && renderable.picture == stillPicture_) continue; // #515
+            auto built = false;
             auto* camera = render_views::cameraFor(draw.sort.view, root_, currentRibbonCamera()); // #128
             auto error = godot::String{};
             if (renderable.ribbon && procedural_ && !draw.proceduralMaterial.empty())
@@ -125,7 +127,7 @@ auto PackageRenderRenderer::updateScope(SpawnableHost& host,
             // #254 / #487: one of the cards of the visibility skip. A slot's layer view draws whatever is in it.
             const auto build = [&](const godot::AABB& box, const godot::Transform3D& placed, bool hasStrip, bool off) {
                 const auto seen = !hasStrip || renderable.layer || visibility_.sees(box, placed);
-                return visibility_.build(visibility::Tracker::key(draw.nodeId.data(), child ? child->containerId.data() : nullptr,
+                return built = visibility_.build(visibility::Tracker::key(draw.nodeId.data(), child ? child->containerId.data() : nullptr,
                                              child ? child->instanceId : 0, 8u), seen, "cpuRibbon", draw.nodeId.data(), off);
             };
             if (!scopeNode || !renderable.ribbon ||
@@ -146,6 +148,7 @@ auto PackageRenderRenderer::updateScope(SpawnableHost& host,
                     ? godot::String("Ribbon render scope is unavailable.") : error);
                 return Result::InvalidArgument;
             }
+            renderable.picture = built ? stillPicture_ : 0;
             continue;
         }
         return Result::InvalidBinary; // Models draw through their CPU renderers; only ribbons are scope draws.

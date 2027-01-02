@@ -29,6 +29,7 @@ namespace LiberaFx.Unity.Editor
         static IEnumerator<object> script;
         static int lastFrame;
         static bool keepsPictures;
+        static string report = "";
         static readonly Dictionary<int, Texture2D> pictures = new Dictionary<int, Texture2D>(); // by frame
 
         static string ResultPath => Path.Combine(Directory.GetParent(Application.dataPath).FullName, "playback-frame-verification.txt");
@@ -68,7 +69,7 @@ namespace LiberaFx.Unity.Editor
                 if (Time.frameCount == lastFrame) return;
                 lastFrame = Time.frameCount;
                 if (script.MoveNext()) return;
-                File.WriteAllText(ResultPath, "PASS: the game's code in a frame reaches its picture, ends its world, steps and destroys effects; a frame allocates nothing\n");
+                File.WriteAllText(ResultPath, "PASS: the game's code in a frame reaches its picture, ends its world, steps and destroys effects; a frame allocates nothing; what comes and goes is not made again\n" + report);
                 End(null);
             }
             catch (Exception error) { End(error); }
@@ -92,7 +93,7 @@ namespace LiberaFx.Unity.Editor
         static IEnumerator<object> Script()
         {
             for (var frame = 0; frame < 2; ++frame) yield return null; // until frames have the length set above
-            foreach (var part in new[] { ReachesThePicture(), EndsTheWorld(), StepsByHand(), DestroysWhileDrawing(), AllocatesNothing() })
+            foreach (var part in new[] { ReachesThePicture(), EndsTheWorld(), StepsByHand(), DestroysWhileDrawing(), AllocatesNothing(), ComesAndGoes() })
             {
                 while (part.MoveNext()) yield return null;
                 foreach (var effect in effects) if (effect) Object.DestroyImmediate(effect.gameObject);
@@ -237,6 +238,85 @@ namespace LiberaFx.Unity.Editor
             LiberaFxGlobals.StateSignal -= Hear;
             Require(Math.Abs(effects[0].EffectTime - time - 20 / 60d) < 1e-4, "Twenty frames were played: " + (effects[0].EffectTime - time));
             Require(allocated == 0, "Ten frames of four effects allocate nothing, not " + allocated + " objects.");
+        }
+
+        // #388: an object that plays one effect after the other. The drawers of its sprites stay, those of its Spawnable Groups too: each play has the
+        // pictures of the first, frames in which instances begin and end allocate nothing, and a start allocates only what Play itself needs.
+        static IEnumerator<object> ComesAndGoes()
+        {
+            const int ObjectsOfAPlay = 4, Frames = 90;
+            // A procedural resource of the dust has values that change, so its drawers are made anew (docs/design/limits-and-costs.md): only what it shows is asked.
+            foreach (var (file, stays) in new[] { ("direct-sprite", true), ("samples/FootstepDust", false), ("samples/Fireworks", true) })
+            {
+                var effect = Place(file);
+                effect.Seed = 7;
+                var first = new List<Color[]>();
+                var lit = 0f;
+                for (var play = 0; play < 3; ++play)
+                {
+                    Require(effect.Play() == NativeResult.Ok, file + " plays: " + effect.LastError);
+                    for (var frame = 0; frame < Frames; ++frame)
+                    {
+                        yield return null;
+                        if (frame % 11 != 0) continue;
+                        var picture = LiberaVisualScene.Capture(camera, Size, Size, "come-and-go");
+                        var pixels = picture.GetPixels();
+                        Object.DestroyImmediate(picture);
+                        lit = Math.Max(lit, pixels.Sum(pixel => pixel.r + pixel.g + pixel.b));
+                        if (play == 0) first.Add(pixels);
+                        else Require(pixels.SequenceEqual(first[frame / 11]), file + ": play " + (play + 1) + " has another picture in frame " + frame + ".");
+                    }
+                    Require(effect.RenderStatistics.activeSubmissions < 200, file + ": submissions pile up: " + effect.RenderStatistics.activeSubmissions);
+                    effect.Stop();
+                    Require(effect.RestingScopesForTest > 0 == stays, file + ": drawers that stay for the next play: " + effect.RestingScopesForTest);
+                    yield return null; // a batch that it was in lets go in the next LateUpdate, before anything is drawn
+                    Require(effect.RenderStatistics.activeSubmissions == 0, file + ": something is drawn after Stop.");
+                }
+                Require(lit > 1, file + " is seen: " + lit);
+
+                if (!stays) continue;
+
+                // The same once more, with every frame counted: the instances begin and end in them.
+                var resting = effect.RestingScopesForTest;
+                var frameOf = new[] { LateUpdateOf(effect), LateUpdateOf(World()) };
+                Action frames = () =>
+                {
+                    for (var frame = 0; frame < Frames; ++frame)
+                        foreach (var each in frameOf) each();
+                };
+                if (effect != effects[0])
+                {
+                    // The draws that its instances share go when nothing is drawn at all (docs/design/draw-batching.md §5a), so another effect plays beside it.
+                    Require(effects[0].Play() == NativeResult.Ok, "The one beside it plays: " + effects[0].LastError);
+                    effect.Play();
+                    frames();
+                    effect.Stop();
+                    yield return null;
+                }
+                effect.Play();
+                var inFrames = LiberaManagedAllocations.Count(frames);
+                effect.Stop();
+                Require(effect.RestingScopesForTest == resting, file + ": drawers that stay: " + resting + ", then " + effect.RestingScopesForTest);
+                Action start = () =>
+                {
+                    effect.Play();
+                    effect.Stop();
+                };
+                start();
+                var inStart = LiberaManagedAllocations.Count(start);
+                report += file + ": " + inFrames + " allocations in " + Frames + " frames with births and ends, " + inStart + " for a start and a stop\n";
+                Require(inFrames == 0, file + ": " + inFrames + " allocations in the frames of a play that is not the first.");
+                Require(inStart <= ObjectsOfAPlay, file + ": " + inStart + " allocations for a start and a stop.");
+
+                effects[0].Stop();
+
+                // Another effect on the same object: nothing of the last one stays.
+                effect.Package = effects[0].Package;
+                Require(effect.Play() == NativeResult.Ok, "The other effect plays: " + effect.LastError);
+                Require(effect.RestingScopesForTest == 0 || effect == effects[0], file + ": a drawer of the last effect is still there.");
+                effect.Stop();
+                yield return null;
+            }
         }
 
         static void Hear(ulong effect, ulong instance, LiberaFxStateSignalType type, LiberaFxGoneReason reason) { }

@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "Containers/Ticker.h"
+#include "LiberaPreviewPictures.h"
 #include "LiberaViewerEndpoint.h"
 #include "UObject/StrongObjectPtr.h"
 
@@ -63,6 +64,7 @@ private:
     TStrongObjectPtr<ULiberaEffectComponent> effect;
     TStrongObjectPtr<UCameraComponent> previewCamera;
     TStrongObjectPtr<ULiberaEditorConnectionComponent> connection;
+    TUniquePtr<FLiberaPreviewPictures> pictures; // #400
     FString pendingInvitation;    // checked, until the scene is there
     bool bFindRequested = false;  // the same for a search
     FLiberaViewerEndpoint viewerEndpoint;

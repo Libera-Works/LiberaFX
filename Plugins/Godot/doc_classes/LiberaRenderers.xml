@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="LiberaRenderers" inherits="Object" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/godotengine/godot/master/doc/class.xsd">
+	<brief_description>
+		The list of the project's own renderers.
+	</brief_description>
+	<description>
+		A card of the project names its renderer. Here the code that draws it is registered under that name. Without it the effect plays and that draw is left out, with one warning. Main thread.
+	</description>
+	<tutorials>
+	</tutorials>
+	<methods>
+		<method name="register" qualifiers="static">
+			<return type="bool" />
+			<param index="0" name="name" type="String" />
+			<param index="1" name="type_id" type="String" />
+			<param index="2" name="factory" type="Callable" />
+			<description>
+				[param name] and [param type_id] are the fields [code]renderer[/code] and [code]typeId[/code] of the card's file. [param factory] gives a new [LiberaRenderer] each time, for example [code]Rings.new[/code]. It works while effects play. The last registration of a name wins. Returns [code]false[/code] when a value is not valid.
+			</description>
+		</method>
+		<method name="unregister" qualifiers="static">
+			<return type="bool" />
+			<param index="0" name="name" type="String" />
+			<description>
+				Running draws of this renderer end. Returns [code]false[/code] when it was not registered.
+			</description>
+		</method>
+	</methods>
+</class>

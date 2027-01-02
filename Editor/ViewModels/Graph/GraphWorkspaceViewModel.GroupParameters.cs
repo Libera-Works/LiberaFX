@@ -39,7 +39,10 @@ public sealed partial class GraphWorkspaceViewModel
         }
 
         var definition = node.Definition.Parameters.Single(parameter => parameter.Id == parameterId);
-        var item = new GroupExposedItem(Guid.NewGuid(), $"{node.Name}: {definition.Name}", "", "",
+        // The value of a node with one value is called like the node. Of a node with more, the node is the heading above them.
+        var (name, heading) = string.IsNullOrWhiteSpace(node.Name) ? (definition.Name, "")
+            : node.Definition.Parameters.Count(parameter => GroupExposedItems.SupportsParameter(node.Definition, parameter)) == 1 ? (node.Name, "") : (definition.Name, node.Name);
+        var item = new GroupExposedItem(Guid.NewGuid(), name, "", heading,
             GetCurrentGraph().ExposedItems?.Count ?? 0, "parameter", [new(node.Id, parameterId)]);
         return PublishGroupItem(item);
     }

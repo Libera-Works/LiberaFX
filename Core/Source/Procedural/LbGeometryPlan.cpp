@@ -31,7 +31,7 @@ static auto givenBytes(const std::vector<GivenPoints>& all) -> std::uint64_t
     auto bytes = vectorBytes(all);
     for (const auto& given : all)
     {
-        bytes += vectorBytes(given.positions) + vectorBytes(given.normals) + vectorBytes(given.corners);
+        bytes += vectorBytes(given.positions) + vectorBytes(given.normals) + vectorBytes(given.corners); // the lines: fillBytes
     }
     return bytes;
 }
@@ -43,12 +43,15 @@ static auto publishedBytes(const Published& published) -> std::uint64_t
 
 static auto planBytes(const PlanData& plan) -> std::uint64_t
 {
-    auto bytes = sizeof(plan) + vectorBytes(plan.layout.nodes) + vectorBytes(plan.steps) + vectorBytes(plan.values) +
+    auto bytes = sizeof(plan) + vectorBytes(plan.layout.nodes) + vectorBytes(plan.layout.steps) + vectorBytes(plan.steps) + vectorBytes(plan.values) +
         vectorBytes(plan.meshes) + buffersBytes(plan.buffers) + publishedBytes(plan.initial) + givenBytes(plan.given);
     for (auto i = std::size_t{}; i < plan.meshes.size(); ++i)
     {
         const auto& mesh = plan.meshes[i];
-        bytes += mesh.path ? sweepPathBytes(plan.steps[plan.layout.nodes[i].step].sweep) : 0;
+        const auto& step = plan.steps[plan.layout.nodes[i].step];
+        bytes += plan.given[i].mesh ? fillBytes(step.mesh) : 0;
+        bytes += mesh.path ? sweepPathBytes(step.sweep) : 0;
+        bytes += vectorBytes(mesh.rowOf) + vectorBytes(mesh.rows);
         if (mesh.topology && plan.layout.nodes[i].mapping != Mapping::Same)
         {
             const auto& t = *mesh.topology;
@@ -72,6 +75,26 @@ struct PointSets {
     auto of(const Step& step) const -> const Points& { return sets[slotOf(step)]; }
 };
 
+// Whether the mesh is the one that the rule was described with.
+static auto fits(const MeshRule& rule, const point_set::PointSet& mesh) -> bool
+{
+    return !mesh.lines() && !mesh.animated() && mesh.count(point_set::Domain::Point) == rule.points &&
+        mesh.count(point_set::Domain::Primitive) == rule.triangles;
+}
+
+static auto giveMesh(const MeshRule& rule, const Points& points, GivenPoints& given) -> Result
+{
+    if (rule.fill == 0)
+    {
+        given.mesh = std::make_shared<const point_set::PointSet>(*points.mesh);
+        return Result::Ok;
+    }
+    auto notes = FillNotes{};
+    given.curve = std::make_shared<point_set::PointSet>(*points.curve);
+    const auto status = fillCurves(*points.curve, rule, given.mesh, notes);
+    return status != Result::Ok || fits(rule, *given.mesh) ? status : Result::InvalidArgument;
+}
+
 static auto vectorAt(const float* values, std::uint32_t i) -> model::Vec3
 {
     return {values[i * 3], values[i * 3 + 1], values[i * 3 + 2]};
@@ -84,10 +107,11 @@ static auto checkPoints(const Step* steps, std::uint32_t count, bool moving, con
     {
         if (takesMesh(steps[i]) && !moving)
         {
-            const auto* mesh = points.sets != nullptr && steps[i].mesh.slot < points.count ? points.of(steps[i]).mesh : nullptr;
-            if (mesh == nullptr || steps[i].mesh.points == 0 || mesh->lines() || mesh->curve() || mesh->animated() ||
-                mesh->count(point_set::Domain::Point) != steps[i].mesh.points ||
-                mesh->count(point_set::Domain::Primitive) != steps[i].mesh.triangles)
+            const auto& rule = steps[i].mesh;
+            const auto there = points.sets != nullptr && rule.slot < points.count;
+            const auto* mesh = there ? points.of(steps[i]).mesh : nullptr;
+            const auto* lines = there ? points.of(steps[i]).curve : nullptr;
+            if (rule.points == 0 || (rule.fill != 0 ? lines == nullptr || !lines->curve() : mesh == nullptr || mesh->curve() || !fits(rule, *mesh)))
             {
                 failure = {Problem::Points, i};
                 return Result::InvalidArgument;
@@ -99,7 +123,7 @@ static auto checkPoints(const Step* steps, std::uint32_t count, bool moving, con
             auto found = steps[i].sweep;
             if (curve == nullptr || describeCurves(*curve, found) != Result::Ok ||
                 (!moving && (found.strips != steps[i].sweep.strips || found.closed != steps[i].sweep.closed ||
-                    found.corners != steps[i].sweep.corners)))
+                    found.corners != steps[i].sweep.corners || found.columns != steps[i].sweep.columns)))
             {
                 failure = {Problem::Points, i};
                 return Result::InvalidArgument;
@@ -152,32 +176,31 @@ static void copyPoints(const Points& points, GivenPoints& out)
 }
 
 // How often each Sweep step repeats its texture now, for Mesh::repeats, and V of the rings of Mesh::rings. `moving` holds the
-// curves of now.
-static auto repeatsOf(const PlanData& plan, const Step* steps, const std::vector<GivenPoints>& moving, Scratch& scratch) -> Repeats
+// curves of now, `rowValues` the numbers that differ from curve to curve (InstanceData).
+static void findRepeats(const PlanData& plan, const Step* steps, const std::vector<GivenPoints>& moving,
+    const std::vector<std::vector<float>>& rowValues, Scratch& scratch)
 {
-    auto out = Repeats{};
-    auto firstRings = std::array<std::uint32_t, kLbMaxGeometrySteps>{};
-    for (auto i = std::size_t{1}; i < plan.steps.size(); ++i)
-    {
-        const auto& before = steps[i - 1];
-        firstRings[i] = firstRings[i - 1] + (before.operation == Operation::Sweep ? sweepMovingRings(before.sweep) : 0);
-    }
+    auto firstRing = std::uint32_t{}, next = std::uint32_t{}; // the rings of the Sweeps before step `next`
     for (auto i = std::size_t{}; i < plan.layout.nodes.size(); ++i)
     {
         const auto& node = plan.layout.nodes[i];
+        for (; next < node.step; ++next) // the nodes are in the order of their steps
+        {
+            firstRing += steps[next].operation == Operation::Sweep ? sweepMovingRings(steps[next]) : 0;
+        }
         if (node.used && plan.meshes[i].repeats && steps[node.step].operation == Operation::Sweep)
         {
             const auto& rule = steps[node.step].sweep;
             const auto& given = i < moving.size() ? moving[i] : plan.given[i];
             const auto& path = given.curve ? *given.curve : *plan.meshes[i].path;
-            out[node.step] = sweepRepeats(rule, path);
-            if (sweepMovingRings(rule) != 0)
+            scratch.repeats[node.step] = sweepRepeats(rule, path);
+            if (sweepMovingRings(steps[node.step]) != 0)
             {
-                runRingV(rule, path, given, scratch.ringV.data() + firstRings[node.step]);
+                const auto* rows = node.step < rowValues.size() && !rowValues[node.step].empty() ? rowValues[node.step].data() : nullptr;
+                runRingV(rule, path, given, {steps[node.step].varies, rows, plan.meshes[i].rowOf.data()}, scratch.ringV.data() + firstRing);
             }
         }
     }
-    return out;
 }
 
 static auto failureOf(Result status, std::uint32_t step) -> Failure
@@ -232,7 +255,12 @@ static auto build(const Step* steps, std::uint32_t count, const Limits& limits, 
         }
         if (takesMesh(step))
         {
-            plan->given[i].mesh = std::make_shared<const point_set::PointSet>(*points.of(step).mesh);
+            const auto given = giveMesh(step.mesh, points.of(step), plan->given[i]);
+            if (given != Result::Ok)
+            {
+                failure = {given == Result::InsufficientWork ? Problem::Limit : Problem::Points, node.step};
+                return given;
+            }
         }
         const auto built = buildMesh(*plan, i, step, scratch, plan->meshes[i]);
         if (built != Result::Ok)
@@ -242,7 +270,7 @@ static auto build(const Step* steps, std::uint32_t count, const Limits& limits, 
         }
         auto changed = Changes{};
         const auto run = Run{*plan, step, nullptr, 0, true, true, plan->values.data(), changes.data(),
-            &plan->given[i], scratch};
+            &plan->given[i], nullptr, scratch};
         const auto status = runNode(run, i, plan->buffers[i], plan->values[i], changed);
         if (status != Result::Ok)
         {
@@ -251,8 +279,8 @@ static auto build(const Step* steps, std::uint32_t count, const Limits& limits, 
         }
     }
     publishFixed(plan->meshes[layout.result], plan->initial);
-    publish(layout, plan->meshes[layout.result], plan->values[layout.result], repeatsOf(*plan, steps, plan->given, scratch), true,
-        scratch, plan->initial);
+    findRepeats(*plan, steps, plan->given, {}, scratch);
+    publish(layout, plan->meshes[layout.result], plan->values[layout.result], true, scratch, plan->initial);
     plan->initial.pivot = plan->values[layout.result].pivot;
     for (auto i = std::size_t{}; i < nodes; ++i)
     {
@@ -308,7 +336,11 @@ static auto holdsPoints(const PlanData& plan, const PointSets& points) -> bool
         {
             return false;
         }
-        if (node.used && takesMesh(step) && !plan.given[i].mesh->shares(*points.of(step).mesh))
+        if (node.used && takesMesh(step) && step.mesh.fill == 0 && !plan.given[i].mesh->shares(*points.of(step).mesh))
+        {
+            return false;
+        }
+        if (node.used && takesMesh(step) && step.mesh.fill != 0 && !sameLines(*plan.given[i].curve, *points.of(step).curve))
         {
             return false;
         }
@@ -345,7 +377,7 @@ static auto findPlan(std::uint64_t hash, const Step* steps, std::uint32_t count,
 static auto obtain(const Step* steps, std::uint32_t count, const Limits& limits, const PointSets& points, Failure& failure,
     std::shared_ptr<const PlanData>& result) -> Result
 {
-    if (steps == nullptr || count == 0 || count > kLbMaxGeometrySteps)
+    if (steps == nullptr || count == 0)
     {
         failure = {Problem::Order, 0};
         return Result::InvalidArgument;
@@ -399,12 +431,23 @@ static auto instanceBytes(const InstanceData& data) -> std::uint64_t
     auto bytes = sizeof(data) + vectorBytes(data.steps) + vectorBytes(data.values) + vectorBytes(data.changes) +
         buffersBytes(data.buffers) + publishedBytes(data.published) + givenBytes(data.given) + vectorBytes(scratch.sums.normalSums) +
         vectorBytes(scratch.sums.tangentSums) + vectorBytes(scratch.sums.bitangentSums) + vectorBytes(scratch.normals) +
-        vectorBytes(scratch.points) + vectorBytes(scratch.elements) + vectorBytes(scratch.welds) + vectorBytes(scratch.ringV);
+        vectorBytes(scratch.points) + vectorBytes(scratch.elements) + vectorBytes(scratch.welds) + vectorBytes(scratch.ringV) +
+        vectorBytes(scratch.repeats) + vectorBytes(data.marks);
     for (const auto& group : data.groups)
     {
         bytes += vectorBytes(group);
     }
+    bytes += vectorBytes(data.rowValues);
+    for (const auto& values : data.rowValues)
+    {
+        bytes += vectorBytes(values);
+    }
     return bytes;
+}
+
+static auto rowCount(const PlanData& plan, std::size_t node) -> std::uint32_t
+{
+    return static_cast<std::uint32_t>(plan.meshes[node].rows.size() / plan.steps[plan.layout.nodes[node].step].rowColumns.count);
 }
 
 static void allocateInstance(InstanceData& data)
@@ -417,6 +460,7 @@ static void allocateInstance(InstanceData& data)
         data.values = plan.values;
         data.buffers.resize(layout.nodes.size());
         data.changes.resize(layout.nodes.size());
+        data.marks.resize(plan.steps.size());
         allocateScratch(layout, data.scratch);
         data.published = plan.initial;
         data.given.resize(layout.nodes.size());
@@ -439,6 +483,11 @@ static void allocateInstance(InstanceData& data)
             data.given[i].curve = std::make_shared<point_set::PointSet>(); // its own: evaluate writes into it
             data.given[i].corners.reserve(plan.steps[node.step].sweep.corners);
             data.waitsForPoints = true;
+        }
+        if (plan.steps[node.step].varies != 0)
+        {
+            data.rowValues.resize(plan.steps.size());
+            data.rowValues[node.step].reserve(rowCount(plan, i) * std::size_t{16});
         }
         const auto& topology = *plan.meshes[i].topology;
         const auto triangles = topology.triangles();
@@ -500,9 +549,17 @@ static auto movesAnimatedNumbers(const Step& planned, const Step& now) -> bool
     return std::memcmp(&expected, &planned, sizeof(planned)) == 0;
 }
 
-// `dirty` = one bit for each used step with other numbers than in the last evaluate, or that time moves.
-static auto findDirtySteps(const InstanceData& data, const Step* steps, double time, std::uint64_t& dirty,
-    Failure& failure) -> Result
+static void mark(InstanceData& data, std::uint32_t step, bool moves, bool& dirty)
+{
+    if (moves && !data.marks.empty())
+    {
+        data.marks[step] |= kLbStepDirty;
+        dirty = true;
+    }
+}
+
+// Marks each used step with other numbers than in the last evaluate, or that time moves. `dirty`: one is marked.
+static auto findDirtySteps(InstanceData& data, const Step* steps, double time, bool& dirty, Failure& failure) -> Result
 {
     const auto& plan = *data.plan;
     const auto& last = data.steps.empty() ? plan.steps : data.steps;
@@ -520,13 +577,13 @@ static auto findDirtySteps(const InstanceData& data, const Step* steps, double t
             return Result::InvalidArgument;
         }
         const auto moves = differs || (time != data.time && readsTime(steps[i]));
-        dirty |= moves && (plan.layout.steps >> i & 1u) != 0 ? std::uint64_t{1} << i : 0;
+        mark(data, i, moves && plan.layout.steps[i] != 0, dirty);
     }
     return Result::Ok;
 }
 
-// Takes the moving points over and adds the steps whose points differ to `dirty`. The points are checked.
-static void takePoints(InstanceData& data, const PointSets& points, std::uint64_t& dirty)
+// Takes the moving points over and marks the steps whose points differ. The points are checked.
+static void takePoints(InstanceData& data, const PointSets& points, bool& dirty)
 {
     for (auto i = std::size_t{}; i < data.given.size(); ++i)
     {
@@ -535,19 +592,25 @@ static void takePoints(InstanceData& data, const PointSets& points, std::uint64_
         if (node.used && takesPoints(step, true) && !samePoints(data.given[i], points.of(step)))
         {
             copyPoints(points.of(step), data.given[i]);
-            dirty |= std::uint64_t{1} << node.step;
+            mark(data, node.step, true, dirty);
         }
         if (node.used && takesCurve(step, true) && data.given[i].curve->geometry() != points.of(step).curve->geometry())
         {
             *data.given[i].curve = *points.of(step).curve;
             holdCorners(step.sweep, data.given[i]);
-            dirty |= std::uint64_t{1} << node.step;
+            mark(data, node.step, true, dirty);
         }
     }
     data.waitsForPoints = false;
 }
 
-static auto runChanging(InstanceData& data, const Step* steps, double time, std::uint64_t dirty, Failure& failure) -> Result
+static auto rowValuesOf(const InstanceData& data, std::uint32_t node) -> const float*
+{
+    const auto step = data.plan->layout.nodes[node].step;
+    return step < data.rowValues.size() && !data.rowValues[step].empty() ? data.rowValues[step].data() : nullptr;
+}
+
+static auto runChanging(InstanceData& data, const Step* steps, double time, Failure& failure) -> Result
 {
     const auto& plan = *data.plan;
     for (auto i = 0u; i < data.changes.size(); ++i)
@@ -558,15 +621,19 @@ static auto runChanging(InstanceData& data, const Step* steps, double time, std:
             continue;
         }
         const auto run = Run{plan, steps[node.step], data.rebuild ? nullptr : &data.steps[node.step], time,
-            (dirty >> node.step & 1u) != 0, false, data.values.data(), data.changes.data(),
-            takesPoints(steps[node.step], true) || takesCurve(steps[node.step], true) ? &data.given[i] : &plan.given[i], data.scratch};
+            (data.marks[node.step] & kLbStepDirty) != 0, false, data.values.data(), data.changes.data(),
+            takesPoints(steps[node.step], true) || takesCurve(steps[node.step], true) ? &data.given[i] : &plan.given[i],
+            rowValuesOf(data, i), data.scratch};
         const auto status = runNode(run, i, data.buffers[i], data.values[i], data.changes[i]);
         if (status != Result::Ok)
         {
             failure = failureOf(status, node.step);
             return status;
         }
-        data.statistics.lastSteps |= data.changes[i].ran ? std::uint64_t{1} << node.step : 0;
+        if (data.changes[i].ran)
+        {
+            data.marks[node.step] |= kLbStepRan;
+        }
     }
     return Result::Ok;
 }
@@ -578,8 +645,8 @@ static auto publishChanges(InstanceData& data, const Step* steps, const Changes&
     auto changed = std::uint32_t{};
     if (moved.positions || moved.flips)
     {
-        publish(layout, data.plan->meshes[layout.result], values, repeatsOf(*data.plan, steps, data.given, data.scratch), moved.flips,
-            data.scratch, data.published);
+        findRepeats(*data.plan, steps, data.given, data.rowValues, data.scratch);
+        publish(layout, data.plan->meshes[layout.result], values, moved.flips, data.scratch, data.published);
         data.ownGeometry = true;
         ++data.vertexRevision;
         data.indexRevision += moved.flips ? 1 : 0;
@@ -601,7 +668,8 @@ static auto publishChanges(InstanceData& data, const Step* steps, const Changes&
 static auto evaluateSteps(InstanceData& data, const Step* steps, double time, const PointSets& points, std::uint32_t& changed,
     Failure& failure) -> Result
 {
-    auto dirty = std::uint64_t{};
+    std::for_each(data.marks.begin(), data.marks.end(), [](std::uint8_t& mark) { mark &= kLbStepRowsMoved; });
+    auto dirty = false;
     const auto found = findDirtySteps(data, steps, time, dirty, failure);
     if (found != Result::Ok)
     {
@@ -619,11 +687,14 @@ static auto evaluateSteps(InstanceData& data, const Step* steps, double time, co
     }
     const auto& layout = data.plan->layout;
     const auto& result = layout.nodes[layout.result];
-    data.statistics.lastSteps = 0;
-    auto published = std::uint32_t{};
-    if ((dirty != 0 && layout.counts.changing != 0) || data.rebuild)
+    for (auto i = 0u; i < data.marks.size(); ++i)
     {
-        auto status = runChanging(data, steps, time, dirty, failure);
+        mark(data, i, (data.marks[i] & kLbStepRowsMoved) != 0 && layout.steps[i] != 0, dirty);
+    }
+    auto published = std::uint32_t{};
+    if ((dirty && layout.counts.changing != 0) || data.rebuild)
+    {
+        auto status = runChanging(data, steps, time, failure);
         auto pivot = model::Vec3{};
         if (status == Result::Ok)
         {
@@ -657,6 +728,7 @@ static auto evaluateSteps(InstanceData& data, const Step* steps, double time, co
         ++data.statistics.skipped;
     }
     std::copy_n(steps, data.steps.size(), data.steps.begin());
+    std::for_each(data.marks.begin(), data.marks.end(), [](std::uint8_t& mark) { mark &= static_cast<std::uint8_t>(~kLbStepRowsMoved); });
     data.time = time;
     changed = published;
     return Result::Ok;
@@ -747,6 +819,72 @@ Result Instance::evaluate(const Step* steps, std::uint32_t count, double time, s
     });
 }
 
+// The node of a step with `varies` that runs; such a step is one node.
+static auto nodeWithRows(const InstanceData* data, std::uint32_t step) -> std::ptrdiff_t
+{
+    if (data == nullptr || step >= data->rowValues.size() || data->plan->steps[step].varies == 0)
+    {
+        return -1;
+    }
+    const auto& nodes = data->plan->layout.nodes;
+    const auto found = std::find_if(nodes.begin(), nodes.end(), [=](const Node& node) { return node.used && node.step == step; });
+    return found == nodes.end() ? -1 : found - nodes.begin();
+}
+
+Rows Instance::rows(std::uint32_t step) const noexcept
+{
+    const auto node = nodeWithRows(data_.get(), step);
+    if (node < 0)
+    {
+        return {};
+    }
+    const auto& plan = *data_->plan;
+    const auto index = static_cast<std::size_t>(node);
+    return {plan.meshes[index].rows.data()->data(), rowCount(plan, index), plan.steps[step].rowColumns.count};
+}
+
+Result Instance::setRowValues(std::uint32_t step, const float* values, std::uint32_t count) noexcept
+{
+    const auto node = nodeWithRows(data_.get(), step);
+    if (node < 0 || values == nullptr || count != rowCount(*data_->plan, static_cast<std::size_t>(node)))
+    {
+        return Result::InvalidArgument;
+    }
+    const auto& planned = data_->plan->steps[step];
+    const auto sweeps = planned.operation == Operation::Sweep;
+    auto modifier = planned.modifier;
+    for (auto row = std::size_t{}; row < count; ++row)
+    {
+        for (auto value = 0u; value < 16; ++value)
+        {
+            modifier.values[value] = has(planned.varies, value) ? values[row * 16 + value] : modifier.values[value];
+            if (!std::isfinite(modifier.values[value]))
+            {
+                return Result::NonFinite;
+            }
+            if (sweeps && std::abs(modifier.values[value]) > model::kLbMaximumCoordinate)
+            {
+                return Result::InvalidArgument;
+            }
+        }
+        if (!sweeps && !model::validModifier(modifier))
+        {
+            return Result::InvalidArgument;
+        }
+    }
+    auto& held = data_->rowValues[step];
+    const auto size = std::size_t{count} * 16;
+    if (held.size() != size || std::memcmp(held.data(), values, size * sizeof(float)) != 0)
+    {
+        held.assign(values, values + size); // the instance took the memory when it was made
+        if (!data_->marks.empty())
+        {
+            data_->marks[step] |= kLbStepRowsMoved;
+        }
+    }
+    return Result::Ok;
+}
+
 LiberaProceduralModelView Instance::view() const noexcept
 {
     auto out = LiberaProceduralModelView{};
@@ -808,9 +946,29 @@ const float* Instance::userColumn(std::uint32_t column) const noexcept
     return columns != nullptr && column < columns->user.size() && columns->user[column] ? columns->user[column]->data()->data() : nullptr;
 }
 
+auto Instance::userColumns() const -> std::vector<std::vector<float>>
+{
+    auto out = std::vector<std::vector<float>>{};
+    const auto* columns = resultColumns(data_.get());
+    for (auto column = 0u; columns != nullptr && column < columns->user.size(); ++column)
+    {
+        if (const auto* values = userColumn(column))
+        {
+            out.resize(column + 1);
+            out[column].assign(values, values + std::size_t{view().vertexCount} * 4);
+        }
+    }
+    return out;
+}
+
 Statistics Instance::statistics() const noexcept
 {
     return data_ ? data_->statistics : Statistics{};
+}
+
+bool Instance::ran(std::uint32_t step) const noexcept
+{
+    return data_ && step < data_->marks.size() && (data_->marks[step] & kLbStepRan) != 0;
 }
 
 }

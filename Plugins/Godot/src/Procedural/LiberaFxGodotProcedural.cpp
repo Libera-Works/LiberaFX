@@ -35,6 +35,7 @@ struct ResourceDefinition
     std::vector<std::string> textures; // the Procedural Texture in each slot of the material, or an empty id
     struct Fluid final { std::size_t slot = 0; draw::Id producer{}; draw::TextureOutput output{}; };
     std::vector<Fluid> fluids; // #488: the slots that show a fluid
+    std::uint32_t normalMaps = 0; // #423: a bit for each slot that the program reads as a normal map
     Ref<Texture2D> file; // #357: the asset that shows a constant texture, or null; of an Engine Texture (#647) always there
     std::shared_ptr<const vertex_animation::Animation> animation; // #351
 };
@@ -74,6 +75,7 @@ static auto prepare(const host::EffectPlan& plan, std::size_t scope, std::uint32
         item.identity = resource.identity;
         item.bytes = draw::countedBytes(resource);
         item.file = findFile(resource, bindings);
+        item.normalMaps = resource.normalMaps;
         if (resource.kind == draw::ProceduralKind::EngineTexture && item.file.is_null())
         {
             UtilityFunctions::push_error(String("LIBERA FX: the texture '") + String::utf8(resource.path.c_str()) + "' of a Procedural Material is not in this project.");
@@ -181,6 +183,24 @@ static void makeProgram(Resource& resource)
     resource.programTexture = std::make_shared<Ref<ImageTexture>>(ImageTexture::create_from_image(programImage(constant)));
     programs.insert(key, resource.programTexture);
 }
+// One texture of one pixel for every player while any holds it (#265: materials that agree batch; a texture is compared by identity). Held by
+// the players only, so it goes with the last of them. kept: its id.
+static auto onePixel(std::uint64_t& kept, const Color& color) -> Ref<ImageTexture>
+{
+    auto texture = Ref<ImageTexture>(Object::cast_to<ImageTexture>(ObjectDB::get_instance(kept)));
+    if (texture.is_valid()) return texture;
+    auto image = Image::create(1, 1, false, Image::FORMAT_RGBA8);
+    image->fill(color);
+    texture = ImageTexture::create_from_image(image);
+    kept = texture->get_instance_id();
+    return texture;
+}
+// What a material reads in place of a picture that is not there: of a fluid (#488) or of a Procedural Texture (#645).
+static auto noPicture() -> Ref<ImageTexture>
+{
+    static auto kept = std::uint64_t{};
+    return onePixel(kept, Color(0, 0, 0, 0));
+}
 // The evaluated texture of resource, made now when nothing asked before.
 static auto ensureTexture(Resource& resource) -> bool
 {
@@ -211,6 +231,7 @@ struct Scope
     Id container{};
     std::uint64_t instance = 0;
     double started = 0;
+    std::uint64_t picture = 0; // #515: ScopePause::picture that its resources were made for, or 0
     bool visible = true;
     std::vector<EffectMemoryShare> memory; // of its resources; one that several scopes share counts once (#394)
 };
@@ -246,7 +267,7 @@ struct ProceduralPackageRenderer::Impl
     godot::Node3D* owner = nullptr;
     CoordinateBasis basis = CoordinateBasis::godot();
     godot::Ref<godot::ImageTexture> white;
-    godot::Ref<godot::ImageTexture> black; // #488: a fluid without a picture; made when a material needs it
+    godot::Ref<godot::ImageTexture> black; // noPicture, once a material needs it
     FluidPicture fluidPicture;
     scene_environment::Fog fog; // in this frame
     SpawnableHost* host = nullptr;
@@ -331,6 +352,12 @@ auto ProceduralPackageRenderer::Impl::create(const Definition& definition, const
             auto& resource = *retainedResource;
             resource.key = key;
             resource.file = data.file;
+            if (phase == 1 && resource.file.is_null() && !RenderingServer::get_singleton()->get_rendering_device())
+            {
+                resource.file = noPicture(); // #645: Core says what is left out
+                if (const auto line = draw::pictureLeftOut(effectName, id, data.native.name, data.identity.empty()); !line.empty())
+                    UtilityFunctions::push_warning(String("LIBERA FX: ") + String::utf8(line.c_str()));
+            }
             if (data.animation)
             {
                 if (const auto made = makeAnimation(*data.animation, basis, resource); made != Result::Ok) return made;
@@ -425,17 +452,8 @@ auto ProceduralPackageRenderer::attach(Node3D& owner, const CoordinateBasis& bas
 {
     impl_->owner = &owner;
     impl_->basis = basis;
-    // One white texture for every player while any holds it (#265: materials that agree batch; a texture is compared
-    // by identity). Held by the players only, so it goes with the last of them.
-    static auto whiteId = std::uint64_t{};
-    auto white = Ref<ImageTexture>(Object::cast_to<ImageTexture>(ObjectDB::get_instance(whiteId)));
-    if (white.is_null())
-    {
-        auto image = Image::create(1, 1, false, Image::FORMAT_RGBA8); image->fill(Color(1, 1, 1, 1));
-        white = ImageTexture::create_from_image(image);
-        whiteId = white->get_instance_id();
-    }
-    impl_->white = white;
+    static auto white = std::uint64_t{};
+    impl_->white = onePixel(white, Color(1, 1, 1, 1));
     impl_->host = &host;
     impl_->effectName = effectName;
     return impl_->create(impl_->rootDefinition, {}, 0, 0, error);
@@ -493,6 +511,10 @@ auto ProceduralPackageRenderer::update(SpawnableHost& host, double time) -> Resu
         {
             return host.pointSet(hostScope, index, set) == Result::Ok;
         };
+        const auto pause = host.scopePause(hostScope); // #515
+        if (pause.can) scope->started = pause.start;
+        if (pause.picture != 0 && pause.picture == scope->picture) continue;
+        scope->picture = pause.picture;
         const auto localTime = std::max(0.0, time - scope->started);
         for (auto phase = 0u; phase < 3; ++phase)
         {
@@ -567,6 +589,7 @@ struct PixelNames final
     godot::StringName pixelSurface{"pixel_surface"};
     godot::StringName liberaMetresPerUnit{"libera_metres_per_unit"};
     godot::StringName pictureSlots{"libera_picture_slots"};
+    godot::StringName numberSlots{"libera_number_slots"};
     godot::StringName fog{"libera_fog"};
     godot::StringName fogHeight{"libera_fog_height"};
     std::deque<godot::StringName> textures; // a new one leaves the others where they are
@@ -623,22 +646,33 @@ auto ProceduralPackageRenderer::bindMaterial(const std::uint8_t* container, std:
         // #162: Depth / Camera Fade read host-unit depths; the shader turns them into metres with the effect's basis.
         material->set_shader_parameter(names.liberaMetresPerUnit,
             impl_->basis.unitsPerMetre > 0.0 ? 1.0 / impl_->basis.unitsPerMetre : 1.0);
-        auto pictures = 0;
+        auto pictures = 0, numbers = 0;
+        const auto normalMaps = scope->definition->resources.at(resourceId).normalMaps;
+        auto* server = godot::RenderingServer::get_singleton();
         for (auto slot = 0u; slot < resource.retainedDependencies.size(); ++slot)
         {
-            if (resource.retainedDependencies[slot] && resource.retainedDependencies[slot]->enginePicture) pictures |= 1 << slot;
             const auto texture = resource.retainedDependencies[slot] ?
                 resource.retainedDependencies[slot]->texture() : godot::Ref<godot::Texture2D>(impl_->white);
+            if (resource.retainedDependencies[slot] && resource.retainedDependencies[slot]->enginePicture)
+            {
+                // #423: source_color reads the sRGB twin of a format that has one. Compatibility has none and no number to take back.
+                if ((normalMaps >> slot & 1u) == 0) pictures |= 1 << slot;
+                else if (server && texture.is_valid())
+                {
+                    const auto twin = server->texture_get_rd_texture(texture->get_rid(), true);
+                    if (twin.is_valid() && twin != server->texture_get_rd_texture(texture->get_rid())) numbers |= 1 << slot;
+                }
+            }
             material->set_shader_parameter(names.texture(slot), texture);
         }
         material->set_shader_parameter(names.pictureSlots, pictures);
+        material->set_shader_parameter(names.numberSlots, numbers);
         for (const auto& fluid : scope->definition->resources.at(resourceId).fluids)
         {
             auto picture = impl_->fluidPicture ? impl_->fluidPicture(fluid.producer, target, instance, fluid.output) : godot::Ref<godot::Texture2D>{};
             if (picture.is_null())
             {
-                // No flow and no colour. White would be a wind.
-                if (impl_->black.is_null()) impl_->black = godot::ImageTexture::create_from_image(godot::Image::create(1, 1, false, godot::Image::FORMAT_RGBA8));
+                if (impl_->black.is_null()) impl_->black = procedural_godot::noPicture(); // no flow and no colour: white would be a wind
                 picture = impl_->black;
             }
             material->set_shader_parameter(names.texture(fluid.slot), picture);

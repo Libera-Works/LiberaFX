@@ -50,7 +50,7 @@ using namespace godot;
 // The World Fields and the rows of the step into the emitter's staged bytes.
 static auto stage(EmitterResources& resources, const LiberaGpuFrame& frame, const LiberaGpuFrameStep& step, String& error) -> Result
 {
-    constexpr auto own = liberafx::gpu::kLbGpuDiscontinuityRow * 16u; // before them: the scene depth of the texture slots (updateFieldMappings)
+    constexpr auto own = liberafx::gpu::kLbGpuDiscontinuityRow * 16u; // before them: Scene Depth (updateFieldMappings)
     const auto bytes = std::int64_t{step.worldFieldWords} * 4;
     if (resources.fieldMappingData.size() < static_cast<std::int64_t>(kLbFieldMappingBytes) ||
         (resources.worldFieldBytes.size() < bytes && resources.worldFieldBytes.resize(bytes) != OK))

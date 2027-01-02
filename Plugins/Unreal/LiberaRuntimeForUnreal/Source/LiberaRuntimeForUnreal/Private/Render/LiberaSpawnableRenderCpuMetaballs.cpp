@@ -13,11 +13,11 @@
 bool FLiberaSpawnableRenderState::FImpl::ReadCpuMetaball(const liberafx::draw::Draw& description,
     const FDefinition& definition, FCpuParticleDraw& draw)
 {
-    // Core checked the Render Graph's outputs (position, radius, weight, color) and the surface settings.
+    // Core checked the Render Graph's outputs (position, radius, weight, color; a shape) and the surface settings.
     draw.Id = Guid(description.nodeId);
     draw.SystemId = Guid(description.systemNodeId);
     draw.RenderGraph = description.renderGraph;
-    for (auto slot = 0; slot < 4; ++slot) draw.MetaballSlots[slot] = description.renderSlots[slot];
+    for (auto slot = 0; slot < 5; ++slot) draw.MetaballSlots[slot] = description.renderSlots[slot];
     draw.MetaballIsoLevel = static_cast<float>(description.metaball.isoLevel);
     draw.MetaballVoxelSize = static_cast<float>(description.metaball.voxelSize);
     draw.MetaballMaxGridResolution = static_cast<int32>(description.metaball.maxGridResolution);
@@ -141,6 +141,8 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateCpuMetaball(FInstance& instance, 
     // Core skips spheres with a non-finite or non-positive value (LbMetaballMesher.cpp).
     TArray<liberafx::metaball::Sphere> spheres;
     spheres.SetNumUninitialized(count);
+    TArray<liberafx::metaball::Shape> shapes; // empty: all are balls
+    if (system.MetaballSlots[4] >= 0) shapes.SetNumUninitialized(count);
     for (int32 i = 0; i < count; ++i)
     {
         const double* row = outputs.GetData() + i * stride;
@@ -149,8 +151,10 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateCpuMetaball(FInstance& instance, 
         s.radius = static_cast<float>(row[system.MetaballSlots[1]]);
         s.weight = static_cast<float>(row[system.MetaballSlots[2]]);
         for (auto lane = 0; lane < 4; ++lane) s.color[lane] = static_cast<float>(row[system.MetaballSlots[3] + lane]);
+        if (!shapes.IsEmpty()) shapes[i] = liberafx::metaball::ShapeAt(row + system.MetaballSlots[4]);
     }
 
+    const auto* shaped = shapes.IsEmpty() ? nullptr : shapes.GetData();
     const liberafx::metaball::Settings settings{system.MetaballIsoLevel, system.MetaballVoxelSize, system.MetaballMaxGridResolution};
     if (!batch.MetaballPrimitive)
     {
@@ -185,7 +189,7 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateCpuMetaball(FInstance& instance, 
         return true;
     }
     if (!batch.MetaballMemory.mustBuild(spheres.GetData(), static_cast<std::size_t>(spheres.Num()), settings,
-            &effectToHost.M[0][0], 16))
+            &effectToHost.M[0][0], 16, shaped))
     {
         batch.MetaballPrimitive->SubmittedBytes = 0;
         batch.MetaballPrimitive->MoveTo(origin);
@@ -194,10 +198,10 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateCpuMetaball(FInstance& instance, 
         return true;
     }
     // #499: a second renderer with the same balls (colour and Distortion of one system) uses the surface of the first one.
-    if (LastMetaballFrom.mustBuild(spheres.GetData(), static_cast<std::size_t>(spheres.Num()), settings, nullptr, 0))
+    if (LastMetaballFrom.mustBuild(spheres.GetData(), static_cast<std::size_t>(spheres.Num()), settings, nullptr, 0, shaped))
     {
         LastMetaball = liberafx::metaball::BuildMesh(spheres.GetData(), static_cast<std::size_t>(spheres.Num()), settings,
-            FLiberaTaskScheduler::GetGameThreads());
+            FLiberaTaskScheduler::GetGameThreads(), shaped);
         LastMetaballFrom.built();
         ++FLiberaSpawnableRenderState::MetaballBuilds;
     }

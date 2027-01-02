@@ -1359,7 +1359,7 @@ struct ParticleMaterialValues
     float4 spriteTime;
     // The scene around the pixel (soft-particles.md), in metres: x how far the scene's depth lies behind the pixel
     // along the view axis, y the pixel's distance from the camera. 65504 (far) where unknown: nothing fades.
-    // z is 1 where the material sees U from 0 to 1 in every repeat: a ribbon with Tile or Tile (World).
+    // z is -1 where the material sees U from 0 to 1 in every repeat: a ribbon with Tile or Tile (World).
     float4 view;
     // The draw's LOD transition in this view (quality-lod.md 8.2f.9), as engines store it: 1 - fade, 1 - progress,
     // direction. Zero (nothing set) reads fully shown.
@@ -1781,11 +1781,11 @@ float4 PixelLines(float2 uv, uint table, bool isRound LIBERA_CONTEXT_PARAMS)
         }
         else
         {
-            // Both sides, and an end only where the strip is open. A strip is one shape: its pieces are put together first.
+            // Both sides, and an end only where the strip is open. A strip is one shape: its pieces are put together first. 4: no side is an edge (a tight corner).
             uint ends = uint(how.z);
             for (uint side = 0u; side < 4u; ++side)
             {
-                if (side < 2u || (ends & (side == 2u ? 1u : 2u)) != 0u)
+                if (side < 2u ? (ends & 4u) == 0u : (ends & (side == 2u ? 1u : 2u)) != 0u)
                 {
                     float2 a = side == 0u ? left.xy() : side == 1u ? right.xy() : side == 2u ? left.xy() : left.zw();
                     float2 b = side == 0u ? left.zw() : side == 1u ? right.zw() : side == 2u ? right.xy() : right.zw();
@@ -1817,6 +1817,31 @@ float4 PixelLines(float2 uv, uint table, bool isRound LIBERA_CONTEXT_PARAMS)
 }
 #endif
 
+// ---- Pictures of the project (#423): how a material reads one is in the program, beside the slot (EngineTextureWiring.Reading).
+#ifndef LIBERA_NORMAL_TEXEL
+#define LIBERA_NORMAL_TEXEL(value) float2((value).x, (value).y)
+#endif
+// The place from which no mipmap in use takes a texel of the other side: half a texel of the coarser one away from the edge. So the
+// samplers of the engines can all repeat.
+float2 PixelStopAtEdge(float2 place, float2 size, float4 slope)
+{
+    if (size.x <= 0.0f || size.y <= 0.0f) return float2(saturate(place.x), saturate(place.y)); // nobody knows it
+    float change = max(abs(slope.x * size.x) + abs(slope.y * size.y), abs(slope.z * size.x) + abs(slope.w * size.y));
+    float coarse = 1.0f;
+    for (uint level = 0u; level < 15u; ++level)
+        if (coarse < change) coarse *= 2.0f;
+    float2 edge = float2(0.5f / max(floor(size.x / coarse), 1.0f), 0.5f / max(floor(size.y / coarse), 1.0f));
+    return float2(clamp(place.x, edge.x, 1.0f - edge.x), clamp(place.y, edge.y, 1.0f - edge.y));
+}
+// The texel of a normal map as the Normal Map operation gives it: 0 to 1, red towards U = 1, green towards V = 1, so down. Two numbers are
+// enough, and the formats for normal maps keep no more. No direction is a white picture, which stands for a missing one: straight.
+float4 PixelNormalTexel(float2 texel, bool greenUp)
+{
+    float2 across = float2(texel.x * 2.0f - 1.0f, texel.y * 2.0f - 1.0f);
+    if (greenUp) across.y = -across.y;
+    if (dot(across, across) > 1.5f) across = float2(0.0f, 0.0f);
+    return float4(across.x * 0.5f + 0.5f, across.y * 0.5f + 0.5f, sqrt(max(1.0f - dot(across, across), 0.0f)) * 0.5f + 0.5f, 1.0f);
+}
 // ---- The program
 // Every operation with a number of its own; firstConstant + table is the first row of its table.
 float4 PixelImage(uint op, uint variant, uint table, uint firstConstant, float4 a, float4 b, float4 c, float4 d,
@@ -1951,8 +1976,19 @@ float4 PixelImage(uint op, uint variant, uint table, uint firstConstant, float4 
     {
         uint slot = uint(max(b.x, 0.0f)); // PixelTexture knows how many there are
         // #647: a picture with mipmaps is read as fine as the pixels of the surface are. A cell covers a part of its picture.
-        v = PixelTexture(slot, place, op == LIBERA_STEP_SPRITE_FLIPBOOK ? ParticleSpriteCellSlope(slope, particle.spriteCurrent) : slope LIBERA_CONTEXT_ARGS);
-        if (blend > 0.0f) v = lerp(v, PixelTexture(slot, nextPlace, ParticleSpriteCellSlope(slope, particle.spriteNext) LIBERA_CONTEXT_ARGS), blend);
+        uint reading = uint(max(b.y, 0.0f)); // 1 stops at the edge, 2 is a normal map, 4 with green up
+        bool cells = op == LIBERA_STEP_SPRITE_FLIPBOOK;
+        float4 placeSlope = cells ? ParticleSpriteCellSlope(slope, particle.spriteCurrent) : slope;
+        float4 nextSlope = cells ? ParticleSpriteCellSlope(slope, particle.spriteNext) : slope;
+        if ((reading & 1u) != 0u)
+        {
+            float2 size = PixelTextureSize(slot LIBERA_CONTEXT_ARGS);
+            place = PixelStopAtEdge(place, size, placeSlope);
+            nextPlace = PixelStopAtEdge(nextPlace, size, nextSlope);
+        }
+        v = PixelTexture(slot, place, placeSlope LIBERA_CONTEXT_ARGS);
+        if (blend > 0.0f) v = lerp(v, PixelTexture(slot, nextPlace, nextSlope LIBERA_CONTEXT_ARGS), blend);
+        if ((reading & 2u) != 0u) v = PixelNormalTexel(LIBERA_NORMAL_TEXEL(v), (reading & 4u) != 0u);
     }
     return v;
 }

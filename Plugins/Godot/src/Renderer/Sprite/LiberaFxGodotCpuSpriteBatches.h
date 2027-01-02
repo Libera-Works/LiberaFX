@@ -86,6 +86,8 @@ struct Collect final {
 };
 // A draw that is not a member yet, with its sprites, material, scenario and sort: Core says whether it draws itself in its first frame.
 void begins(Member& member);
+// Whether a draw of this GPU program was made before, and remembers it while the program lives. Main thread.
+auto known(const std::shared_ptr<const liberafx::draw::CpuSpriteGpuProgram>& program) -> bool;
 // Registers or refreshes member for the current collection. Main thread.
 void submit(const std::shared_ptr<Member>& member);
 // Marks member's batch to rebuild (its visibility changed outside a collection). Main thread.

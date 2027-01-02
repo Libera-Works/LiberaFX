@@ -106,6 +106,7 @@ auto SpawnableHost::Impl::startRoot(double initialFrameDelta) -> Result {
   rootScope.ending = sample.expired;
   rootScope.emissionEnd = rootScope.deadline = rootScope.idleSince = std::numeric_limits<double>::infinity();
   rootScope.signalDue = 0;
+  rootScope.trailEnd = -1;
   rootScope.closeEmission(0);
   rootScope.life = std::numeric_limits<double>::infinity();
   if (packageData.rootLifeNodeId) { // #369
@@ -158,7 +159,7 @@ auto SpawnableHost::Impl::readLife(double seconds, std::uint8_t width, double st
 
 // What the root's graph reads of the host: seed, quality and time. An instance gets the same from its pool.
 auto SpawnableHost::Impl::enterRoot(double at, double delta) -> Result {
-  rootInstance->setInstanceSeed(rootSeed, trulyRandomSeed); // #213: Effect Graph and Emission Random nodes
+  rootInstance->setInstanceSeed(rootSeed, drawnSeeds); // #213: Effect Graph and Emission Random nodes
   const auto result = rootInstance->setHostQuality(quality);
   return result == Result::Ok
              ? rootInstance->setTimeContext(at, delta, realTimeAt(at), realTimeAt(at), realFrameDelta)
@@ -221,6 +222,9 @@ auto SpawnableHost::Impl::spawnRoute(const CapturedRoute &captured, double at)
     if (result != Result::Ok) {
       return result;
     }
+  }
+  if (const auto room = makeRoom(*target, 1); room != Result::Ok) {
+    return room;
   }
   auto id = GeneratorInstanceId{};
   auto spawnResult = target->pool->spawnTagged(at, captures.data(), captures.size(),
@@ -285,6 +289,7 @@ auto SpawnableHost::Impl::runInstanceSignal(TemplateState &state, InstanceInfo &
   if (const auto flushed = flushCpuStep(instance); flushed != Result::Ok) { // #264
     return flushed;
   }
+  if (pauses) pauses->noteChange(instance.scopeTag); // #515
   auto ownerContext = OwnerTagOperation(currentOwnerTag, instance.scopeTag);
   auto cpuContext = CpuWorldOperation(activeCpuParticles, instance.cpuParticles.get());
   if (!instance.frozen && !state.pool->over(instance.id)) {
@@ -299,14 +304,18 @@ void SpawnableHost::Impl::seedInstance(const TemplateState &state, InstanceInfo 
   auto parentState = static_cast<TemplateState *>(nullptr);
   auto parent = static_cast<InstanceInfo *>(nullptr);
   const auto found = findScope(instance.ownerTag, parentState, parent);
-  const auto above = found && parent ? parent->seedBelow : rootSeed;
-  instance.seed = state.data->seed.value_or(math::spawnedInstanceSeed(spawnSeed, above));
-  instance.seedBelow = state.data->seed.value_or(above);
+  const auto &own = state.data->seed;
+  if (own.source == math::SystemSeedSource::Fixed) {
+    instance.seed = instance.seedBelow = own.number;
+    return;
+  }
+  instance.seedBelow = math::receivedSeed(own.source, found && parent ? parent->seedBelow : rootSeed, drawnSeeds);
+  instance.seed = math::spawnedInstanceSeed(spawnSeed, instance.seedBelow);
 }
 
-void SpawnableHost::Impl::setSeeds(std::uint32_t seed, std::uint32_t trulyRandom) noexcept {
+void SpawnableHost::Impl::setSeeds(std::uint32_t seed, const math::DrawnSeeds &drawn) noexcept {
   rootSeed = seed;
-  trulyRandomSeed = trulyRandom;
+  drawnSeeds = drawn;
   if (cpuParticles) seedParticles(*cpuParticles, seed);
 }
 
@@ -330,6 +339,7 @@ auto SpawnableHost::Impl::processPoolEvent(TemplateState &state,
       return Result::InvalidHandle;
     }
     instance->realStart = realTimeAt(event.startTime);
+    if (pauses) addPause(state, *instance); // #515
     seedInstance(state, *instance, event.seed); // before its first particle is born
     if (!state.data->cpuPrograms.empty()) {
         if (retainForPool)
@@ -428,12 +438,13 @@ auto SpawnableHost::Impl::processPoolEvent(TemplateState &state,
         instance->fieldPlace = parent->fieldPlace;
       }
     }
-    result = state.pool->setInstanceSeed(event.instanceId, instance->seed, trulyRandomSeed); // #213
+    result = state.pool->setInstanceSeed(event.instanceId, instance->seed, drawnSeeds); // #213
     if (result != Result::Ok) {
       return result;
     }
-    result = state.pool->setTimeContext(event.instanceId, event.startTime,
-        frameDelta, realTimeAt(event.startTime), 0, realFrameDelta);
+    const auto times = timesOf(*instance, event.startTime);
+    result = state.pool->setTimeContext(event.instanceId, times.effectTime,
+        frameDelta, times.realEffectTime, 0, realFrameDelta);
     auto spawnCapturesPhase = phase_timers::Scope{phase_timers::Phase::SpawnCaptures};
     if (result == Result::Ok) {
       result = applyCaptures(state, event.instanceId,
@@ -454,7 +465,7 @@ auto SpawnableHost::Impl::processPoolEvent(TemplateState &state,
     if (result == Result::Ok && instance->cpuParticles && instance->cpuParticles->hasPointSets()) {
       // #377: the Emission graphs read Point Set counts already at the start burst, as at the root (startRoot).
       struct Start { CpuParticleWorld *world; double time; };
-      auto start = Start{instance->cpuParticles.get(), event.startTime};
+      auto start = Start{instance->cpuParticles.get(), times.effectTime};
       result = state.pool->withInstance(event.instanceId, [](void *context, Instance &graph) noexcept -> Result {
         const auto &at = *static_cast<const Start *>(context);
         return at.world->publishPointSets(graph, at.time);
@@ -586,8 +597,9 @@ auto SpawnableHost::Impl::publishNaturalDestroy(TemplateState &state,
     -> Result {
     const auto *containerId = state.data->containerId.data();
     const auto ownerTag = instance.ownerTag;
-    auto result = appendEvent(SpawnableHostEventKind::Destroy, containerId,
-                              instance.id, at, seed);
+    // #654: an engine takes the instance away at this event, so with a Trail it comes when that is gone (endTrail).
+    auto result = state.data->trailSeconds > 0 ? Result::Ok
+        : appendEvent(SpawnableHostEventKind::Destroy, containerId, instance.id, at, seed);
     if (result != Result::Ok) {
       return result;
     }
@@ -638,13 +650,13 @@ auto SpawnableHost::Impl::publishNaturalDestroy(TemplateState &state,
           return Result::InsufficientWork;
         }
         const auto token = nextToken++;
-        const auto due = at + values[0];
+        const auto due = ticks::add(at, ticks::snapDuration(values[0])); // on the grid, as every Delay
         result = lifecycle->schedule(due, token);
         if (result != Result::Ok) {
           return result;
         }
         scheduledRoutes.push_back(
-            {token, std::move(frozen), instance.id, ownerTag});
+            {token, std::move(frozen), instance.id, ownerTag, due});
       } else {
         result = spawnRoute(frozen, at);
         if (result != Result::Ok) {
@@ -682,7 +694,10 @@ auto SpawnableHost::Impl::pump(double at) -> Result {
         processed = state.pool->dropSpawns();
         if (processed != 0) tellDropped(&state, state.data->containerId.data());
       } else {
-        result = state.pool->processSpawns(128, processed);
+        result = makeRoom(state, state.pool->waitingSpawns());
+        if (result == Result::Ok) {
+          result = state.pool->processSpawns(128, processed);
+        }
       }
       if (result != Result::Ok) {
         return fail(result);

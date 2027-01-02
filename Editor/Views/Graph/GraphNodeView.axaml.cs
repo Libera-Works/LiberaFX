@@ -18,10 +18,7 @@ namespace LiberaFx.Views.Graph;
 
 public partial class GraphNodeView : UserControl
 {
-    private GraphEditorView? _dragEditor;
-    private GraphNodeViewModel? _dragNode;
-    private (GraphNodeViewModel Node, double X, double Y)[] _dragNodes = [];
-    private Point _pointerStart;
+    private readonly GraphCardPress _drag;
     private GraphNodeViewModel? _connectionSource;
     private string? _connectionSourcePortId;
     private Grid? _connectionCanvas;
@@ -46,42 +43,23 @@ public partial class GraphNodeView : UserControl
 
     public GraphNodeView()
     {
+        _drag = new(this);
         InitializeComponent();
         RegisterInputDrag();
         LayoutUpdated += (_, _) =>
         {
-            if (_anchorsDirty && !IsOutline && IsEffectivelyVisible) UpdatePortAnchors();
+            if (_anchorsDirty && IsEffectivelyVisible) UpdatePortAnchors();
         };
         SizeChanged += (_, _) =>
         {
             _anchorsDirty = true;
-            if (IsOutline || DataContext is not GraphNodeViewModel node) return;
+            if (DataContext is not GraphNodeViewModel node) return;
             node.RenderedHeight = Bounds.Height;
             this.FindAncestorOfType<GraphEditorView>()?.QueueCanvasExtent();
         };
     }
 
     private void OnNotDrawnOpen(object? sender, Avalonia.Interactivity.RoutedEventArgs e) => (DataContext as GraphNodeViewModel)?.OpenNextNotDrawn();
-
-    /// <summary>Whether the card shows only its outline and its name.</summary>
-    internal bool IsOutline { get; private set; }
-
-    internal void ShowOutline(GraphNodeViewModel node)
-    {
-        IsOutline = true;
-        Outline.Height = Services.Project.GraphFlowLayout.Bounds(node).Height;
-        Outline.IsVisible = true;
-        CardPart.Held = true;
-    }
-
-    internal void ShowCard()
-    {
-        if (!IsOutline) return;
-        IsOutline = false;
-        Outline.IsVisible = false;
-        CardPart.Held = false;
-        _anchorsDirty = true;
-    }
 
     private void UpdatePortAnchors()
     {
@@ -105,6 +83,7 @@ public partial class GraphNodeView : UserControl
             };
             (input ? inputs : outputs)[id] = center;
         }
+        node.Measured(Bounds.Height); // it may have been reckoned again while the card was hidden
         node.SetPortAnchors(inputs, outputs);
     }
 
@@ -161,22 +140,7 @@ public partial class GraphNodeView : UserControl
 
     private void OnAnchorNodePropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName is nameof(GraphNodeViewModel.InputPorts) or
-            nameof(GraphNodeViewModel.OutputPorts) or
-            nameof(GraphNodeViewModel.VisibleInputPorts) or
-            nameof(GraphNodeViewModel.CardInputs) or
-            nameof(GraphNodeViewModel.VisibleOutputPorts) or
-            nameof(GraphNodeViewModel.HasVisibleUnnamedInput) or
-            nameof(GraphNodeViewModel.HasPorts) or
-            nameof(GraphNodeViewModel.HasCustomInputs) or
-            nameof(GraphNodeViewModel.HasCustomOutputs) or
-            nameof(GraphNodeViewModel.IsDetailsExpanded) or
-            nameof(GraphNodeViewModel.IsInlineExpanded) or
-            nameof(GraphNodeViewModel.IsLifecycleNode) or
-            nameof(GraphNodeViewModel.RenderedWidth))
-        {
-            _anchorsDirty = true;
-        }
+        if (GraphNodeViewModel.MovesPins(e.PropertyName)) _anchorsDirty = true;
     }
 
     private void AttachLifecycleNode()

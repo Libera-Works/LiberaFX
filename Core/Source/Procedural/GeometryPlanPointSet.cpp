@@ -83,7 +83,11 @@ static auto usable(const point_set::PointSet& set) -> bool
 auto validMesh(const MeshRule& rule) -> bool
 {
     const auto triangles = std::uint64_t{rule.triangles};
-    return rule.slot < kLbMaxGeometryPointSets && rule.columns <= kLbMaxGeometryColumns && (rule.points == 0) == (triangles == 0) &&
+    const auto plain = rule.everyInnerLine == 0 && rule.flip == 0 && rule.precision == 0 && rule.distance == 0;
+    const auto lengths = rule.precision >= kLbMinimumFillLength && rule.precision <= model::kLbMaximumCoordinate &&
+        (rule.distance == 0 || (rule.distance >= kLbMinimumFillLength && rule.distance <= model::kLbMaximumCoordinate));
+    return (rule.fill == 0 ? plain : rule.fill == 1 && rule.everyInnerLine <= 1 && rule.flip <= 1 && lengths) &&
+        rule.columns <= point_set::kLbMaxUserColumns && (rule.points == 0) == (triangles == 0) &&
         (rule.points == 0) == (rule.places == 0) && (rule.points != 0 || rule.columns == 0) &&
         rule.places <= rule.points && rule.edges <= triangles * 3 && rule.boundary <= triangles * 3;
 }
@@ -108,11 +112,11 @@ Result describeMesh(const point_set::PointSet& set, MeshRule& rule) noexcept
     }
     try
     {
-        auto out = MeshRule{};
-        out.slot = rule.slot;
+        auto out = rule;
+        out.columns = out.edges = out.boundary = 0;
         out.points = out.places = set.count(Domain::Point);
         out.triangles = set.count(Domain::Primitive);
-        for (auto k = 0u; k < kLbMaxGeometryColumns; ++k)
+        for (auto k = 0u; set.userColumns() && k < set.userColumns()->size(); ++k)
         {
             out.columns = set.hasUserColumn(k) ? k + 1 : out.columns;
         }
@@ -122,7 +126,7 @@ Result describeMesh(const point_set::PointSet& set, MeshRule& rule) noexcept
             const auto topology = topologyOf(set);
             auto split = model::Stage{}, shell = model::Stage{};
             model::subdividedTopology(*topology, split);
-            model::solidifiedTopology(*topology, shell);
+            model::solidifiedTopology(*topology, nullptr, 0, shell);
             out.edges = static_cast<std::uint32_t>(split.edges.size());
             out.boundary = static_cast<std::uint32_t>(shell.edges.size());
             out.places = topology->weldCount;

@@ -23,7 +23,7 @@ public sealed record FormulaSamples(int Width, double Start, double End, double[
 /// </summary>
 internal sealed class FormulaSampler : ILineValue
 {
-    private const int ParticleDoubles = 24, MaximumNodes = 512;
+    private const int MaximumNodes = 512;
     private readonly IntPtr _program;
     private readonly int[] _columns;
     private readonly double[] _values;
@@ -111,7 +111,7 @@ internal sealed class FormulaSampler : ILineValue
             // The ages of the effect and of its scope are the time of the timeline; one step is that of 60 frames in a second.
             var time = double.IsFinite(seconds) ? seconds : 0;
             if (CoreLibrary.Function<SetClock>("libera_render_graph_set_clock")(_program, [time, time, time, time, 1 / 60d, 0]) != 0 ||
-                CoreLibrary.Function<Evaluate>("libera_render_graph_evaluate")(_program, new double[ParticleDoubles], 1, new double[4], 4, _values) != 0) return null;
+                CoreLibrary.Function<Evaluate>("libera_render_graph_evaluate")(_program, new double[CoreLibrary.RenderParticleDoubles], 1, new double[4], 4, _values) != 0) return null;
             return [.. _columns.Take(Width).Select(column => _values[column])];
         }
     }

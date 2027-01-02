@@ -86,8 +86,8 @@ void constraintWithoutSetsTest()
 {
     const auto plain = payload(8, 3, 0);
     auto list = Bytes{0}; // no RestScale channel
-    for (const auto value : {1u, 0u, 1u, 0xffffffffu, 0u, 8u, 1u}) u32(list, value); // one Constraint: Stretch = set 0, no Bend, 8 iterations, 1 substep
-    for (const auto value : {0.0, 0.0, 0.0, 0.0, 0.0, 0.0}) number(list, value);
+    for (const auto value : {1u, 0u, 1u, 0xffffffffu, 0u, 0xffffffffu, 0u, 8u, 1u}) u32(list, value); // one Constraint: Stretch = set 0, no Bend, no Tethers, 8 iterations, 1 substep
+    for (const auto value : {0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0}) number(list, value); // the last one: Tether Length
     u32(list, 0); // no topology of the step
     u32(list, 0); // no Constraint Shape
     auto parsed = cpu_particle_detail::ConstraintSolver{};
@@ -208,6 +208,7 @@ void smallStorageTests()
         auto world = std::unique_ptr<CpuParticleWorld>{};
         LIBERAFX_CHECK(CpuParticleWorld::create(package.data(), package.size(), nullptr, 0, world) == Result::Ok);
         auto bytes = std::uint64_t{};
+        auto runs = std::uint64_t{};
         for (auto life = 0; life < 2; ++life)
         {
             LIBERAFX_CHECK(world->advance(root, 0, true, {}) == Result::Ok && world->activeCount() == burst);
@@ -220,6 +221,11 @@ void smallStorageTests()
             world->collectStatistics(systems);
             LIBERAFX_CHECK(systems.size() == 1 && (life == 0 || systems[0].bytes == bytes));
             bytes = systems[0].bytes;
+            // The host has added what the life before ran when it gave the world back, so this one counts from 0.
+            const auto& spawn = systems[0].stages[0];
+            LIBERAFX_CHECK(life == 0 || spawn.batchedRuns + spawn.interpretedRuns == runs);
+            runs = spawn.batchedRuns + spawn.interpretedRuns;
+            LIBERAFX_CHECK(runs == burst);
             LIBERAFX_CHECK(world->resetForPoolReuse() == Result::Ok);
         }
         return bytes;

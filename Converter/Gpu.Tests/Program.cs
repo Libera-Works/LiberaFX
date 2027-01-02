@@ -187,16 +187,12 @@ internal static partial class Program
                 // Default age and spawn semantics run in the shared interpreter (GpuParticle) and are checked on the GPU.
                 Check(GpuCompiler.Compile(p).RegisterKernels.Single().Instructions.Count > 0, "Explicit Age write lowers to a packet");
             });
-            Run("resources flow limits and overflow", () =>
+            Run("flow limits and overflow", () =>
             {
                 var p = GpuSamples.CreateEmitter();
                 Reject(p with { Capacity = uint.MaxValue }, "Capacity");
                 Reject(p with { Capacity = 0 }, "Capacity");
                 Reject(p with { Version = 2 }, "Version");
-                Reject(p with { Resources = [new() { Id = "billboardTexture", Width = uint.MaxValue, Height = uint.MaxValue }] }, "ResourceSize");
-                Reject(p with { Resources = [new() { Id = "billboardTexture", Width = 1, Height = 0 }] }, "ResourceSize");
-                Reject(p with { Resources = [new() { Id = "billboardTexture", Kind = ResourceKind.StorageTexture2D }] }, "UnsupportedResource");
-                Reject(p with { Flow = p.Flow.Select(f => f.Kind == FlowKind.RenderSprite ? f with { Resource = "missingTexture" } : f).ToList() }, "UndefinedResource");
                 Reject(p with { Flow = [new() { Id = "future", Kind = FlowKind.ComputePass }] }, "UnsupportedPass");
                 Reject(p with { Flow = p.Flow.AsEnumerable().Reverse().ToList() }, "FlowOrder");
                 Reject(p with { Flow = [new() { Id = "bad", Kind = FlowKind.Update, Kernel = "spawn" }] }, "StageMismatch");
@@ -327,6 +323,13 @@ internal static partial class Program
                     var small = GpuCompiler.Compile(p).RegisterKernels[0].Instructions.Single(i => i.Opcode == GpuInstructionOpcode.CurveLut);
                     Check(small.Integer == (64u | 8u << 16), "The effect's table resolution and precision reach GPU particles");
                 }
+                // #356: the number of keys has no limit, and it costs the game nothing: the table has the same size.
+                var many = new GpuCurveData { Keys = [.. Enumerable.Range(0, 300).Select(k => new GpuCurveKey(k / 299d, Math.Sin(k * .05)))] };
+                var manyKernel = GpuCompiler.Compile(WithWrite(One(
+                    new GpuNode { Id = "age", Op = GpuOp.ReadAttribute, Type = GpuType.Float, Attribute = "Age" },
+                    new GpuNode { Id = "fc", Op = GpuOp.FCurve, Type = GpuType.Float, Inputs = ["age"], Curve = many }), "Rotation", "fc")).RegisterKernels[0];
+                Check(manyKernel.CurveTables[0].Words.Length == table.Words.Length && manyKernel.SerializeLittleEndian().Length == rk.SerializeLittleEndian().Length &&
+                    Math.Abs(many.Table().Lookup(100 / 299f) - Math.Sin(5)) < 1e-2, "A curve of 300 keys costs the game as much as one of 3");
                 Check(rk.SerializeLittleEndian().Length == 64 + rk.Encoded.Instructions.Count * 32 + (rk.Encoded.Constants.Count + 3) / 4 * 16, "Serialized packet length matches");
             });
             RunExtensionTests();

@@ -15,7 +15,6 @@ internal static partial class CameraWeatherTests
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int GraphCreate(byte[] bytes, ulong size, out IntPtr graph);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int GraphDestroy(IntPtr graph);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int GraphView(IntPtr graph, double[] cameraToWorld, double[] projection);
-    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int GraphEvaluate(IntPtr graph, byte[] particles, ulong count, IntPtr custom, ulong customStride, double[] output);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int HostCreate(byte[] data, ulong bytes, uint active, ulong budget, uint events, uint instructions, out ulong host);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int HostAdvance(ulong host, double time, double delta);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int HostRelease(ulong host);
@@ -74,7 +73,7 @@ internal static partial class CameraWeatherTests
             Connections = [.. graph.Connections.Where(edge => edge.TargetNodeId != output.Id || edge.TargetPortId is not ("position" or "size")),
                 new(wrap.Id, output.Id, "position", "position"), new(wrap.Id, fadeSize.Id, "a", "fade")]
         };
-        if (RenderGraphSchema.Contract(renderer.Kind).Find("size") is not null)
+        if (RenderGraphSchema.Contract(renderer.Kind).Find("size") is { PortType: "FloatX2" })
             graph = graph with { Connections = [.. graph.Connections, new(fadeSize.Id, output.Id, "size", null)] };
         return new GraphNodeSnapshot(Guid.NewGuid(), renderer.Kind, "Rain", 0, 0, renderer.PortType, renderer.PortCategory, ChildGraph: graph);
     }
@@ -93,10 +92,7 @@ internal static partial class CameraWeatherTests
             {
                 double[] matrix = [1, 0, 0, camera[0], 0, 1, 0, camera[1], 0, 0, 1, camera[2], 0, 0, 0, 1];
                 Require(view(graph, matrix, [0, Math.PI / 2, 1, 0.1]) == 0, "set_view");
-                var bytes = new byte[160];
-                for (var lane = 0; lane < 3; lane++) BitConverter.TryWriteBytes(bytes.AsSpan(lane * 8), particle[lane]);
-                BitConverter.TryWriteBytes(bytes.AsSpan(104), 1.0); // life
-                Require(evaluate(graph, bytes, 1, IntPtr.Zero, 0, output) == 0, "evaluate");
+                Require(evaluate(graph, RenderParticles.One(position: particle), 1, IntPtr.Zero, 0, output) == 0, "evaluate");
                 return (output[position..(position + 3)], output[sizeOffset]);
             }
             // #144: VM values are binary32.

@@ -34,9 +34,9 @@ LIBERA_RUNTIME_CORE_API Choice choose(const std::string& list, const std::vector
 // The user columns that a reader of a bone slot wants filled. kLbNoColumn: nothing reads that value, so nobody makes it.
 // Rotation is a quaternion in the owner's space: absolute, the bone's or the socket's own axes, or how far the bone has
 // turned since its rest pose. Velocity is in metres a second, in the owner's space, with the movement of the owner in it.
-inline constexpr std::uint8_t kLbNoColumn = 0xff;
+inline constexpr std::uint32_t kLbNoColumn = 0xffff;
 struct Columns final {
-    std::uint8_t alive = kLbNoColumn, group = kLbNoColumn, rotation = kLbNoColumn, velocity = kLbNoColumn;
+    std::uint32_t alive = kLbNoColumn, group = kLbNoColumn, rotation = kLbNoColumn, velocity = kLbNoColumn;
     bool absolute = false;
 };
 

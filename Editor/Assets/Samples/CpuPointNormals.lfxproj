@@ -1,0 +1,549 @@
+{
+  "format": 1,
+  "assetId": "5389a180-77c3-5e2b-b8fe-8e1cea9e45f2",
+  "graphs": {
+    "main": {
+      "code": [
+        "`Own Normal` = particles(emitterMatrix: ownerMatrix, Material: `Glow material`, capacity: 2048, burst: 0, rate: 900)",
+        "`Written Normal` = particles(emitterMatrix: ownerMatrix, Material: `Glow material`, capacity: 2048, burst: 0, rate: 900)",
+        "`Glow texture` = texture()",
+        "`Glow material` = material(texture0: `Glow texture`, blend: 'additive')",
+        "ownerMatrix = ownerMatrix()",
+        "attributeGraph = attributeLayer()"
+      ],
+      "layout": {
+        "Own Normal": {"x":719,"y":0},
+        "Written Normal": {"x":719,"y":248},
+        "Glow texture": {"x":0,"y":217},
+        "Glow material": {"x":356,"y":217},
+        "ownerMatrix": {"x":356,"y":79,"title":"Owner Matrix"},
+        "attributeGraph": {"x":0,"y":465,"title":"Attribute Graph"}
+      },
+      "comments": [
+        {
+          "title": "Sample guide",
+          "x": 1312,
+          "y": 0,
+          "values": {
+            "text": [
+              "CpuPointNormals · Attribute Graph (Point Attributes, Normal) → CPU particles",
+              "Two spheres of the same shape. On both, a spark flies in the direction of the Normal of the point on which it is born. The left sphere (orange) keeps its own Normal, so its sparks fly outward. The right sphere (blue) has Point Attributes: its graph (Edit Graph on the card) writes another Normal, the cross product of the up axis and the Position, so the sparks fly round the axis. The shape stays the same. At the two poles the cross product has no direction, and there a point keeps its own Normal. Wire another vector into Normal to make them fly another way: (0, 1, 0) sends all of them straight up.",
+              "同じ形の球が 2 つあります。どちらも、火花は生まれた点の Normal の向きへ飛びます。左の球（オレンジ）は元の Normal のままなので、外へ飛びます。右の球（青）には Point Attributes があり、そのグラフ（カードの「グラフを編集」）が別の Normal を書きます。上向きの軸と Position の外積なので、火花は軸のまわりを回る向きへ飛びます。形は変わりません。上下の極では外積に向きがないので、点は元の Normal を保ちます。Normal に別のベクトルをつなぐと、飛ぶ向きが変わります。(0, 1, 0) なら、すべてまっすぐ上へ飛びます。"
+            ],
+            "width": 680,
+            "height": 240
+          }
+        }
+      ],
+      "ids": {
+        "Own Normal": "582bfd3e-7371-50a5-86e6-68727c1b8b14",
+        "Written Normal": "1296daf6-fffb-5a11-93c3-3242e76cceab",
+        "Glow texture": "a384e5d1-0c62-55ae-87c1-b9720549c444",
+        "Glow material": "741dcc4f-2f76-5fc8-833c-6d8e3c8f8f38",
+        "ownerMatrix": "558a2776-bdf2-5c64-af1d-54c013adc692",
+        "attributeGraph": "298c9103-fc95-5d6b-aee2-896c6c6b6655"
+      }
+    },
+    "Own Normal": {
+      "code": [
+        "emission = emission()",
+        "spawn = particle.spawn()",
+        "update = particle.update()",
+        "Material : input Material",
+        "proceduralGlow = particle.spriteRenderer(material: Material)"
+      ],
+      "layout": {
+        "emission": {"x":0,"y":0,"title":"Emission"},
+        "spawn": {"x":0,"y":276,"title":"Spawn"},
+        "update": {"x":0,"y":414,"title":"Update"},
+        "Material": {"x":0,"y":138},
+        "proceduralGlow": {"x":330,"y":120,"title":"Procedural glow"}
+      },
+      "ids": {
+        "emission": "b34b40f1-be76-599a-906e-29300bd96534",
+        "spawn": "6409d775-be3a-577e-a599-79ab0c3fea7c",
+        "update": "2f20c17a-1bc7-57a6-bd91-7a60dfb2087a",
+        "Material": "80f45589-f9d3-549d-8f31-db0eb08a32f5",
+        "proceduralGlow": "341f9996-fac5-5e72-a06e-cf65d4e59093"
+      }
+    },
+    "Own Normal/emission": {
+      "code": [
+        "emissionStart = emissionStart()",
+        "on emissionStart {",
+        "  initialBurst = burst(value: 0)",
+        "}",
+        "emitterRate = emitterRate(rate: 900)",
+        "add = emitterRate + initialBurst",
+        "output `Spawn requests` = add"
+      ],
+      "layout": {
+        "emissionStart": {"x":0,"y":162,"title":"Emission Start"},
+        "initialBurst": {"x":330,"y":162,"title":"Initial Burst"},
+        "emitterRate": {"x":330,"y":0,"title":"Emitter Rate"},
+        "add": {"x":782,"y":69,"title":"Add"},
+        "Spawn requests": {"x":1152,"y":69}
+      },
+      "ids": {
+        "emissionStart": "b26b8179-b5e1-5b14-a7e1-b97cc6405537",
+        "initialBurst": "367d6800-11d6-5354-92a7-9db7563e9c8b",
+        "emitterRate": "bdaee6ea-96f5-5751-bb09-3fd310fa4e55",
+        "add": "5e5ec7f0-a97b-5354-b732-572777d9f683",
+        "Spawn requests": "754f4181-99da-52b3-a378-295f230a2278"
+      }
+    },
+    "Own Normal/spawn": {
+      "code": [
+        "spawn = particle.stageEvent()",
+        "on spawn {",
+        "  particle.write(position: moveWithTheEmitter, velocity: alongTheNormal, color: sparkColour, size: glowDiameter, life: particleLifetime)",
+        "}",
+        "placeOnTheSurface = pointSet.sample(pointSet: 'Own Normal', domain: 'surface', duration: 1)",
+        "surfaceAttributes = pointSet.read(location: placeOnTheSurface)",
+        "emitterInput = particle.emitterInput()",
+        "besideTheOther = addVector3(surfaceAttributes, (-1.6, 0, 0))",
+        "moveWithTheEmitter = transformPoint(matrix: emitterInput, point: besideTheOther)",
+        "alongTheNormal = multiplyVector3(surfaceAttributes.Normal, (0.6, 0.6, 0.6))",
+        "sparkColour = color(value: (3, 1, 0.2, 1))",
+        "particleLifetime = 1.5",
+        "glowDiameter = (0.04, 0.04)"
+      ],
+      "layout": {
+        "spawn": {"x":1211,"y":0,"title":"Spawn"},
+        "write": {"x":1678,"y":315,"title":"Spawn output"},
+        "placeOnTheSurface": {"x":0,"y":260,"title":"Place on the surface"},
+        "surfaceAttributes": {"x":410,"y":260,"title":"Surface attributes"},
+        "emitterInput": {"x":744,"y":21,"title":"Emitter input"},
+        "besideTheOther": {"x":744,"y":279,"title":"Beside the other"},
+        "moveWithTheEmitter": {"x":1211,"y":138,"title":"Move with the emitter"},
+        "alongTheNormal": {"x":1211,"y":300,"title":"Along the Normal"},
+        "sparkColour": {"x":1211,"y":486,"title":"Spark colour"},
+        "particleLifetime": {"x":1211,"y":812,"title":"Particle lifetime"},
+        "glowDiameter": {"x":1211,"y":624,"title":"Glow diameter"}
+      },
+      "ids": {
+        "spawn": "233a0f5c-cfa7-5c4e-8528-e3c71150b307",
+        "write": "ca11e7ce-2cef-5e52-89e2-1a39acf762cb",
+        "placeOnTheSurface": "8f12bed1-f4c2-5803-9adf-cbf14c506b73",
+        "surfaceAttributes": "a0025e85-de24-5731-9d44-08b64927f675",
+        "emitterInput": "759ca3f1-89a6-501b-a644-159eb809fcdc",
+        "besideTheOther": "1f6742a1-4100-572b-9927-4891033dd285",
+        "moveWithTheEmitter": "9401355e-fdcd-5e88-a5cc-cf3f28648f81",
+        "alongTheNormal": "9cae5072-44bb-50af-9656-c2974eb3f1a4",
+        "sparkColour": "ca7f2577-01ae-5153-99f7-b7cfcc92615c",
+        "particleLifetime": "023a230a-7f29-556c-99f5-bc47e7a60d7d",
+        "glowDiameter": "4b76aad2-4d6a-5735-bf4e-db3e2887edfa"
+      }
+    },
+    "Own Normal/update": {
+      "code": [
+        "update = particle.stageEvent()",
+        "particleAttributes = particle.read()",
+        "velocityGravity = particle.integrateMotion(position: particleAttributes, velocity: particleAttributes.velocity, acceleration: (0, 0, 0), delta: particleAttributes.stepDelta)",
+        "normalizeAge = group(Age: particleAttributes.age, Life: particleAttributes.life)",
+        "fadeOutCurve = curve(time: normalizeAge)",
+        "tintAndOpacity = vector4(ownColourLanes, ownColourLanes.y, ownColourLanes.z, fadeOutCurve)",
+        "ownColour = colorToVector4(particleAttributes.color)",
+        "ownColourLanes = breakVector4(ownColour)",
+        "particleColor = vector4ToColor(tintAndOpacity)",
+        "on update {",
+        "  particle.write(position: velocityGravity, velocity: velocityGravity.velocity, color: particleColor)",
+        "}"
+      ],
+      "data": {
+        "normalizeAge": {"GroupAsset":{"Id":"29000000-0000-4000-8000-000000000009","Revision":1,"Locked":false}},
+        "fadeOutCurve": {
+          "Curve": {
+            "Keys": [{"TimeSeconds":0,"Value":1,"InSlope":0,"OutSlope":0,"Interpolation":"Linear"},{"TimeSeconds":1,"Value":0,"InSlope":0,"OutSlope":0,"Interpolation":"Linear"}]
+          }
+        },
+        "tintAndOpacity": {"held":{"r":{"type":"float","value":1},"g":{"type":"float","value":1},"b":{"type":"float","value":1}}}
+      },
+      "layout": {
+        "update": {"x":1437,"y":0,"title":"Update"},
+        "particleAttributes": {"x":0,"y":178,"title":"Particle attributes"},
+        "velocityGravity": {"x":1437,"y":138,"title":"Velocity + gravity"},
+        "normalizeAge": {"x":342,"y":531,"title":"Normalize Age"},
+        "fadeOutCurve": {"x":734,"y":513,"title":"Fade out curve"},
+        "tintAndOpacity": {"x":1067,"y":372,"title":"Tint and opacity"},
+        "ownColour": {"x":342,"y":303,"title":"Own colour"},
+        "ownColourLanes": {"x":734,"y":303,"title":"Own colour lanes"},
+        "particleColor": {"x":1437,"y":372,"title":"Particle color"},
+        "write": {"x":1919,"y":120,"title":"Update output"}
+      },
+      "ids": {
+        "update": "1aef0863-bd9c-5aef-93b3-eba8457d529f",
+        "particleAttributes": "3709dda5-4cd6-521d-9640-cc59001b9fb7",
+        "velocityGravity": "4a3a9aa9-8527-5594-b1ce-f505a8d5a193",
+        "normalizeAge": "09bcccc4-1e98-52a0-8855-d034dc55743d",
+        "fadeOutCurve": "e4394b29-750e-5eff-9987-a35653f518e3",
+        "tintAndOpacity": "222a8345-9607-50d0-8eac-b2a92cef8ddd",
+        "ownColour": "5b978c35-f657-5f14-8e93-71f8a001c21b",
+        "ownColourLanes": "6a70fc73-1f7b-5166-a019-238143f9639a",
+        "particleColor": "5a453890-24d0-5185-987e-333b87a912cf",
+        "write": "26b10963-f4c7-578b-8793-f2fbb5fc4f58"
+      }
+    },
+    "Own Normal/update/normalizeAge": {
+      "code": [
+        "Age : input Scalar = 0",
+        "Life : input Scalar = 1",
+        "safeLife = max(Life, 1E-06)",
+        "ageLife = Age / safeLife",
+        "clamp01 = clamp(ageLife)",
+        "output `Normalized Age` = clamp01"
+      ],
+      "layout": {
+        "Age": {"x":330,"y":0},
+        "Life": {"x":0,"y":138},
+        "safeLife": {"x":330,"y":138,"title":"Safe Life"},
+        "ageLife": {"x":700,"y":57,"title":"Age / Life"},
+        "clamp01": {"x":1070,"y":57,"title":"Clamp 0-1"},
+        "Normalized Age": {"x":1440,"y":57}
+      },
+      "ids": {
+        "Age": "94fc4805-0379-5b2e-ae86-0d81f523202b",
+        "Life": "8305ba5c-f789-528b-9ab2-1c994a411023",
+        "safeLife": "c262289c-8c08-5d44-8140-f6d836768239",
+        "ageLife": "0d39f710-57ea-5cb5-912a-26081b0f52c8",
+        "clamp01": "094e024d-72b7-516b-96da-7b3e2c868740",
+        "Normalized Age": "52f6a42e-e94e-5b8b-b34b-432b29bc8870"
+      }
+    },
+    "Own Normal/proceduralGlow": {
+      "code": [
+        "facing = render.facing()",
+        "rollAxes = render.rollAxes(right: facing, up: facing.up, angle: renderParticle.rotation)",
+        "renderParticle = render.particle()",
+        "render.output(position: renderParticle, right: rollAxes, up: rollAxes.up, size: renderParticle.size, color: renderParticle.color)"
+      ],
+      "layout": {
+        "facing": {"x":0,"y":348,"title":"Facing"},
+        "rollAxes": {"x":460,"y":195,"title":"Roll Axes"},
+        "renderParticle": {"x":0,"y":0,"title":"Render Particle"},
+        "output": {"x":900,"y":171,"title":"Render Output"}
+      },
+      "ids": {
+        "facing": "417689c3-fdce-557e-af10-5d8feb9a6267",
+        "rollAxes": "2c8188a7-0000-5530-bc30-c8012eab7249",
+        "renderParticle": "86354d4d-52fc-5e45-9667-a7d9e9081c54",
+        "output": "a0db746b-703a-5bda-b631-c8dcbb6e53f8"
+      }
+    },
+    "Written Normal": {
+      "code": [
+        "emission = emission()",
+        "spawn = particle.spawn()",
+        "update = particle.update()",
+        "Material : input Material",
+        "proceduralGlow = particle.spriteRenderer(material: Material)"
+      ],
+      "layout": {
+        "emission": {"x":0,"y":0,"title":"Emission"},
+        "spawn": {"x":0,"y":276,"title":"Spawn"},
+        "update": {"x":0,"y":414,"title":"Update"},
+        "Material": {"x":0,"y":138},
+        "proceduralGlow": {"x":330,"y":120,"title":"Procedural glow"}
+      },
+      "ids": {
+        "emission": "14e4c9d6-50b0-562e-b780-d552c6ccf17c",
+        "spawn": "ce4eedbd-ba06-5768-a1bf-6d7e76e7e740",
+        "update": "382f5600-439c-566c-aa36-298632ea1c6f",
+        "Material": "481e613e-20e8-543c-9aff-7c3c9f701c3b",
+        "proceduralGlow": "055c8b06-3c84-5b61-b0f0-8aece8960e90"
+      }
+    },
+    "Written Normal/emission": {
+      "code": [
+        "emissionStart = emissionStart()",
+        "on emissionStart {",
+        "  initialBurst = burst(value: 0)",
+        "}",
+        "emitterRate = emitterRate(rate: 900)",
+        "add = emitterRate + initialBurst",
+        "output `Spawn requests` = add"
+      ],
+      "layout": {
+        "emissionStart": {"x":0,"y":162,"title":"Emission Start"},
+        "initialBurst": {"x":330,"y":162,"title":"Initial Burst"},
+        "emitterRate": {"x":330,"y":0,"title":"Emitter Rate"},
+        "add": {"x":782,"y":69,"title":"Add"},
+        "Spawn requests": {"x":1152,"y":69}
+      },
+      "ids": {
+        "emissionStart": "336b64ea-8b88-51d9-a309-21e9c6922732",
+        "initialBurst": "5b938b12-3353-5810-b91e-520325cda9a1",
+        "emitterRate": "6a1ae4c6-653d-5785-a63e-992d33632307",
+        "add": "10c0fdb8-05f7-54e9-8816-29f157a5f3d6",
+        "Spawn requests": "723feccd-c64d-5384-9885-3af3bba0b102"
+      }
+    },
+    "Written Normal/spawn": {
+      "code": [
+        "spawn = particle.stageEvent()",
+        "on spawn {",
+        "  particle.write(position: moveWithTheEmitter, velocity: alongTheNormal, color: sparkColour, size: glowDiameter, life: particleLifetime)",
+        "}",
+        "placeOnTheSurface = pointSet.sample(pointSet: 'Written Normal', domain: 'surface', duration: 1)",
+        "surfaceAttributes = pointSet.read(location: placeOnTheSurface)",
+        "emitterInput = particle.emitterInput()",
+        "besideTheOther = addVector3(surfaceAttributes, (1.6, 0, 0))",
+        "moveWithTheEmitter = transformPoint(matrix: emitterInput, point: besideTheOther)",
+        "alongTheNormal = multiplyVector3(surfaceAttributes.Normal, (0.6, 0.6, 0.6))",
+        "sparkColour = color(value: (0.3, 1, 3, 1))",
+        "particleLifetime = 1.5",
+        "glowDiameter = (0.04, 0.04)"
+      ],
+      "layout": {
+        "spawn": {"x":1211,"y":0,"title":"Spawn"},
+        "write": {"x":1678,"y":315,"title":"Spawn output"},
+        "placeOnTheSurface": {"x":0,"y":260,"title":"Place on the surface"},
+        "surfaceAttributes": {"x":410,"y":260,"title":"Surface attributes"},
+        "emitterInput": {"x":744,"y":21,"title":"Emitter input"},
+        "besideTheOther": {"x":744,"y":279,"title":"Beside the other"},
+        "moveWithTheEmitter": {"x":1211,"y":138,"title":"Move with the emitter"},
+        "alongTheNormal": {"x":1211,"y":300,"title":"Along the Normal"},
+        "sparkColour": {"x":1211,"y":486,"title":"Spark colour"},
+        "particleLifetime": {"x":1211,"y":812,"title":"Particle lifetime"},
+        "glowDiameter": {"x":1211,"y":624,"title":"Glow diameter"}
+      },
+      "ids": {
+        "spawn": "43e69901-3424-5e55-9825-7d33a419ee83",
+        "write": "5e833cae-3946-5ce2-8943-08803c9b8b4f",
+        "placeOnTheSurface": "c9e44edf-5257-5d09-b92d-30c05e48cfcf",
+        "surfaceAttributes": "5f34bb9a-a00d-5e85-90ff-edfd56aca3b0",
+        "emitterInput": "dfa1a2d0-54eb-5d4c-a093-e08b71d66516",
+        "besideTheOther": "43b1f104-b473-568e-ba55-2b2b5fd38b69",
+        "moveWithTheEmitter": "a6b9692f-d2e7-57f6-9d14-1be68ba6aa19",
+        "alongTheNormal": "35f75361-a888-5fa5-a6d3-d41c314ede22",
+        "sparkColour": "be670c02-b321-5bc3-a8dd-81f9c4136423",
+        "particleLifetime": "7baa7b39-87e5-5bfc-b99c-9a02d3c55d42",
+        "glowDiameter": "00973ccd-b2a4-5153-b85f-555d64d1b81c"
+      }
+    },
+    "Written Normal/update": {
+      "code": [
+        "update = particle.stageEvent()",
+        "particleAttributes = particle.read()",
+        "velocityGravity = particle.integrateMotion(position: particleAttributes, velocity: particleAttributes.velocity, acceleration: (0, 0, 0), delta: particleAttributes.stepDelta)",
+        "normalizeAge = group(Age: particleAttributes.age, Life: particleAttributes.life)",
+        "fadeOutCurve = curve(time: normalizeAge)",
+        "tintAndOpacity = vector4(ownColourLanes, ownColourLanes.y, ownColourLanes.z, fadeOutCurve)",
+        "ownColour = colorToVector4(particleAttributes.color)",
+        "ownColourLanes = breakVector4(ownColour)",
+        "particleColor = vector4ToColor(tintAndOpacity)",
+        "on update {",
+        "  particle.write(position: velocityGravity, velocity: velocityGravity.velocity, color: particleColor)",
+        "}"
+      ],
+      "data": {
+        "normalizeAge": {"GroupAsset":{"Id":"29000000-0000-4000-8000-000000000009","Revision":1,"Locked":false}},
+        "fadeOutCurve": {
+          "Curve": {
+            "Keys": [{"TimeSeconds":0,"Value":1,"InSlope":0,"OutSlope":0,"Interpolation":"Linear"},{"TimeSeconds":1,"Value":0,"InSlope":0,"OutSlope":0,"Interpolation":"Linear"}]
+          }
+        },
+        "tintAndOpacity": {"held":{"r":{"type":"float","value":1},"g":{"type":"float","value":1},"b":{"type":"float","value":1}}}
+      },
+      "layout": {
+        "update": {"x":1437,"y":0,"title":"Update"},
+        "particleAttributes": {"x":0,"y":178,"title":"Particle attributes"},
+        "velocityGravity": {"x":1437,"y":138,"title":"Velocity + gravity"},
+        "normalizeAge": {"x":342,"y":531,"title":"Normalize Age"},
+        "fadeOutCurve": {"x":734,"y":513,"title":"Fade out curve"},
+        "tintAndOpacity": {"x":1067,"y":372,"title":"Tint and opacity"},
+        "ownColour": {"x":342,"y":303,"title":"Own colour"},
+        "ownColourLanes": {"x":734,"y":303,"title":"Own colour lanes"},
+        "particleColor": {"x":1437,"y":372,"title":"Particle color"},
+        "write": {"x":1919,"y":120,"title":"Update output"}
+      },
+      "ids": {
+        "update": "96de4962-1805-557a-bcf9-46c48b4cd76e",
+        "particleAttributes": "da431a9d-e6bb-531c-93e2-072decb980e5",
+        "velocityGravity": "7f3dea52-208e-53a6-b3cb-f0064fd0afa6",
+        "normalizeAge": "204bb6f5-c4ef-5f1e-ad20-7c817c28829b",
+        "fadeOutCurve": "895472ee-98b6-579e-8637-2dbc7169b26a",
+        "tintAndOpacity": "d927398c-a811-536b-884f-8761af7615b8",
+        "ownColour": "2a9c9214-79bd-5488-afbb-6c08725eda03",
+        "ownColourLanes": "d30b0e6f-8509-5542-af9e-6d17454993d2",
+        "particleColor": "feace0d4-5070-5076-882f-9b9cc9103f88",
+        "write": "02c5a2e4-5379-5a5f-bd53-bda01a441fea"
+      }
+    },
+    "Written Normal/update/normalizeAge": {
+      "code": [
+        "Age : input Scalar = 0",
+        "Life : input Scalar = 1",
+        "safeLife = max(Life, 1E-06)",
+        "ageLife = Age / safeLife",
+        "clamp01 = clamp(ageLife)",
+        "output `Normalized Age` = clamp01"
+      ],
+      "layout": {
+        "Age": {"x":330,"y":0},
+        "Life": {"x":0,"y":138},
+        "safeLife": {"x":330,"y":138,"title":"Safe Life"},
+        "ageLife": {"x":700,"y":57,"title":"Age / Life"},
+        "clamp01": {"x":1070,"y":57,"title":"Clamp 0-1"},
+        "Normalized Age": {"x":1440,"y":57}
+      },
+      "ids": {
+        "Age": "501d3323-6b7e-5054-beac-06384b46b7d8",
+        "Life": "5b5d736a-9d56-5a0c-b623-3c4fcc8fe34c",
+        "safeLife": "d38225eb-987f-5f87-8488-a8ca56961d58",
+        "ageLife": "6f2aec4b-ff00-599f-bace-16706b9ae066",
+        "clamp01": "705fcf63-1817-55d5-adcb-c57100f0999b",
+        "Normalized Age": "5b49bca8-1c39-5729-82fa-590408284a89"
+      }
+    },
+    "Written Normal/proceduralGlow": {
+      "code": [
+        "facing = render.facing()",
+        "rollAxes = render.rollAxes(right: facing, up: facing.up, angle: renderParticle.rotation)",
+        "renderParticle = render.particle()",
+        "render.output(position: renderParticle, right: rollAxes, up: rollAxes.up, size: renderParticle.size, color: renderParticle.color)"
+      ],
+      "layout": {
+        "facing": {"x":0,"y":348,"title":"Facing"},
+        "rollAxes": {"x":460,"y":195,"title":"Roll Axes"},
+        "renderParticle": {"x":0,"y":0,"title":"Render Particle"},
+        "output": {"x":900,"y":171,"title":"Render Output"}
+      },
+      "ids": {
+        "facing": "80c43911-dd92-5963-b9c0-21b0f328ec45",
+        "rollAxes": "0697a536-6205-592b-962b-d09c2b3a15b5",
+        "renderParticle": "68b78a2b-011a-5741-afef-11bd73622c77",
+        "output": "f6f7d7f1-976f-58a1-9ec9-cb06a1925636"
+      }
+    },
+    "Glow texture": {
+      "code": [
+        "imageRadial = image.radial(centerU: 0.5, centerV: 0.5, scale: 2)",
+        "imageInvert = image.invert(imageRadial)",
+        "imageSaturate = image.saturate(imageInvert)",
+        "image.result(color: imageSaturate)"
+      ],
+      "layout": {
+        "imageRadial": {"x":0,"y":0,"title":"Image Radial"},
+        "imageInvert": {"x":330,"y":0,"title":"Image Invert"},
+        "imageSaturate": {"x":660,"y":0,"title":"Image Saturate"},
+        "result": {"x":990,"y":0,"title":"Image Result"}
+      },
+      "ids": {
+        "imageRadial": "fa0844bd-61ff-55ae-baaa-014bd1d12d79",
+        "imageInvert": "ba02d1be-f082-528f-9857-863fc34b1d3e",
+        "imageSaturate": "a5c89fe3-d739-5dd3-9f24-859328fc2429",
+        "result": "f970fec9-03ed-58b4-be01-4371c4b384c9"
+      }
+    },
+    "Glow material": {
+      "code": [
+        "imageTextureSample = image.textureSample(textureSlot: 0)",
+        "image.result(color: imageTextureSample)"
+      ],
+      "layout": {
+        "imageTextureSample": {"x":0,"y":0,"title":"Image Texture Sample"},
+        "result": {"x":330,"y":0,"title":"Image Result"}
+      },
+      "ids": {
+        "imageTextureSample": "659122a1-0b9a-5b84-902a-ebd7d055c249",
+        "result": "75fa3f5d-ec1b-5ae5-a1fb-2f5e95661eb9"
+      }
+    },
+    "attributeGraph": {
+      "code": [
+        "`Left sphere` = model()",
+        "pointSet.output(model: `Left sphere`, name: 'Own Normal')",
+        "`Right sphere` = model()",
+        "roundTheAxis = pointSet.attributes(value: `Right sphere`)",
+        "output2 = pointSet.output(model: roundTheAxis, name: 'Written Normal')"
+      ],
+      "layout": {
+        "Left sphere": {"x":0,"y":250},
+        "output": {"x":410,"y":250,"title":"Own Normal"},
+        "Right sphere": {"x":0,"y":0},
+        "roundTheAxis": {"x":410,"y":0,"title":"Round the axis"},
+        "output2": {"x":781,"y":0,"title":"Written Normal"}
+      },
+      "ids": {
+        "Left sphere": "c4ee0f80-ba7d-55e8-aa45-7742d220b25f",
+        "output": "1aebb42f-845d-5cff-8997-fd602f2c3be5",
+        "Right sphere": "e39e4ad1-da19-5f4a-b93c-2e56234ce98d",
+        "roundTheAxis": "6f4a58bb-a6ae-58d3-bd69-d297fb901ed8",
+        "output2": "c4439287-0c6a-5d05-96d1-c67108021464"
+      }
+    },
+    "attributeGraph/Left sphere": {
+      "code": [
+        "geometryShape = geometry.shape(shape: 'Sphere', segmentsU: 48, segmentsV: 24, size: (2, 2, 2), innerRadius: 0.6, sweepDegrees: 360, turns: 2, tubeRadius: 0.1, capped: true, pivotMode: 'Center', pivot: (0, 0, 0), pivotVertex: 0)",
+        "geometry.result(geometry: geometryShape)"
+      ],
+      "layout": {
+        "geometryShape": {"x":0,"y":0,"title":"Geometry Shape"},
+        "result": {"x":462,"y":0,"title":"Geometry Result"}
+      },
+      "ids": {
+        "geometryShape": "34049934-9e46-5caf-b25c-5ba7210da3b9",
+        "result": "af9de975-050b-5323-a71b-a135c180765b"
+      }
+    },
+    "attributeGraph/Right sphere": {
+      "code": [
+        "geometryShape = geometry.shape(shape: 'Sphere', segmentsU: 48, segmentsV: 24, size: (2, 2, 2), innerRadius: 0.6, sweepDegrees: 360, turns: 2, tubeRadius: 0.1, capped: true, pivotMode: 'Center', pivot: (0, 0, 0), pivotVertex: 0)",
+        "geometry.result(geometry: geometryShape)"
+      ],
+      "layout": {
+        "geometryShape": {"x":0,"y":0,"title":"Geometry Shape"},
+        "result": {"x":462,"y":0,"title":"Geometry Result"}
+      },
+      "ids": {
+        "geometryShape": "b8c3755b-4d89-5ec0-aa07-25b42faa121d",
+        "result": "d0c83546-0bd4-5718-b25d-1edb0d482b69"
+      }
+    },
+    "attributeGraph/roundTheAxis": {
+      "code": [
+        "thisPoint = pointSet.point()",
+        "roundTheUpAxis = crossVector3((0, 1, 0), thisPoint)",
+        "render.output(normal: roundTheUpAxis)"
+      ],
+      "layout": {
+        "thisPoint": {"x":0,"y":72,"title":"This point"},
+        "roundTheUpAxis": {"x":330,"y":24,"title":"Round the up axis"},
+        "output": {"x":790,"y":0,"title":"Render Output"}
+      },
+      "ids": {
+        "thisPoint": "c4860a0f-e929-50a4-b6e9-bce6cd9ecea7",
+        "roundTheUpAxis": "d6cb2ae6-5357-5dd9-adb8-c782003e0a5f",
+        "output": "b193f8f4-d6eb-50ca-a177-c3075fb9b056"
+      }
+    }
+  },
+  "dependencies": {
+    "ToolVersion": "0.0.0-dev",
+    "ProjectFormatVersion": 1,
+    "PackageFormatVersion": 1,
+    "CustomNodes": [],
+    "Groups": [
+      {
+        "Id": "29000000-0000-4000-8000-000000000009",
+        "Revision": 1
+      }
+    ],
+    "EngineAssets": []
+  },
+  "history": {
+    "RootId": "e6f9606f-69ff-579b-bdf3-c97cd20e1a66",
+    "CurrentNodeId": "e6f9606f-69ff-579b-bdf3-c97cd20e1a66",
+    "TimelineRevisionId": "084421a7-5d96-51d9-b97a-3af06e44de0a",
+    "NextBranchNumber": 1,
+    "Entries": [
+      {
+        "Id": "e6f9606f-69ff-579b-bdf3-c97cd20e1a66",
+        "Description": "Start",
+        "BranchName": "Main"
+      }
+    ],
+    "Archives": []
+  }
+}

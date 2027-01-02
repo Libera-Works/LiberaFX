@@ -102,12 +102,13 @@ void releaseTopologyShaders()
     for (auto& shader : topologyProgramShaders) shader.unref();
 }
 
-auto GpuTopologyPipelines::create(RenderingDevice& device, String& error) -> Result
+auto GpuTopologyPipelines::create(RenderingDevice& device, bool joins, String& error) -> Result
 {
     if (ready()) return Result::Ok;
     constexpr gpu_work::Module modules[]{gpu_work::Module::Topology, gpu_work::Module::TopologyCustom, gpu_work::Module::TopologyInterpolate,
-        gpu_work::Module::TopologyRender, gpu_work::Module::TopologySurface};
-    for (auto index = std::size_t{}; index < programs.size(); ++index)
+        gpu_work::Module::TopologyRender, gpu_work::Module::TopologySurface, gpu_work::Module::TopologyJoined};
+    static_assert(std::size(modules) == std::tuple_size_v<decltype(programs)>);
+    for (auto index = std::size_t{}; index < programs.size() - (joins ? 0 : 1); ++index)
         if (const auto made = programs[index].create(device, modules[index], error); made != Result::Ok) return made;
     if (const auto made = compile(device, liberafx::gpu::shaders::kLbGpuTopologyPublish, "LiberaFX GPU topology Publish", publishShader, publishPipeline, error);
         made != Result::Ok)
@@ -210,7 +211,7 @@ auto setupTopologies(RenderingDevice& device, const GpuTopologyPipelines& pipeli
         publish.append(gpu_runtime_detail::storageUniform(1, topology.segments));
         publish.append(gpu_runtime_detail::storageUniform(2, topology.counters));
         publish.append(gpu_runtime_detail::imageUniform(3, topology.output));
-        topology.publish = device.uniform_set_create(publish, pipelines.publishShader, 0);
+        topology.publish = raster::uniformSet(device, publish, pipelines.publishShader);
         if (!topology.publish.is_valid()) return fail(error, "Could not bind GPU topology buffers", Result::NotReady);
         if (draw.rendered())
         {
@@ -233,7 +234,7 @@ auto recordTopologies(RenderingDevice& device, const GpuTopologyPipelines& pipel
 {
     if (resources.empty()) return true;
     if (resources.size() != draws.size() || !pipelines.ready()) return false;
-    static thread_local auto builder = gpu_work::Builder{};
+    auto& builder = perThread<gpu_work::Builder>([] {});
     auto publishPush = PackedByteArray{};
     if (publishPush.resize(publishPushBytes) != OK) return false;
     for (auto index = std::size_t{}; index < draws.size(); ++index)

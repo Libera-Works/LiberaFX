@@ -12,7 +12,8 @@
 #endif
 
 // #192 geometry plan: today's shapes and modifiers as steps of one graph with branches, Merge and groups. A plan is
-// built once and may be shared; an instance holds what moves. docs/design/geometry-plan.md has the rules.
+// built once and may be shared; an instance holds what moves. docs/design/geometry-plan.md has the rules. The number of
+// steps has no limit of its own: LIBERA_PROCEDURAL_MAX_WORK_BYTES counts what they keep (#356).
 //
 // Units are metres in the effect's local space. Same steps, same inputs: same bits on every engine.
 namespace liberafx::point_set {
@@ -21,10 +22,8 @@ class PointSet;
 
 namespace liberafx::geometry_plan {
 
-inline constexpr std::uint32_t kLbMaxGeometrySteps = 64; // one bit each in Statistics::lastSteps
 inline constexpr std::uint32_t kLbMaxGeometryInputs = 8;
 inline constexpr std::uint32_t kLbMaxGeometryGroups = 16;
-inline constexpr std::uint32_t kLbMaxGeometryPointSets = 8;
 inline constexpr std::int32_t kLbNoGeometryGroup = -1;
 inline constexpr std::uint32_t kLbGeometryChangedGroups = 16; // beside LIBERA_PROCEDURAL_CHANGED_*
 
@@ -78,6 +77,9 @@ struct CopyRule {
     std::uint32_t seed = 0;
     float scale[2]{1, 1};               // not negative
     float rotationFrom[3]{}, rotationTo[3]{}; // degrees
+    // The user columns that get the number of the copy and the place of its point as the mesh was built, or -1. They hide a
+    // column of the input with that number. Points that move have no place to write.
+    std::int32_t copyColumn = -1, centerColumn = -1;
 };
 
 enum class SweepPath : std::uint32_t {
@@ -115,6 +117,9 @@ struct SweepRule {
     // Given: how many corners all its curves have between their ends; describeCurves finds it. Each adds a ring, so that the
     // section keeps its width there.
     std::uint32_t corners = 0;
+    // Given: one more than the last user column that the parts of the curves fill (CurveParts); describeCurves finds it. The skin of a
+    // curve has the values of its part, as a PointSet step has those of its mesh.
+    std::uint32_t columns = 0;
     std::uint32_t moving = 0; // Given, 1: the curve may be another one at every evaluate. Whether its ends are one ring stays as built
     float length = 1, pathRadius[2]{.5f, .5f}, turns = 1;
     float sweepDegrees = 360, tileLength = 1;
@@ -127,12 +132,19 @@ struct SweepRule {
 // The mesh of a Point Set as it is at create: positions, normals, UV0, UV1, colours, user columns and the number of the
 // material section of each triangle. Its pivot is its origin. The normals are kept while no step moves a point; after that
 // they are made from the triangles, with a hard edge where vertices at one place had different normals.
-inline constexpr std::uint32_t kLbMaxGeometryColumns = 16;
+inline constexpr float kLbMinimumFillLength = 1.e-5f; // of precision and distance
 struct MeshRule {
     std::uint32_t slot = 0; // which of the points handed over
     // What describeMesh finds in the set. All 0: not known yet, as in a packet; create refuses that.
     std::uint32_t points = 0, triangles = 0, columns = 0; // columns: one more than the last user column
     std::uint32_t edges = 0, boundary = 0, places = 0;
+    // 1: the slot holds lines (Points::curve), and the mesh is the surface inside them (#651, docs/design/fill.md).
+    // Else everything from here on is 0.
+    std::uint32_t fill = 0;
+    std::uint32_t everyInnerLine = 0; // 1: each line inside another one turns inside and outside round; 0: only one of the other direction
+    std::uint32_t flip = 0;
+    float precision = 0; // how far the edge may lie beside the line
+    float distance = 0;  // of the points inside; 0: only points on the edge
 };
 
 // Points from outside, three floats each. No normals: all point along +Y. Or the curve set of a Sweep, or the set of a
@@ -143,6 +155,16 @@ struct Points {
     std::uint32_t count = 0;
     const point_set::PointSet* curve = nullptr;
     const point_set::PointSet* mesh = nullptr;
+};
+
+// The columns of a mesh that the values of one step read, rising: a user column by its number, and after all of these the three that every
+// mesh has. Any column can be one of them; the list belongs to the step, as steps are compared as bytes. Unused places are 0.
+inline constexpr std::uint32_t kLbRowUv0 = 0x4000, kLbRowUv1 = 0x4001, kLbRowColor = 0x4002, kLbMaxRowColumns = 32;
+struct RowColumns {
+    std::uint32_t count = 0;
+    std::uint16_t columns[kLbMaxRowColumns]{};
+    auto begin() const noexcept -> const std::uint16_t* { return columns; }
+    auto end() const noexcept -> const std::uint16_t* { return columns + count; }
 };
 
 // The steps are in order: an input is the index of an earlier step, and the last step is the result. Steps the result
@@ -160,12 +182,23 @@ struct Step {
     CopyRule copies{};
     SweepRule sweep{};
     MeshRule mesh{};
+    // A Modifier whose values differ from vertex to vertex (docs/design/values-from-attributes.md): bit v: modifier.values[v] does, and
+    // the columns of its input that decide it. Both empty: none.
+    // Or a Sweep along curves that stay, whose values differ from curve to curve: bit v: sweep.values[v] does, by the user columns of its
+    // curves' parts.
+    std::uint32_t varies = 0;
+    RowColumns rowColumns;
+};
+// The different rows that the columns of Step::rowColumns have: `columns` * 4 floats a row, in their order.
+struct Rows {
+    const float* values = nullptr;
+    std::uint32_t count = 0, columns = 0;
 };
 static_assert(std::is_trivially_copyable<Step>::value, "steps are compared and copied as bytes");
 
 enum class Problem : std::uint32_t {
     None,
-    Order,             // no steps, too many, or an input that is not an earlier step
+    Order,             // no steps, or an input that is not an earlier step
     Parameters,        // a value outside its range, or a member the operation does not use
     Group,             // no such group, or merged groups of different domains
     GroupOnPointCount, // a modifier that adds points takes no group: Keep, modify, then Merge
@@ -196,7 +229,25 @@ struct Limits {
 // a skeleton or morphs move. A set over the limits gets counts that predict refuses.
 LIBERA_RUNTIME_CORE_API Result describeMesh(const point_set::PointSet& set, MeshRule& rule) noexcept;
 
-// Fills strips and closed. InvalidArgument for a set that is not a curve. A moving Sweep follows the first curve alone.
+enum class FillProblem : std::uint32_t {
+    None,
+    NotCurves,
+    NotFinite,
+    TooMany, // more than the points and triangles of a model, or lines that cross almost everywhere
+    NoSurface, // the lines enclose nothing
+};
+struct FillNotes {
+    FillProblem problem = FillProblem::None;
+    std::uint32_t openLines = 0;   // joined by a straight edge
+    std::uint32_t hiddenLines = 0; // inside the surface, and no hole
+};
+
+// The surface inside the lines of a curve set, by the fill members of the rule. describeMesh gives the counts of it. As long as
+// somebody holds it, the same lines with the same settings give the same one without work: hold it until create has the plan.
+LIBERA_RUNTIME_CORE_API Result fillCurves(const point_set::PointSet& lines, const MeshRule& rule,
+    std::shared_ptr<const point_set::PointSet>& mesh, FillNotes& notes) noexcept;
+
+// Fills strips, closed, corners and columns. InvalidArgument for a set that is not a curve. A moving Sweep follows the first curve alone.
 LIBERA_RUNTIME_CORE_API Result describeCurves(const point_set::PointSet& set, SweepRule& rule) noexcept;
 
 // Upper bounds of what create would build, without building it.
@@ -207,7 +258,6 @@ LIBERA_RUNTIME_CORE_API Result predict(const Step* steps, std::uint32_t count, c
 // with only the fields its operation uses. docs/design/geometry-plan.md has the list.
 inline constexpr std::uint32_t kLbGeometryPacketMagic = 0x5047464cu; // LFGP
 inline constexpr std::uint32_t kLbGeometryPacketVersion = 1;
-inline constexpr std::size_t kLbMaxGeometryPacketBytes = 12 * 1024;
 // A packet may come from anywhere: every count, input, group and number is checked before memory is taken, and the
 // steps are predicted. On an error `steps` and `counts` are unchanged.
 LIBERA_RUNTIME_CORE_API Result readPacket(const std::uint8_t* bytes, std::size_t size, std::vector<Step>& steps,
@@ -241,7 +291,6 @@ struct Group {
 struct Statistics {
     std::uint64_t planBytes = 0, instanceBytes = 0;
     std::uint64_t evaluations = 0, skipped = 0;
-    std::uint64_t lastSteps = 0; // bit i: the last evaluate worked out something of step i again
 };
 
 class LIBERA_RUNTIME_CORE_API Instance final {
@@ -268,7 +317,16 @@ public:
     // four floats a vertex of a user column (null: the result does not have it).
     const std::uint32_t* sections() const noexcept;
     const float* userColumn(std::uint32_t column) const noexcept;
+    // All of them, for a Point Set made from view().
+    auto userColumns() const -> std::vector<std::vector<float>>;
     Statistics statistics() const noexcept;
+    // A step with `varies`: its rows, in an order that never changes (none for a step that is off or not used), and 16 values of its
+    // modifier (a Sweep: its 4, and 12 that do not count) for each row, of which those of `varies` count. The next evaluate uses them; until they are set, and where the count
+    // is another one, the step has one value for all. Takes no memory after the first time.
+    Rows rows(std::uint32_t step) const noexcept;
+    Result setRowValues(std::uint32_t step, const float* values, std::uint32_t count) noexcept;
+    // The last evaluate worked out something of this step again.
+    bool ran(std::uint32_t step) const noexcept;
 
 private:
     std::unique_ptr<InstanceData> data_;

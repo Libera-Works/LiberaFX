@@ -6,6 +6,7 @@
 #include "LiberaFxGodotSceneLight.h"
 #include "LiberaFxGodotWorld.h"
 #include "liberafx/engine/Gpu/LbGpuLayout.generated.h"
+#include "liberafx/engine/Renderer/LbWorldLights.h"
 #include <godot_cpp/classes/node3d.hpp>
 #include <godot_cpp/classes/thread.hpp>
 #include <godot_cpp/classes/viewport.hpp>
@@ -41,10 +42,12 @@ struct VolumeState final {
     // #144 stage 5: the domain without the instance origin O (relative, like the GPU consumers' Draw Matrices).
     Transform3D domainRelative;
     bool started = false;
+    std::uint64_t shape = 0; // of a smoke that stands still (fluid3DNeedsStep)
     std::shared_ptr<fluid3d::VolumeDraw> draw;
     // The light the grid was made with: it is made again after a step or when this changes.
     liberafx::gpu::Fluid3DLightPlan light{};
     std::uint32_t lightMade = 0; // the version of `light` that the grid was made from
+    std::unique_ptr<liberafx::draw::BoxLightSelection> lights; // of Light Renderers; null while the fluid takes none
     bool sprayed = false; // #399: the last step may have thrown points, which the next one clears
     bool stopped = false; // #391: off at the quality tier or Feature Level in use
 };
@@ -98,7 +101,8 @@ struct PackageFluid3DRenderer::Impl {
             if (!state->memory) return fail(detail, String::utf8(why.c_str()), Result::InsufficientWork);
         }
         state->program = program;
-        const auto result = bridge->allocate(program.settings, program.described, state->resources, detail);
+        state->program.settings.instanceSeed = program.instanceId == 0 ? host->instanceSeed() : program.instanceSeed;
+        const auto result = bridge->allocate(state->program.settings, program.described, state->resources, detail);
         if (result == fluid3d::kLbDroppedByPool)
         {
             host->fluidLeftOut(liberafx::gpu::fluidGridKey(program.settings), fluid_pool::capacity());
@@ -141,16 +145,25 @@ struct PackageFluid3DRenderer::Impl {
     }
 
     // The light on this fluid now; a box without volume keeps the last one.
-    void updateLight(VolumeState& state, const Transform3D& domainToWorld)
+    void updateLight(VolumeState& state, const Transform3D& domainToWorld, double time)
     {
-        if (!liberafx::gpu::fluid3DLit(state.program.settings)) return;
-        auto scene = liberafx::gpu::Fluid3DSceneLight{};
+        const auto& settings = state.program.settings;
+        if (!liberafx::gpu::fluid3DLit(settings)) return;
+        auto scene = liberafx::SceneLight{};
         auto* node = Object::cast_to<Node>(ObjectDB::get_instance(ObjectID(owner)));
         auto* viewport = node && node->is_inside_tree() ? node->get_viewport() : nullptr;
         if (state.program.settings.light.source == 1 && viewport) scene = fluid3d::sceneLight(*node, *viewport);
         const auto& b = domainToWorld.basis.rows;
-        const double box[]{b[0][0], b[0][1], b[0][2], 0, b[1][0], b[1][1], b[1][2], 0, b[2][0], b[2][1], b[2][2], 0, 0, 0, 0, 1};
-        liberafx::gpu::updateFluid3DLight(state.program.settings, scene, box, state.light);
+        const auto& o = domainToWorld.origin;
+        const double box[]{b[0][0], b[0][1], b[0][2], o.x, b[1][0], b[1][1], b[1][2], o.y, b[2][0], b[2][1], b[2][2], o.z, 0, 0, 0, 1};
+        const draw::BoxLights* lights = nullptr;
+        if (node && liberafx::gpu::fluid3DWantsEffectLights(settings))
+        {
+            if (!state.lights) state.lights = std::make_unique<draw::BoxLightSelection>();
+            const auto without = liberafx::gpu::fluid3DLeavesOut(settings, owner); // the player, as lightPlayOf
+            lights = &state.lights->update(lightWorldOf(*node), without, box, {settings.domainWidth, settings.domainHeight, settings.domainDepth}, time);
+        }
+        liberafx::gpu::updateFluid3DLight(settings, scene, box, state.light, lights);
     }
 
     auto sight(const Fluid3DProgram& program) const -> fluid3d::VolumeSight
@@ -324,7 +337,14 @@ auto PackageFluid3DRenderer::addSystems(SpawnableHost& host, const std::string& 
     return Result::Ok;
 }
 
-auto PackageFluid3DRenderer::advance(SpawnableHost& host, double elapsed, double delta, std::uint32_t step, String& detail) -> Result
+auto PackageFluid3DRenderer::drawnLayers() const -> std::uint32_t
+{
+    auto layers = 0u;
+    for (const auto& state : impl_->active) layers |= state->program.layer;
+    return layers;
+}
+
+auto PackageFluid3DRenderer::advance(SpawnableHost& host, double elapsed, double delta, std::uint32_t step, int fixedStep, String& detail) -> Result
 {
     detail = String{};
     if (!Thread::is_main_thread() || !std::isfinite(elapsed) || elapsed < 0 || !std::isfinite(delta) || delta < 0)
@@ -355,7 +375,7 @@ auto PackageFluid3DRenderer::advance(SpawnableHost& host, double elapsed, double
             if (field)
                 if (const auto added = field->add(host, state->program.containerId, state->program.instanceId, state->program.nodeId, detail); added != Result::Ok) return added;
         if (state->resources.fluidField) state->resources.fluidField->source->place(gpu_detail::rowMajor(columns).data());
-        impl_->updateLight(*state, domainToWorld);
+        impl_->updateLight(*state, domainToWorld, elapsed);
         const auto stopped = host.gpuSystemStopped(state->program.instanceId == 0 ? nullptr : state->program.containerId.data(),
             state->program.nodeId.data());
         state->draw->update(domainToWorld, visible && !stopped, impl_->sight(state->program), state->light.draw);
@@ -364,22 +384,24 @@ auto PackageFluid3DRenderer::advance(SpawnableHost& host, double elapsed, double
             if (!state->stopped) impl_->bridge->stop(state->resources, state->program.settings);
             state->stopped = true;
             state->started = state->sprayed = false;
+            state->shape = 0;
             continue;
         }
         state->stopped = false;
-        const auto localTime = std::max(0.0, elapsed - state->program.startTime);
-        const auto stepped = std::min(delta, localTime);
+        if (state->resources.simulation->heldBack.exchange(false)) host.fluidHeldBack(liberafx::gpu::fluidGridKey(state->program.settings));
+        const auto stepped = gpu_detail::fluidStepSeconds(host, state->program.containerId, state->program.instanceId, fixedStep, elapsed, delta,
+            state->program.startTime);
         const auto lit = state->light.cells[0] != 0;
-        const auto seed = state->program.instanceId == 0 ? host.instanceSeed() : state->program.instanceSeed;
+        const auto seed = state->program.settings.instanceSeed;
         if (state->started && stepped <= 0)
         {
             if (lit && state->lightMade != state->light.version) impl_->makeLight(*state);
             if (std::exchange(state->sprayed, false)) impl_->bridge->step(state->resources, state->program.settings, 0, seed, {}, columns);
             continue;
         }
-        // Pushed by (docs/design/fluid-fields.md section 6): this scope's World Fields as of this advance.
+        // Pushed by (docs/design/fluid-fields.md section 6) and Filled by: this scope's World Fields as of this advance.
         auto words = PackedByteArray{};
-        if (state->program.settings.pushedBy >= 0)
+        if (state->program.settings.pushedBy >= 0 || state->program.settings.filledBy >= 0)
         {
             auto scope = SpawnableScope{};
             if (state->program.instanceId != 0)
@@ -391,6 +413,17 @@ auto PackageFluid3DRenderer::advance(SpawnableHost& host, double elapsed, double
             const std::uint32_t* data = nullptr;
             auto count = std::size_t{};
             const auto fields = host.worldFieldGpuData(scope, -1, data, count);
+            if (stepped > 0)
+            {
+                const auto rows = gpu_detail::rowMajor(columns);
+                float placed[16];
+                for (auto index = std::size_t{}; index < rows.size(); ++index) placed[index] = static_cast<float>(rows[index]);
+                if (!liberafx::gpu_work::fluid3DNeedsStep(state->shape, state->program.settings, data, count, placed) && state->started)
+                {
+                    if (lit && state->lightMade != state->light.version) impl_->makeLight(*state);
+                    continue;
+                }
+            }
             if (fields == Result::Ok && count != 0)
             {
                 if (words.resize(static_cast<std::int64_t>(count * 4)) != OK)
@@ -402,6 +435,7 @@ auto PackageFluid3DRenderer::advance(SpawnableHost& host, double elapsed, double
             state->resources.worldFieldWords = static_cast<std::uint32_t>(words.size() / 4);
         }
         state->resources.frame = gpu_detail::fluidGridFrame();
+        state->resources.picture = gpu_detail::fluidPicture();
         if (state->resources.fluidField) state->resources.fluidField->frame.store(state->resources.frame);
         impl_->bridge->step(state->resources, state->program.settings, stepped, seed, words, columns);
         state->started = true;

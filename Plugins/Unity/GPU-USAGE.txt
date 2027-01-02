@@ -3,12 +3,9 @@ Libera GPU particle adapter
 Fluid2D in Spawnable packages
 -----------------------------
 The GPU manifest (executable payload) uses version 1. Optional `fluidPrograms` and
-`generatedDrawBindings` are identified by their presence; a particle program may
-carry optional `unreal.generatedResources` references by type, not by a
-manifest-version branch. Generated textures map a resource ID to producerNodeId
-and outputId. The producer must be a fluid in the same scope.
-Leave those resource IDs out of the Unity binding asset's static textures array;
-the scope binds its native RenderTexture before starting the particle runtime.
+`generatedDrawBindings` are identified by their presence. A generated draw
+binding maps a texture slot of a draw to producerNodeId and outputId. The
+producer must be a fluid in the same scope; the scope binds its RenderTexture.
 Keep the updated Libera/GPU Particle Billboard shader with the runtime: it handles
 premultiplied generated dye. Custom materials used with this path must expose
 _LiberaGpuTexturePremultiplied and _LiberaGpuTextureFlipY and implement their meaning.
@@ -84,7 +81,11 @@ shader takes part by adding
   #include "LiberaGpuModel.hlsl"   (after UnityCG.cginc or URP Core.hlsl)
 and LiberaGpuModelCustomData() is the particle's Render Graph color. Libera/GPU
 Model Unlit is a ready-made example. Instancing is enabled on a copy of a
-material that has it off. Test: Tests/Engines/gpu_model.py.
+material that has it off. With a shader that has no such procedure (Standard, URP
+Lit) the GPU copies the model for each particle into one mesh: slower, and the
+colour is in the last free UV channel. It needs a mesh with Read/Write enabled and
+at most 4 million vertices for all particles; else nothing is drawn, and the log
+says why. Test: Tests/Engines/gpu_model.py, shared_engine_material.py.
 
 Metaball Renderer (CPU kind "metaball", GPU renderer builtin:metaball): the
 particles fuse into one Marching Cubes surface, drawn as an ordinary triangle

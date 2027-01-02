@@ -3,7 +3,7 @@ namespace LiberaFx.Unity
 {
     internal static partial class LiberaGpuModules
     {
-        internal static readonly LiberaGpuModule Fluid = new LiberaGpuModule("LiberaFluid2D", 608,
+        internal static readonly LiberaGpuModule Fluid = new LiberaGpuModule("LiberaFluid2D", 624,
             new[] { "Clear", "AdvectVelocity", "ApplyForces", "Divergence", "Jacobi", "ProjectVelocity", "AdvectDye", "Publish", "RenderDye", "InitializeWater", "ShallowWater", "RenderFields", "RenderColor", "FieldGrid", "FieldGridGpu", "FlowMap", "MoveWater", "WaterNormal", "SharpenWater" },
             new[] { "_Read0", "_Read1", "_Write0", "_Write1", "_Output", "_WorldFieldData", "_SourceMapSampler", "_SourceMap" },
             "b16 b16 B16 B16 2w b4 s 2",
@@ -18,7 +18,9 @@ namespace LiberaFx.Unity
                 new LiberaGpuModule.Constant("_Reaction", true, 96, 16, false),
                 new LiberaGpuModule.Constant("_ForceNodes", true, 112, 400, true),
                 new LiberaGpuModule.Constant("_Placement", true, 512, 80, true),
-                new LiberaGpuModule.Constant("_WorldFieldWordCount", false, 592, 4, false),
+                new LiberaGpuModule.Constant("_Drain", true, 592, 16, false),
+                new LiberaGpuModule.Constant("_WorldFieldWordCount", false, 608, 4, false),
+                new LiberaGpuModule.Constant("_SourceRing", true, 612, 4, false),
             });
     }
 }

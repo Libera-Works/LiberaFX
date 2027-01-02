@@ -16,7 +16,7 @@ namespace LiberaFx.Unity
         private bool overrideSeed;
         [SerializeField, Tooltip("The seed with Override Seed.")] private uint seed;
         // Decided by the Play that starts the effect and kept while it loads; null: the effect's own number.
-        private uint? playSeed, playTrulyRandom;
+        private uint? playSeed, playTrulyRandom, playShared;
         [SerializeField, Tooltip("#289: this effect's game tags (the team's rules, e.g. Battle.Enemy), added to the asset's Game Tags when it starts playing. LiberaFxGameTags acts on effects by these tags.")]
         private string[] gameTags = Array.Empty<string>();
         [SerializeField, Tooltip("#289: advance by Time.unscaledDeltaTime: the effect ignores Time.timeScale (for example it keeps playing while the game is paused with timeScale 0).")]
@@ -38,10 +38,10 @@ namespace LiberaFx.Unity
                 coordinateBasis = value;
             }
         }
-        [SerializeField, Tooltip("#349: the light on the smoke and fire of this effect's Fluid 3D. Empty: the scene's main directional light.")]
-        private Light fluidLight;
-        /// <summary>#349: the light on the smoke and fire of this effect's Fluid 3D; null: the scene's main directional light.</summary>
-        public Light FluidLight { get => fluidLight; set => fluidLight = value; }
+        [SerializeField, Tooltip("The light that the Scene Light card of this effect reads, and that shines on the smoke and fire of its Fluid 3D. Empty: the scene's main directional light.")]
+        private Light sceneLight;
+        /// <summary>#529, #349: the light that the Scene Light card reads and that shines on a Fluid 3D; null: the scene's main directional light.</summary>
+        public Light SceneLight { get => sceneLight; set => sceneLight = value; }
         // #109: an optional platform profile (.lfxprofile as a TextAsset); its limits replace the values below.
         [SerializeField] private TextAsset runtimeProfile;
         // #376: the safety limits of a Spawnable Group; 0 = the runtime's own limit.
@@ -78,15 +78,7 @@ namespace LiberaFx.Unity
         // #391: what is off at the Feature Level of the renderer in use is not drawn.
         private void ApplyFeatureLevel(NativeSpawnableHost current)
         {
-            var level = current.FeatureLevel;
-            void Apply(LiberaFxLodLevels levels)
-            {
-                if (levels == null) return;
-                levels.featureLevel = level;
-                levels.unitsPerMetre = current.CoordinateBasis.unitsPerMetre;
-            }
-            Apply(rootDefinition?.levels);
-            foreach (var definition in templateDefinitions.Values) Apply(definition.levels);
+            prepared?.SetLevel(current.FeatureLevel, current.CoordinateBasis.unitsPerMetre);
         }
 
         private NativeSpawnableHost host;
@@ -120,8 +112,7 @@ namespace LiberaFx.Unity
         }
         private readonly LiberaFxRenderStatisticsCounter renderStatistics =
             new LiberaFxRenderStatisticsCounter();
-        private readonly Dictionary<LiberaFxTemplateKey, LiberaFxPreparedScope> templateDefinitions =
-            new Dictionary<LiberaFxTemplateKey, LiberaFxPreparedScope>();
+        private LiberaFxPreparedDraws prepared; // what is played
         private readonly List<LiberaFxRenderScope> instanceScopes = new List<LiberaFxRenderScope>(); // by the slot Core gives; null: free
         private bool rootFinished; // seen by a frame: nothing of it is drawn any more
         private bool effectForced;
@@ -255,7 +246,7 @@ namespace LiberaFx.Unity
                     throw new InvalidOperationException("The effect seed could not be changed.");
                 seed = value;
                 overrideSeed = true;
-                if (waitingForLibraries) (playSeed, playTrulyRandom) = (value, null);
+                if (waitingForLibraries) (playSeed, playTrulyRandom, playShared) = (value, null, null);
             }
         }
         /// <summary>The instance seed of the play, also of a Shared or Truly Random one: with it in <see cref="Seed"/> that play
@@ -426,7 +417,7 @@ namespace LiberaFx.Unity
 
         private void OnEnable()
         {
-            LiberaFxRenderViewFilter.RegisterMapper(this, true); // #128: mapped cameras draw their views
+            MapCameras(true); // #128: mapped cameras draw their views
             switchedOffByEnd = false;
             if (playOnEnable) Play();
         }
@@ -443,13 +434,16 @@ namespace LiberaFx.Unity
             LiberaFxRuntimeProfile.Tier(ReadHostQuality()), ulong.MaxValue) is var kib && kib != ulong.MaxValue
                 ? Math.Min(ulong.MaxValue / 1024, kib) * 1024 : m_MemoryBudgetBytesPerTemplate <= 0 ? 0UL : (ulong)Math.Max(1024, m_MemoryBudgetBytesPerTemplate);
 
+        private bool broughtProfile;
         private void UseRuntimeProfile()
         {
             if (runtimeProfile == null)
             {
-                LiberaFxRuntimeProfile.Offer(null, (uint)GetHashCode(), "", out _); // what it brought before
+                if (broughtProfile) LiberaFxRuntimeProfile.Offer(null, (uint)GetHashCode(), "", out _);
+                broughtProfile = false;
                 return;
             }
+            broughtProfile = true;
             var result = LiberaFxRuntimeProfile.Offer(runtimeProfile.text, (uint)GetHashCode(), runtimeProfile.name, out var message); // the object identity
             if (result == NativeResult.Busy && message != "") Debug.LogWarning(message, this);
             else if (result != NativeResult.Ok && message != "") Debug.LogError(message, this);
@@ -464,21 +458,23 @@ namespace LiberaFx.Unity
             // #141: warm what the next Play will create (the transferred package while the editor sent one), with its soft
             // library slots bound (#244).
             var played = LiberaFxDevelopment.PlayedPackage(package.PackageBytes);
-            package.HoldPlan(played, false); // #394: Play finds it
+            package.HoldPlan(played); // #394: Play finds it
             if (package.PlanProblem != null) return NativeResult.InvalidBinary; // Play says why
             var bound = false;
             try
             {
                 if (LiberaFxPackage.ReadInfo(played).SoftLibraryCount != 0)
                 {
-                    if ((played = package.BindSoftLibraries(played, out _)) == null) return NativeResult.NotReady;
-                    package.HoldPlan(played, bound = true);
+                    if (package.BindSoftLibraries(played, out _) == null) return NativeResult.NotReady;
+                    bound = true;
                 }
             }
             catch (InvalidOperationException) { return NativeResult.InvalidBinary; } // Play says why
             if (!LiberaFxGraphics.DrawsNothing) package.ReadPlanAhead(bound);
             UseRuntimeProfile();
-            var result = LiberaFxSharedSimulation.Prewarm(played, PreparedOptions);
+            var plan = package.HeldPlan(bound, out var result);
+            if (result != NativeResult.Ok) return result;
+            result = LiberaFxSharedSimulation.Prewarm(plan, PreparedOptions);
             if (LiberaFxSharedSimulation.TakePrewarmRefusal() is string refusal) Debug.LogWarning("LIBERA FX " + ShownName + ": " + refusal, this);
             return result;
         }
@@ -668,12 +664,6 @@ namespace LiberaFx.Unity
             return true;
         }
 
-        private static uint MissingLibraries(byte[] packageBytes)
-        {
-            try { return LiberaFxPackage.ReadInfo(packageBytes).MissingLibraryCount; }
-            catch (InvalidOperationException) { return 0; } // the host reports the invalid package
-        }
-
         // The start behind Play and Restart (LiberaFxEffect.State.cs): Core's player is Loading when it is called.
         private NativeResult StartPlayback()
         {
@@ -684,13 +674,13 @@ namespace LiberaFx.Unity
             NativeSpawnableHost candidate = null;
             // #141: a new host plays the asset's transferred package if the editor sent one (development builds).
             var packageBytes = LiberaFxDevelopment.PlayedPackage(package.PackageBytes, out var overridden);
-            package.HoldPlan(packageBytes, false); // #394
+            package.HoldPlan(packageBytes); // #394
             if (package.PlanProblem is { } refused) return FailPlayback(NativeResult.InvalidBinary, refused);
             // #215/#244: soft Point Set library slots: the package is played bound to the asset's Soft Libraries (lazy entries
             // are loaded here; a loaded library asset registers itself). An unbound slot is named and the effect waits
             // (Loading); one that cannot be loaded is an empty Point Set (#581); one that does not fit is a failure.
             uint slots;
-            try { slots = LiberaFxPackage.ReadInfo(packageBytes).SoftLibraryCount; }
+            try { slots = LiberaFxPackage.SoftLibraryCount(packageBytes); }
             catch (InvalidOperationException error) { return FailPlayback(NativeResult.InvalidBinary, package.name + ": " + error.Message); }
             if (slots != 0)
             {
@@ -698,15 +688,12 @@ namespace LiberaFx.Unity
                 if (unbound) return WaitForLibraries(slots, problem);
                 if (bound == null) return FailPlayback(NativeResult.InvalidArgument, problem);
                 packageBytes = bound;
-                if (MissingLibraries(packageBytes) != 0)
-                    return FailPlayback(NativeResult.NotReady, package.name + ": a bound soft Point Set library did not register.");
-                package.HoldPlan(packageBytes, true);
             }
             try
             {
                 UseRuntimeProfile();
                 var acquired = usePreparedHosts && Application.isPlaying && !manualPreviewTime
-                    ? LiberaFxSharedSimulation.Acquire(packageBytes, PreparedOptions, out candidate) : NativeResult.NotReady;
+                    ? LiberaFxSharedSimulation.Acquire(package.HeldPlan(slots != 0, out _), packageBytes, PreparedOptions, out candidate) : NativeResult.NotReady;
                 if (acquired != NativeResult.Ok && acquired != NativeResult.NotReady && acquired != NativeResult.UnsupportedBinary)
                     return FailPlayback(acquired, "Prepared host acquisition failed.");
                 var profileTier = LiberaFxRuntimeProfile.Tier(ReadHostQuality());
@@ -720,7 +707,8 @@ namespace LiberaFx.Unity
                 NativeInstance.Check(candidate.SetCoordinateBasis(coordinateBasis));
                 if (playSeed is { } chosen) NativeInstance.Check(candidate.SetSeed(chosen)); // #213: before the first advance
                 if (playTrulyRandom is { } drawn) NativeInstance.Check(candidate.SetTrulyRandomSeed(drawn));
-                NativeInstance.Check(LiberaFxGameTags.SetTags(candidate, gameTags)); // #289
+                if (playShared is { } taken) NativeInstance.Check(candidate.SetSharedSeed(taken));
+                if (gameTags is { Length: > 0 }) NativeInstance.Check(LiberaFxGameTags.SetTags(candidate, gameTags)); // #289
                 ApplyInitialProperties(candidate); // #424
                 ApplyRenderInterpolation(candidate); // #250
                 NativeInstance.Check(candidate.InstanceSeed(out var rootSeed));
@@ -736,7 +724,15 @@ namespace LiberaFx.Unity
                 }
                 ApplyGameValues(candidate); // #290
                 SupplyPointSetMeshes(candidate);
-                var plan = Preflight(candidate, packageBytes, overridden);
+                // The asset keeps what it reads of its own package and bindings. A transferred package, bound libraries and bindings of this
+                // component are not its own, and those of a component can be of a level.
+                playView = LiberaFxDrawSort.ReadRenderView(null, RenderView); // #580
+                prepared = overridden || slots != 0 || engineBindings ? ReadDraws(candidate, packageBytes, overridden)
+                    : package.PreparedDraws(candidate, packageBytes, coordinateBasis, RenderView, playView, this);
+                if (!ReferenceEquals(restingOf, prepared)) DropRestingScopes();
+                LiberaFxGraphics.WarnOfEmptyValues(candidate, package, this);
+                LiberaFxGraphics.WarnOfPipeline();
+                prepared.TellPlainSlots(candidate);
 
                 host = candidate;
                 playedPackage = package;
@@ -749,14 +745,10 @@ namespace LiberaFx.Unity
                 renderStatistics.Reset();
                 renderStatistics.owner = this;
                 LastError = null;
-                foreach (var pair in plan.templates) templateDefinitions.Add(pair.Key, pair.Value);
-                SetUnmerged(plan); // #300
-                SetMissingRenderers(plan); // #302
-                CountMissingRenderers(candidate, plan.root);
-                SetNodePacks(plan); // #327
-                rootDefinition = plan.root;
-                gpuFrames = new LiberaGpuFrames();
-                rootRenderScope = LiberaFxRenderScope.CreatePending(transform, plan.root,
+                TellOfDraws();
+                CountMissingRenderers(candidate, prepared.root);
+                gpuFrames ??= new LiberaGpuFrames();
+                rootRenderScope = PlayAgain(prepared.root, 0, 0, candidate) ?? LiberaFxRenderScope.CreatePending(transform, prepared.root,
                     true, null, 0, 0, rootSeed, suppressPreviewDebugDraw,
                     renderStatistics, coordinateBasis, host: candidate, frames: gpuFrames, asset: playedPackage)
                     ?? throw new InvalidOperationException("The effect is gone.");
@@ -795,58 +787,17 @@ namespace LiberaFx.Unity
             }
         }
 
-        private PlaybackPlan Preflight(NativeSpawnableHost candidate, byte[] packageBytes, bool overridden)
+        private LiberaFxPreparedDraws ReadDraws(NativeSpawnableHost candidate, byte[] packageBytes, bool overridden)
         {
-            // Core reads the package header (#139): Unity keeps no parser of its own.
-            var package = StartPackage;
-            var packageInfo = LiberaFxPackage.ReadInfo(packageBytes);
-            var bindings = new LiberaFxUnityBindingLookup(engineBindings, package) { effectName = name };
+            var bindings = new LiberaFxUnityBindingLookup(engineBindings, StartPackage) { effectName = name, playView = RenderView };
             // A transferred package may name engine assets the asset's import never resolved.
             if (overridden) LiberaFxDevelopment.AddMissingBindings(bindings, packageBytes, engineBindings);
-            var renderResult = candidate.GetRootPayload(
-                SpawnableTemplatePayloadKind.RenderConfiguration, out var render);
-            var rootRender = GetPayload(renderResult, render);
-            var countResult = candidate.GetTemplateCount(out var count);
-            if (countResult != NativeResult.Ok)
-                throw new InvalidOperationException("Could not read the Spawnable Groups: " + countResult + ".");
-            var root = bindings.Prepare("root", rootRender, candidate, 0);
-            root.procedural?.Open(candidate);
-            if (packageInfo.AutoDestroyWhenIdle && !packageInfo.RootEmissionKeepAlive &&
-                !packageInfo.RootGpuLifetimeKnown && root.gpuContainerCount != 0) // #290
-                throw new NotSupportedException(LiberaFxPackage.NoLongestLifetime);
-
-            var templates = new Dictionary<LiberaFxTemplateKey, LiberaFxPreparedScope>();
-            for (ulong index = 0; index < count; ++index)
-            {
-                if (candidate.GetTemplateId(index, out var idBytes) != NativeResult.Ok || idBytes == null || idBytes.Length != 16)
-                    throw new InvalidOperationException("Could not read a valid native template identity.");
-                var templateKey = new LiberaFxTemplateKey(idBytes);
-                var templateId = templateKey.ToString();
-                var templateRenderResult = candidate.GetTemplatePayload(idBytes,
-                    SpawnableTemplatePayloadKind.RenderConfiguration, out var templateRender);
-                if (templateRenderResult != NativeResult.Ok)
-                    throw new InvalidOperationException("Could not read template payload for " + templateId + ".");
-                var prepared = bindings.Prepare(templateId, templateRender, candidate, 1 + (uint)index);
-                prepared.procedural?.Open(candidate);
-                if (templates.ContainsKey(templateKey))
-                    throw new InvalidOperationException("Duplicate native template identity " + templateId + ".");
-                templates.Add(templateKey, prepared);
-            }
-            LiberaFxGraphics.WarnOfEmptyValues(candidate, package, this);
-            LiberaFxGraphics.WarnOfPipeline();
-            return new PlaybackPlan { bindings = bindings, root = root, templates = templates };
-        }
-
-        private static byte[] GetPayload(NativeResult result, byte[] payload)
-        {
-            if (result != NativeResult.Ok)
-                throw new InvalidOperationException("Native render/GPU metadata access failed: " + result + ".");
-            return payload ?? Array.Empty<byte>();
+            return LiberaFxPreparedDraws.Read(candidate, packageBytes, bindings);
         }
 
         private void OnDisable()
         {
-            LiberaFxRenderViewFilter.RegisterMapper(this, false);
+            MapCameras(false);
             ReleasePlayer(); // a failed effect stays Failed
         }
 
@@ -860,25 +811,19 @@ namespace LiberaFx.Unity
         internal void ReleaseInEditMode()
         {
             LiberaFxEditor.Current?.ReleasedInEditMode(this);
-            LiberaFxRenderViewFilter.RegisterMapper(this, false);
+            MapCameras(false);
             ReleaseEverything();
         }
 
         private void ReleaseEverything()
         {
             ReleasePlayer();
+            DropRestingScopes();
             drawVisibility.Dispose();
             ownWorld?.Dispose();
             ownWorld = null;
             frameInputs?.Dispose();
             frameInputs = null;
-        }
-
-        private sealed class PlaybackPlan
-        {
-            public LiberaFxUnityBindingLookup bindings;
-            public LiberaFxPreparedScope root;
-            public Dictionary<LiberaFxTemplateKey, LiberaFxPreparedScope> templates;
         }
     }
 }

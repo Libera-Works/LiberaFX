@@ -47,12 +47,13 @@ auto PackageGpuRenderer::Impl::createPrograms(const host::EffectPrograms& uses, 
     };
     make(graphPrograms, Module::RenderGraph);
     make(modelPrograms, Module::ModelInstances);
+    make(mirrorPrograms, Module::MirroredModels); // #631
     make(spritePrograms, Module::SpriteInstances); // quad instances, and their channels' copy into a texture (sprite-materials.md)
     if (result == Result::Ok && uses.has(Module::SpriteInstances) &&
         !program(kLbSpriteChannelsSource, "LiberaFX GPU sprite channel shader", channelShader, channelPipeline))
         result = Result::NotReady;
-    if (result == Result::Ok && uses.has(Module::Topology)) result = topologyPipelines.create(*device, error);
-    if (result == Result::Ok && uses.has(Module::Metaball)) result = metaballPipelines.create(*device, error);
+    if (result == Result::Ok && uses.has(Module::Topology)) result = topologyPipelines.create(*device, uses.has(Module::TopologyJoined), error);
+    if (result == Result::Ok && uses.has(Module::Metaball)) result = metaballPipelines.create(*device, uses.of(Module::Metaball), error);
     make(constraintPrograms, Module::Constraint);
     make(sortPrograms, Module::ParticleSort); // #168
     make(livePrograms, Module::LiveInstances); // #295

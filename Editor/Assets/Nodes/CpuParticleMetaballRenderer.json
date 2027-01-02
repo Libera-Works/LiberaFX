@@ -23,6 +23,12 @@
   ],
   "outputPorts": [],
   "parameters": [
+    { "id": "shape", "name": "Shape", "displayNameKey": "Metaball.Parameter.Shape", "type": "string", "defaultValue": "sphere",
+      "editor": { "kind": "choices", "choices": [
+        { "value": "sphere", "name": "Sphere", "displayNameKey": "Metaball.Shape.Sphere" },
+        { "value": "box", "name": "Box", "displayNameKey": "Metaball.Shape.Box" },
+        { "value": "capsule", "name": "Capsule", "displayNameKey": "Metaball.Shape.Capsule" },
+        { "value": "ring", "name": "Ring", "displayNameKey": "Metaball.Shape.Ring" } ] } },
     { "id": "isoLevel", "name": "Iso Level", "type": "float", "defaultValue": 0.5 },
     { "id": "voxelSize", "name": "Voxel Size", "type": "float", "defaultValue": 0.1 },
     { "id": "maxGridResolution", "name": "Max Grid Resolution", "type": "int", "defaultValue": 48 },
@@ -34,7 +40,13 @@
       { "id": "position", "name": "Position", "displayNameKey": "RenderGraph.Output.Position", "portType": "FloatX3", "space": "Position", "default": { "particle": "position" } },
       { "id": "radius", "name": "Radius", "displayNameKey": "RenderGraph.Output.Radius", "portType": "Float", "space": "Length", "default": { "value": [0.25] } },
       { "id": "weight", "name": "Weight", "displayNameKey": "RenderGraph.Output.Weight", "portType": "Float", "space": "None", "default": { "value": [1.0] } },
-      { "id": "color", "name": "Color", "displayNameKey": "RenderGraph.Output.Color", "portType": "Color", "space": "None", "default": { "particle": "color" } }
+      { "id": "color", "name": "Color", "displayNameKey": "RenderGraph.Output.Color", "portType": "Color", "space": "None", "default": { "particle": "color" } },
+      { "id": "shape", "name": "Shape", "displayNameKey": "Metaball.Parameter.Shape", "portType": "Float", "space": "None", "optional": true, "default": { "value": [0] } },
+      { "id": "size", "name": "Size", "displayNameKey": "RenderGraph.Output.Size", "portType": "FloatX3", "space": "None", "optional": true, "default": { "value": [0.5, 0.5, 0.5] } },
+      { "id": "melt", "name": "Melt Width", "displayNameKey": "Metaball.Output.Melt", "portType": "Float", "space": "Length", "optional": true, "default": { "value": [0.1] } },
+      { "id": "xAxis", "name": "X Axis", "displayNameKey": "RenderGraph.Output.XAxis", "portType": "FloatX3", "space": "Direction", "optional": true, "default": { "value": [1, 0, 0] } },
+      { "id": "yAxis", "name": "Y Axis", "displayNameKey": "RenderGraph.Output.YAxis", "portType": "FloatX3", "space": "Direction", "optional": true, "default": { "value": [0, 1, 0] } },
+      { "id": "zAxis", "name": "Z Axis", "displayNameKey": "RenderGraph.Output.ZAxis", "portType": "FloatX3", "space": "Direction", "optional": true, "default": { "value": [0, 0, 1] } }
     ]
   }
 }

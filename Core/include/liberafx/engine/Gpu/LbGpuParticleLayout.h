@@ -30,22 +30,20 @@ inline constexpr auto gpuPacketBytes(std::uint64_t instructions, std::uint64_t c
 inline constexpr std::uint64_t kLbGpuMaxWorkBytes = 256ull * 1024ull * 1024ull;
 inline constexpr std::uint32_t kLbGpuMaxParticlesPerPlayer = 1'000'000u;
 inline constexpr std::uint32_t kLbGpuMaxFlowSteps = 64u;
-// Texture slots of one GPU Particle program (Spawn + Update): its own textures and Scene Depth each take one (limit gpu-texture-slots, Editor/Assets/Limits/Limits.json; GpuLimits.MaxTextureSlots).
-// The kernel binds FlowMap0-3 (GpuParticle.shader.json); more is a compile error.
-inline constexpr std::uint32_t kLbGpuMaxFlowResources = 4u;
-inline constexpr std::uint32_t kLbGpuFlowHeaderBytes = kLbGpuMaxFlowResources * 16u;
-// FieldMappings: four float4 rows per texture slot, then the six #128 Owner Discontinuity rows
+// FieldMappings: the four float4 rows of Scene Depth, then the six #128 Owner Discontinuity rows
 // (LiberaGpuDiscontinuityRow() in GpuParticle.lsl), then the five #182 Emitter Delta rows: the Delta Matrix rows
 // and (Delta Position, 0) (LiberaGpuEmitterDeltaRow(); the host computes them each step, LbGpuEmitterDelta.h), then the eight
-// #437 rows of births along the emitter's way (LiberaGpuBirthRow(); SpawnableHost::gpuBirthSpread gives them).
-inline constexpr std::uint32_t kLbGpuFieldMappingRowsPerSlot = 4u;
-inline constexpr std::uint32_t kLbGpuDiscontinuityRow = kLbGpuMaxFlowResources * kLbGpuFieldMappingRowsPerSlot;
+// #437 rows of births along the emitter's way (LiberaGpuBirthRow(); SpawnableHost::gpuBirthSpread gives them), then the Emitter Delta of Spawn,
+// like the five rows of Update (LiberaGpuSpawnDeltaRow(), #632).
+inline constexpr std::uint32_t kLbGpuSceneDepthRowCount = 4u;
+inline constexpr std::uint32_t kLbGpuDiscontinuityRow = kLbGpuSceneDepthRowCount;
 inline constexpr std::uint32_t kLbGpuDiscontinuityRowCount = 6u;
 inline constexpr std::uint32_t kLbGpuEmitterDeltaRow = kLbGpuDiscontinuityRow + kLbGpuDiscontinuityRowCount;
 inline constexpr std::uint32_t kLbGpuEmitterDeltaRowCount = 5u;
 inline constexpr std::uint32_t kLbGpuBirthRow = kLbGpuEmitterDeltaRow + kLbGpuEmitterDeltaRowCount;
 inline constexpr std::uint32_t kLbGpuBirthRowCount = 8u;
-inline constexpr std::uint32_t kLbGpuFieldMappingRowCount = kLbGpuBirthRow + kLbGpuBirthRowCount;
+inline constexpr std::uint32_t kLbGpuSpawnDeltaRow = kLbGpuBirthRow + kLbGpuBirthRowCount;
+inline constexpr std::uint32_t kLbGpuFieldMappingRowCount = kLbGpuSpawnDeltaRow + kLbGpuEmitterDeltaRowCount;
 inline constexpr std::uint32_t kLbGpuPacketVersion = formatVersions::kLbGpuPacket;
 inline constexpr std::uint32_t kLbGpuMetadataVersion = formatVersions::kLbGpuMetadata;
 inline constexpr double kLbGpuMaxSpawnRate = 1'000'000.0;
@@ -76,6 +74,15 @@ inline constexpr auto validGpuPointValue(std::uint32_t value, std::uint32_t layo
     const auto fixed = static_cast<std::uint32_t>(kLbGpuAttributeTypes.size());
     return slot == kLbGpuPointValueNone || (slot < fixed ? kLbGpuAttributeTypes[slot] == type : validGpuNamedWord(slot - fixed, 1u, layout));
 }
+// #524: the Join Group of a topology's neighbour rule as GpuTopology's constant: 0 none, else a point value with the mode
+// (LIBERA_RIBBON_JOIN_*) from bit 18.
+inline constexpr auto gpuJoinGroup(std::uint32_t mode, std::uint32_t slot, std::uint32_t type) -> std::uint32_t
+{
+    return mode == 0u ? 0u : gpuPointValue(slot, type) | mode << 18;
+}
+// #524: whether a neighbour rule asks more of two particles than the radius. Such a topology runs the kernels of gpu-topology-joined, and
+// no other one compiles or runs them.
+inline constexpr auto gpuTopologyJoins(std::uint32_t joinGroup, float minDistance) -> bool { return joinGroup != 0u || minDistance > 0.0f; }
 inline constexpr auto gpuPointValueRows(std::size_t values) -> std::uint32_t { return values ? 1u + (static_cast<std::uint32_t>(values) + 3u) / 4u : 0u; }
 inline constexpr auto gpuParticleStorageBytes(std::uint32_t capacity, std::uint32_t layout) -> std::uint64_t
 {

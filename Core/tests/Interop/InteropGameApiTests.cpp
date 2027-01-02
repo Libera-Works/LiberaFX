@@ -1048,6 +1048,30 @@ void readOnce(const Bytes &bytes, const std::string &name)
     }
     require(libera_package_readings() == before + 1, "An effect must be read once, not " + std::to_string(libera_package_readings() - before) + " times.");
     libera_effect_plan_release(plan);
+
+    // The same held from the loading of an asset (#589): without threads it is read in the call.
+    auto loaded = LiberaEffectAtLoadHandle{};
+    check(libera_effect_read_at_load(bytes.data(), bytes.size(), "Loaded", 1, 1, 1, nullptr, nullptr, &loaded), "read at load");
+    require(libera_package_readings() == before + 2, "The asset was let go, so it is read for the next one.");
+    (void)Host(bytes);
+    check(libera_effect_plan_hold(bytes.data(), bytes.size(), &plan), "hold the plan of the loaded asset");
+    // Without slots for libraries the bound plan is the plan, and it gives back its package.
+    auto played = LiberaEffectPlanHandle{};
+    auto count = std::uint64_t{};
+    check(libera_effect_plan_bind(plan, nullptr, 0, &played, nullptr), "bind no library");
+    check(libera_effect_plan_copy_bytes(played, nullptr, 0, &count), "length of the package");
+    auto copy = Bytes(static_cast<std::size_t>(count));
+    check(libera_effect_plan_copy_bytes(played, copy.data(), copy.size(), &count), "copy the package");
+    require(copy == bytes, "A plan gives the package it was read from.");
+    require(libera_effect_plan_copy_bytes(played, copy.data(), copy.size() - 1, &count) == LIBERA_INVALID_ARGUMENT, "Not into less room.");
+    libera_effect_plan_release(played);
+    const auto library = LiberaBoundLibrary{};
+    require(libera_effect_plan_bind(plan, &library, 1, &played, nullptr) == LIBERA_INVALID_ARGUMENT && !played, "There is no slot for it.");
+    libera_effect_at_load_release(loaded);
+    libera_effect_plan_release(plan);
+    libera_effect_at_load_release(nullptr);
+    require(libera_package_readings() == before + 2, "A start reads nothing that was read when the asset was loaded.");
+    require(libera_effect_read_at_load(nullptr, 0, nullptr, 1, 1, 1, nullptr, nullptr, &loaded) == LIBERA_INVALID_ARGUMENT && !loaded, "There is nothing to read.");
 }
 
 void run(const std::filesystem::path &root)

@@ -209,6 +209,48 @@ void packets()
     instruction(2, 3, 0, 0, 4u, 4u, none);
     require(validWords() == Result::InvalidBinary);
 
+    // #521, #523: a World Field takes a Bool that skips it; another output follows the last search, of the same Field, and nothing else.
+    const auto field = [&](std::uint32_t n, std::uint32_t op, std::uint32_t dst, std::uint32_t a, std::uint32_t b, std::uint32_t row) {
+        instruction(n, op, 0, dst, a, b, none);
+        put(words, 64 + 32 * n + 24, row);
+    };
+    const auto boolConstant = floatConstant | 3u << 24; // 0 is a Bool as well
+    for (const auto skip : {none, boolConstant})
+    {
+        field(0, 54, 0, float3Constant, skip, 2);
+        field(1, 91, 1, 0u, none, 2);
+        field(2, 91, 2, 0u, none, 2);
+        require(validWords() == Result::Ok);
+    }
+    field(0, 54, 0, float3Constant, floatConstant, 2); // a Float is no Bool
+    require(validWords() == Result::InvalidBinary);
+    field(0, 54, 0, float3Constant, none, 2);
+    field(2, 91, 2, 0u, none, 3); // of another Field
+    require(validWords() == Result::InvalidBinary);
+    field(2, 91, 2, 1u, none, 2); // of no search
+    require(validWords() == Result::InvalidBinary);
+    field(1, 54, 1, float3Constant, none, 2);
+    field(2, 91, 2, 0u, none, 2); // another search came between
+    require(validWords() == Result::InvalidBinary);
+    field(2, 91, 2, 1u, none, 2);
+    require(validWords() == Result::Ok);
+
+    // #648: Ease with the shape Speeds (time, speed at the start, speed at the end) is an instruction of its own.
+    const auto speeds = [&](std::uint32_t type, std::uint32_t end) {
+        auto packet = kernel(spawnKernel, 0);
+        packet.resize(64 + 32 + 16);
+        put(packet, 12, 1);
+        put(packet, 16, 4);
+        put(packet, 28, 4);
+        put(packet, 64, 88 | type << 16);
+        for (const auto at : {8u, 12u}) put(packet, 64 + at, 0x80000000u | type << 24);
+        put(packet, 64 + 16, end);
+        put(packet, 64 + 20, none);
+        return validateKernelPacket(packet.data(), packet.size(), spawnKernel, 0, use, &message);
+    };
+    for (const auto type : {0u, 4u, 5u, 6u}) require(speeds(type, floatConstant) == Result::Ok);
+    require(speeds(0, none) == Result::InvalidBinary && speeds(1, floatConstant) == Result::InvalidBinary);
+
     // Read Point Attributes at a Float4 location: the built-in attributes have one type each, a user attribute (8..23, or
     // 0xffff when no set has it) is Float..Float4, bone indices and weights (24, 25) are Float4.
     auto read = kernel(spawnKernel, 0);
@@ -564,22 +606,11 @@ void rules()
         differs(R"("particleStride":32)", R"("particleStride":48)");
         differs(base64(kernel(updateKernel, 1)), base64(other));
         differs(noOperators + R"(,"base64":")", packs + R"(,"operators":[{"op":3,"name":"libera.nodes.gpu/Add"}],"base64":")");
-        differs(R"("resources":[]})", R"("resources":[{"id":"t","kind":"Texture2D","register":0}]})");
         // The kernel's id, which its packet holds as well.
         const auto name = std::string("another-update-kernel");
         auto renamed = replace(text, base64(kernel(updateKernel, 1)), base64(kernel(name, 1)));
         apart(text, everywhere(renamed, updateKernel, name));
         require(made(everywhere(text, updateKernel, name)) != made(text)); // the id alone
-        // A resource: that it is there, its name and its kind. Its texture is no part of what runs.
-        const auto resource = [&](const std::string& id, const std::string& kind, const std::string& path) {
-            return replace(replace(text, R"("resources":[]})", R"("resources":[{"id":")" + id + R"(","kind":")" + kind + R"(","register":0}]})"),
-                R"("resourceAssetPaths":{})", R"("resourceAssetPaths":{")" + id + R"(":")" + path + R"("})");
-        };
-        const auto texture = resource("t", "Texture2D", "builtin:white");
-        apart(text, texture);
-        apart(texture, resource("u", "Texture2D", "builtin:white"));
-        apart(texture, resource("t", "SceneDepth", "builtin:sceneDepth"));
-        require(made(resource("t", "Texture2D", "res://other.png")) == made(texture));
         // What is not in it: drawing, names for a person, the rate.
         for (const auto& [from, to] : {std::pair{R"("spawnRate":10)", R"("spawnRate":11)"}, std::pair{R"("sizeScale":2)", R"("sizeScale":3)"}, std::pair{R"("programId":"p")", R"("programId":"q")"}})
             require(made(replace(text, from, to)) == made(text));
@@ -612,14 +643,32 @@ void rules()
     rejects(withPrograms(renderOperators, replace(renderOperators, "\"id\":\"libera.nodes.gpu\"", "\"id\":\"studio.nodes.fx\"")),
         "node pack 'studio.nodes.fx' needs its version, table and source");
     // Constraints: each value of the solver has words of its own.
-    rejects(withPrograms(R"("resources":[]})", R"("resources":[],"constraints":[{"stretchTopology":"Links","bendTopology":"",)"
+    rejects(withPrograms(R"("flow":)", R"("constraints":[{"stretchTopology":"Links","bendTopology":"",)"
         R"("iterations":8,"substeps":1,"compliance":0,"bendCompliance":0,"damping":0,"breakStretch":0,"plane":[0,0,0,0],"idOffset":0,)"
         R"("prevOffset":0,"linkOffset":0,"restOffset":0,"invMassOffset":0,"restScaleOffset":-1,"tensionOffset":-1,)"
-        R"("scratchFloat4PerParticle":5,"linkWordsPerParticle":9,"collideRadius":0,"collideFriction":0,"shapes":[]}]})"), "solver words");
+        R"("scratchFloat4PerParticle":5,"linkWordsPerParticle":9,"collideRadius":0,"collideFriction":0,"tetherLength":1,"shapes":[]}],"flow":)"), "solver words");
     for (const auto* wrong : {"{}", "[1]"})
-        rejects(withPrograms(R"("resources":[]})", std::string(R"("resources":[],"constraints":)") + wrong + "}"), "constraints is no");
-    // Resources: a declared slot needs its binding.
-    rejects(withPrograms(R"("resources":[]})", R"("resources":[{"id":"t","kind":"Texture2D","register":0}]})"), "resource bindings");
+        rejects(withPrograms(R"("flow":)", std::string(R"("constraints":)") + wrong + R"(,"flow":)"), "constraints is no");
+    // #535: Scene Depth is the only texture of a program, and the packets say who reads it.
+    {
+        const auto reads = [](std::uint32_t stages, std::uint32_t slot = 0) {
+            auto text = scope();
+            for (const auto stage : {0u, 1u})
+            {
+                const auto id = std::string(stage == 0 ? spawnKernel : updateKernel);
+                if ((stages >> stage & 1u) != 0)
+                    text.programs = replace(text.programs, noOperators + R"(,"base64":")" + base64(kernel(id, stage)),
+                        sceneDepthOperators + R"(,"base64":")" + base64(sceneDepthKernel(id, stage, slot)));
+            }
+            return text;
+        };
+        for (const auto stages : {0u, 1u, 2u, 3u})
+        {
+            auto payload = ScopePayload{};
+            require(read(reads(stages), payload) == Result::Ok && payload.programs[0].sceneDepthStages == stages);
+        }
+        rejects(reads(2, 1), "LGPK instruction 0");
+    }
 }
 
 // A scope with one program and nothing that drives it.
@@ -686,6 +735,16 @@ void rendererRules()
     }
     rejects(withPrograms(R"("renderer":"builtin:sprite")", R"("renderer":"builtin:metaball")"), "contract");
     rejects(withPrograms(R"("renderer":"builtin:sprite")", R"("renderer":"builtin:model")"), "needs output xAxis");
+    {
+        // #489: a metaball is a ball, or it has the fourteen floats of a shape: all of them, in their order.
+        const auto& balls = metaballOutputs;
+        const auto& shape = metaballShapeOutputs;
+        auto payload = ScopePayload{};
+        require(read(metaballScope(balls, 9), payload) == Result::Ok && payload.programs[0].renderers[0].renderGraph.slots[4] == -1);
+        require(read(metaballScope(balls + shape, 23), payload) == Result::Ok && payload.programs[0].renderers[0].renderGraph.slots[4] == 9);
+        rejects(metaballScope(balls + replace(shape, R"(,{"id":"melt","offset":13,"width":1})", ""), 23), "all of the outputs");
+        rejects(metaballScope(balls + replace(replace(shape, R"("xAxis","offset":14)", R"("xAxis","offset":17)"), R"("yAxis","offset":17)", R"("yAxis","offset":14)"), 23), "follow each other");
+    }
     rejects(withPrograms(R"("flowId":"render")", R"("flowId":"spawn")"), "RenderSprite");
     rejects(withPrograms(R"("group":1,"order":3)", R"("group":2,"order":3)"), "Sort Group");
     rejects(withPrograms(R"("group":1,"order":3)", R"("group":1,"order":1048577)"));
@@ -707,7 +766,7 @@ void rendererRules()
     }
     {
         // Two render steps need two bindings; a program may carry several renderers.
-        const auto step = R"({"id":"render","kind":"RenderSprite","kernelId":null,"resourceId":null})";
+        const auto step = R"({"id":"render","kind":"RenderSprite","kernelId":null})";
         auto twice = withPrograms(step, std::string(step) + R"(,{"id":"render2","kind":"RenderSprite"})");
         rejects(twice, "renderer binding");
         const auto first = twice.programs.find(R"({"flowId":"render")");
@@ -842,7 +901,16 @@ void rendererRules()
     rejects(withPrograms(R"("rule":"trail")", R"("rule":"braid")"), "rule");
     rejects(withPrograms(R"("trailPoints":8)", R"("trailPoints":1)"), "trail");
     rejects(withPrograms(R"("tailAlpha":1)", R"("tailAlpha":2)"));
-    rejects(withPrograms(R"("rule":"trail","trailPoints":8)", R"("rule":"chain","trailPoints":8)"), "trail points");
+    rejects(withPrograms(R"("rule":"trail","trailPoints":8)", R"("rule":"radial","trailPoints":8)"), "trail points");
+    // The points of a line of a chain: whole lines in the ring of slots.
+    for (const auto* line : {"1", "8", "200"})
+        rejects(withPrograms(R"("rule":"trail","trailPoints":8)", std::string(R"("rule":"chain","trailPoints":)") + line), "the lines of a chain");
+    for (const auto* line : {"0", "10"})
+    {
+        auto payload = ScopePayload{};
+        require(read(withPrograms(R"("rule":"trail","trailPoints":8)", std::string(R"("rule":"chain","trailPoints":)") + line), payload) == Result::Ok &&
+            std::to_string(payload.programs[0].topologyDraws[0].trailPoints) == line);
+    }
     rejects(withPrograms(R"("rule":"trail","trailPoints":8)", R"("rule":"custom","trailPoints":0)"), "Custom Topology");
     rejects(withPrograms(R"("rule":"trail","trailPoints":8)", R"("rule":"spatial","trailPoints":0)"), "neighbour");
     // #181: a GPU ribbon's look is its Material pin: exactly one engine material, or a procedural material.
@@ -909,6 +977,26 @@ void rendererRules()
         for (const auto* bad : {"-0.1", "1.1", "\"1\""})
             rejects(withPrograms(R"("filterLength":0}])", std::string(R"("filterLength":0,"exposureCompensation":)") + bad + "}]"));
     }
+    {
+        // #524: the Join Group of a neighbour rule: a scalar attribute of the particle and how it joins; only whole ones are accepted.
+        const auto rule = [](const std::string& more) {
+            auto own = withPrograms(R"("rule":"trail","trailPoints":8,"maxAge":1)", R"("rule":"spatial","trailPoints":0,"maxAge":0)");
+            own.programs = replace(own.programs, R"("minDistance":0)", R"("minDistance":0.5)");
+            own.programs = replace(own.programs, R"("sizeScale":1,"radius":0,"maxNeighbors":0)", R"("sizeScale":1,"radius":2,"maxNeighbors":3)" + more);
+            return own;
+        };
+        auto payload = ScopePayload{};
+        require(read(rule(""), payload) == Result::Ok && payload.programs[0].topologyDraws[0].joinGroup == 0 &&
+            payload.programs[0].topologyDraws[0].minDistance == 0.5f);
+        // The Seed is a fixed scalar attribute of every particle, 65535 one that nothing writes.
+        const auto type = std::to_string(gpu::kLbGpuAttributeTypes[gpu::kLbGpuParticleSeedSlot]), seed = std::to_string(gpu::kLbGpuParticleSeedSlot);
+        require(read(rule(R"(,"joinGroup":1,"joinSlot":)" + seed + R"(,"joinType":)" + type), payload) == Result::Ok &&
+            payload.programs[0].topologyDraws[0].joinGroup == gpu::gpuJoinGroup(1, gpu::kLbGpuParticleSeedSlot, gpu::kLbGpuAttributeTypes[gpu::kLbGpuParticleSeedSlot]));
+        require(read(rule(R"(,"joinGroup":2,"joinSlot":65535,"joinType":0)"), payload) == Result::Ok);
+        for (const auto* bad : {R"(,"joinGroup":3,"joinSlot":65535,"joinType":0)", R"(,"joinGroup":1,"joinSlot":4000,"joinType":0)", R"(,"joinGroup":1,"joinSlot":65535,"joinType":4)"})
+            rejects(rule(bad), "joinGroup");
+        rejects(withPrograms(R"("filterLength":0}])", R"("filterLength":0,"joinGroup":1,"joinSlot":65535,"joinType":0}])"), "joinGroup"); // a Trail
+    }
     rejects(withPrograms(R"("uvMode":0)", R"("uvMode":4)"));
     rejects(withPrograms(R"("sizeScale":1,"radius")", R"("sizeScale":0,"radius")"));
 
@@ -945,6 +1033,38 @@ void fluidRules()
         require(settings.pushedBy == 7 && settings.stepOrder == 2 && settings.inLoop == 1);
         require(read(withPrograms(R"("automaticPlane":false)", R"("automaticPlane":false,"extra":true)"), payload, &error) == Result::Ok);
         require(payload.fluids2D[0].settings.pushedBy == -1 && payload.fluids2D[0].settings.inLoop == 0);
+    }
+    // #528 (docs/design/fluid-fill.md): a Fluid 3D with the shape of a Field. Only smoke has one, and a fluid that stands still is no Field.
+    {
+        const auto volume = [](const char* model, const char* settings, const char* entry) { return fluid3DScope(model, settings, entry); };
+        auto payload = ScopePayload{};
+        auto error = draw::DescribeError{};
+        const auto shaped = read(volume("Smoke", R"(,"fillAmount":3,"fillErosion":0.5,"fillErosionSize":0.25,"still":true)", R"(,"filledBy":4)"), payload, &error);
+        if (shaped != Result::Ok) std::fprintf(stderr, "%s\n", error.message.c_str());
+        require(shaped == Result::Ok && payload.fluids3D.size() == 1);
+        // #349: whether the lights of Light Renderers light it.
+        for (const auto lights : {true, false})
+        {
+            auto lit = ScopePayload{};
+            const auto light = std::string(R"(,"light":{"source":"Scene","detail":"Fine","directionX":0,"directionY":1,"directionZ":0,"colorR":1,"colorG":1,"colorB":1,"strength":1,)") +
+                R"("ambientR":0.1,"ambientG":0.1,"ambientB":0.1,"shadowStrength":1,"shadowR":0,"shadowG":0,"shadowB":0,"through":0.3,"smokeR":0.2,"smokeG":0.2,"smokeB":0.2,)" +
+                R"("fireStrength":3,"fireReach":0.4,"effectLights":)" + (lights ? "true}" : "false}");
+            const auto result = read(volume("Smoke", light.c_str(), ""), lit, &error);
+            if (result != Result::Ok) std::fprintf(stderr, "%s\n", error.message.c_str());
+            require(result == Result::Ok && lit.fluids3D[0].settings.light.source == 1 && lit.fluids3D[0].settings.light.effectLights == (lights ? 1u : 0u));
+        }
+        const auto& settings = payload.fluids3D[0].settings;
+        require(settings.filledBy == 4 && settings.fillAmount == 3 && settings.fillErosion == 0.5f && settings.fillErosionSize == 0.25f && settings.still == 1);
+        require(read(volume("Smoke", "", ""), payload, &error) == Result::Ok);
+        require(payload.fluids3D[0].settings.filledBy == -1 && payload.fluids3D[0].settings.fillAmount == 1 && payload.fluids3D[0].settings.still == 0);
+        rejects(volume("Smoke", "", R"(,"filledBy":256)"), "filledBy");
+        rejects(volume("Water", "", R"(,"filledBy":4)"), "only smoke");
+        // #399: the spray and the foam of one water.
+        const auto wet = read(volume("Water", "", R"(,"surfaceEvents":[{"set":1,"points":64,"amount":5000,"fromSpeed":1.25},{"set":2,"points":64,"amount":3000,"fromSpeed":0.5,"foam":true}])"), payload, &error);
+        if (wet != Result::Ok) std::fprintf(stderr, "%s\n", error.message.c_str());
+        require(wet == Result::Ok && payload.fluids3D[0].surfaceEvents.size() == 2);
+        require(payload.fluids3D[0].surfaceEvents[0].events.foam == 0 && payload.fluids3D[0].surfaceEvents[1].events.foam == 1);
+        rejects(volume("Smoke", R"(,"still":true)", R"(,"fieldGrid":{"tags":["Fluid"],"factor":1,"dims":[16,16,16]})"), "no Field");
     }
     // Generated draw bindings need a Fluid 2D of the scope and a target in the render configuration.
     const auto generated = R"(,"generatedDrawBindings":[{"nodeId":")" + row1 + R"(","producerNodeId":")" + fluid1 +
@@ -991,27 +1111,6 @@ void fluidRules()
         require(read(shows(fluid1), payload) == Result::Ok);
         rejects(shows(row1), "'Flame' shows a fluid that is not a Fluid 2D of this scope");
     }
-    // A generated texture slot reads a fluid of this scope (or of an ancestor scope), like a Field slot.
-    {
-        auto texture = withPrograms(R"("resources":[]})", R"("resources":[{"id":"t","kind":"Texture2D","register":0}]})");
-        texture.programs = replace(texture.programs, R"("resourceAssetPaths":{})",
-            R"("resourceAssetPaths":{},"generatedResources":{"t":{"producerNodeId":")" + fluid1 + R"(","outputId":"DyeOutput"}})");
-        auto generatedTexture = ScopePayload{};
-        require(read(texture, generatedTexture) == Result::Ok && generatedTexture.programs[0].resources.size() == 1 &&
-            generatedTexture.programs[0].resources[0].output == GeneratedOutput::Dye);
-        texture.programs = replace(texture.programs, R"("t":{"producerNodeId":")" + fluid1, R"("t":{"producerNodeId":")" + row1);
-        rejects(texture, "neither in this scope nor an ancestor scope");
-    }
-    // Local Field: ancestors need their parent scopes; the root is null and last.
-    const auto ancestors = std::string(R"(,"ancestorProducers":[{"nodeId":")") + row1 + R"(","kind":"Fluid3D"}])";
-    auto local = withPrograms(R"("automaticPlane":false}])", std::string(R"("automaticPlane":false}])") + ancestors);
-    rejects(local, "parent scopes");
-    local.programs += "";
-    local.programs = replace(local.programs, ancestors, ancestors + R"(,"parentScopes":[")" + program1 + R"(",null])");
-    require(read(local, payload) == Result::Ok && payload.ancestorProducers.size() == 1 && payload.parentScopes.size() == 2 &&
-        payload.parentScopes[1] == Id{});
-    local.programs = replace(local.programs, R"(",null])", R"(",null,null])");
-    rejects(local, "root");
 }
 
 auto readFile(const std::filesystem::path& path) -> std::vector<std::uint8_t>

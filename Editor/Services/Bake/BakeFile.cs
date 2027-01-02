@@ -89,8 +89,6 @@ public static class BakeFile
 
     private static void ValidateColumns(IReadOnlyList<PointColumn> columns, int points)
     {
-        if (columns.Count > PointAttributeColumns.MaximumColumns)
-            throw new InvalidDataException($"Baked points have at most {PointAttributeColumns.MaximumColumns} attributes.");
         for (var index = 0; index < columns.Count; index++)
         {
             var column = columns[index];
@@ -107,7 +105,7 @@ public static class BakeFile
         const string malformed = "The attributes of the baked points do not match their size.";
         if (bytes.Length < 4) throw new InvalidDataException(malformed);
         var count = BinaryPrimitives.ReadUInt32LittleEndian(bytes);
-        if (count > PointAttributeColumns.MaximumColumns) throw new InvalidDataException(malformed);
+        if (count > (uint)bytes.Length / 9) throw new InvalidDataException(malformed);
         bytes = bytes[4..];
         var columns = new PointColumn[count];
         for (var index = 0; index < columns.Length; index++)

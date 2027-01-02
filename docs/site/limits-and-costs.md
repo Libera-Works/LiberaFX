@@ -44,14 +44,14 @@ The editor's **Preview** pane lists every limit under **Statistics and limits â†
 | `group-memory` | real constraint | 4 MiB for the instances of a Spawnable Group by default, their particles not counted. A spawn that finds no memory left is left out and counted; the effect goes on. |
 | `vertex-animation-size` | real constraint | 8192 rows of 1024 texels, 4096 frames, 262144 vertices, 1048576 triangles and 65536 pieces per model that moves from a texture |
 | `field-grid-cells` | real constraint | 64 cells along an axis, 32768 in all |
+| `sdf-grid-cells` | real constraint | 256 cells along an axis, 262144 cells in all shapes of one [SDF Field](fields.md#surfaces-sdf-field) |
 | `fields-per-effect` | real constraint | 256 Fields |
 | `constraint-shapes` | real constraint | 8 [Constraint Shapes](constraints.md#constraint-shapes) per Constraint |
 | `fluid-memory-cap` | real constraint | `fluidMemoryMiB` of the platform profile ([Quality and platform limits](scalability.md)) |
 | `fluid-light-grid-cells` | real constraint | The [light on a Fluid 3D](fluid.md#light): 64 cells along an axis, 32768 in all, at most 512 KiB. A larger fluid gets softer shadows. Without light there is no grid and no cost |
 | `gpu-particle-capacity` | real constraint | Capacity of each Particle card on the GPU |
 | `gpu-registers` | real constraint | 512 register words per compiled GPU stage (a Float takes 1, a Float3 3; words are reused once a value is no longer read, constants take none) |
-| `gpu-texture-slots` | real constraint | 4 textures per Particle card on the GPU (Scene Depth takes one; Fields take none) |
-| `unreal-srv-64` | real constraint | 64 shader resource views per stage (a Particle card on the GPU uses 8) |
+| `unreal-srv-64` | real constraint | 64 shader resource views per stage (a Particle card on the GPU uses 5) |
 | `unity-d3d11-uav-8` | real constraint | 8 unordered access views per compute kernel on D3D11 (a Particle card on the GPU uses 4) |
 | `generated-draw-bindings` | real constraint | 64 generated draw textures per scope |
 | `gpu-particle-stride` | real constraint | 512 bytes per GPU particle, custom attributes included |
@@ -67,11 +67,12 @@ The editor's **Preview** pane lists every limit under **Statistics and limits â†
 | `repeated-picture` | real constraint | [Repeat](procedural.md#repeat-picture) in a Procedural Texture: 256 cells a side, 100,000 steps, 64 pictures |
 | `material-textures` | real constraint | 12 different textures in one [Procedural Material](procedural-resources.md); the same texture in two places counts once |
 | `picture-line-pieces` | real constraint | 4,096 lines from point to point in one [Distance to Lines](procedural-resources.md#lines) node |
-| `procedural-model-size` | real constraint | 65,536 vertices and 131,072 triangles in one [Procedural Model](procedural-resources.md#merge-and-copy-to-points), or 16,384 and 32,768 when it changes while playing; 64 nodes. The message names the node |
+| `procedural-model-size` | real constraint | 65,536 vertices and 131,072 triangles in one [Procedural Model](procedural-resources.md#merge-and-copy-to-points), or 16,384 and 32,768 when it changes while playing, and 32 MiB of memory. The message names the node. The number of nodes has no limit of its own. [What changes is made again in the same frame](procedural-resources.md#rebuild), however many models that are |
 | `procedural-resources` | temporary limit | 64 procedural resources per scope |
-| `composite-field-steps` | temporary limit | 8 chained Composites |
+| `composite-field-steps` | temporary limit | 9 Fields in one chain |
 | `render-config-size` | temporary limit | 4 MiB of render configuration per scope |
 | `package-size` | real constraint | 512 MiB for one effect: the editor writes no larger package, and no engine imports one |
+| `live-preview-size` | real constraint | 128 MiB for one effect that the live preview shows in an engine, the same in every engine. A larger effect can be exported and imported |
 | `gpu-particle-counts` | feature not available yet | The live GPU particle count is not read back |
 | `gpu-time-per-effect` | feature not available yet | GPU time is measured for the whole frame only |
 | `rule-graph-tier` | feature not available yet | Rule graphs read the High quality tier |

@@ -101,18 +101,13 @@ static_assert(gpu::kLbInstanceTransform0 == 0 && gpu::kLbInstanceTransform2 == 2
 
 void allocateInstances(const GpuLiveResources& live, MultiMesh& multiMesh)
 {
-    const auto count = multiMesh.get_instance_count();
-    if (live.enabled)
-    {
-        // The resource has no indirect flag; the server's allocation (zeroed) replaces the resource's.
-        if (auto* server = RenderingServer::get_singleton())
-            server->multimesh_allocate_data(multiMesh.get_rid(), count, RenderingServer::MULTIMESH_TRANSFORM_3D, false, true, true);
-        return;
-    }
-    auto zero = PackedFloat32Array{};
-    zero.resize(static_cast<std::int64_t>(count) * gpu::kLbInstanceBytes / sizeof(float));
-    zero.fill(0.0f);
-    multiMesh.set_buffer(zero);
+    // Godot's allocation is zeroed. Nothing of it may be set from the CPU: with TAA on, Godot then draws from the second half of a
+    // doubled buffer (#573), and the kernels write the first.
+    if (!live.enabled) return;
+    // The resource has no indirect flag; the server's allocation replaces the resource's.
+    if (auto* server = RenderingServer::get_singleton())
+        server->multimesh_allocate_data(multiMesh.get_rid(), multiMesh.get_instance_count(), RenderingServer::MULTIMESH_TRANSFORM_3D,
+            false, true, true);
 }
 
 void decideLive(const Emitter& emitter, const Ref<Mesh>& mesh, GpuLiveResources& live)
@@ -163,7 +158,12 @@ void publishInstanceCount(Emitter& emitter)
             server->multimesh_set_mesh(drawn->get_rid(), mesh->get_rid());
         };
         renew(resources.multiMesh);
-        for (auto& variant : resources.viewVariants) renew(variant.multiMesh);
+        renew(resources.mirror.multiMesh);
+        for (auto& variant : resources.viewVariants)
+        {
+            renew(variant.multiMesh);
+            renew(variant.mirror.multiMesh);
+        }
     }
     live.meshId = id;
     live.meshRevision = revision;
@@ -186,7 +186,7 @@ auto recordLiveOrder(RenderingDevice& device, const GpuWorkPrograms& programs, E
     }
     if (!sorted && !live.order.is_valid()) live.order = device.storage_buffer_create(emitter.capacity * 8);
     if (!live.counts.is_valid() || (!sorted && !live.order.is_valid())) return false;
-    static thread_local auto builder = gpu_work::Builder{};
+    auto& builder = perThread<gpu_work::Builder>([] {});
     builder.reset();
     auto input = gpu_work::LiveInstancesInput{};
     input.capacity = emitter.capacity;
@@ -209,14 +209,18 @@ void dispatchInstances(RenderingDevice& device, std::int64_t list, const GpuLive
 
 auto recordLiveCommands(RenderingDevice& device, Emitter& emitter) -> bool
 {
-    auto& resources = emitter.particleResources();
-    if (!resources.live.enabled || resources.multiMesh.is_null()) return true;
+    return recordLiveCommands(device, emitter.particleResources().live, emitter.particleResources().multiMesh);
+}
+
+auto recordLiveCommands(RenderingDevice& device, const GpuLiveResources& live, const Ref<MultiMesh>& multiMesh) -> bool
+{
+    if (!live.enabled || multiMesh.is_null()) return true;
     auto* server = RenderingServer::get_singleton();
-    const auto commands = server ? server->multimesh_get_command_buffer_rd_rid(resources.multiMesh->get_rid()) : RID{};
+    const auto commands = server ? server->multimesh_get_command_buffer_rd_rid(multiMesh->get_rid()) : RID{};
     if (!commands.is_valid()) return true; // no mesh yet: nothing is drawn
     // One command of 5 words per surface; word 1 is the instance count.
-    for (auto surface = 0u; surface < resources.live.surfaces; ++surface)
-        if (device.buffer_copy(resources.live.counts, commands, kLbLiveInstances, surface * 20 + 4, 4) != OK) return false;
+    for (auto surface = 0u; surface < live.surfaces; ++surface)
+        if (device.buffer_copy(live.counts, commands, kLbLiveInstances, surface * 20 + 4, 4) != OK) return false;
     return true;
 }
 

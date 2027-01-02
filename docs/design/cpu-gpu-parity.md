@@ -63,7 +63,7 @@ the first two of these; what is left:
 
 ### What a Warmup of GPU particles costs
 
-All steps go to the GPU in the first frame. Measured on 2026-12-31 (RX 6700 XT, Godot Forward+; ms; the longest frame after Play, from the third play on):
+Measured with all steps in the first frame, as it was until #630, on 2026-12-31 (RX 6700 XT, Godot Forward+; ms; the longest frame after Play, from the third play on):
 
 | Effect | Steps | Play, GPU particles | Longest frame, GPU particles | Play, CPU particles |
 | --- | --- | --- | --- | --- |
@@ -72,8 +72,8 @@ All steps go to the GPU in the first frame. Measured on 2026-12-31 (RX 6700 XT, 
 | WeatherRain | 20 s at 60 fps = 1200 (the limit) | 47 | 190 | not measured |
 | WeatherSnow | 20 s at 60 fps = 1200 (the limit) | 47 | 225 | not measured |
 
-An ordinary Warmup stays in one frame. Near the limit it is a visible hitch, and longer on a slower GPU: spreading it over frames is an issue of its own.
-Unity and Unreal are not measured.
+An ordinary Warmup stays in one frame. Near the limit of 1,200 steps that was a visible hitch, and longer on a slower GPU. Since #630 Core cuts a heavy one into parts, one for
+each advance, and the effect is shown when it is warm ([time-determinism.md](time-determinism.md), "Warm-up"). The size of a part is not yet measured in Unity and Unreal.
 
 ### Known limits of World Fields
 
@@ -160,7 +160,7 @@ which `GraphMatrixLowering` makes of vector nodes (#156). `--kernel-groups` comp
 **Built 2026-12-31 (#562), without a change of an engine, a shader or the package.** `GpuStageInputs.cs`.
 
 A GPU particle already has six rows of values that the Effect Graph computes, that Core records for each step and that every engine uploads for each
-instance: those of an Owner Discontinuity (FieldMappings rows 16 to 21). A Particle card on the GPU has no other use for them, because a card has
+instance: those of an Owner Discontinuity (FieldMappings rows 4 to 9). A Particle card on the GPU has no other use for them, because a card has
 ordinary pins for such values. So the inputs of its Spawn and Update travel there.
 
 - **Room:** 22 numbers for a card. A value stays in one row, the widest are placed first, and a value that goes to both stages travels once. When
@@ -265,7 +265,8 @@ Steps a to f are done; g and h follow later.
   program (the hints of life, idle end, length, World Fields and Point Sets) reads `RunsOnLowering.InEditor`, which never throws.
 - **Old files:** the conversion to the new form (#564) turns a GPU Particle and its kernels into the card and its two stages. What it cannot turn stays as a sealed
   card. The bundled samples are converted.
-- **World Field has a pin for a position** on both, and without a wire it reads at the particle. **Collide Field** works on both.
+- **World Field has a pin for a position** on both, and without a wire it reads at the particle. Its pin **Enabled** switches the search off for each particle, and all outputs
+  of one node come from one search (#521, #523, [field-kinds.md](field-kinds.md)). **Collide Field** works on both.
 - **Node packs** give one node for both; what a pack has for one side only is refused with its reason.
 - **MCP:** `gpu_create_particle` makes the card; its stages are edited with the `libera_graph` tools. `gpu_read_program`, `gpu_compile` and the exports show the program made
   of it. `gpu_apply_plan` and `gpu_open_workspace` are for fluids.
@@ -301,10 +302,10 @@ worth having, and the project format would have to change after the RC. So d sho
 | Values of the emitter and the step | 5 | 14 | 1 | 0 | 1 |
 | Types of a custom attribute | 5 | 0 | 3 | 0 | 1 |
 | Renderer cards | 6 | 0 | 1 | 0 | 0 |
-| Settings, pins and Render Outputs of the cards that both have | 137 | 4 | 0 | 0 | 6 |
+| Settings, pins and Render Outputs of the cards that both have | 144 | 4 | 0 | 0 | 6 |
 | Settings and pins of the particle card | 9 | 11 | 0 | 1 | 2 |
-| Standard modules | 72 | 0 | 0 | 0 | 1 |
-| **Together** | 639 | 66 | 13 | 11 | 27 |
+| Standard modules | 74 | 0 | 0 | 0 | 1 |
+| **Together** | 648 | 66 | 13 | 11 | 27 |
 
 ### Item 4: What a kernel has, in modules too
 

@@ -30,7 +30,7 @@ namespace LiberaFx.Unity
         // scene (LiberaFxRenderTargetSprites); an Engine Material sprite there draws its submission into the slot with its
         // own shader (the submission's sort carries the slot, LiberaFxRenderTargetMeshDraw).
         private LiberaFxRenderTargetSprites slotDraw;
-        private Mesh quad;
+        private LiberaFxSpriteQuad quad;
         private ComputeBuffer instanceBuffer, customBuffer, materialBuffer, rowsStandIn;
         private Vector4[] instances = Array.Empty<Vector4>(), custom = Array.Empty<Vector4>(), materialData = Array.Empty<Vector4>();
         private Matrix4x4[] places; // of a material that does not read our rows
@@ -47,6 +47,8 @@ namespace LiberaFx.Unity
         private LiberaFxCpuDecalRenderer decalRenderer;
         // #150 a Light Renderer gives its particles to the cameras' fake lights or to point lights instead.
         private LiberaFxCpuLightRenderer lightRenderer;
+        // #302 a renderer of the project: its own code draws the particles.
+        private LiberaFxProjectRenderer projectRenderer;
         // Render Graph inputs and outputs for every live particle (grown on demand).
         private LiberaFxRenderGraph renderGraph;
         private int positionSlot, rightSlot, upSlot, sizeSlot, colorSlot;
@@ -96,8 +98,8 @@ namespace LiberaFx.Unity
         internal LiberaFxCpuMetaballRenderer Metaball => metaballRenderer;
         // A CPU Model Renderer (null for sprites and metaballs).
         internal LiberaFxCpuModelRenderer Model => modelRenderer;
-        // A CPU Decal Renderer or a Light Renderer: not drawn per camera, it follows LOD itself (LiberaFxLodViews.DrawnAnywhere).
-        internal bool IsDecal => decalRenderer != null || lightRenderer != null;
+        // A CPU Decal Renderer, a Light Renderer or one of the project: not drawn per camera, it follows LOD itself (LiberaFxLodViews.DrawnAnywhere).
+        internal bool IsDecal => decalRenderer != null || lightRenderer != null || projectRenderer != null;
         internal LiberaFxCpuLightRenderer Light => lightRenderer;
         // #285: before Builds: a material that reads LOD Fade keeps its card drawing through a transition window.
         internal void MarkLodFade()
@@ -110,6 +112,8 @@ namespace LiberaFx.Unity
         internal int InstanceCount => submission?.proceduralInstances ?? 0;
         // The sprites or model copies of the last frame; the scope sets 0 before each, as not every frame builds the card.
         internal int Drawn { get; set; }
+        // #515: the picture of its scope that it was built from (LiberaScopePause), or 0.
+        internal ulong Picture { get; set; }
         // Draw order and bounds from the package (#130, #133).
         internal LiberaFxDrawSort Sort => definition.sort;
 
@@ -135,7 +139,12 @@ namespace LiberaFx.Unity
                     instance.decalRenderer = new LiberaFxCpuDecalRenderer(parent, definition, proceduralResources, resolveGenerated);
                     return instance;
                 }
-                if (definition.lightDescription != null)
+                if (definition.project != null)
+                {
+                    instance.projectRenderer = new LiberaFxProjectRenderer(parent, definition);
+                    return instance;
+                }
+                if (definition.description != null)
                 {
                     instance.lightRenderer = new LiberaFxCpuLightRenderer(parent, definition, metresPerUnit);
                     return instance;
@@ -157,7 +166,7 @@ namespace LiberaFx.Unity
                 instance.spriteMaterial.TellUnread();
                 instance.readsParameters = definition.materialParameters != null;
                 LiberaFxMaterialParameters.WarnUnread(definition.materialParameters, new[] { instance.spriteMaterial.material }, "Sprite " + definition.nodeId);
-                instance.quad = CreateQuad();
+                instance.quad = definition.quad?.Lease() ?? new LiberaFxSpriteQuad();
                 var prepared = definition.spriteMaterial;
                 instance.propertyState = new LiberaFxDrawPropertyState(
                     1 + prepared.texturePropertyIds.Length + prepared.parameterPropertyIds.Length);
@@ -166,7 +175,7 @@ namespace LiberaFx.Unity
                 instance.submission.owner = parent;
                 instance.submission.sort = definition.sort;
                 instance.submission.useMeshRendererLighting = prepared.engineMaterial;
-                instance.submission.Configure(instance.quad, instance.spriteMaterial.material, 0,
+                instance.submission.Configure(instance.quad.Mesh, instance.spriteMaterial.material, 0,
                     parent.gameObject.layer, statistics);
                 if (!string.IsNullOrEmpty(definition.sort.slot) && !definition.spriteMaterial.engineMaterial)
                     instance.slotDraw = new LiberaFxRenderTargetSprites(definition.sort, parent, instance.spriteMaterial.procedural, false);
@@ -180,17 +189,30 @@ namespace LiberaFx.Unity
             }
         }
 
-        // The built-in unit quad of every sprite: corners at +-0.5 in x/y, uv (0,0) bottom left. Its front is the side that
-        // shows the picture unmirrored: -z in Unity, as Unity's own quad (#342; a one-sided material culled it before).
-        internal static Mesh CreateQuad()
+        /// <summary>#388: a card of sprites that shows nothing of this play in the next one. Not with a copy of a project's material: the game can
+        /// have changed the original meanwhile, and the next play shows it as it is then. Models, metaballs, decals and lights are made again.</summary>
+        internal bool CanRest => !disposed && parent && submission != null && string.IsNullOrEmpty(definition.sort.slot) &&
+            (!definition.spriteMaterial.engineMaterial || ReferenceEquals(spriteMaterial.material, definition.spriteMaterial.engineMaterial));
+
+        /// <summary>The play is over. The buffers stay, for PlayAgain.</summary>
+        internal void Rest()
         {
-            var mesh = new Mesh { name = "Libera FX sprite quad", hideFlags = HideFlags.DontSave };
-            mesh.vertices = new[] { new Vector3(-.5f, -.5f), new Vector3(.5f, -.5f), new Vector3(.5f, .5f), new Vector3(-.5f, .5f) };
-            mesh.uv = new[] { new Vector2(0, 0), new Vector2(1, 0), new Vector2(1, 1), new Vector2(0, 1) };
-            mesh.normals = new[] { Vector3.back, Vector3.back, Vector3.back, Vector3.back };
-            mesh.triangles = new[] { 0, 2, 1, 0, 3, 2 };
-            mesh.UploadMeshData(false);
-            return mesh;
+            ForgetPostponed();
+            LiberaFxCpuSpriteBatches.Leave(batchMember);
+            foreach (var copy in viewCopies) copy.Dispose();
+            viewCopies.Clear();
+            submission.Rest();
+            gpuSprites?.ForgetReach();
+            viewGroup = -1;
+            drawnOnGpu = false;
+            Drawn = 0;
+            Picture = 0;
+        }
+
+        internal void PlayAgain()
+        {
+            if (batchMember != null) batchMember.alone = true;
+            submission.Configure(quad.Mesh, spriteMaterial.material, 0, parent.gameObject.layer, statistics);
         }
 
         void UpdateCore(NativeInstance.NativeSpawnableHostBase host, byte[] containerId, ulong instanceId)
@@ -218,6 +240,11 @@ namespace LiberaFx.Unity
             if (lightRenderer != null)
             {
                 lightRenderer.Update(host, containerId, instanceId);
+                return;
+            }
+            if (projectRenderer != null)
+            {
+                projectRenderer.Update(host, containerId, instanceId);
                 return;
             }
             var result = host.CpuParticleCount(containerId, instanceId, definition.systemIdBytes, out var count);
@@ -533,6 +560,8 @@ namespace LiberaFx.Unity
             decalRenderer?.Dispose();
             decalRenderer = null;
             lightRenderer?.Dispose();
+            projectRenderer?.Dispose();
+            projectRenderer = null;
             lightRenderer = null;
             if (submission != null) submission.Dispose();
             submission = null;
@@ -553,7 +582,8 @@ namespace LiberaFx.Unity
             instanceBuffer = customBuffer = materialBuffer = rowsStandIn = null;
             spriteMaterial?.Dispose();
             spriteMaterial = null;
-            if (quad) DestroyOwned(quad);
+            quad?.Dispose();
+            quad = null;
             if (extraTexture) DestroyOwned(extraTexture);
         }
 

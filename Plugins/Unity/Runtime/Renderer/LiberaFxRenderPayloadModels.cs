@@ -37,13 +37,6 @@ namespace LiberaFx.Unity
         public int slot, association, index;
     }
 
-    // A GPU program resource slot fed by a fluid output (this scope's or an ancestor scope's).
-    internal sealed class LiberaFxGeneratedGpuResource
-    {
-        internal string resourceId, producerNodeId;
-        internal uint output; // NativeDescriptions.Output*
-    }
-
     [Serializable] internal sealed class LiberaFxRenderMaterialPayload
     {
         public int slot;
@@ -103,6 +96,7 @@ namespace LiberaFx.Unity
     internal sealed class LiberaFxPreparedGpuProgram
     {
         public ParticleSpriteAnimation spriteAnimation;
+        internal LiberaFxSpriteQuad quad; // of the effect (LiberaFxPreparedDraws); null: each runtime has its own
         public string nodeId;
         public bool draws, borrows; // #562: false: only simulated, with its ribbons; true: draws the particles of the entry in front
         public string rendererId; // #413: the flow id of its sprite, model or other renderer
@@ -112,7 +106,6 @@ namespace LiberaFx.Unity
         // A sprite's material (sprite-materials.md) and whether its flipbook crossfades frames.
         public LiberaFxPreparedSpriteMaterial spriteMaterial;
         public bool frameBlend, castShadows;
-        internal LiberaFxGeneratedGpuResource[] generatedResources = Array.Empty<LiberaFxGeneratedGpuResource>();
         public LiberaFxPreparedRenderNode model; // A GPU Model Renderer's model and materials, else null.
         // #181: a GPU Model Renderer's Procedural Model (then model is null) and its Procedural Material, if any.
         public string proceduralModel, proceduralModelMaterial;
@@ -153,18 +146,17 @@ namespace LiberaFx.Unity
         internal LiberaFxProceduralDescription procedural;
         internal LiberaFxLodLevels levels; // the scope's quality / LOD table; null when no draw is limited
         public string templateId;
+        internal byte[] containerId; // of a Spawnable Group, as Core gives it; null: the root
         // The scope's GPU container snapshots (GPU particle programs and fluids).
         public int gpuContainerCount;
         // #128: the Render View this scope draws into (Game by default).
-        public string renderView = LiberaFxRenderViewFilter.Game;
-        // Local Field: the scopes above this one, nearest first (null = the root); set when it reads ancestor fluids.
-        public string[] parentScopes;
+        public LiberaFxName renderView = LiberaFxRenderViewFilter.Game;
         public LiberaFxPreparedRenderNode[] renderNodes;
         public LiberaFxPreparedCpuParticleRenderer[] cpuParticles;
         // #300: Core's reasons why a renderer of this scope keeps a material per effect (statistics).
         public string[] unmerged = Array.Empty<string>();
-        // #302: the renderer of each draw that is left out because nobody registered it.
-        public string[] missingRenderers = Array.Empty<string>();
+        // #302: its draws that the project's own code draws.
+        internal LiberaFxProjectDraw[] projectDraws = Array.Empty<LiberaFxProjectDraw>();
         public LiberaFxPreparedGpuProgram[] gpuPrograms;
         public LiberaFxPreparedFluidProgram[] fluidPrograms;
         internal LiberaFxPreparedFluid3DProgram[] fluid3DPrograms;
@@ -187,6 +179,7 @@ namespace LiberaFx.Unity
     {
         public uint[] materialCustomSlots;
         public ParticleSpriteAnimation spriteAnimation;
+        internal LiberaFxSpriteQuad quad; // a sprite's, of the effect (LiberaFxPreparedDraws); null: each instance has its own
         public byte[][] drawRows;
         public string nodeId;
         public byte[] nodeIdBytes;
@@ -225,11 +218,12 @@ namespace LiberaFx.Unity
         // #171 a CPU Decal Renderer (its Engine Material is metaballMaterial.engineMaterial) and its Max angle.
         public bool decal;
         public double decalMaxAngle = 180;
-        // #150 a Light Renderer: Core's description of the scope and the draw's index in it (null: not one). Kept, so that an
-        // instance reads no JSON.
-        internal NativeRenderDescription lightDescription;
-        public uint lightDraw;
-        public bool engineLights; // its Light type; else fake lights
+        // #150 a Light Renderer or #302 one of the project: Core's description of the scope and the draw's index in it (null:
+        // another one). Kept, so that an instance reads no JSON.
+        internal NativeRenderDescription description;
+        internal uint descriptionDraw;
+        public bool engineLights; // a Light Renderer's Light type; else fake lights
+        internal LiberaFxProjectDraw project; // null: not one of the project; its Engine Material is metaballMaterial
         // Draw order and bounds (#130, #133).
         public LiberaFxDrawSort sort = LiberaFxDrawSort.None;
     }

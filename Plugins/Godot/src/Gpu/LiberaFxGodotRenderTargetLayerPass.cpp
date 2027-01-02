@@ -111,7 +111,7 @@ void dispatchCopy(RenderingDevice& rd, const RID& shader, const RID& pipeline, c
     auto bindings = TypedArray<RDUniform>{};
     bindings.append(uniform(RenderingDevice::UNIFORM_TYPE_SAMPLER_WITH_TEXTURE, 0, sampler, from));
     bindings.append(uniform(RenderingDevice::UNIFORM_TYPE_IMAGE, 1, to));
-    const auto set = rd.uniform_set_create(bindings, shader, 0);
+    const auto set = raster::uniformSet(rd, bindings, shader);
     if (!set.is_valid()) return;
     const auto list = rd.compute_list_begin();
     rd.compute_list_bind_compute_pipeline(list, pipeline);
@@ -268,7 +268,7 @@ auto LayerComposite::prepare(RenderingDevice& rd, std::int64_t framebufferFormat
     }
     auto bindings = TypedArray<RDUniform>{};
     bindings.append(uniform(RenderingDevice::UNIFORM_TYPE_SAMPLER_WITH_TEXTURE, 0, sampler_, layer));
-    out.set = rd.uniform_set_create(bindings, compositeShader_, 0);
+    out.set = raster::uniformSet(rd, bindings, compositeShader_);
     out.pipeline = pipeline;
     out.push = inverseSize(slotSize);
     return out.set.is_valid();
@@ -367,7 +367,7 @@ void LiberaRenderTargetLayerEffect::_render_callback(int32_t type, RenderData* d
     }
     auto bindings = TypedArray<RDUniform>{};
     bindings.append(render_targets::uniform(RenderingDevice::UNIFORM_TYPE_SAMPLER_WITH_TEXTURE, 0, sampler_, kLbSceneDepth));
-    const auto set = rd->uniform_set_create(bindings, shader_, 0);
+    const auto set = raster::uniformSet(*rd, bindings, shader_);
     if (!set.is_valid()) return;
     const auto push = render_targets::inverseSize(size);
     const auto list = rd->draw_list_begin(framebuffer_, RenderingDevice::DRAW_DEFAULT_ALL, PackedColorArray{}, 1.0, 0,

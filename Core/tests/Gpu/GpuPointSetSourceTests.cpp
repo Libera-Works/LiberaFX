@@ -243,7 +243,7 @@ int main() {
         std::memcpy(&built[index].extra[2], &first, 4);
         std::memcpy(&built[index].extra[3], &last, 4);
     }
-    const std::uint32_t segments[8] = {0, 1, kLbDroppedSegment, 3, 4, 7, 0, 0};
+    const std::uint32_t segments[8] = {0, 1, kLbDroppedSegment | 2, 3, 4, 7, 0, 0};
     publishTopology(built.data(), 5, segments, 4, 8, 8, 8, region);
     LIBERAFX_CHECK(region.size() == regionWords(8, 8) && region[0] == 5 && region[1] == 3 && region[4] == 8 && region[5] == kLbKindTopology);
     LIBERAFX_CHECK(near(real(region[2]), 1 + 2 + 3)); // total length of the kept segments
@@ -291,7 +291,11 @@ int main() {
     const point_set::PointSet* one[] = {nullptr};
     words.clear();
     LIBERAFX_CHECK(point_set::packGpu(one, 1, words, &stored, &tail) == 0 && words.size() == tail + regionWords(3, 0, 1) && words[tail + 5] == kLbKindValues);
-    LIBERAFX_CHECK(words[words[1 + 24] + 5] == tail + kLbRegionHeaderWords + kLbPointWords * 3 && words[words[1 + 24] + 4] == 0);
+    LIBERAFX_CHECK(words[words[1 + 24]] == 6 && words[words[1 + 24] + 6] == tail + kLbRegionHeaderWords + kLbPointWords * 3 && words[words[1 + 24] + 5] == 0);
+    stored.columns[0] = 40; // #356: past 16
+    words.clear();
+    LIBERAFX_CHECK(point_set::packGpu(one, 1, words, &stored, &tail) == 0 && words.size() == tail + regionWords(3, 0, 1) && words[words[1 + 24]] == 41 &&
+        words[words[1 + 24] + 41] == tail + kLbRegionHeaderWords + kLbPointWords * 3);
     std::printf("GPU point set source tests passed.\n");
     return 0;
 }

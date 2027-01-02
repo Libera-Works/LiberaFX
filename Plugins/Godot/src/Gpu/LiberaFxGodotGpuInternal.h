@@ -10,6 +10,7 @@
 #include "LiberaFxGodotGpuSort.h"
 #include "LiberaFxGodotGpuInstances.h"
 #include "LiberaFxGodotGpuLive.h"
+#include "LiberaFxGodotGpuMirrored.h"
 #include "LiberaFxGodotGpuDrawBox.h"
 #include "LiberaFxGodotGpuMaterialParameters.h"
 #include "LiberaFxGodotMaterialParameters.h"
@@ -60,8 +61,6 @@ using MatrixRows = std::array<NodeId, 4>;
 inline constexpr auto kLbPacketHeaderBytes = liberafx::gpu::kLbGpuPacketHeaderBytes;
 inline constexpr auto kLbInstructionBytes = liberafx::gpu::kLbGpuInstructionBytes;
 inline constexpr auto kLbMaxRegisterWords = liberafx::gpu::kLbGpuMaxRegisterWords;
-inline constexpr auto kLbMaxFlowResources = liberafx::gpu::kLbGpuMaxFlowResources;
-inline constexpr auto kLbFlowHeaderBytes = liberafx::gpu::kLbGpuFlowHeaderBytes;
 inline constexpr auto kLbMissing = std::numeric_limits<std::uint32_t>::max();
 
 struct Kernel {
@@ -119,7 +118,7 @@ struct EmitterConfig {
     // Core describes it; modelMesh is that model with its material overrides, resolved at creation.
     bool model = false;
     std::array<std::uint32_t, 6> modelSlots{};
-    // A GPU Metaball Renderer ("builtin:metaball"): position, radius, weight and color.
+    // A GPU Metaball Renderer ("builtin:metaball"): position, radius, weight and color, and where a shape starts (0: balls).
     bool metaball = false;
     float metaballIsoLevel = 0.5f;
     float metaballVoxelSize = 0.1f;
@@ -154,8 +153,8 @@ struct EmitterConfig {
     std::uint8_t batchFallback = 2; // Disabled until the payload says
     // #212: K children per event of the Event Points set at scope index eventSpawnSet, on the GPU (perEvent 0: none).
     std::uint32_t eventSpawnSet = 0, eventSpawnPerEvent = 0;
-    // Scene Depth slots (W7c): the captured linear depth, mapping rows refreshed every frame.
-    std::array<bool, kLbMaxFlowResources> sceneDepthSlots{};
+    // A kernel reads Scene Depth (W7c): the captured linear depth, its mapping rows refreshed every frame.
+    bool readsSceneDepth = false;
 };
 
 struct KernelResources {
@@ -182,6 +181,7 @@ struct GpuViewVariant {
     bool metaball = false;
     std::shared_ptr<material_parameters::Values> parameters; // #300, as EmitterResources'
     GpuParameterPass parameterPass;
+    GpuMirror mirror; // #631, as EmitterResources'
 };
 
 struct GpuPoolChunk; // LiberaFxGodotGpuPool.h
@@ -240,7 +240,7 @@ struct EmitterResources {
         swap(cleanup, other.cleanup);
         swap(kernelResources, other.kernelResources);
         swap(stepWork, other.stepWork);
-        swap(flowMaps, other.flowMaps);
+        swap(sceneDepth, other.sceneDepth);
         swap(registers, other.registers);
         swap(registerCount, other.registerCount);
         swap(renderStorage, other.renderStorage);
@@ -256,6 +256,7 @@ struct EmitterResources {
         swap(spriteChannelTexture, other.spriteChannelTexture);
         swap(parameters, other.parameters);
         swap(parameterPass, other.parameterPass);
+        swap(mirror, other.mirror);
         swap(materialShared, other.materialShared);
         swap(particleSort, other.particleSort);
         swap(live, other.live);
@@ -267,6 +268,7 @@ struct EmitterResources {
         swap(worldFieldUpload, other.worldFieldUpload);
         swap(worldFieldFrame, other.worldFieldFrame);
         swap(worldFieldCapacity, other.worldFieldCapacity);
+        swap(worldFieldSent, other.worldFieldSent);
         swap(fieldMappingData, other.fieldMappingData);
         swap(particles, other.particles);
         swap(poolPlace, other.poolPlace);
@@ -302,8 +304,7 @@ struct EmitterResources {
     std::function<void(EmitterResources&)> cleanup;
     std::array<KernelResources, 2> kernelResources;
     GpuKeptBuffers stepWork; // the uniform sets of its step (#574)
-    // The textures by resource slot (invalid = unused): the depth picture of a Scene Depth slot, which is borrowed.
-    std::array<godot::RID, kLbMaxFlowResources> flowMaps{};
+    godot::RID sceneDepth; // the captured depth picture, borrowed (invalid: not read, or there is none)
     godot::RID registers; // Simulation registers (#225): capacity x registerCount words, word-major.
     std::uint32_t registerCount = 0;
     // Render Graph (renderer bindings): packet, output rows, what its work list makes (#574) and the
@@ -326,6 +327,7 @@ struct EmitterResources {
     // #168 the draw order (LiberaFxGodotGpuSort.cpp): the sorted table, the slot each sprite instance draws and its copy.
     GpuParticleSortResources particleSort;
     std::vector<GpuDrawBoxPass> drawBoxes; // #413 measured for an editor's preview: the particles' draw, then each topology's
+    GpuMirror mirror; // #631 the second draw of a Model Renderer, for the models that mirror their mesh
     GpuLiveResources live; // #295 only the live instances are drawn (LiberaFxGodotGpuLive.cpp)
     godot::RID fieldMappingStorage;
     godot::PackedByteArray fieldMappingData;
@@ -344,6 +346,7 @@ struct EmitterResources {
     // worldFieldWords: the whole block; worldFieldUpload: the words of it that worldFieldBytes holds (#455).
     std::uint32_t worldFieldWords = 0, worldFieldUpload = 0, worldFieldCapacity = 0;
     std::uint64_t worldFieldFrame = 0; // fluidGridFrame of the words
+    SentStillWords worldFieldSent;
     godot::RID particles;
     // #250 fixed-step render interpolation (EmitterConfig::renderBlend): the particles copied just before the last step
     // of an advance (valid once copied) and the particles every draw-side kernel reads: their mix with the last step by
@@ -391,6 +394,9 @@ struct EmitterResources {
 struct EmitterFrame {
     // #135: false = the emitter was not in view for 2 frames: present skips its Render Graph and instance writes.
     bool buildRender = true;
+    // #515: its scope stands still, and what was built for the picture (ScopePause) is what is drawn: nothing is recorded.
+    bool rests = false;
+    std::uint64_t picture = 0;
     // #231 (quality-lod.md §8.1): set to Stop and off at the host's tier: not simulated; cleared once when it stops.
     bool qualityStopped = false;
     bool clear = false; // since this round: its particles go
@@ -490,7 +496,7 @@ void hideSkippedDraw(const EmitterConfig& emitter, std::uint64_t visualId);
 
 // What Core's frame says of the emitters in one round of steps (LiberaFxGodotGpuFrameInputs.cpp, main thread).
 auto takeRound(const LiberaGpuFrame& frame, std::uint32_t round, std::vector<Emitter>& emitters, godot::String& error) -> Result;
-// The gpu-particle FieldMappings buffer (binding 7): four float4 rows per texture slot (4 slots), then at
+// The gpu-particle FieldMappings buffer (binding 5): the four float4 rows of Scene Depth, then at
 // kLbGpuDiscontinuityRow the rows that Core wrote.
 inline constexpr auto kLbFieldMappingBytes = liberafx::gpu::kLbGpuFieldMappingRowCount * 16u;
 // The Render Graph view rows and projection of the current camera, in effect world space (LiberaFxGodotGpuFrameInputs.cpp).
@@ -538,6 +544,11 @@ struct GpuScopeConfig {
     std::vector<Fluid3DProgram> volumes;
     std::vector<GeneratedGpuDrawTexture> drawBindings;
     std::vector<gpu_payload::NodePackUse> nodePacks; // #326
+};
+// The scopes of an effect, 0 the effect, 1 + i its templates[i]: as they are read, without the project's models and materials, which every
+// play looks up: a copy of them would not follow a game that changes them.
+struct GpuScopes final {
+    std::vector<GpuScopeConfig> items;
 };
 // featureLevel: godot_adapter::featureLevel of the package.
 // scope: 0 the effect, 1 + i its templates[i]. Core reads it once for all plays of the effect (#394).

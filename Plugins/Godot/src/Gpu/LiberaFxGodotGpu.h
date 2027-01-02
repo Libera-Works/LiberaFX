@@ -25,7 +25,7 @@ namespace godot { class RenderingDevice; }
 
 namespace liberafx::godot_adapter {
 class ProceduralPackageRenderer;
-namespace gpu_detail { struct GpuDrawBoxLog; }
+namespace gpu_detail { struct GpuDrawBoxLog; struct GpuScopes; }
 
 struct GeneratedGpuDrawTexture final {
     std::array<std::uint8_t, 16> nodeId{}, producerNodeId{};
@@ -54,13 +54,15 @@ public:
     // receives the Engine Material of its one surface, if it has one.
     using ModelResolver = std::function<Result(const draw::Model& model, godot::Ref<godot::Mesh>& mesh,
         godot::Ref<godot::Material>& material, std::vector<GpuModelInput>& inputs)>;
+    // kept: what an earlier play of the effect has read of its scopes (PreparedDraws); null in it: it is read here, and given back.
     // resolveSpriteMaterial reads a GPU Sprite Renderer's material against the player's bindings
     // (without it only built-in and procedural sprite materials resolve).
     using SpriteMaterialResolver = std::function<Result(const sprites::MaterialSource& renderer, sprites::MaterialChoice& choice)>;
     static auto create(const host::EffectPlan& plan, SpawnableHost& host,
         const std::unordered_map<std::string, godot::Ref<godot::Texture2D>>& textureBindings,
         std::unique_ptr<PackageGpuRenderer>& out, godot::String& error, const ModelResolver& resolveModel = {},
-        const SpriteMaterialResolver& resolveSpriteMaterial = {}, const std::string& effectName = {}) -> Result;
+        const SpriteMaterialResolver& resolveSpriteMaterial = {}, const std::string& effectName = {},
+        std::shared_ptr<const gpu_detail::GpuScopes>* kept = nullptr) -> Result;
     // #304: makes the compute programs (shared by every player) that the effect will need, by Core's list (#579), so its first play does
     // not compile. batchDraws: its CPU sprites draw together with those of others. Main thread; nothing happens without a RenderingDevice.
     static void prewarmPrograms(const host::EffectPlan& plan, bool batchDraws);

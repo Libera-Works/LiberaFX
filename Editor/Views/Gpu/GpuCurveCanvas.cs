@@ -4,6 +4,7 @@ using Avalonia.Input;
 using Avalonia.Media;
 using LiberaFx.Converter.Gpu;
 using LiberaFx.Converter.Cpu;
+using LiberaFx.ViewModels.Graph;
 using LiberaFx.Views.Controls;
 
 namespace LiberaFx.Views.Gpu;
@@ -22,6 +23,19 @@ public sealed class GpuCurveCanvas : EditorCanvas
         Focusable = true;
         Height = 160;
     }
+
+    /// <summary>What an input outside 0 to 1 gives (#531): the curve goes on so at both sides of its picture.</summary>
+    public CurveOutside Outside
+    {
+        get => _outside;
+        set
+        {
+            if (_outside == value) return;
+            _outside = value;
+            InvalidateVisual();
+        }
+    }
+    private CurveOutside _outside;
 
     public event Action<GpuCurveData>? CurveCommitted;
     public event Action? SelectionChanged;
@@ -136,6 +150,7 @@ public sealed class GpuCurveCanvas : EditorCanvas
             }
         }
         context.DrawGeometry(null, InkPen("CurveLine", 2), geo);
+        if (b is { MinT: 0, MaxT: 1 }) DrawOutside(context, curve, b);
 
         for (var i = 0; i < _keys.Count; i++)
         {
@@ -143,6 +158,33 @@ public sealed class GpuCurveCanvas : EditorCanvas
             var selected = i == _selectedIndex;
             context.DrawEllipse(Ink(selected ? "CurveSelected" : "CurveKey"), null, pt, selected ? 5.5 : 4.5, selected ? 5.5 : 4.5);
         }
+    }
+
+    // The ends are 0 and 1, and beside them there are no keys.
+    private void DrawOutside(DrawingContext context, GpuCurveData curve, (double MinT, double MaxT, double MinV, double MaxV, Rect Plot) b)
+    {
+        foreach (var side in new[] { new Rect(0, 0, b.Plot.Left, Bounds.Height), new Rect(b.Plot.Right, 0, Math.Max(0, Bounds.Width - b.Plot.Right), Bounds.Height) })
+        {
+            using (context.PushOpacity(.5)) context.FillRectangle(Ink("CurveGrid"), side);
+            if (_outside == CurveOutside.Nothing) continue;
+            using var clip = context.PushClip(side);
+            var line = new StreamGeometry();
+            using (var stream = line.Open())
+            {
+                for (var step = 0; step <= 8; step++)
+                {
+                    var time = (side.Left + side.Width * step / 8 - b.Plot.X) / b.Plot.Width;
+                    var at = _outside == CurveOutside.Hold ? Math.Clamp(time, 0, 1) : time - Math.Floor(time);
+                    var point = ToScreen(time, curve.Evaluate(at), b);
+                    if (step == 0) stream.BeginFigure(point, false);
+                    else stream.LineTo(point);
+                }
+            }
+            context.DrawGeometry(null, InkPen("CurveLabel", 1.5), line);
+        }
+        var end = Text("1", Ink("CurveLabel"), caption: true);
+        context.DrawText(Text("0", Ink("CurveLabel"), caption: true), new Point(b.Plot.Left + 3, b.Plot.Bottom - end.Height));
+        context.DrawText(end, new Point(b.Plot.Right - 3 - end.Width, b.Plot.Bottom - end.Height));
     }
 
     protected override void OnPointerPressed(PointerPressedEventArgs e)

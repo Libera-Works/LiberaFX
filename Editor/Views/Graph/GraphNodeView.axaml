@@ -34,15 +34,7 @@
         </Style>
     </UserControl.Styles>
     <Grid>
-    <!-- While a large graph opens, a card is its outline and its name until its turn comes (GraphCardLayer). -->
-    <Border x:Name="Outline" IsVisible="False" Width="{Binding RenderedWidth}" BorderThickness="{x:Static appearance:CardFrame.Border}" CornerRadius="{x:Static appearance:CardFrame.Radius}"
-            Classes="node-surface" viewsControls:NotDrawnSurface.IsGrey="{Binding IsNotDrawn}" viewsControls:NotDrawnSurface.IsFaded="{Binding IsFaded}" BorderBrush="{Binding BorderBrush}">
-        <Border VerticalAlignment="Top" Padding="8" MinHeight="40" Classes="node-header" Classes.not-drawn="{Binding IsNotDrawn}">
-            <TextBlock Text="{Binding DisplayName}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
-                       Foreground="{DynamicResource EffectForegroundBrush}" />
-        </Border>
-    </Border>
-    <viewsControls:LazyPart x:Name="CardPart" When="{Binding ShowStandardNodeBody}">
+    <viewsControls:LazyPart When="{Binding ShowStandardNodeBody}">
         <Border x:Name="NodeBody" Width="{Binding RenderedWidth}"
                 Classes="node-surface" viewsControls:NotDrawnSurface.IsGrey="{Binding IsNotDrawn}" viewsControls:NotDrawnSurface.IsFaded="{Binding IsFaded}"
                 BorderBrush="{Binding BorderBrush}"
@@ -289,7 +281,8 @@
                                                      IsHitTestVisible="False">
                                                 <Ellipse.Fill>
                                                     <MultiBinding Converter="{StaticResource PortBrushConverter}">
-                                                        <Binding Path="Port.Category" />
+                                                        <Binding Path="Port" />
+                                                        <Binding Path="$parent[viewsGraph:GraphNodeView].DataContext" />
                                                         <Binding Path="$parent[viewsGraph:GraphNodeView].((vmGraph:GraphNodeViewModel)DataContext).PortBrush" />
                                                     </MultiBinding>
                                                 </Ellipse.Fill>
@@ -377,7 +370,8 @@
                                                  IsHitTestVisible="False">
                                             <Ellipse.Fill>
                                                 <MultiBinding Converter="{StaticResource PortBrushConverter}">
-                                                    <Binding Path="Category" />
+                                                    <Binding />
+                                                    <Binding Path="$parent[viewsGraph:GraphNodeView].DataContext" />
                                                     <Binding Path="$parent[viewsGraph:GraphNodeView].((vmGraph:GraphNodeViewModel)DataContext).PortBrush" />
                                                 </MultiBinding>
                                             </Ellipse.Fill>
@@ -605,6 +599,10 @@
                                           Click="OnAddImageClick"
                                           ToolTip.Tip="{DynamicResource Text.Panels.EmbedCommentImage}"
                                           AutomationProperties.Name="{DynamicResource Text.Panels.EmbedCommentImage}" />
+                        <viewsControls:IconButton x:Name="MakeFigureButton" DockPanel.Dock="Right" Icon="Spline" Padding="5,0"
+                                          Click="OnMakeFigureClick"
+                                          ToolTip.Tip="{DynamicResource Text.Comments.MakeFigure}"
+                                          AutomationProperties.Name="{DynamicResource Text.Comments.MakeFigure}" />
                         <TextBlock Text="{Binding Name}" FontWeight="SemiBold" VerticalAlignment="Center"
                                    Foreground="{DynamicResource EffectForegroundBrush}" />
                     </DockPanel>
@@ -616,12 +614,12 @@
                     <viewsControls:CommentMarkupView x:Name="CommentPreview" Margin="8" IsVisible="False"
                                              Text="{Binding CommentText}" Format="{Binding CommentStyle}"
                                              TaskChanged="OnCommentTaskChanged" />
-                    <StackPanel Grid.Column="1" MaxWidth="{Binding CommentPictureWidth}" Margin="4">
-                        <Image x:Name="EmbeddedImage" MaxHeight="{Binding CommentPictureHeight}"
+                    <DockPanel x:Name="CommentPictures" Grid.Column="1" Margin="4">
+                        <Image x:Name="EmbeddedImage" DockPanel.Dock="Top" MaxWidth="{Binding CommentPictureWidth}" MaxHeight="{Binding CommentPictureHeight}"
                                Stretch="Uniform" IsHitTestVisible="False" />
-                        <TextBlock x:Name="ImageStatus" TextWrapping="Wrap" FontSize="{DynamicResource EditorTinyFontSize}"
+                        <TextBlock x:Name="ImageStatus" DockPanel.Dock="Top" IsVisible="{Binding Text, RelativeSource={RelativeSource Self}, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" MaxWidth="{Binding CommentPictureWidth}" TextWrapping="Wrap" FontSize="{DynamicResource EditorTinyFontSize}"
                                    Foreground="{DynamicResource EffectMutedForegroundBrush}" />
-                    </StackPanel>
+                    </DockPanel>
                 </Grid>
                 <Border Grid.Row="2" Width="20" Height="20" HorizontalAlignment="Right"
                         Background="Transparent" Cursor="BottomRightCorner"

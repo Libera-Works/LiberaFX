@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Avalonia;
 using LiberaFx.Models.Commands;
 using LiberaFx.Models.Graph;
@@ -112,6 +113,24 @@ public sealed partial class GraphWorkspaceViewModel
                 ConnectionStatus = error;
             }
         }
+    }
+
+    /// <summary>#346: connects to the next pin of a group of pins, which the card gets with this wire. One undo step.</summary>
+    internal bool TryConnectNextInput(GraphNodeViewModel source, GraphNodeViewModel target, DynamicPinGroupDefinition group, out string? error, string? sourcePortId = null)
+    {
+        var count = DynamicPinSchema.Count(group, target.Parameters);
+        string? refused = null;
+        try
+        {
+            _history.RunCompound(HostTexts.Get("History.Connect", "Connect {0} to {1}", source.DisplayName, target.DisplayName), () =>
+            {
+                SetParameter(target, group.ParameterId, JsonSerializer.SerializeToElement(count + 1));
+                if (!TryConnectNodes(source, target, out refused, DynamicPinSchema.PinId(group, count), sourcePortId)) throw new InvalidOperationException(refused ??= "");
+            });
+        }
+        catch (InvalidOperationException) when (refused is not null) { }
+        error = refused;
+        return refused is null;
     }
 
     /// <param name="allowAutoConversion">A conversion node comes between two types that do not fit; it includes <paramref name="takeType"/>.</param>
@@ -507,7 +526,7 @@ public sealed partial class GraphWorkspaceViewModel
             id: Guid.NewGuid());
         var first = new GraphConnectionViewModel(connection.Source, reroute, "in", connection.SourcePortId);
         var second = new GraphConnectionViewModel(reroute, connection.Target, connection.TargetPortId, "out");
-        ExecuteEdit(new InsertRerouteCommand(this, connection, reroute, first, second));
+        ExecuteEdit(new InsertOnWireCommand(this, connection, reroute, first, second));
         SelectNode(reroute);
         return reroute;
     }
@@ -535,7 +554,7 @@ public sealed partial class GraphWorkspaceViewModel
             var reroute = new GraphNodeViewModel(this, definition, definition.Name, place.X - 12, place.Y - 12);
             created.Add(reroute);
             for (var index = 0; index < wires.Length; index++)
-                commands.Add(new InsertRerouteCommand(this, wires[index], reroute,
+                commands.Add(new InsertOnWireCommand(this, wires[index], reroute,
                     index == 0 ? new GraphConnectionViewModel(wires[0].Source, reroute, "in", wires[0].SourcePortId) : null,
                     new GraphConnectionViewModel(reroute, wires[index].Target, wires[index].TargetPortId, "out")));
         }
@@ -670,15 +689,16 @@ public sealed partial class GraphWorkspaceViewModel
     }
 
     /// <param name="first">The wire into the reroute; null when an earlier command of the edit has added the reroute.</param>
-    private sealed class InsertRerouteCommand(
+    private sealed class InsertOnWireCommand(
         GraphWorkspaceViewModel graph,
         GraphConnectionViewModel original,
         GraphNodeViewModel reroute,
         GraphConnectionViewModel? first,
-        GraphConnectionViewModel second) : IUndoableCommand
+        GraphConnectionViewModel second,
+        string? description = null) : IUndoableCommand
     {
         private int _originalIndex;
-        public string Description => LocalizationService.Shared.Get("Messages.History.InsertReroute",
+        public string Description => description ?? LocalizationService.Shared.Get("Messages.History.InsertReroute",
             original.Source.Name, original.Target.Name);
 
         public void Execute()

@@ -23,9 +23,10 @@ inline auto randomUnit(std::uint32_t seed, std::uint32_t sampleIndex, std::uint3
 // and the GPU writes the same draw as random(seed, sample, nodeSeed * 65536u + lane).
 inline constexpr std::uint32_t kLbNodeSeedMax = 0xffffu;
 constexpr auto nodeSeedStream(std::uint32_t nodeSeed) noexcept -> std::uint32_t { return nodeSeed << 16; }
-// #416: a Random node of an Emission whose particle system does not follow the effect carries the system's SystemSeedSource
-// in its Node Seed input: source × this unit + Node Seed. Written by the converter only.
+// #416: a Random node that does not follow its graph, or that is in the Emission of a particle system that does not, carries the
+// SystemSeedSource in its Node Seed input: source × this unit + Node Seed, below this end. Written by the converter only.
 inline constexpr std::uint32_t kLbNodeSeedSourceUnit = 1u << 20;
+inline constexpr std::uint32_t kLbNodeSeedInputEnd = kLbSeedSources * kLbNodeSeedSourceUnit;
 // Inclusive endpoints; reversed endpoints are swapped. Rejection removes modulo mapping bias.
 auto randomInteger(std::uint32_t seed, std::uint32_t sampleIndex, std::int32_t low, std::int32_t high,
     std::uint32_t streamBase = 0) noexcept -> std::int32_t;

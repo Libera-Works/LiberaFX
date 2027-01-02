@@ -91,8 +91,18 @@ Each picture is drawn twice, before black and before white. It comes as one or m
 
 ## Engines
 
-Godot first (`liberafx_preview_pictures.gd`). Unreal and Unity follow with the same contract; until then the tool says that the
-connected engine cannot do it.
+The single sheet (#354) is drawn by Godot only (`liberafx_preview_pictures.gd`); with another engine the tool says that the connected
+engine cannot do it. The sequence (#400) has the same contract in all three:
+
+| | Godot | Unity | Unreal |
+|---|---|---|---|
+| Who draws | `liberafx_preview_pictures.gd` | `LiberaFxPreviewPictures.cs` | `LiberaPreviewPictures.cpp` |
+| The scene | a viewport with its own world | a preview scene with its own light settings | a preview scene |
+| Linear light | a half float target | a half float target; a project in Gamma colour space is refused | the end of the post-process chain with a fixed exposure and no tone curve |
+| White behind the effect | the background colour | the background colour | a white wall behind the box. A picture of the wall alone says what light 1 is |
+| Light from all around | 0.3 | 0.3 | none: Unreal does not tell a sky light to the fluid, which then uses its own value |
+
+Unity gets the package as its preview does: behind the bindings of the project's assets (`LFXU`).
 
 ## Limits
 

@@ -41,11 +41,11 @@ public static class GpuDsl
 {
     public static GpuDslAst Parse(string text, GpuLimits? limits = null) => new Parser(text, limits ?? new()).Parse();
     public static KernelGraph Compile(string text, string kernelId, KernelStage stage, GpuLimits? limits = null,
-        DslLoweringOptions? options = null, IReadOnlyList<ResourceDeclaration>? resources = null)
-        => Lower(Parse(text, limits), kernelId, stage, limits, options, resources);
+        DslLoweringOptions? options = null)
+        => Lower(Parse(text, limits), kernelId, stage, limits, options);
     public static KernelGraph Lower(GpuDslAst ast, string kernelId, KernelStage stage, GpuLimits? limits = null,
-        DslLoweringOptions? options = null, IReadOnlyList<ResourceDeclaration>? resources = null)
-        => new Lowerer(kernelId, stage, limits ?? new(), options ?? new(), resources ?? []).Run(ast);
+        DslLoweringOptions? options = null)
+        => new Lowerer(kernelId, stage, limits ?? new(), options ?? new()).Run(ast);
 
     /// <summary>#323: a formula: one expression, nothing after it.</summary>
     internal static DslExpression ParseFormula(string text) => new Parser(text, new()).ParseFormula();
@@ -53,7 +53,7 @@ public static class GpuDsl
     /// Inputs that are left out get their defaults.</summary>
     internal static (IReadOnlyList<GpuNode> Nodes, GpuNode Result) LowerFormula(NodePackOperator item, IReadOnlyDictionary<string, NodePackOperator> pack,
         IReadOnlyList<GpuNode> inputs, GpuType result, Func<string> nextId) =>
-        new Lowerer("", KernelStage.Update, new() { MaxNodesPerKernel = NodePackFormula.MaximumNodes }, new(), []) { formula = new(pack, nextId) }.RunFormula(item, inputs, result);
+        new Lowerer("", KernelStage.Update, new() { MaxNodesPerKernel = NodePackFormula.MaximumNodes }, new()) { formula = new(pack, nextId) }.RunFormula(item, inputs, result);
 
     private static GpuValidationException Error(string message, TextSpan span, string? kernel = null, string? node = null)
         => new([new("Dsl", message, kernel, node, null, span)]);
@@ -227,7 +227,8 @@ public static class GpuDsl
                     {
                         if (!Current.String) throw Error($"{name} requires a fixed field name string.", Current.Span);
                         parameter = Current.Text; index++; Require(",");
-                        args.Add(Expression()); Require(")");
+                        args.Add(Expression()); if (Take(",")) args.Add(Expression()); // #521: the Bool that skips the read
+                        Require(")");
                     }
                     else if (name is "sceneDepth" or "collide" or "collideShape" or "pointSetSample" or "pointSetRead" or "pointSetCount" or "decompose")
                     {
@@ -273,8 +274,6 @@ public static class GpuDsl
         private readonly KernelStage stage;
         private readonly GpuLimits limits;
         private readonly DslLoweringOptions options;
-        private readonly IReadOnlyDictionary<string, ResourceDeclaration> resources;
-        private readonly IReadOnlyList<ResourceDeclaration> resourceDeclarations;
         private readonly IReadOnlyList<AttributeDeclaration> attributeDeclarations;
         private readonly List<GpuNode> nodes = [];
         private readonly Dictionary<string, GpuNode> locals = new(StringComparer.Ordinal);
@@ -345,16 +344,11 @@ public static class GpuDsl
                 .FirstOrDefault(name => name.Equals(c.Name, StringComparison.OrdinalIgnoreCase));
             throw Error($"Unknown function '{c.Name}'.{(near is null ? "" : $" Did you mean '{near}'?")}", c.Span with { Length = c.Name.Length }, id);
         }
-        public Lowerer(string id, KernelStage stage, GpuLimits limits, DslLoweringOptions options,
-            IReadOnlyList<ResourceDeclaration> resources)
+        public Lowerer(string id, KernelStage stage, GpuLimits limits, DslLoweringOptions options)
         {
             this.id = id; this.stage = stage; this.limits = limits; this.options = options;
-            resourceDeclarations = resources.ToArray();
             attributeDeclarations = options.AttributeDeclarations ?? ParticleAbi.Attributes;
             if (attributeDeclarations.Count > limits.MaxAttributes) throw Error("Attribute limit exceeded.", new(0, 0), id);
-            this.resources = resources.Where(resource => resource is not null && resource.Id is not null)
-                .GroupBy(resource => resource.Id, StringComparer.Ordinal)
-                .ToDictionary(group => group.Key, group => group.First(), StringComparer.Ordinal);
             if (options.NodeIdsBySpan?.Count > limits.MaxNodesPerKernel || options.WriteIdsBySpan?.Count > limits.MaxAttributes)
                 throw Error("ID mapping limits exceeded.", new(0, 0), id);
             reservedIds = options.NodeIdsBySpan?.Values.ToHashSet(StringComparer.Ordinal) ?? [];
@@ -417,6 +411,10 @@ public static class GpuDsl
             return New(new() { Op = GpuOp.Compose, Type = VectorType(indices.Length), Inputs = values.Select(v => v.Id).ToList() }, span);
         }
         private static GpuType VectorType(int count) => count switch { 1 => GpuType.Float, 2 => GpuType.Float2, 3 => GpuType.Float3, 4 => GpuType.Float4, _ => throw new InvalidOperationException() };
+        /// <summary>#521: the Bool with which an operator reads nothing.</summary>
+        private string Skip(DslExpression expression, string name) => Expression(expression) is { Type: GpuType.Bool } skip ? skip.Id
+            : throw Error($"The last input of {name} says whether to skip the read, so it must be a Bool.", expression.Span, id);
+
         private GpuNode Expression(DslExpression e)
         {
             if (e?.Span is null) throw Error("Null AST expression/span.", new(0, 0), id);
@@ -481,13 +479,13 @@ public static class GpuDsl
                     : throw Error($"There is no variable '{c.Parameter}' in this kernel. Add: variable \"{c.Parameter}\" = 0.0;", c.Span, id);
             if (c.Name == "worldField")
             {
-                // W6-1: worldField("Field:output", position) reads a Field of the effect's Field Graph.
-                if (c.Arguments.Count != 1 || c.Parameter is null || !GpuWorldFields.TryParse(c.Parameter, out var fieldName, out var selector))
-                    throw Error("worldField needs \"Field:output\" (influence, inside, distance, count, direction, nearest, force, along, tangent, captured, sinceCaptured, captureOrder, velocity, density, temperature, color or channels) and one position.", c.Span, id);
+                // W6-1: worldField("Field:output", position[, skip]) reads a Field of the effect's Field Graph. #521: with skip there is nothing near.
+                if (c.Arguments.Count is not (1 or 2) || c.Parameter is null || !GpuWorldFields.TryParse(c.Parameter, out var fieldName, out var selector))
+                    throw Error("worldField needs \"Field:output\" (influence, inside, distance, count, direction, nearest, force, along, tangent, captured, sinceCaptured, captureOrder, velocity, density, temperature, color or channels), one position and, if wanted, a Bool that skips the read.", c.Span, id);
                 var position = Expression(c.Arguments[0]);
                 if (position.Type != GpuType.Float3)
                     throw Error("worldField positions must be Float3 simulation-space positions.", c.Span, id, position.Id);
-                return New(new() { Op = GpuOp.WorldField, Type = GpuWorldFields.Type(selector), Inputs = [position.Id], Resource = fieldName, ComponentIndex = selector }, c.Span);
+                return New(new() { Op = GpuOp.WorldField, Type = GpuWorldFields.Type(selector), Inputs = [position.Id, .. c.Arguments.Skip(1).Select(skip => Skip(skip, "worldField"))], Resource = fieldName, ComponentIndex = selector }, c.Span);
             }
             if (c.Name is "pointSetSample" or "pointSetCount")
             {
@@ -539,19 +537,19 @@ public static class GpuDsl
             }
             if (c.Name is "sceneDepth" or "collide")
             {
-                // W7c: sceneDepth("Field:output", position) / collide("Field:output", position, velocity, settings).
+                // W7c: sceneDepth("Field:output", position[, skip]) / collide("Field:output", position, velocity, settings).
                 var sceneOp = c.Name == "sceneDepth" ? GpuOp.SceneDepth : GpuOp.SceneCollide;
                 var arity = sceneOp == GpuOp.SceneDepth ? 1 : 3;
                 double? depthRadius = null;
                 var depthText = sceneOp == GpuOp.SceneCollide ? GpuCollideRadius.TakeSuffix(c.Parameter ?? "", out depthRadius) : c.Parameter ?? "";
-                if (c.Arguments.Count != arity || c.Parameter is null || !GpuSceneDepth.TryParse(sceneOp, depthText, out var depthField, out var depthSelector))
+                if (c.Arguments.Count != arity && !(sceneOp == GpuOp.SceneDepth && c.Arguments.Count == 2) || c.Parameter is null || !GpuSceneDepth.TryParse(sceneOp, depthText, out var depthField, out var depthSelector))
                     throw Error(sceneOp == GpuOp.SceneDepth
-                        ? "sceneDepth needs \"Field:output\" (inside, distance, direction or nearest) and one position."
+                        ? "sceneDepth needs \"Field:output\" (inside, distance, direction or nearest), one position and, if wanted, a Bool that skips the read."
                         : "collide needs \"Field:output[:size factor]\" (position, velocity or hit), a position, a velocity and (radius, bounce, friction).", c.Span, id);
-                var arguments = c.Arguments.Select(Expression).ToArray();
+                var arguments = c.Arguments.Take(arity).Select(Expression).ToArray();
                 if (arguments.Any(argument => argument.Type != GpuType.Float3))
                     throw Error($"{c.Name} inputs must be Float3.", c.Span, id, arguments[0].Id);
-                return New(new() { Op = sceneOp, Type = GpuSceneDepth.Type(sceneOp, depthSelector), Inputs = arguments.Select(argument => argument.Id).ToList(),
+                return New(new() { Op = sceneOp, Type = GpuSceneDepth.Type(sceneOp, depthSelector), Inputs = [.. arguments.Select(argument => argument.Id), .. c.Arguments.Skip(arity).Select(skip => Skip(skip, c.Name))],
                     Resource = depthField, ComponentIndex = depthSelector, RadiusFromSize = depthRadius }, c.Span);
             }
             if (c.Name == "collideShape")
@@ -695,7 +693,7 @@ public static class GpuDsl
                 else throw Error("Unsupported AST statement.", statement?.Span ?? new(0, 0), id);
             }
             var k = new KernelGraph { Id = id, Stage = stage, Nodes = nodes, Writes = writes.Values.OrderBy(w => w.Attribute, StringComparer.Ordinal).ToList() };
-            var p = new GpuProgram { Id = "__dsl_program", Resources = resourceDeclarations.ToList(), Attributes = attributeDeclarations.ToList(),
+            var p = new GpuProgram { Id = "__dsl_program", Attributes = attributeDeclarations.ToList(),
                 Kernels = [k], Flow = [new() { Id = "__dsl_flow", Kind = stage == KernelStage.Spawn ? FlowKind.Spawn : FlowKind.Update, Kernel = id }] };
             var diagnostics = GpuCompiler.Validate(p, limits);
             if (diagnostics.Count != 0) throw new GpuValidationException(diagnostics);
@@ -705,13 +703,12 @@ public static class GpuDsl
             (char.IsAsciiLetter(name[0]) || name[0] == '_') && name.All(c => char.IsAsciiLetterOrDigit(c) || c == '_');
     }
 
-    public static DslSource Emit(KernelGraph kernel, GpuLimits? limits = null, IReadOnlyList<ResourceDeclaration>? resources = null)
+    public static DslSource Emit(KernelGraph kernel, GpuLimits? limits = null)
     {
-        resources ??= [];
         if (kernel.Nodes.FirstOrDefault(node => GpuOperatorNames.IsFromPack(node.Op)) is { } own)
             throw new GpuValidationException([new("NoText", $"'{GpuOperatorNames.FullName(own.Op)}' is an operator of a node pack; the kernel text has no word for it.", kernel.Id, own.Id)]);
         kernel = GpuCompiler.MaterializeUnconnectedDefaults(kernel);
-        var p = new GpuProgram { Id = "__dsl_program", Resources = resources.ToList(),
+        var p = new GpuProgram { Id = "__dsl_program",
             Kernels = [kernel], Flow = [new() { Id = "__dsl_flow", Kind = kernel.Stage == KernelStage.Spawn ? FlowKind.Spawn : FlowKind.Update, Kernel = kernel.Id }] };
         var errors = GpuCompiler.Validate(p, limits);
         if (errors.Count > 0) throw new GpuValidationException(errors);
@@ -736,7 +733,7 @@ public static class GpuDsl
                 GpuOp.ReadAttribute => $"@{n.Attribute}",
                 GpuOp.ReadVariable => $"read(\"{EscapeString(n.Attribute!)}\")",
                 GpuOp.ReadUniform => $"param(\"{n.Uniform}\")",
-                GpuOp.WorldField => $"worldField(\"{EscapeString(GpuWorldFields.Format(n.Resource!, n.ComponentIndex!.Value))}\", {args[0]})",
+                GpuOp.WorldField => $"worldField(\"{EscapeString(GpuWorldFields.Format(n.Resource!, n.ComponentIndex!.Value))}\", {string.Join(", ", args)})",
                 GpuOp.SceneDepth or GpuOp.SceneCollide => $"{GpuOperationRegistry.Operations[n.Op].DslName}(\"{EscapeString(GpuSceneDepth.Format(n.Op, n.Resource!, n.ComponentIndex!.Value) + GpuCollideRadius.Suffix(n.RadiusFromSize))}\", {string.Join(", ", args)})",
                 GpuOp.PointSetSample => $"pointSetSample(\"{EscapeString(n.Resource!)}:{GpuPointSets.Domains[n.ComponentIndex!.Value]}{(n.Value.Count == 1 ? ":" + n.Value[0].ToString(System.Globalization.CultureInfo.InvariantCulture) : "")}\", {string.Join(", ", args)})",
                 GpuOp.PointSetRead when n.Resource is not null => $"pointSetRead(\"{EscapeString(n.Resource)}:{GpuPointSets.UserTypeNames[GpuPointSets.UserWidth(n.Type) - 1]}\", {args[0]})",

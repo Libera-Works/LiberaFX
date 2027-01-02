@@ -59,7 +59,7 @@ inline Result decode(const float* lanes, Location& location) noexcept {
 //     matrix), 15 bone count, 16 point weight table (running weight per point, float; 0 = uniform), 17 total
 //     point weight (float), 18 morph deltas (6 floats a point a morph, morph-major: position xyz, normal xyz),
 //     19 morph count, 20 morph weights (a float a morph), 21-23 curves (LbPointSetCurve.cpp), 24 user column table
-//     (#107; 0 = none): kLbMaxUserColumns words, the offset of user column k (4 floats a point) or 0 when the set does
+//     (#107; 0 = none): a count, then for each user column k below it the offset of the column (4 floats a point) or 0 when the set does
 //     not have it, 25 pick lists (#101; 0 = unweighted): two words, the offsets of the point list and the primitive
 //     list, each a count then the indices of the elements whose weight is above 0 (index picks count through them). Offsets are relative to the block; floats are bits.
 // Morphs (#103, blend shapes / morph targets): reads add sum(weight * delta) to Position and Normal before skinning.
@@ -73,13 +73,15 @@ inline Result decode(const float* lanes, Location& location) noexcept {
 inline constexpr std::uint32_t kLbGpuSetWords = 26, kLbMaxMorphs = 256, kLbGpuBlockWord = 26, kLbMaxSkinBones = 65535;
 // #107 user attribute columns: runtime attribute kLbUserColumnBase + k is user column k of the scope (numbered by the
 // compiler), stored as 4 floats a point (narrower types leave the extra lanes 0). A set without column k reads zeros.
-inline constexpr std::uint32_t kLbUserColumnBase = 8, kLbMaxUserColumns = 16;
+// There are as many as one wants (#356): kLbMaxUserColumns is only what the 14 bits of a column in the key of a Point Set of
+// bones hold. Every file has a column in a u16.
+inline constexpr std::uint32_t kLbUserColumnBase = 10, kLbMaxUserColumns = 0x3fff;
 inline constexpr bool isUserColumn(std::uint32_t attribute) noexcept {
     return attribute >= kLbUserColumnBase && attribute < kLbUserColumnBase + kLbMaxUserColumns;
 }
 // #101: a skinned set's four bone indices (as floats) and normalised weights of a point (4 lanes each); a primitive
 // location reads its corner with the largest barycentric weight. Sets without a skin read zeros.
-inline constexpr std::uint32_t kLbBoneIndicesAttribute = kLbUserColumnBase + kLbMaxUserColumns, kLbBoneWeightsAttribute = kLbBoneIndicesAttribute + 1;
+inline constexpr std::uint32_t kLbBoneIndicesAttribute = 8, kLbBoneWeightsAttribute = 9;
 
 // Point Set Weight: an attribute lane mapped to a pick weight, 0 at `low` and 1 at `high` (clamped). low == high is
 // a mask: 1 from `low` up, 0 below. Read from the rest values (skinned sets keep the weights of their rest pose).
@@ -141,6 +143,9 @@ struct CurveKnot final {
     float position[3], arrive[3], leave[3], up[3], roll, scale[3];
 };
 static_assert(sizeof(CurveKnot) == 16 * sizeof(float), "A knot is 16 floats.");
+// Writes arrive and leave so that a Bezier curve goes where the Catmull-Rom curve through these knots goes. The ends of an open
+// curve keep their outer handle. configureCurve uses the same rule.
+LIBERA_RUNTIME_CORE_API Result smoothHandles(CurveKnot* knots, std::uint32_t count, bool closed) noexcept;
 // Arc-length steps a segment (fixed), and the most knots a curve.
 inline constexpr std::uint32_t kLbCurveSteps = 32, kLbMaxCurveKnots = 65536, kLbCurveSegmentFloats = 13 + (kLbCurveSteps + 1) * 4;
 // A point on a curve: its frame (unit tangent, normal, binormal = tangent x normal) and the values along it.
@@ -164,6 +169,20 @@ inline constexpr std::uint32_t kLbMaxStrips = 65536;
 struct Strips final {
     std::vector<std::uint32_t> first;
     std::vector<std::uint8_t> closed;
+};
+// #539 the parts of a curve set (docs/design/letters-as-shapes.md): a part is a run of neighbouring strips that belong together, as the
+// outlines of a letter, with values for the whole of it. first: where each part starts, and the strip count at the end.
+struct CurveParts final {
+    struct Column final {
+        std::uint32_t column = 0; // the user column it fills
+        // Place: the values are the low corner (x, y) of the part's box and 1 / its size (0: no size), and a point has its place in it, 0 to 1.
+        bool place = false;
+        std::vector<std::array<float, 4>> values; // one a part
+        auto at(std::uint32_t part, double x, double y) const noexcept -> std::array<float, 4>;
+    };
+    std::vector<std::uint32_t> first;
+    std::vector<Column> columns;
+    auto count() const noexcept -> std::uint32_t { return static_cast<std::uint32_t>(first.size()) - 1; }
 };
 // #193 Shared Points (#201) as chains: which points exist, in which order and strips they join, and who each point is.
 // points: the points that exist, chain after chain in their own order; strips: the chain of each of them (ascending).
@@ -218,6 +237,8 @@ public:
     // The length of a curve's strip (0 when it is empty or not there).
     double curveLength(std::uint32_t strip = 0) const noexcept;
     std::uint32_t curveKnots(std::uint32_t strip = 0) const noexcept;
+    // Segment `segment` of the strip as a cubic Bezier: P0, P1, P2, P3, three numbers each. False past its end.
+    bool curveControls(std::uint32_t strip, std::uint32_t segment, double (&output)[12]) const noexcept;
     // Knot `knot` of the strip. False for the ends of an open curve and where the curve has no length: nothing meets there.
     bool curveCorner(std::uint32_t strip, std::uint32_t knot, CurveCorner& output) const noexcept;
     // Global u (0 to 1 by length; a closed curve wraps, an open one clamps) to a segment location.
@@ -232,6 +253,8 @@ public:
         const std::vector<std::string>& names = {}) noexcept;
     // Pose: boneCount row-major 3x4 matrices (rest to posed, in effect space).
     Result setPose(const float* matrices, std::uint32_t boneCount) noexcept;
+    // Takes the pose and the morph weights away: every attribute then reads as the mesh stores it.
+    void rest() noexcept { pose_.reset(); morphWeights_.reset(); ++revision_; }
     bool skinned() const noexcept { return geometry_->boneCount != 0; }
     // #101 material sections: section k covers primitives [first[k], first[k + 1]) (the last runs to the end);
     // first[0] must be 0 and the starts must not decrease. names: one a section (may be empty). count 0 clears them.
@@ -241,7 +264,7 @@ public:
     // Both read the same at every point and primitive because they share their data; false says nothing.
     bool shares(const PointSet& other) const noexcept
     {
-        return geometry_ == other.geometry_ && colors_ == other.colors_ && user_ == other.user_ && strips_ == other.strips_;
+        return geometry_ == other.geometry_ && colors_ == other.colors_ && normals_ == other.normals_ && user_ == other.user_ && strips_ == other.strips_ && parts_ == other.parts_;
     }
     std::uint32_t sectionCount() const noexcept { return geometry_->sectionFirst.empty() ? 1u : static_cast<std::uint32_t>(geometry_->sectionFirst.size()); }
     // Morphs: morphCount blocks of 6 floats a point (position delta, normal delta; effect space). Clears the
@@ -291,7 +314,12 @@ public:
     // #106 Point Attributes: replaces the Color column with `count` RGBA values (count must equal the point count)
     // until the next configure, without touching the shared geometry (a new pose keeps them through shareColors).
     Result setColors(const float* rgba, std::uint32_t count) noexcept;
+    // Takes `other`'s colours, Normals and user columns, which one rule made, when both share one geometry.
     bool shareColors(const PointSet& other) noexcept;
+    // #491 Point Attributes: replaces the Normal column with `count` xyz values at length 1, in the same way. They are Normals of
+    // the rest pose: a skin turns them, and the shape's morphs, which move its own Normals, leave them. The Tangent stays.
+    // InvalidArgument for curves, whose Normal comes from their frame.
+    Result setNormals(const float* xyz, std::uint32_t count) noexcept;
     bool recolored() const noexcept { return colors_ != nullptr; }
     // #107 Point Attributes user columns: entry k is empty (the set has no column k) or 4 floats a point. Kept until
     // the next configure; a new pose keeps them through shareUserColumns.
@@ -322,6 +350,11 @@ public:
     Result setStrips(Strips strips) noexcept;
     // Null for a set that is one strip.
     const Strips* strips() const noexcept { return strips_.get(); }
+    // #539: kept until the next configure; fills the user columns of the knots. InvalidArgument for a set that is no curve, and when the
+    // parts are empty or do not cover its strips in order. Failure leaves the set unchanged.
+    Result setCurveParts(CurveParts parts) noexcept;
+    // Null for a set whose curves belong to no parts.
+    const CurveParts* curveParts() const noexcept { return parts_.get(); }
     std::uint32_t stripCount() const noexcept { return strips_ ? static_cast<std::uint32_t>(strips_->closed.size()) : 1u; }
     // The strip of point `point` (0 without strips or past the end).
     std::uint32_t strip(std::uint32_t point) const noexcept;
@@ -378,12 +411,16 @@ private:
         double points = 0, primitives = 0;
         std::vector<std::uint32_t> pointPicks, primitivePicks; // #101: elements weighing above 0, in order
     };
+    // A built-in column as it is stored, or what replaces it (setColors, setNormals).
+    const std::vector<float>& values(std::uint32_t attribute) const noexcept;
     void corner(std::uint32_t attribute, std::uint32_t point, double* value) const noexcept;
     Result weightByVolume() noexcept;
     void weighPoints(Weights& weights, std::vector<double> point) const;
     std::shared_ptr<const Weights> weights_;
     std::shared_ptr<const std::vector<float>> colors_; // 4 a point, replacing the Color column
+    std::shared_ptr<const std::vector<float>> normals_; // #491: 3 a point, replacing the Normal column
     std::shared_ptr<const std::vector<std::vector<float>>> user_; // #107: per user column, empty or 4 a point
+    std::shared_ptr<const CurveParts> parts_; // #539
     std::shared_ptr<const Strips> strips_; // #183 Sort Points, #116 curves; null: one strip
     std::shared_ptr<const Chains> chains_; // #193: Shared Points
     std::shared_ptr<const std::vector<std::uint32_t>> merged_; // #479: a point each, the one that stands for it

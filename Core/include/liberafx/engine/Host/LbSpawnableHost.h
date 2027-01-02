@@ -79,7 +79,7 @@ struct SpawnableHostEvent final {
     std::uint8_t signalNodeId[16]{};
     // Spawn only: the instance of the parent template that spawned this one
     // (0 = the effect root). With the template's parent container it names the
-    // parent scope, so a child can bind its ancestors' Local Field producers.
+    // parent scope.
     GeneratorInstanceId parentInstanceId = 0;
 };
 
@@ -94,6 +94,8 @@ enum class TopologyBackend : std::uint8_t { Parent = 0, ComputeOnly = 1 };
 
 // #257: the default and largest per-frame number of valued signal firings (SpawnableHostOptions).
 inline constexpr std::uint32_t kLbDefaultValuedSignalFiringsPerFrame = 256, kLbMaxValuedSignalFiringsPerFrame = 65536;
+// #630: the work of one step of a GPU program is its capacity and kLbWarmupProgramWork for its dispatch, however few particles it has.
+inline constexpr std::uint64_t kLbWarmupWork = 4 * 1024 * 1024, kLbWarmupProgramWork = 4096;
 struct SpawnableHostOptions final {
     std::size_t maxActivePerTemplate = kLbMaxInstancesPerGroup;
     std::size_t memoryBudgetBytesPerTemplate = 4 * 1024 * 1024;
@@ -133,6 +135,9 @@ struct SpawnableHostOptions final {
     // Property, State Signal, global value, game tag or post process value leaves it, and it
     // plays alone or in an EffectWorld that has rehearsals only: the world refuses the mixture.
     bool rehearsal = false;
+    // #630: how much of an Effect Warmup the GPU gets in one advance (kLbWarmupWork); the next advances go on with it, and the
+    // effect is not shown until it is warm. 0: all in the first. The engines leave it; tests change it.
+    std::uint64_t warmupWorkPerAdvance = kLbWarmupWork;
 };
 // #250: whether a new host interpolates the drawing of a fixed-step effect (SpawnableHost::setRenderInterpolation).
 inline constexpr bool kLbRenderInterpolationDefault = true;
@@ -152,6 +157,18 @@ struct FixedStepInfo final {
     std::uint32_t maxSteps = 0;
 };
 
+// #515 (docs/design/effect-node.md, "Pause from the graph"): a scope that a Paused pin can hold.
+struct ScopePause final {
+    bool can = false; // false: it is never held, and the others say nothing
+    // Its start in effect time, which moves on while the scope stands still: effect time - start is always its own time.
+    double start = 0;
+    // 0: what it draws may be another picture in every frame. Another number: it stands still, and its picture is that of every other
+    // frame with this number in this play. What an engine made of it once stays: nothing of it has to be read, computed or sent to
+    // the GPU again, except for another camera.
+    std::uint64_t picture = 0;
+    double stood = 0; // seconds of the last advance that it stood still, unless the advance had steps (gpuStep has those)
+};
+
 // What the GPU programs of one scope do in one step of the last advance (#147, #562).
 struct GpuStep final {
     double time = 0;            // the effect time at its end
@@ -160,6 +177,7 @@ struct GpuStep final {
     bool runs = false;          // false: the scope began after this step
     bool emissionOpen = false;  // false: no emission input is read and waiting bursts are dropped
     bool fluids = false;        // fluids step only in the last step of an Effect Warmup
+    double wayShare = 1;        // #632: its time by the time of the emitter's way in it: the Emitter Delta of Spawn is the way of its own time
 };
 
 // #290: the most seconds SpawnableHost::advanceBy takes in one call; more is given in several calls.
@@ -225,9 +243,12 @@ public:
     // Spawn event's seed.
     std::uint32_t instanceSeed() const noexcept;
     // #416: the one number the engine drew for this play from its truly random source, when the package asks
-    // (PackageSeedSource::takesTrulyRandom), for the systems set to Truly Random. Set it after setSeed, which sets this to the same
+    // (PackageSeedSource::takesTrulyRandom), for what is set to Truly Random. Set it after setSeed, which sets this to the same
     // seed: until an engine draws one, a play with the same seed repeats completely. Before the first advance.
     Result setTrulyRandomSeed(std::uint32_t seed);
+    // #416: the same for the number the play took from the game's shared source (PackageSeedSource::takesShared), for the Random nodes
+    // set to Shared.
+    Result setSharedSeed(std::uint32_t seed);
     // The seed that a particle system receives in an instance with this seed: what an engine gives a GPU program (by its node's
     // id) as EmitterSeed. The instance's own, unless the system has a setting of its own.
     std::uint32_t systemSeed(const std::uint8_t systemId[16], std::uint32_t instanceSeed) const noexcept;
@@ -460,7 +481,8 @@ public:
     const char* gameTag(std::size_t index) const noexcept; // null past the end
     bool matchesGameTags(const GameTagQuery& query) const noexcept;
     // Hidden by the game: the engines build and draw nothing; the simulation goes on unless frozen. displayHidden():
-    // hidden by the game or by the budget (budgetHidden), what the engines ask before they build or draw.
+    // hidden by the game, by the budget (budgetHidden) or by an Effect Warmup that is not at its end (#630), what the engines
+    // ask before they build or draw.
     Result setHidden(bool hidden) noexcept;
     bool hidden() const noexcept;
     bool displayHidden() const noexcept;
@@ -499,6 +521,8 @@ public:
     // #368, #562: the clocks of a scope at the last step, the effect's or a Spawnable instance's: what Time and the ages in its
     // Render Graphs read (RenderGraphEvaluator::setClock), on the CPU and on the GPU.
     Result scopeClock(const SpawnableScope& scope, ScopeClock& clock) const noexcept;
+    // #515: see ScopePause. A scope that cannot pause at its start never can, so an engine asks the others once.
+    ScopePause scopePause(const SpawnableScope& scope) const noexcept;
     // At once, whatever plays: no Owner Destroy, no On Destroy, waiting work and Output Signals dropped, one Stop event
     // for each live instance (also when the event queue is full). Not a Finish of 0 seconds. NotReady once stopped.
     Result stop();
@@ -613,6 +637,15 @@ public:
     // The engine's fluid pool had no room for a fluid of this effect under its cap (bytes; fluidMemoryMiB of the profile), so it does not run. Counts
     // it (fluidDrops), and nextPointSetMessage says it, the first one of this playback only. Owner thread.
     void fluidLeftOut(const gpu::FluidGridKey& fluid, std::uint64_t cap);
+    // #647: the mesh that the engine gives for a model has no material in this slot, and the effect gives none. The engine draws the slot
+    // with a plain look of its own and never refuses the effect; nextPointSetMessage says it. Owner thread.
+    void modelWithoutMaterial(std::string_view mesh, std::uint32_t slot);
+    // #546: this mesh of the game has more decals than the renderer of the engine draws on one mesh (most), so some of this effect's are missing.
+    // nextPointSetMessage says it, the first mesh of this playback only. Owner thread.
+    void decalsLeftOut(std::string_view mesh, std::uint32_t most);
+    // #622: a fluid of this effect waited for room on the graphics card, or lost time there (LbFluidBudget.h). nextPointSetMessage says it, the first one
+    // of this playback only. Owner thread.
+    void fluidHeldBack(const gpu::FluidGridKey& fluid);
     // #110 Bake: the root effect's Simulation Field grid (see CpuParticleWorld::fieldGrid).
     // #110 Bake (Flow Map): samples the root effect's World Field `field` at effect-space positions after the last
     // advance (standalone hosts; NotReady inside an EffectWorld or before the first advance).
@@ -628,20 +661,24 @@ public:
     // order, effect-space position, white, size 1; timings.age = time since
     // captured. Same paging as cpuParticleRead (written < capacity ends).
     // #103 Engine Mesh Point Sets. pointSetMeshIdentities lists the asset identities this
-    // package's Point Sets need (every scope, first use order, no duplicates). The engine
+    // package's Point Sets need and have no mesh for yet (every scope, first use order, no duplicates). The engine
     // supplies each mesh with setPointSetMesh, in host space (the mesh's own units and axes;
     // the coordinate basis converts it to effect space), between steps: vertices as LiberaProceduralModelVertex (position, normal, tangent, uv, uv2,
     // color) and triangles as index triples. vertexCount 0 clears it. The sets update at the
     // next step of every scope.
+    // #581: what the engine does not have it leaves out. The Point Set is empty then, the effect plays, and nextPointSetMessage
+    // names both once. takePointSetAssetsTurn, asked before each step, says when to give what is still missing another try: the
+    // mesh or the texture may have come in the meantime.
+    bool takePointSetAssetsTurn();
     // #593: each call that is for every frame also takes the number of the shared name (sharedName, LbSharedName.h), so it
     // needs no lock. A refused name ("no name") does nothing.
     std::vector<std::string> pointSetMeshIdentities() const;
-    // #192: why a Point Set of this host is empty (its Procedural Model cannot be built with the points it reads), or which
+    // #192: why a Point Set of this host is empty (its Procedural Model cannot be built with the points it reads, or its mesh is missing), or which
     // Field is too large to linger, for the log of the engine: the next text, or false. One is given once, but it stays when it is longer than `most`. Read it after
     // each advance: without a text it costs one atomic load.
     bool nextPointSetMessage(std::string& text, std::size_t most = static_cast<std::size_t>(-1));
     // #102 Engine Textures read by Point Texture (docs/design/morph-colors.md). pointSetTextureIdentities lists the
-    // asset identities this package's Point Attributes read (every scope, first use order, no duplicates). The
+    // asset identities this package's Point Attributes read and have no texture for yet (every scope, first use order, no duplicates). The
     // engine sends each once with setPointSetTexture: width x height RGBA8 texels, row 0 at UV v = 0 of its own
     // meshes; srgb when R, G and B are sRGB-encoded. At most kLbMaxPointTextureSize a side; width or height 0
     // clears it. The sets that read it are rebuilt at the next step of every scope.
@@ -746,6 +783,9 @@ public:
     // #394: the arrays of a scope's CPU particles for a draw on the GPU (CpuParticleWorld::readSprites).
     Result cpuParticleReadSprites(const SpawnableScope& scope, const std::uint8_t systemId[16], std::size_t first, std::size_t count,
         const CpuSpriteUpload& upload, std::size_t& written) const noexcept;
+    // #573: which particles they are, in the order of the readers above, so that an engine finds each one's place of the frame before.
+    Result cpuParticlePlaces(const SpawnableScope& scope, const std::uint8_t systemId[16], std::size_t first, std::size_t count,
+        CpuParticlePlace* places, std::size_t& written) const noexcept;
     Result cpuParticleCount(const SpawnableScope& scope,
                             const std::uint8_t systemId[16],
                             std::size_t& out) const noexcept;
@@ -835,6 +875,7 @@ private:
     // #593: the Input Property at an index in the package's gameIoPorts.
     Result setGamePropertyAt(std::uint32_t port, const double* values, std::size_t width);
     // port: the Input Signal at that index, whose value was checked (#290, a global one); the name does not count then.
+    void fireWarmupSignals();
     Result fireGameSignalImpl(NameId name, const double* values, std::size_t width, std::size_t port = kLbByName);
     static constexpr auto kLbByName = static_cast<std::size_t>(-1);
     Result setHostQualityImpl(const HostQualitySnapshot& snapshot);

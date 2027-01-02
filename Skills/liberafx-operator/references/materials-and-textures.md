@@ -87,6 +87,9 @@
   direction in which the surface faces, -1 to 1: `space` `world` (X right, Y up, Z forward) or `camera` (right and up
   in the picture, Z towards the viewer; for a rim on one side or for bending). A `Dot` with the direction to the light
   into a Color Ramp gives a light and a dark side, and hard steps give toon tones.
+- **Toon look** (#346): the group *Toon Shading* (module `34600000-0000-4000-8000-000000000001`) in the graph of a picture, for a sprite and for
+  a fluid alike. `Density` takes how thick the smoke is, `Color` goes to the result; blend `masked` cuts hard. Smoke of a Fluid 2D:
+  `ImageTextureSample` (bound to `FieldOutput`) → `ImageChannel` 2 → Toon Shading. Do not build the steps of light by hand.
 - **Soft particles** (#169): in a Procedural Material, **Depth Fade** (`ImageDepthFade`, `fadeDistance` in metres) and
   **Camera Fade** (`ImageCameraFade`, `fadeStart` and `fadeLength` in metres) give 0..1; multiply alpha by them
   (TextureSample → AlphaMask with Depth Fade × Camera Fade). The editor preview shows 1 (no scene); engines read their

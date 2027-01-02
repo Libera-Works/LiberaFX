@@ -32,6 +32,8 @@ struct FrameView final {
     std::size_t payloadLength = 0;
 };
 
+// The size of the whole frame that starts with these bytes, as its header says; without a whole header, what is there.
+LIBERA_RUNTIME_CORE_API auto frameSize(const void* data, std::size_t size) noexcept -> std::size_t;
 LIBERA_RUNTIME_CORE_API auto decodeFrame(const void* data, std::size_t size, FrameView& out) noexcept -> DecodeResult;
 
 // Validate before handling; commit only after the adapter has accepted the frame.

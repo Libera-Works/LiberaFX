@@ -29,6 +29,9 @@ namespace LiberaFx.Unity
         /// <summary>#380 _LiberaEngineModel of a Procedural Material on an imported mesh (LiberaEngineMesh.hlsl).</summary>
         internal static float EngineModel(Mesh mesh) => mesh.HasVertexAttribute(UnityEngine.Rendering.VertexAttribute.TexCoord0) ? 1 : 2;
 
+        /// <summary>It has no value that changes: no play leaves something in it for the next.</summary>
+        internal bool IsConstant => sharedKey != null;
+
         internal static LiberaFxProceduralResource Acquire(LiberaFxProceduralDescription description, LiberaFxProceduralDefinition definition,
             Dictionary<string, LiberaFxProceduralResource> resources, LiberaFxRenderStatisticsCounter statistics,
             CoordinateBasis? basis = null)
@@ -157,7 +160,7 @@ namespace LiberaFx.Unity
                 else
                 {
                     ReadProgram(true);
-                    if (!SystemInfo.supportsComputeShaders || !SystemInfo.SupportsRenderTextureFormat(RenderTextureFormat.ARGBHalf))
+                    if (!SystemInfo.supportsComputeShaders || definition.kind == "ProceduralTexture" && !LiberaProceduralNative.MakesPictures)
                         throw new NotSupportedException("Procedural textures require compute shaders and RGBA16F output.");
                     LoadCompute();
                     rowBuffer = new ComputeBuffer(Math.Max(1, rows.Length), 16, ComputeBufferType.Structured);
@@ -181,6 +184,8 @@ namespace LiberaFx.Unity
                 out var source, out var count), "pixel");
             if (rows == null || rows.Length != count) rows = new Vector4[count];
             for (var i = 0; i < count; ++i) rows[i] = ((Vector4*)source)[i];
+            LiberaProceduralNative.Check(LiberaNative.libera_procedural_pixel_validate(program, source, count, out var readsTime), "pixel");
+            ReadsTime = readsTime != 0;
             if (!first) return;
             stepCount = (int)program->stepCount;
             resultInput = program->output;
@@ -317,6 +322,8 @@ namespace LiberaFx.Unity
                 " shared=" + (sharedKey != null);
         }
 
+        /// <summary>#332: the picture changes with the local time (it can depend on a value, as the speed of Scroll UV).</summary>
+        internal bool ReadsTime { get; private set; }
         internal float FragmentTime => double.IsNaN(previousTime) ? 0 : (float)previousTime;
         /// <summary>#341: the particle values the pixel program reads, as libera_procedural_pixel_particle_rows counts them.</summary>
         internal uint ParticleRows { get; private set; }

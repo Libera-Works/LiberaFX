@@ -345,7 +345,7 @@ auto RibbonRenderer::update(godot::Node3D& scope, SpawnableHost& host, const std
     // Draw order (sort-order.md): the instance sits at the sort anchor; the strip's vertices shift into it.
     const auto placement = hasScopeRelative_ ? draw_order::placeRelative(scopeRelative_, sortAnchor_)
                                              : draw_order::place(scopeTransform, sortAnchor_);
-    server->instance_set_transform(instance_.get(), placement.instance);
+    draw_order::moveInstance(instance_.get(), placed_, placement.instance);
     auto lodMask = draw_order::kLbUnmanagedMask;
     if (sortKey_.levels.table) // #146/#185 LOD view layers of a limited ribbon, every frame
     {

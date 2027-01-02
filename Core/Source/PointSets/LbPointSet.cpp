@@ -114,8 +114,10 @@ auto PointSet::configure(const LiberaProceduralModelView& view, bool lines) noex
         morphWeights_.reset();
         weights_.reset();
         colors_.reset();
+        normals_.reset();
         user_.reset();
         strips_.reset();
+        parts_.reset();
         chains_.reset();
         merged_.reset();
         ++revision_;
@@ -171,8 +173,10 @@ void PointSet::reuse() noexcept {
     else geometry_ = empty;
     weights_.reset();
     colors_.reset();
+    normals_.reset();
     user_.reset();
     strips_.reset();
+    parts_.reset();
     chains_.reset();
     merged_.reset();
     pose_.reset();
@@ -356,8 +360,7 @@ auto PointSet::weight(const Weighting& weighting) noexcept -> Result {
             else if (bones)
                 for (auto lane = 0u; lane < 4; ++lane)
                     value += grouped[g.bones[i * 4 + lane]] ? g.weights[i * 4 + lane] : 0.0f;
-            else value = (colors_ && weighting.attribute == static_cast<std::uint32_t>(Attribute::Color) ? *colors_ : column->values)
-                [i * column->width + weighting.lane];
+            else value = values(weighting.attribute)[i * column->width + weighting.lane];
             if (!sections)
                 point[i] = weighting.high == weighting.low ? (value >= weighting.low ? 1.0 : 0.0)
                                                            : std::clamp((value - weighting.low) / (double(weighting.high) - weighting.low), 0.0, 1.0);
@@ -449,10 +452,28 @@ auto PointSet::setColors(const float* rgba, std::uint32_t count) noexcept -> Res
     } catch (const std::bad_alloc&) { return Result::InsufficientWork; }
 }
 
+auto PointSet::setNormals(const float* xyz, std::uint32_t count) noexcept -> Result {
+    if (count != geometry_->points || (count && !xyz) || curve()) return Result::InvalidArgument;
+    if (!std::all_of(xyz, xyz + std::size_t{count} * 3, [](float value) { return std::isfinite(value); }))
+        return Result::NonFinite;
+    try {
+        normals_ = std::make_shared<const std::vector<float>>(xyz, xyz + std::size_t{count} * 3);
+        ++revision_;
+        return Result::Ok;
+    } catch (const std::bad_alloc&) { return Result::InsufficientWork; }
+}
+
+auto PointSet::values(std::uint32_t attribute) const noexcept -> const std::vector<float>& {
+    if (colors_ && attribute == static_cast<std::uint32_t>(Attribute::Color)) return *colors_;
+    if (normals_ && attribute == static_cast<std::uint32_t>(Attribute::Normal)) return *normals_;
+    return geometry_->columns[attribute].values;
+}
+
 auto PointSet::shareColors(const PointSet& other) noexcept -> bool {
     if (other.geometry_ != geometry_ || !other.colors_) return false;
     colors_ = other.colors_;
-    user_ = other.user_; // the same rule made both (#107)
+    normals_ = other.normals_;
+    user_ = other.user_; // the same rule made them all (#107)
     return true;
 }
 
@@ -596,10 +617,12 @@ auto PointSet::setPose(const float* matrices, std::uint32_t boneCount) noexcept 
 // One point's attribute, skinned when the set is (Position as a point, Normal and Tangent as directions).
 void PointSet::corner(std::uint32_t attribute, std::uint32_t point, double* value) const noexcept {
     const auto& column = geometry_->columns[attribute];
-    const auto& values = colors_ && attribute == static_cast<std::uint32_t>(Attribute::Color) ? *colors_ : column.values;
-    for (auto lane = 0u; lane < column.width; ++lane) value[lane] = values[std::size_t{point} * column.width + lane];
-    // Morphs first (rest space): Position and Normal move by sum(weight * delta).
-    if (geometry_->morphCount && morphWeights_ && attribute <= static_cast<std::uint32_t>(Attribute::Normal)) {
+    const auto& stored = values(attribute);
+    for (auto lane = 0u; lane < column.width; ++lane) value[lane] = stored[std::size_t{point} * column.width + lane];
+    // Morphs first (rest space): Position and the shape's own Normal move by sum(weight * delta).
+    const auto moves = attribute == static_cast<std::uint32_t>(Attribute::Position) ||
+        (attribute == static_cast<std::uint32_t>(Attribute::Normal) && !normals_);
+    if (geometry_->morphCount && morphWeights_ && moves) {
         const auto points = std::size_t{geometry_->points};
         for (auto morph = std::size_t{}; morph < geometry_->morphCount; ++morph) {
             const auto weight = (*morphWeights_)[morph];
@@ -797,8 +820,7 @@ void PointSet::appendGpu(std::vector<std::uint32_t>& out, std::uint32_t block, s
     header[1] = static_cast<std::uint32_t>(g.triangles.size());
     for (auto column = 0u; column < 6; ++column) {
         header[2 + column] = offset();
-        const auto& values = colors_ && column == static_cast<std::uint32_t>(Attribute::Color) ? *colors_ : g.columns[column].values;
-        for (const auto value : values) out.push_back(bits(value));
+        for (const auto value : values(column)) out.push_back(bits(value));
     }
     header[8] = offset();
     for (const auto& triangle : g.triangles) out.insert(out.end(), triangle.begin(), triangle.end());
@@ -810,10 +832,11 @@ void PointSet::appendGpu(std::vector<std::uint32_t>& out, std::uint32_t block, s
     header[11] = (g.lines || g.curve ? 1u : 0u) | (skinned() ? 2u : 0u) | (g.curve ? 8u : 0u);
     if (g.curve) appendGpuCurve(out, block, header);
     if (user_ && std::any_of(user_->begin(), user_->end(), [](const auto& column) { return !column.empty(); })) {
-        // #107: a table of kLbMaxUserColumns offsets (0 = no such column), then the columns, 4 floats a point.
+        // #107: a table, which is a count and as many offsets (0 = no such column), then the columns, 4 floats a point.
         header[24] = offset();
+        out.push_back(static_cast<std::uint32_t>(user_->size()));
         const auto table = out.size();
-        out.resize(out.size() + kLbMaxUserColumns);
+        out.resize(out.size() + user_->size());
         for (auto column = std::size_t{}; column < user_->size(); ++column) {
             if ((*user_)[column].empty()) continue;
             out[table + column] = offset();
@@ -840,7 +863,8 @@ void PointSet::appendGpu(std::vector<std::uint32_t>& out, std::uint32_t block, s
     }
     if (g.morphCount) {
         header[18] = offset();
-        for (const auto delta : g.morphs) out.push_back(bits(delta));
+        // #491: no morph moves a written Normal, so its lanes (3 to 5 of 6) are packed as zeros and the shader stays as it is.
+        for (auto lane = std::size_t{}; lane < g.morphs.size(); ++lane) out.push_back(normals_ && lane % 6 >= 3 ? 0u : bits(g.morphs[lane]));
         header[19] = g.morphCount;
         header[20] = offset();
         out.resize(out.size() + g.morphCount);
@@ -882,7 +906,10 @@ auto packGpu(const PointSet* const* sets, std::size_t count, std::vector<std::ui
         if (reserved(index) && reservations[index].userColumns != 0) {
             // #193: the table of user columns is uploaded; the GPU writes only the columns it points at.
             header[24] = static_cast<std::uint32_t>(out.size() - block);
-            out.resize(out.size() + kLbMaxUserColumns);
+            const auto& columns = reservations[index].columns;
+            const auto length = *std::max_element(columns, columns + reservations[index].userColumns) + 1;
+            out.push_back(length);
+            out.resize(out.size() + length);
         }
         std::copy_n(header, kLbGpuSetWords, out.begin() + block + 1 + kLbGpuSetWords * index);
     }
@@ -897,7 +924,7 @@ auto packGpu(const PointSet* const* sets, std::size_t count, std::vector<std::ui
         header[8] = start + gpu_point_set::kLbPointWords * r.points;
         header[9] = header[8] + 3 * r.primitives;
         header[11] = (r.lines ? 1u : 0u) | kLbGpuPublishedFlag;
-        for (auto own = 0u; own < r.userColumns; ++own) out[block + header[24] + r.columns[own]] = header[8] + gpu_point_set::kLbUserColumnWords * r.points * own;
+        for (auto own = 0u; own < r.userColumns; ++own) out[block + header[24] + 1 + r.columns[own]] = header[8] + gpu_point_set::kLbUserColumnWords * r.points * own;
         out.resize(out.size() + gpu_point_set::regionWords(r.points, r.primitives, r.userColumns));
         out[block + start - gpu_point_set::kLbRegionHeaderWords + 3] = r.points;
         out[block + start - gpu_point_set::kLbRegionHeaderWords + 4] = r.primitives;

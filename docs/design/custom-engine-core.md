@@ -120,9 +120,8 @@ name is malformed JSON.
   All of them show the same particles, which are simulated once, also without a renderer (#562). In Godot and Unity the first renderer's
   emitter simulates, and each further one borrows its particles.
 - Kernel packets: the shared interpreter's opcode table (including Ease, 48).
-- Resources: Texture2D (path or `builtin:white`, or a generated fluid output), SceneDepth (`builtin:sceneDepth`). The producer of
-  every generated slot (Texture2D) must be a local or ancestor fluid of the kind its output names
-  (VolumeOutput: a Fluid 3D; the plane outputs: a Fluid 2D). Identities are 1..1024 bytes.
+- Scene Depth is the only texture of a program (#535): `LiberaGpuProgramInfo.sceneDepthStages` says which kernels read it, and the packets
+  name no slot.
 - Render Graph packets: output ids unique; every contract output of the renderer kind required; metaball and ribbon
   packets allow no extra outputs.
 - Targets and bounds use the draw description rules; topology draws in one program have unique node ids.
@@ -131,10 +130,9 @@ name is malformed JSON.
   empty: a GPU emitter takes its place from an Emitter Matrix (UnsupportedBinary otherwise).
 - There is no reader for one program alone: an engine reads the scopes of a package. (`readGpuProgram`, `libera_gpu_payload_read_program` and the file
   `.lfxgpu` are gone since 2027-01-01.)
-- Fluid Field grids must equal the grid the fluid's settings give. Ancestor producers come with `parentScopes`
-  (1..128, only the last may be null).
+- Fluid Field grids must equal the grid the fluid's settings give.
 - Textures, materials and meshes stay identity strings; the engine resolves them.
-- A generated resource or draw binding gives its fluid output as a kind (`GeneratedOutput`, `LIBERA_GPU_OUTPUT_*`).
+- A generated draw binding gives its fluid output as a kind (`GeneratedOutput`, `LIBERA_GPU_OUTPUT_*`).
   The adapters keep that kind and pick the producer's texture by it; none compares output names (#143).
 - `LiberaProceduralResource` grew from 72 to 80 bytes (#488, 2026-12-26): `textureOutputs` at its end says for each texture slot whether a
   Procedural Texture or an output of a Fluid 2D feeds it. A host with the shorter struct still gets its 72 bytes and does not learn of the

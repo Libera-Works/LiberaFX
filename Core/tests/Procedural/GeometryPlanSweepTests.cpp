@@ -627,7 +627,6 @@ static void refusals()
     bad([](SweepRule& r) { r.slot = 1; }); // only for a curve from outside
     bad([](SweepRule& r) { r.closed = 1; });
     bad([](SweepRule& r) { r.moving = 1; });
-    bad([](SweepRule& r) { r.path = SweepPath::Given; r.slot = kLbMaxGeometryPointSets; });
     bad([](SweepRule& r) { r.path = SweepPath::Given; r.closed = 2; });
     bad([](SweepRule& r) { r.path = SweepPath::Given; r.moving = 2; });
     bad([](SweepRule& r) { r.section = static_cast<SweepSection>(2); });

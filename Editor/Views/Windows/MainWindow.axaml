@@ -42,6 +42,8 @@
                     <MenuItem Header="{DynamicResource Text.Template.Lightning}" Command="{Binding NewFromTemplateCommand}" CommandParameter="Lightning" />
                     <MenuItem Header="{DynamicResource Text.Template.Rain}" Command="{Binding NewFromTemplateCommand}" CommandParameter="Rain" />
                     <MenuItem Header="{DynamicResource Text.Template.Snow}" Command="{Binding NewFromTemplateCommand}" CommandParameter="Snow" />
+                    <MenuItem Header="{DynamicResource Text.Template.FigureDots}" Command="{Binding NewFromTemplateCommand}" CommandParameter="FigureDots" />
+                    <MenuItem Header="{DynamicResource Text.Template.FigureLines}" Command="{Binding NewFromTemplateCommand}" CommandParameter="FigureLines" />
                 </MenuItem>
                 <MenuItem Header="{DynamicResource Text.Editor.Open}"
                           Command="{Binding OpenProjectCommand}">
@@ -65,6 +67,8 @@
                           ToolTip.Tip="{DynamicResource Text.Editor.ExportArchiveHelp}">
                     <MenuItem.Icon><viewsControls:EditorIconView Icon="Export" /></MenuItem.Icon>
                 </MenuItem>
+                <MenuItem x:Name="InstallPluginMenu" Header="{DynamicResource Text.EnginePlugin.Menu}" Click="OnInstallPluginClick"
+                          ToolTip.Tip="{DynamicResource Text.EnginePlugin.MenuHelp}" />
                 <Separator />
                 <MenuItem Header="{DynamicResource Text.Editor.CloseDocument}"
                           Click="OnCloseDocumentClick">

@@ -29,6 +29,10 @@ static_assert(offsetof(LiberaFluid2DSettings, pushedBy) - 4 == offsetof(gpu::Flu
 static_assert(offsetof(LiberaFluid2DSettings, colorA) - 4 == offsetof(gpu::Fluid2DSettings, colorA));
 static_assert(offsetof(LiberaFluid2DSettings, exposureCompensation) - 4 == offsetof(gpu::Fluid2DSettings, exposureCompensation));
 static_assert(offsetof(LiberaFluid2DSettings, fieldDepth) - 4 == offsetof(gpu::Fluid2DSettings, fieldDepth));
+static_assert(offsetof(LiberaFluid2DSettings, sourceRing) - 4 == offsetof(gpu::Fluid2DSettings, sourceRing));
+static_assert(offsetof(LiberaFluid2DSettings, drainStrength) - 4 == offsetof(gpu::Fluid2DSettings, drainStrength));
+static_assert(offsetof(LiberaFluid2DSettings, instanceSeed) - 4 == offsetof(gpu::Fluid2DSettings, instanceSeed));
+static_assert(sizeof(LiberaFluid2DForceNode) == sizeof(gpu::Fluid2DForceNode) && offsetof(LiberaFluid2DForceNode, eachPlay) == offsetof(gpu::Fluid2DForceNode, eachPlay));
 static_assert(offsetof(LiberaFluid3DSettings, version) == 4);
 static_assert(sizeof(LiberaFluid3DSettings) == sizeof(gpu::Fluid3DSettings) + 4);
 static_assert(offsetof(LiberaFluid3DSettings, sourceEnabled) - 4 == offsetof(gpu::Fluid3DSettings, sourceEnabled));
@@ -36,9 +40,15 @@ static_assert(offsetof(LiberaFluid3DSettings, exposureCompensation) - 4 == offse
 static_assert(offsetof(LiberaFluid3DSettings, forces) - 4 == offsetof(gpu::Fluid3DSettings, forces));
 static_assert(offsetof(LiberaFluid3DSettings, pushedBy) - 4 == offsetof(gpu::Fluid3DSettings, pushedBy));
 static_assert(offsetof(LiberaFluid3DSettings, light) - 4 == offsetof(gpu::Fluid3DSettings, light));
+static_assert(offsetof(LiberaFluid3DSettings, filledBy) - 4 == offsetof(gpu::Fluid3DSettings, filledBy));
+static_assert(offsetof(LiberaFluid3DSettings, still) - 4 == offsetof(gpu::Fluid3DSettings, still));
+static_assert(offsetof(LiberaFluid3DSettings, instanceSeed) - 4 == offsetof(gpu::Fluid3DSettings, instanceSeed));
+static_assert(sizeof(LiberaFluid3DForceNode) == sizeof(gpu::Fluid3DForceNode) && offsetof(LiberaFluid3DForceNode, eachPlay) == offsetof(gpu::Fluid3DForceNode, eachPlay));
 static_assert(sizeof(LiberaFluid3DLight) == sizeof(gpu::Fluid3DLight));
 static_assert(offsetof(LiberaFluid3DLight, through) == offsetof(gpu::Fluid3DLight, through));
-static_assert(sizeof(LiberaFluid3DSceneLight) == sizeof(gpu::Fluid3DSceneLight));
+static_assert(offsetof(LiberaFluid3DLight, effectLights) == offsetof(gpu::Fluid3DLight, effectLights));
+static_assert(offsetof(LiberaFluid3DLightPlan, points) - 4 == offsetof(gpu::Fluid3DLightPlan, points));
+static_assert(sizeof(LiberaSceneLight) == sizeof(liberafx::SceneLight));
 static_assert(offsetof(LiberaFluid3DLightPlan, version) == 4);
 static_assert(sizeof(LiberaFluid3DLightPlan) == sizeof(gpu::Fluid3DLightPlan) + 4);
 static_assert(offsetof(LiberaFluid3DLightPlan, draw) - 4 == offsetof(gpu::Fluid3DLightPlan, draw));
@@ -124,16 +134,18 @@ LiberaResult LIBERA_INTEROP_CALL libera_fluid3d_nodes(const LiberaFluid3DSetting
 }
 
 LiberaResult LIBERA_INTEROP_CALL libera_fluid3d_light(const LiberaFluid3DSettings* settings,
-    const LiberaFluid3DSceneLight* scene, const double boxToWorld[16], LiberaFluid3DLightPlan* plan)
+    const LiberaSceneLight* scene, const LiberaBoxLights* lights, const double boxToWorld[16], LiberaFluid3DLightPlan* plan)
 {
     auto s = gpu::Fluid3DSettings{};
     if (!scene || !boxToWorld || !plan || plan->structSize < sizeof(LiberaFluid3DLightPlan) || !read(settings, s) || !gpu::validFluid3DSettings(s))
         return LIBERA_INVALID_ARGUMENT;
-    auto from = gpu::Fluid3DSceneLight{};
+    auto from = liberafx::SceneLight{};
     std::memcpy(&from, scene, sizeof(from));
+    auto reach = liberafx::draw::BoxLights{};
+    if (lights) std::memcpy(&reach, lights, sizeof(reach));
     auto kept = gpu::Fluid3DLightPlan{};
     std::memcpy(&kept, &plan->version, sizeof(kept));
-    if (!gpu::updateFluid3DLight(s, from, boxToWorld, kept) && gpu::fluid3DLit(s)) return LIBERA_INVALID_ARGUMENT;
+    if (!gpu::updateFluid3DLight(s, from, boxToWorld, kept, lights ? &reach : nullptr) && gpu::fluid3DLit(s)) return LIBERA_INVALID_ARGUMENT;
     std::memcpy(&plan->version, &kept, sizeof(kept));
     return LIBERA_OK;
 }

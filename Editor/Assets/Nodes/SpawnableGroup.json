@@ -16,7 +16,8 @@
   "places": { "effect": "usable", "spawnable": "usable" },
   "inputPorts": [
     { "id": "spawn", "name": "Spawn", "portType": "Signal", "category": "Signal" },
-    { "id": "instanceMatrix", "name": "Instance Matrix", "displayNameKey": "Editor.Port.InstanceMatrix", "portType": "Matrix", "category": "Parameter" }
+    { "id": "instanceMatrix", "name": "Instance Matrix", "displayNameKey": "Editor.Port.InstanceMatrix", "portType": "Matrix", "category": "Parameter" },
+    { "id": "paused", "name": "Paused", "displayNameKey": "Editor.Port.Paused", "portType": "Bool", "category": "Parameter" }
   ],
   "outputPorts": [
     { "id": "then", "name": "Then", "hint": "immediate", "portType": "Signal", "category": "Signal" },
@@ -24,6 +25,8 @@
   ],
   "parameters": [
     { "id": "instanceMatrixBinding", "name": "Instance Matrix binding", "displayNameKey": "Editor.Parameter.InstanceMatrixBinding", "type": "enum:c06d13eb-4717-411e-ae92-92ea8ee57b65", "defaultValue": 0 },
+    { "id": "seedFrom", "name": "Random from", "displayNameKey": "Seed.From", "type": "enum:4160416a-5eed-4b3f-9a52-000000000416", "defaultValue": 0 },
+    { "id": "seed", "name": "Seed", "displayNameKey": "Seed.Number", "type": "float", "whole": true, "defaultValue": 0, "enabledWhen": { "parameter": "seedFrom", "equals": 1 } },
     { "id": "sortGroups", "name": "Sort groups", "type": "string", "defaultValue": "", "hidden": true },
     { "id": "drawLevels", "name": "Quality and LOD", "type": "string", "defaultValue": "", "hidden": true },
     { "id": "offAtFeatureLevels", "name": "Off at Feature Levels", "type": "string", "defaultValue": "", "hidden": true },

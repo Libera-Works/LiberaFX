@@ -34,6 +34,41 @@ public static class EngineTextureWiring
         return path;
     }
 
+    /// <summary>The choices of the card (#423). What a Procedural Material reads that way is a part of its program, so the engines only hand over the texture.</summary>
+    public const string Edge = "edge", ReadAs = "readAs", Stop = "stop", NormalMap = "normalMap", NormalMapGreenUp = "normalMapGreenUp";
+
+    // Beside the slot of a Texture or a Sprite Flipbook node, as for the picture of a fluid: the kind, and then how it is read.
+    private const float EnginePicture = 3;
+    private const int ReadingAt = FluidPicture.KindAt + 1;
+    private const float Stops = 1, IsNormalMap = 2, GreenUp = 4; // PixelInterpreter.lsl, `reading`
+
+    /// <summary>How the steps of a picture node read its slot.</summary>
+    internal static float Reading(float[] values) => values[FluidPicture.KindAt] == EnginePicture ? values[ReadingAt] : 0;
+
+    private static float Reading(GraphNodeSnapshot texture)
+    {
+        string Choice(string id) => texture.Parameters?.FirstOrDefault(item => item.Id == id)?.Value.GetString() ?? "";
+        return (Choice(Edge) == Stop ? Stops : 0) + Choice(ReadAs) switch { NormalMap => IsNormalMap, NormalMapGreenUp => IsNormalMap + GreenUp, _ => 0 };
+    }
+
+    /// <summary>The compiled recipe of a material in which each node that reads an Engine Texture knows how.</summary>
+    internal static ProceduralRecipe Mark(ProceduralRecipe recipe, IReadOnlyList<ProceduralPixelCompilation.ReadTexture> read, IReadOnlyDictionary<Guid, GraphNodeSnapshot> nodes)
+    {
+        var readings = read.Where(texture => texture is { Producer: { } id, Output: null } && IsEngineTexture(nodes[id].Kind))
+            .SelectMany(texture => texture.Readers.Select(reader => (reader.Id, Reading: Reading(nodes[texture.Producer!.Value])))).Where(item => item.Reading != 0)
+            .ToDictionary(item => item.Id, item => item.Reading);
+        return readings.Count == 0 ? recipe : recipe with
+        {
+            Operations = [.. recipe.Operations.Select(op =>
+            {
+                if (!readings.TryGetValue(op.Id, out var reading)) return op;
+                var values = op.Values.ToArray();
+                (values[FluidPicture.KindAt], values[ReadingAt]) = (EnginePicture, reading);
+                return op with { Values = values };
+            })]
+        };
+    }
+
     public static GraphSnapshot Apply(GraphSnapshot graph)
     {
         var (applied, document) = Apply(graph, graph.ResourceIdentities);
@@ -70,6 +105,9 @@ public static class EngineTextureWiring
                              textures.ContainsKey(edge.SourceNodeId) && !OnMaterial(edge)))
                 {
                     var texture = textures[edge.SourceNodeId];
+                    if (Reading(texture) != 0)
+                        throw new InvalidDataException($"The Engine Texture '{texture.Name}' stops at its edge or is read as a normal map, and only a Procedural Material reads it that way. " +
+                            $"'{node.Name}' reads it as the engine's own material does: choose Repeat and Colour on the Engine Texture.");
                     var parameter = edge.TargetPortId!;
                     var value = texture.Parameters?.FirstOrDefault(item => item.Id == Location)?.Value.Clone()
                         ?? JsonSerializer.SerializeToElement("");

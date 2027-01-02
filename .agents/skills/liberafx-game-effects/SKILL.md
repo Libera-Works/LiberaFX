@@ -13,6 +13,8 @@ Start from a finished sample when there is one: `EffectTemplates` (the menu New 
 
 Interpret references to FF, Dragon Quest or similar games as a brief about rhythm, silhouette, colour and gameplay readability. Extract the useful decisions: contact point versus area effect, anticipation/impact/decay, one-shot versus looping, ground alignment, scale and element. For an unspecified hit mark, clarify slash versus blunt impact when that distinction is needed; otherwise use a compact blunt-impact prototype and state that assumption. Do not make the user choose every numerical parameter before showing a useful first result.
 
+For every kind: the main shape is a flat form with an outline, drawn with alpha blend, and added light is the helper. Put in one dark layer and check the pictures on grey, white and black (`background` of `libera_preview_pictures`): an effect made of added light alone is gone in front of a bright sky.
+
 Useful compositions:
 
 - Blunt hit: see the skill `liberafx-hit-marks` (layers, times, colours, kinds, what to check).
@@ -23,7 +25,7 @@ Useful compositions:
 - Heal: upward green/gold motes, a soft pulse and a ground ring; keep the character readable.
 - Magic circle: a ground-aligned ring structure with layered rotation, then a separate activation pulse.
 - Dust: a low, wide puff with alpha blending, slow expansion and a soft brown/grey fade. Avoid the luminous additive look used for sparks.
-- Explosion: fast outward motion and a short bright flash, followed by a slower smoke/dust layer when requested. Time the layers separately.
+- Explosion: see the skill `liberafx-explosions` (order, fire that becomes smoke, ground and air, what to check).
 - Rain: a wide emission region above the current camera, narrow downward streaks and continuous emission. The emitter origin follows camera position; existing particles remain in world space. Use a translation matrix for emission and an identity world draw matrix, rather than parenting all live rain to the moving camera.
 - Snow: the same camera-centred, world-space policy as rain, with slower fall, longer life, smaller rounded flakes and lateral wind. Keep density and coverage adjustable.
 - Lightning: a world-space strike between explicit endpoints or at a chosen impact location, with a narrow irregular bolt and a very short flash/afterglow. Lightning does not follow the camera by default; only rain and snow use that weather convention.

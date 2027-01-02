@@ -11,33 +11,7 @@ static std::shared_ptr<const Part> PartOf(const std::shared_ptr<Whole>& whole, c
     return {whole, &part};
 }
 
-FLiberaGpuEffectRuntime* FLiberaSpawnableRenderState::FImpl::FindAncestorProducer(
-    const FInstance& instance, const FGuid& producer) const
-{
-    const auto* definition = instance.Definition;
-    const auto* ancestor = definition ? definition->AncestorProducers.FindByPredicate(
-        [&](const auto& item) { return item.NodeId == producer && !item.bVolume; }) : nullptr;
-    if (!ancestor) return nullptr;
-    // Walk the parent chain: parent container + the spawning parent instance (0 = the root).
-    auto container = definition->ParentContainer;
-    auto parentId = instance.ParentInstance;
-    for (auto depth = 0; depth < 129; ++depth)
-    {
-        const auto* parent = Instances.FindByPredicate([&](const auto& item) { return item->Container == container && item->Id == parentId; });
-        if (!parent) return nullptr;
-        if (container == ancestor->Container)
-        {
-            const auto index = (*parent)->GpuRuntimeNodeIds.IndexOfByKey(producer);
-            return (*parent)->Gpu.IsValidIndex(index) && (*parent)->GpuRuntimeIsFluid[index] ? (*parent)->Gpu[index].Get() : nullptr;
-        }
-        if (!container.IsValid() || !(*parent)->Definition) return nullptr;
-        parentId = (*parent)->ParentInstance;
-        container = (*parent)->Definition->ParentContainer;
-    }
-    return nullptr;
-}
-
-bool FLiberaSpawnableRenderState::FImpl::Spawn(FGuid container, int64 id, double time, uint64 seed, int64 parentInstance)
+bool FLiberaSpawnableRenderState::FImpl::Spawn(FGuid container, int64 id, double time, uint64 seed)
 {
     if (bGpuAdmissionClosed)
     {
@@ -50,7 +24,7 @@ bool FLiberaSpawnableRenderState::FImpl::Spawn(FGuid container, int64 id, double
     auto actor = Owner.GetOwner();
     if (!actor || !actor->GetWorld()) return Fail(TEXT("Rendering requires a registered world owner."));
     auto instance = MakeUnique<FInstance>();
-    instance->Container = container; instance->Id = id; instance->ParentInstance = parentInstance;
+    instance->Container = container; instance->Id = id;
     instance->Started = time;
     instance->Definition = definition->Get();
     // #262 (instance-matrix.md): every instance has its own LOD scope; a Spawnable instance measures, sorts and centres
@@ -71,7 +45,7 @@ bool FLiberaSpawnableRenderState::FImpl::Spawn(FGuid container, int64 id, double
     const auto ownerMatrix = FMatrix44f(Owner.EffectToHostMatrix().GetTransposed());
     instance->Procedural = MakeUnique<FLiberaProceduralScope>();
     auto proceduralError = FString{};
-    if (!instance->Procedural->Create(Owner, instance->Definition->Procedural, proceduralError))
+    if (!instance->Procedural->Create(Owner, instance->Definition->Procedural, EffectName(), proceduralError))
     {
         return Fail(proceduralError);
     }
@@ -107,7 +81,7 @@ bool FLiberaSpawnableRenderState::FImpl::Spawn(FGuid container, int64 id, double
         }
         const auto localToWorld = connected ? drawTransform : ownerMatrix;
         if (!gpu->SetFluid2D(fluid.From->settings, static_cast<float>(fluid.From->sizeScale), localToWorld, visible, fluid.From->automaticPlane, ownerMatrix, fluid.Texture.Get()) ||
-            !gpu->SetFluidReads(PartOf(fluid.From, fluid.From->field)) || !gpu->Play())
+            !gpu->SetFluidReads(PartOf(fluid.From, fluid.From->field), {}, {}, static_cast<uint32>(seed)) || !gpu->Play())
             return Fail(TEXT("GPU fluid instance creation failed: ") + gpu->LastError);
         return JoinHost(*instance, *gpu, uint32(&fluid - instance->Definition->FluidPrograms.GetData()));
     };
@@ -124,7 +98,7 @@ bool FLiberaSpawnableRenderState::FImpl::Spawn(FGuid container, int64 id, double
             !gpu->SetFluidReads(PartOf(volume.From, from.field), from.fieldSource ? PartOf(volume.From, *from.fieldSource) : nullptr,
                 PartOf(volume.From, from.surfaceEvents), static_cast<uint32>(seed)) ||
             !gpu->SetFluid3DPresentation(connected ? drawTransform : ownerMatrix, ownerMatrix, visible,
-                LiberaFluidSceneLight(Owner, from.settings).GetPtrOrNull()) || !gpu->Play())
+                LiberaFluidSceneLight(Owner, from.settings).GetPtrOrNull(), LiberaLightWorld(Owner), LiberaLightPlay(Owner)) || !gpu->Play())
             return Fail(TEXT("GPU Fluid 3D instance creation failed: ") + gpu->LastError);
         return JoinHost(*instance, *gpu, uint32(&volume - instance->Definition->Fluid3DPrograms.GetData()));
     };
@@ -185,20 +159,6 @@ bool FLiberaSpawnableRenderState::FImpl::Spawn(FGuid container, int64 id, double
         gpu->SetEventSpawnDrops(EventSpawnDrops); // #399
         if (!gpu->SetEffect(asset))
             return Fail(TEXT("GPU instance creation failed: ") + gpu->LastError);
-        const auto& resources = asset->GetProgram()->resources;
-        for (auto slot = 0; slot < int32(resources.size()); ++slot)
-        {
-            if (!resources[slot].producer) continue;
-            const auto producer = Guid(*resources[slot].producer);
-            const auto producerIndex = instance->GpuRuntimeNodeIds.IndexOfByKey(producer);
-            auto* source = instance->Gpu.IsValidIndex(producerIndex) && instance->GpuRuntimeIsFluid[producerIndex]
-                ? instance->Gpu[producerIndex].Get()
-                : FindAncestorProducer(*instance, producer);
-            if (!source || !gpu->BindGeneratedTexture(slot, source, resources[slot].output))
-            {
-                return Fail(TEXT("Generated texture producer is not active in this scope or an ancestor scope."));
-            }
-        }
         // Render Graphs evaluate in effect space; the basis converts view and outputs.
         if (!gpu->SetRenderBasis(Owner.EffectCoordinateBasis()) || !gpu->Play())
             return Fail(TEXT("GPU instance creation failed: ") + gpu->LastError);
@@ -247,6 +207,7 @@ bool FLiberaSpawnableRenderState::FImpl::SpawnCpuBatch(FInstance& instance, cons
             ? instance.Gpu[sourceIndex]->GetFluidOutputTexture(binding.Output) : nullptr;
     };
     if (system.Light) return SpawnCpuLight(system, batch);
+    if (system.Project) return SpawnCpuProject(system, batch);
     if (system.bDecal || system.bMetaball)
     {
         if (system.bDecal ? !SpawnCpuDecal(system, batch) : !SpawnCpuMetaball(system, batch)) return false;

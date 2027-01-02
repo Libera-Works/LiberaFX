@@ -144,6 +144,7 @@ public:
     void SetCameraView(const FString& View, UCameraComponent* Camera);
 
     TMap<FName, TObjectPtr<UCameraComponent>> CameraViews;
+    FName PlayView = TEXT("Game"); // #580: what a scope of Game draws into in this play (ULiberaEffectComponent::RenderView)
     TArray<FName> PackageViews; // #593: the views whose cameras the package reads, once a host (PublishFrameInputs)
 
     /** #128: tells the effect its owner jumped from Previous to New (world transforms). Kind is the game's own value
@@ -153,6 +154,8 @@ public:
 
     /** #128: ReportOwnerDiscontinuity from the owner transform last published to the effect to the current one. */
     void ReportOwnerJump(int32 Kind);
+    /** #573: the game put the owner somewhere else in this frame, so nothing that is drawn has moved. */
+    bool WasPutElsewhere() const;
 
     /** #139: samples the cameras and the owner; Core (liberafx/engine/Host/LbFrameInputs.h) decides cuts and discontinuities and
      * writes the camera views, Owner Matrix and the reserved Owner Discontinuity properties. Once per frame.
@@ -220,6 +223,7 @@ public:
     uint32 GetPlayNumber() const;
     // A play that has no package: Loading until Refuse or Stop.
     ELiberaRuntimeResult PlayWithoutPackage();
+    void LetGoOfAssets(); // the play has stopped: what it was started with may go, if nothing else holds it (#135); StartPackage gives it anew
     // The play cannot go on, or could not start: the state is Failed, and On Error comes with the frame.
     ELiberaRuntimeResult Fail(ELiberaRuntimeResult result);
     // From 0; goes on when paused; nothing when it plays already. Loading (LiberaEffectPlayStart.cpp) is Ok.
@@ -377,7 +381,7 @@ public:
     void Tick(float deltaTime);
     // #103 phase 5: each Skeletal Mesh Point Set's current pose, before every step; #105 changed Engine Splines and
     // External Points too.
-    liberafx::Result PublishPointSetPoses(liberafx::SpawnableHost& host) const;
+    liberafx::Result PublishPointSetPoses(liberafx::SpawnableHost& host);
 private:
     friend class ULiberaEffectComponent;
     ULiberaEffectComponent& Component;
@@ -391,8 +395,8 @@ private:
     // #416: decided by the Play call that starts the effect and kept while it loads. Unset: the effect's own number.
     void ChooseSeed();
     TOptional<uint32> PlaySeed;
-    // The number of the truly random source, when the effect or one of its particle systems asks for it.
-    TOptional<uint32> PlayTrulyRandom;
+    // The numbers of the truly random and of the shared source, when something in the effect asks for them.
+    TOptional<uint32> PlayTrulyRandom, PlayShared;
     void FinishLoading();
     bool bLoading = false; // waits for a library
     enum class EBeginAgain : uint8 { No, Playing, Paused };
@@ -407,9 +411,9 @@ private:
     ELiberaRuntimeResult NotifyEndRequestScope(FGuid containerId, int64 instanceId,
         FGuid userSignalNodeId, bool wholeEffect);
     ELiberaRuntimeResult Report(ELiberaRuntimeResult result);
-    // #215/#244: the package bytes with every soft library slot bound to the asset's Soft Libraries. Starts loading the
+    // #215/#244: the plan with every soft library slot bound to the asset's Soft Libraries. Starts loading the
     // bound library assets when they are not loaded; NotReady with bLoading meanwhile, also while one is not bound.
-    ELiberaRuntimeResult BindSoftLibraries(TConstArrayView<uint8> bytes, const liberafx::SpawnablePackage& package, TArray<uint8>& bound);
+    ELiberaRuntimeResult BindSoftLibraries(const std::shared_ptr<const liberafx::host::EffectPlan>& own, std::shared_ptr<const liberafx::host::EffectPlan>& bound);
     TSharedPtr<FStreamableHandle> SoftLibraryLoad;
     bool bWithoutMissingLibraries = false; // #581: that load is over; what it did not find cannot be loaded
     TArray<TObjectPtr<ULiberaLibraryAsset>> LoadedLibraries;
@@ -442,10 +446,12 @@ private:
     float TimeSourceDelta(float deltaTime) const;
     friend class ULiberaGameTagsLibrary;
     // #103: gives the host every Engine Mesh its Point Sets need (bound mesh, or the baked copy).
-    bool SupplyPointSetMeshes();
-    bool SupplySkeletalPointSet(const FString& identity, const std::string& name);
+    void SupplyPointSetMeshes(liberafx::SpawnableHost& host);
+    void SupplyPointSetAssets(liberafx::SpawnableHost& host); // what its Point Sets still need; again while something is missing (#581)
+    bool SupplySkeletalPointSet(liberafx::SpawnableHost& host, const FString& identity, const std::string& name);
+    bool SupplyStaticPointSet(liberafx::SpawnableHost& host, const FString& identity, const std::string& name);
     // #102: gives the host every Engine Texture its Point Attributes read (bound texture, or the baked copy).
-    bool SupplyPointSetTextures();
+    void SupplyPointSetTextures(liberafx::SpawnableHost& host);
     TArray<FLiberaPointSetSkinBinding> PointSetSkins;
     // #105: the knots last sent for each slot's splines (resent only when they change), and External Points.
     liberafx::Result PublishPointSetCurves(liberafx::SpawnableHost& host) const;

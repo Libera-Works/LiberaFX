@@ -59,8 +59,12 @@ enum {
     LIBERA_LIVE_PREVIEW_THIS_COMPUTER_ONLY = 2u
 };
 
+/* The longest message of the editor in bytes. The engine's socket must take one of this size and never needs room for more: what
+   is longer comes in several messages, and the library puts them together. It refuses a longer one and ends the connection. */
+enum { LIBERA_LIVE_PREVIEW_MAXIMUM_MESSAGE = 1024 * 1024 };
+
 /* Texts are UTF-8 with a NUL and are copied. */
-typedef struct LIBERA_INTEROP_ALIGN(8) LiberaLivePreviewSettings {
+typedef struct LiberaLivePreviewSettings {
     uint32_t structSize;
     uint32_t flags;                   /* LIBERA_LIVE_PREVIEW_NEEDS_CERTIFICATE, _THIS_COMPUTER_ONLY */
     const char* engine;               /* the name in the hello: "Unreal" */
@@ -70,7 +74,6 @@ typedef struct LIBERA_INTEROP_ALIGN(8) LiberaLivePreviewSettings {
     const char* const* capabilities;  /* what else it can do: "values", "statistics", "assets" ... */
     uint32_t capabilityCount;
     uint32_t reserved;
-    uint64_t maximumMessage;          /* bytes, at least 64 KiB; a longer one ends the connection */
     const char* role;                 /* NULL: "editor"; "runtime" for a development build of the game */
     /* The next five may be NULL: left out of the hello. */
     const char* viewerName;
@@ -228,7 +231,7 @@ LIBERA_LIVE_PREVIEW_API LiberaResult LIBERA_INTEROP_CALL libera_live_preview_che
 /* The WebSocket is open. INVALID_ARGUMENT, and the connection ends, when no certificate was checked before. */
 LIBERA_LIVE_PREVIEW_API LiberaResult LIBERA_INTEROP_CALL libera_live_preview_socket_opened(LiberaLivePreviewHandle preview,
     uint64_t socket);
-/* One whole message; it is copied. BUSY: the queue is full, give the same message again later and read no further. */
+/* One whole message of the socket; it is copied. BUSY: the queue is full, give the same message again later and read no further. */
 LIBERA_LIVE_PREVIEW_API LiberaResult LIBERA_INTEROP_CALL libera_live_preview_socket_received(LiberaLivePreviewHandle preview,
     uint64_t socket, const uint8_t* bytes, uint64_t byteCount, uint32_t isText);
 /* It could not be opened, or it is over. */

@@ -14,7 +14,7 @@ using LiberaFx.Views.Panels;
 namespace LiberaFx.Tests;
 
 /// <summary>An ordinary graph in which many values are formulas: what somebody does to one card must not work on the formulas of all others.</summary>
-internal static class FormulaManyTests
+internal static partial class FormulaManyTests
 {
     private const string Formula = "sin(time * 2) + 1"; // four hidden nodes
 
@@ -22,6 +22,16 @@ internal static class FormulaManyTests
     {
         _ = new ThemeSettingsService();
         FormulaFieldTests.Speak("en");
+        WorkOfAnEdit();
+        InspectorOfAFormula();
+        TextsStayRight();
+        LooksAsAfterAFullCheck();
+        if (Environment.GetEnvironmentVariable("LIBERAFX_FORMULA_EDITS") is { } sizes)
+            foreach (var nodes in sizes.Split(',').Select(int.Parse))
+            {
+                Edits(nodes, formulas: true);
+                Edits(nodes, formulas: false);
+            }
         PreparedOnce();
         AllFollowAName();
         foreach (var nodes in (Environment.GetEnvironmentVariable("LIBERAFX_FORMULA_NODES") ?? "100").Split(',').Select(int.Parse))
@@ -111,6 +121,195 @@ internal static class FormulaManyTests
             wires.AddRange(one.Connections.Select(wire => wire with { SourceNodeId = ids[wire.SourceNodeId], TargetNodeId = ids[wire.TargetNodeId] }));
         }
         return one with { Nodes = nodes, Connections = wires };
+    }
+
+    /// <summary>What one edit costs in work on the whole graph.</summary>
+    /// <param name="Snapshots">The graph was read and something was new.</param>
+    /// <param name="Checks">It was looked through for its problems.</param>
+    /// <param name="Resolves">The types of all its nodes were worked out.</param>
+    /// <param name="Prepared">It was prepared for its formulas.</param>
+    /// <param name="Parsed">Lines of formulas that were read.</param>
+    /// <param name="Rows">Rows that told their field of a change.</param>
+    private readonly record struct Work(int Snapshots, int Checks, int Resolves, int Prepared, int Parsed, int Rows)
+    {
+        public static Work Now => new(GraphWorkspaceViewModel.SnapshotsMade, GraphWorkspaceViewModel.GraphsChecked, GraphPolymorphism.Resolved, EffectPrinter.Expressions.Prepared, EffectPrinter.Expressions.Parsed, 0);
+        public static Work operator -(Work a, Work b) => new(a.Snapshots - b.Snapshots, a.Checks - b.Checks, a.Resolves - b.Resolves, a.Prepared - b.Prepared, a.Parsed - b.Parsed, a.Rows - b.Rows);
+    }
+
+    /// <summary>A graph with the rows of all its cards, as the cards make them, without a window.</summary>
+    private sealed class Open : IDisposable
+    {
+        private readonly HashSet<NodeParameterEditorViewModel> _told = [];
+        private readonly List<(GraphNodeViewModel Node, NodeParameterEditorViewModel Row)> _rows = [];
+        public GraphWorkspaceViewModel Graph { get; } = new(new UndoRedoManager());
+
+        public Open(GraphSnapshot graph)
+        {
+            Graph.InitializeFromSnapshot(graph);
+            foreach (var node in Graph.Nodes.Where(node => !node.IsExpressionNode).ToArray())
+                foreach (var value in node.RowParameters)
+                {
+                    var row = new NodeParameterEditorViewModel(Graph, node, value);
+                    row.PropertyChanged += (_, _) => _told.Add(row);
+                    _rows.Add((node, row));
+                }
+        }
+
+        public GraphNodeViewModel Card(int index) => Graph.Nodes.First(node => node.Name == $"Card {index}");
+        public NodeParameterEditorViewModel Row(int card, string id) => _rows.First(item => item.Node == Card(card) && item.Row.Id == id).Row;
+
+        public void Connect(int from, int to)
+        {
+            if (!Graph.TryConnectNodes(Card(from), Card(to), out var problem, targetPortId: "c")) throw new InvalidOperationException(problem);
+        }
+
+        public Work Of(Action edit)
+        {
+            _told.Clear();
+            var before = Work.Now;
+            edit();
+            return Work.Now - before with { Rows = -_told.Count };
+        }
+
+        public void Dispose() { foreach (var (_, row) in _rows) row.Dispose(); }
+    }
+
+    /// <summary>
+    /// A number on a card makes no formula again, and a new formula only its own lines; both tell the same rows, however many formulas there are. The names of the
+    /// graph are found in one go: with a name that hundreds of nodes have, looking for a free number from the start each time is work with the square of them.
+    /// </summary>
+    private static void WorkOfAnEdit()
+    {
+        (Work Value, Work Formula, Work Opened, int Tried) Counts(int cards)
+        {
+            var snapshot = Graph(cards, formulas: true);
+            var start = Work.Now;
+            using var open = new Open(snapshot);
+            var opened = Work.Now - start;
+            open.Row(1, "b").ValueText = "2"; // the first edit
+            var value = open.Of(() => open.Row(2, "b").ValueText = "3");
+            // The rows of its card stay, also with the undo, which sets the value back in the same card.
+            var (card, rows) = (open.Card(2), open.Card(2).CardInputs);
+            open.Row(2, "b").ValueText = "4";
+            open.Graph.History.Undo();
+            if (!ReferenceEquals(card, open.Card(2)) || !ReferenceEquals(rows, card.CardInputs) || double.Parse(open.Row(2, "b").ValueText) != 3)
+                throw new InvalidOperationException($"A value and its undo make the card or its rows again: the same card {ReferenceEquals(card, open.Card(2))}, the same rows {ReferenceEquals(rows, card.CardInputs)}, value {open.Row(2, "b").ValueText}.");
+            var tried = LineNames.Tried;
+            var formula = open.Of(() => open.Row(1, "a").TypeFormula(-1, "cos(time) + 2", 13));
+            return (value, formula, opened, LineNames.Tried - tried);
+        }
+        var (few, many) = (Counts(10), Counts(60));
+        if (few.Value != many.Value || many.Value is not { Prepared: 0, Parsed: 0, Checks: 1, Rows: 1, Resolves: 1, Snapshots: 1 })
+            throw new InvalidOperationException($"A value with 10 formulas: {few.Value}; with 60: {many.Value}.");
+        if (few.Formula != many.Formula || many.Formula is not { Prepared: 1, Parsed: <= 3, Checks: 1, Rows: <= 3, Resolves: <= 3, Snapshots: 1 }) // the rows of its card
+            throw new InvalidOperationException($"A formula with 10: {few.Formula}; with 60: {many.Formula}.");
+        if (few.Opened with { Parsed = 0 } != many.Opened with { Parsed = 0 } || many.Opened.Prepared != 1)
+            throw new InvalidOperationException($"The rows of 10 formulas: {few.Opened}; of 60: {many.Opened}.");
+        if (many.Tried > few.Tried * 10) throw new InvalidOperationException($"Names tried for a formula with 10: {few.Tried}; with 60: {many.Tried}.");
+    }
+
+    /// <summary>The wires between the hidden nodes of a formula are none of the card's: its rows in the Inspector are told when the card changes, not for each of them.</summary>
+    private static void InspectorOfAFormula()
+    {
+        int Told(string text)
+        {
+            var graph = new GraphWorkspaceViewModel(new UndoRedoManager());
+            graph.InitializeFromSnapshot(Graph(3, formulas: true));
+            using var pane = new NodePropertiesPaneViewModel(new ActiveGraphProvider(graph));
+            graph.SelectNode(graph.Nodes.First(node => node.Name == "Card 1"));
+            var told = 0;
+            pane.Parameters.First(row => row.Id == "b").PropertyChanged += (_, e) => { if (e.PropertyName == nameof(NodeParameterEditorViewModel.ValueText)) told++; };
+            pane.Parameters.First(row => row.Id == "a").TypeFormula(-1, text, text.Length);
+            return told;
+        }
+        var (small, large) = (Told("time + 1"), Told("sin(time * 2) + cos(time * 3) * sin(time * 4) + 5"));
+        if (small != large || small > 3) throw new InvalidOperationException($"A row beside a formula is told {small} times for a small one and {large} times for a large one.");
+    }
+
+    /// <summary>After each edit every formula has the text that the graph gives when it is asked for the first time.</summary>
+    private static void TextsStayRight()
+    {
+        var graph = new GraphWorkspaceViewModel(new UndoRedoManager());
+        GraphNodeViewModel Make(string kind, string name, double y)
+        {
+            var made = graph.CreateNode(new(kind), 0, y);
+            graph.RenameNode(made, name);
+            return graph.GetNode(made.Id);
+        }
+        GraphNodeViewModel At(GraphNodeViewModel node) => graph.GetNode(node.Id);
+        var (speed, other, named) = (Make("Float", "speed", 0), Make("Clamp", "other", 200), Make("NamedRerouteDeclaration", "declared", 400));
+        void Set(GraphNodeViewModel node, string id, object value) => graph.SetParameter(At(node), id, System.Text.Json.JsonSerializer.SerializeToElement(value));
+        Set(named, "name", "wind");
+        var cards = Enumerable.Range(0, 4).Select(index => Make("Clamp", $"Card {index}", 600 + index * 200)).ToArray();
+        string[] texts = ["speed * time", "other.min + sin(time)", "wind + speed", "sin(sin(time)) + sin(speed)"];
+        void Same(string after)
+        {
+            var level = graph.CreateCurrentSnapshot();
+            foreach (var card in cards)
+                foreach (var port in new[] { "a", "b", "c" })
+                    if (ExpressionNodes.ToText(level, card.Id, port, null, graph.Lines?.Names) is var right && graph.GetExpressionText(At(card), port) is var text && text != right)
+                        throw new InvalidOperationException($"After {after} '{card.Name}.{port}' says '{text}', not '{right}'.");
+        }
+        void Do(string what, Action edit)
+        {
+            edit();
+            Same(what);
+        }
+        Do("a wire", () => { if (!graph.TryConnectNodes(At(speed), At(named), out var problem, targetPortId: "in")) throw new InvalidOperationException(problem); });
+        for (var index = 0; index < cards.Length; index++)
+        {
+            var at = index;
+            Do(texts[at], () => graph.SetFormula(At(cards[at]), At(cards[at]).RowParameters.First(item => item.Id == "a"), texts[at]));
+        }
+        Do("a value", () => Set(speed, "value", 3.0));
+        Do("a value that a formula reads", () => Set(other, "b", 0.25));
+        Do("a value beside a formula", () => Set(cards[0], "b", 2.0));
+        Do("a move", () => graph.MoveNode(At(speed), 50, 50));
+        Do("a name", () => graph.RenameNode(At(speed), "pace"));
+        Do("the name of a value", () => Set(named, "name", "breeze"));
+        Do("a card with a name that is taken", () => Make("Float", "sin", 1600));
+        Do("a card named time", () => Make("Float", "time", 1800));
+        Do("a wire between cards", () => { if (!graph.TryConnectNodes(At(cards[0]), At(cards[1]), out var problem, targetPortId: "c")) throw new InvalidOperationException(problem); });
+        Do("a formula in place of another", () => graph.SetFormula(At(cards[2]), At(cards[2]).RowParameters.First(item => item.Id == "a"), "pace + 1"));
+        Do("no formula", () => graph.RemoveFormula(At(cards[3]), At(cards[3]).RowParameters.First(item => item.Id == "a"), System.Text.Json.JsonSerializer.SerializeToElement(1.0)));
+        var turns = 0;
+        while (graph.History.Undo() && turns++ < 12) Same($"undo {turns}");
+        while (turns-- > 0 && graph.History.Redo()) Same("redo");
+    }
+
+    /// <summary>The table for the eye: what each edit costs in a graph of so many nodes, without a window.</summary>
+    private static void Edits(int nodes, bool formulas)
+    {
+        var made = Stopwatch.StartNew();
+        using var open = new Open(Graph(formulas ? nodes / 5 : nodes, formulas));
+        Console.WriteLine($"  {open.Graph.Nodes.Count} nodes, {(formulas ? nodes / 5 : 0)} formulas: opened with all rows in {made.Elapsed.TotalMilliseconds:0} ms");
+        void Show(string what, Action<int> edit)
+        {
+            var times = new List<double>();
+            var work = new Work();
+            for (var turn = 0; turn < 15; turn++)
+            {
+                work = open.Of(() =>
+                {
+                    var clock = Stopwatch.StartNew();
+                    edit(turn);
+                    times.Add(clock.Elapsed.TotalMilliseconds);
+                });
+            }
+            times.Sort();
+            Console.WriteLine($"    {what,-16} {times[7],7:0.0} ms (least {times[0]:0.0})  snapshots {work.Snapshots}, checks {work.Checks}, types {work.Resolves}, prepared {work.Prepared}, lines read {work.Parsed}, rows told {work.Rows}");
+        }
+        Show("drag step", turn => open.Row(2, "b").ShowLive("ValueText", (turn * 0.1).ToString(System.Globalization.CultureInfo.CurrentCulture)));
+        open.Row(2, "b").ShowLive("ValueText", null);
+        Show("value set", turn => open.Row(2, "b").ValueText = (turn + 1).ToString());
+        Show("undo of a value", _ => open.Graph.History.Undo());
+        Show("redo of a value", _ => open.Graph.History.Redo());
+        if (formulas) Show("formula typed", turn => open.Row(1, "a").TypeFormula(-1, $"{Formula}{turn}", 1));
+        Show("card moved", turn => open.Graph.MoveNode(open.Card(3), 1100 + turn, 20));
+        var renamed = open.Card(0).Id;
+        Show("rename", turn => open.Graph.RenameNode(open.Graph.GetNode(renamed), turn == 14 ? "Card 0" : "Renamed " + turn));
+        Show("wire added", turn => open.Connect(turn, turn + 1));
+        Show("undo of a wire", _ => open.Graph.History.Undo());
     }
 
     private static void Times(int nodes, bool formulas)

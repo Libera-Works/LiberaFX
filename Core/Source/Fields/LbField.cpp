@@ -240,6 +240,30 @@ auto PolylineIndex::build(const double* points, std::size_t pointCount, const st
     }
 }
 
+auto PolylineIndex::mostInReach(std::size_t segmentBudget) const noexcept -> std::size_t
+{
+    if (_cellSegments.size() <= segmentBudget) return 0;
+    // Such a query meets at most three cells an axis: every place is as good as the middle one of them.
+    std::size_t most = 0;
+    for (auto z = 0u; z < _cells[2]; ++z)
+        for (auto y = 0u; y < _cells[1]; ++y)
+        {
+            const auto between = [&](std::uint32_t from, std::uint32_t to) {
+                std::size_t members = 0;
+                for (auto k = z > 0 ? z - 1 : 0; k <= std::min(z + 1, _cells[2] - 1); ++k)
+                    for (auto j = y > 0 ? y - 1 : 0; j <= std::min(y + 1, _cells[1] - 1); ++j)
+                    {
+                        const auto row = (std::size_t(k) * _cells[1] + j) * _cells[0];
+                        members += _cellStart[row + to + 1] - _cellStart[row + from];
+                    }
+                return members;
+            };
+            if (between(0, _cells[0] - 1) <= segmentBudget) continue;
+            for (auto x = 0u; x < _cells[0]; ++x) most = std::max(most, between(x > 0 ? x - 1 : 0, std::min(x + 1, _cells[0] - 1)));
+        }
+    return most > segmentBudget ? most : 0;
+}
+
 void PolylineIndex::reuse() noexcept
 {
     if (_kept.reuse(_segments, _cellStart, _cellSegments, _fill))

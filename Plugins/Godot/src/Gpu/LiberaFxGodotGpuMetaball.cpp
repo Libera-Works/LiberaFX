@@ -113,7 +113,7 @@ auto bindSurfacePublish(RenderingDevice& device, const RID& shader, GpuMetaballR
     publish.append(gpu_runtime_detail::storageUniform(0, out.vertices));
     publish.append(gpu_runtime_detail::storageUniform(1, out.drawArgs));
     publish.append(gpu_runtime_detail::imageUniform(2, out.output));
-    return device.uniform_set_create(publish, shader, 0);
+    return raster::uniformSet(device, publish, shader);
 }
 
 void recordSurfacePublish(RenderingDevice& device, std::int64_t list, const RID& pipeline, const RID& uniforms,
@@ -131,10 +131,9 @@ void recordSurfacePublish(RenderingDevice& device, std::int64_t list, const RID&
     device.compute_list_dispatch(list, (maxTriangles + 63u) / 64u, 1, 1);
 }
 
-auto GpuMetaballPipelines::create(RenderingDevice& device, String& error) -> Result
+auto GpuMetaballPipelines::create(RenderingDevice& device, std::uint32_t kernels, String& error) -> Result
 {
-    if (ready()) return Result::Ok;
-    if (const auto made = surface.create(device, gpu_work::Module::Metaball, error); made != Result::Ok) return made;
+    if (const auto made = surface.create(device, gpu_work::Module::Metaball, error, kernels); made != Result::Ok) return made;
     if (const auto made = compile(device, kLbGpuSurfacePublishSource, "GPU metaball publish", publishShader, publishPipeline, error); made != Result::Ok)
         return made;
     return Result::Ok;
@@ -170,6 +169,7 @@ auto recordMetaball(RenderingDevice& device, const GpuMetaballPipelines& pipelin
     input.rightSlot = emitter.renderSlots[1];
     input.upSlot = emitter.renderSlots[2];
     input.colorSlot = emitter.renderSlots[3];
+    input.shapeSlot = emitter.renderSlots[4];
     input.maxGridResolution = static_cast<std::uint32_t>(std::max(emitter.metaballMaxGridResolution, 0));
     input.maxVertices = resources.maxVertices;
     input.isoLevel = emitter.metaballIsoLevel;
@@ -179,7 +179,7 @@ auto recordMetaball(RenderingDevice& device, const GpuMetaballPipelines& pipelin
     std::copy(rows.begin(), rows.end(), input.rows[0]);
     resources.work.lend(gpu_work::Module::Metaball, gpu::shaders::GpuMetaballSlot::DrawArgs, 4u * 4u, resources.drawArgs);
     resources.work.lend(gpu_work::Module::Metaball, gpu::shaders::GpuMetaballSlot::Vertices, std::uint64_t{resources.maxVertices} * 64u, resources.vertices);
-    static thread_local auto builder = gpu_work::Builder{};
+    auto& builder = perThread<gpu_work::Builder>([] {});
     builder.reset();
     if (gpu_work::addMetaballs(builder, input, {0, 1, 2}).vertices == gpu_work::kLbUnbound) return true;
     const RID given[]{particles.drawParticles(), particles.renderOutputs, resources.triTable};

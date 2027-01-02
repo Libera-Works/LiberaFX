@@ -91,7 +91,7 @@ What the survey had not seen, or had otherwise:
 
 - **A system** (`libera_gpu_system_create`) is one GPU program or fluid of one scope. The host knows it only as long as the engine holds it. Core admits it before the engine makes a buffer: the GPU systems of an effect may hold
   512 MiB, particles and fluids together, the same in all engines. A refusal names the effect, what it wants, what it holds and the limit. The payload has to be that of the scope.
-- **A frame** has five lists: scopes, systems, steps, topologies, views, and behind them the words of the World Fields and the 35 rows of the field mappings. `LiberaGpuWorkStepValues` of a step is finished: births, seed, time, emitter
+- **A frame** has five lists: scopes, systems, steps, topologies, views, and behind them the words of the World Fields and the 28 rows of the field mappings. `LiberaGpuWorkStepValues` of a step is finished: births, seed, time, emitter
   matrix, events. The engine adds its buffers and, in place, the rows 0 to 15 of the scene depth, which only it has.
 - **The order** is the order of the list: by step of the host; in each step the fluids by their order in the effect, then the particles. A step says whether it is the last one, whether the engine keeps the particles before it (render
   interpolation), and whether Point Sets are published before it.
@@ -136,6 +136,7 @@ One entry is one object of the engine's scene.
 | Material | one of ours (shader module and state) or an Engine Material (slot), its values as one block with the names from the package, its textures: file, generated picture, fluid, Render Target slot |
 | Where | matrix, box, order, cameras, target slot, fade of the level of detail, **mirrored** (the front side is the other one) |
 
+- **The mirrored models of GPU particles** (#631) have two entries, one of them `mirrored`. Until F6, each engine makes the second draw itself: Core's `gpu_work::addMirroredModels` looks for the first mirrored model in some of the lists (`GpuMirroredModels.lsl`, Look), the engine reads one word back, and from then on Split moves the mirrored ones to a second buffer of instances. Nobody pays for a second buffer before that. Unity draws it with a copy of the mesh whose triangles are turned, because a material of the user keeps its own Cull (`LiberaGpuParticleRuntime.Mirrored.cs`); Godot with a second MultiMesh below a mirrored node (`LiberaFxGodotGpuMirrored.cpp`). F6 keeps the kernels and removes these two files.
 - Core decides what is one draw. An engine may say "do not join" or "at most n"; that is a number in `limits`, not a second logic.
 - Not on the list, as decided before: passes over the whole picture (fake lights, blur, distortion, the volume of a fluid). They stay in the plugins and get their numbers from the frame.
 - Lights and decals of the engine: an entry of their own kind with place and values. The engine makes its light or decal from it.
@@ -719,7 +720,7 @@ When the way Carina → Pyxis → Vela stands, the issues around it are worked o
 | Group | Issues |
 | --- | --- |
 | P9 Language | #621 the rest of formulas in number boxes; #612 Code node; the content of node packs in Carina; #361 old and doubled nodes |
-| P10 Values between graphs | #561 values of the Effect Graph in GPU particles; #517 an own attribute on the width or colour of a ribbon; #523 a World Field that is searched once for each output. With #561, in this batch: the **Thickness of Scene Depth** becomes live. It is a constant in the shader of each reader, the one number of a Field that [field-inputs.md](field-inputs.md) cannot reach; until then its pin is refused with the reason |
+| P10 Values between graphs | #561 values of the Effect Graph in GPU particles; #517 an own attribute on the width or colour of a ribbon; #523 a World Field that is searched once for each output (written, with #520 and #521: [field-kinds.md](field-kinds.md)). With #561, in this batch: the **Thickness of Scene Depth** becomes live. It is a constant in the shader of each reader, the one number of a Field that [field-inputs.md](field-inputs.md) cannot reach; until then its pin is refused with the reason |
 | P11 Instructions and their speed | #270 passes and wide loops of the CPU VM; #151 stages that fall back to the interpreter; #225 the rest of the GPU format; #356 no limit of 32 operations in a material |
 | P12 Contracts | #572 (P6); #581 its check list; #291 contracts that are generated; #512 the long compile of the GPU interpreter in Unreal, measured again when effects have shaders of their own |
 

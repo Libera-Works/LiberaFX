@@ -159,6 +159,8 @@ public partial class FluidWorkspaceView
         Add("SourceX", settings.SourceX, (s, v) => s with { SourceX = (float)v });
         Add("SourceY", settings.SourceY, (s, v) => s with { SourceY = (float)v });
         Add("SourceRadius", settings.SourceRadius, (s, v) => s with { SourceRadius = (float)v });
+        Add("SourceRing", settings.SourceRing, (s, v) => s with { SourceRing = (float)v });
+        ((ParameterRow)NodeInspector.Children[^1]).ExplainedRow(text.Get("Fluid.SourceRingHint"));
         Add("SourceDensity", settings.SourceDensity, (s, v) => s with { SourceDensity = (float)v });
         AddSourceSpeedSwitch("Fluid", settings.SourceSetsSpeed, on => vm.Edit(new() { Action = "fluid-settings", Fluid2D = vm.State.Fluid2D! with { SourceSetsSpeed = on } }));
         if (settings.SourceSetsSpeed)
@@ -167,6 +169,14 @@ public partial class FluidWorkspaceView
             Add("SourceVelocityY", settings.SourceVelocityY, (s, v) => s with { SourceVelocityY = (float)v });
             if (settings.Model is Fluid2DModel.FreeSurface or Fluid2DModel.ShallowWater)
                 WarnOfFastSource(settings.SourceEnabled, settings.MaximumWaterSpeed ?? 4, settings.SourceVelocityX, settings.SourceVelocityY);
+        }
+        Add("DrainStrength", settings.DrainStrength, (s, v) => s with { DrainStrength = (float)v });
+        ((ParameterRow)NodeInspector.Children[^1]).ExplainedRow(text.Get("Fluid.DrainStrengthHint"));
+        if (settings.DrainStrength > 0)
+        {
+            Add("DrainX", settings.DrainX ?? .5f, (s, v) => s with { DrainX = (float)v });
+            Add("DrainY", settings.DrainY ?? .5f, (s, v) => s with { DrainY = (float)v });
+            Add("DrainRadius", settings.DrainRadius ?? .1f, (s, v) => s with { DrainRadius = (float)v });
         }
         if (settings.Model is Fluid2DModel.Smoke or Fluid2DModel.Combustion)
             Add("Buoyancy", settings.Buoyancy, (s, v) => s with { Buoyancy = (float)v });
@@ -222,6 +232,15 @@ public partial class FluidWorkspaceView
         NodeInspector.Children.Add(box.Explained(text.Get("Fluid.SourceSetsSpeedHint")));
     }
 
+    private static CheckBox? EachPlay(StackPanel panel, Fluid2DForceKind kind, bool on)
+    {
+        if (kind is not (Fluid2DForceKind.Noise or Fluid2DForceKind.CurlNoise)) return null;
+        var text = LocalizationService.Shared;
+        var box = new CheckBox { Name = "FluidForceEachPlay", Content = text.Get("Fluid.Force.EachPlay"), IsChecked = on };
+        panel.Children.Add(box.Explained(text.Get("Fluid.Force.EachPlayHint")));
+        return box;
+    }
+
     private void WarnOfFastSource(bool enabled, float limit, params float[] velocity)
     {
         if (!enabled || Math.Sqrt(velocity.Sum(part => (double)part * part)) <= limit) return;
@@ -272,6 +291,8 @@ public partial class FluidWorkspaceView
                 inputs[id] = input;
                 panel.Children.Add(Controls.ParameterRow.For("Fluid.Force." + id, input));
             }
+            var eachPlay = EachPlay(panel, node.Kind, node.EachPlay);
+            if (eachPlay is not null) eachPlay.IsEnabled = !vm.Graph.IsReadOnly;
             var apply = Button(text.Get("Fluid.Apply"), () => vm.Edit(new()
             {
                 Action = "fluid-force-update", FluidForce = node with
@@ -280,7 +301,7 @@ public partial class FluidWorkspaceView
                     X = Value("X", node.X), Y = Value("Y", node.Y), Strength = Value("Strength", node.Strength),
                     Frequency = Value("Frequency", node.Frequency), Seed = Integer(Value("Seed", node.Seed)),
                     Octaves = Integer(Value("Octaves", node.Octaves)), Roughness = Value("Roughness", node.Roughness),
-                    AnimationSpeed = Value("AnimationSpeed", node.AnimationSpeed)
+                    AnimationSpeed = Value("AnimationSpeed", node.AnimationSpeed), EachPlay = eachPlay?.IsChecked ?? node.EachPlay
                 }
             }));
             apply.IsEnabled = !vm.Graph.IsReadOnly; panel.Children.Add(apply);

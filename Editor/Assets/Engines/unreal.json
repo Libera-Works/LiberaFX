@@ -90,7 +90,7 @@
         "gpuSurfaceMaterials": { "is": "no", "from": "code", "then": "leftOut", "why": "EngineWhy.needsShaderModel5" },
         "fluids": { "is": "no", "from": "code", "then": "leftOut", "why": "EngineWhy.needsShaderModel5" },
         "stillTextures": { "is": "yes", "from": "run", "check": "unreal:Libera.Runtime.Procedural.RealRhi", "why": "EngineWhy.stillTextureFile" },
-        "movingTextures": { "is": "no", "from": "run", "check": "unreal:Libera.Runtime.Procedural.RealRhi", "then": "effectDoesNotStart", "why": "EngineWhy.movingTexture" },
+        "movingTextures": { "is": "no", "from": "run", "check": "unreal:Libera.Runtime.Procedural.RealRhi", "then": "leftOut", "why": "EngineWhy.movingTexture" },
         "proceduralMaterials": { "is": "yes", "from": "run", "check": "unreal:Libera.Runtime.Procedural.RealRhi" },
         "openOpacity": { "is": "limited", "from": "code", "why": "EngineWhy.opacityUnreal" },
         "depthFade": { "is": "yes", "from": "run", "check": "shared:soft_sprites" },

@@ -10,7 +10,7 @@ namespace LiberaFx.Unity
     // texture bindings, the identity strings resolved into Unity assets and the project's render target slots.
     internal sealed partial class LiberaFxUnityBindingLookup
     {
-        private unsafe LiberaFxPreparedGpuProgram ResolveGpuProgram(NativeGpuPayload payload, uint index, uint place, string renderView)
+        private unsafe LiberaFxPreparedGpuProgram ResolveGpuProgram(NativeGpuPayload payload, uint index, uint place, LiberaFxName renderView)
         {
             var info = payload.Program(index);
             var nodeId = NativeDescriptions.Guid(info.nodeId);
@@ -23,8 +23,6 @@ namespace LiberaFx.Unity
             var isModel = gpuProgram.IsModel;
             var isMetaball = gpuProgram.IsMetaball;
             var isDecal = gpuProgram.IsDecal;
-            var generated = GeneratedResources(payload, index, info.resourceCount);
-            var generatedIds = new HashSet<string>(generated.Select(reference => reference.resourceId), StringComparer.Ordinal);
             var materials = RendererMaterials(payload, index, place, LiberaNative.LIBERA_DRAW_LIST_MATERIALS, renderer.materialCount);
             var textures = RendererTextures(payload, index, place, LiberaNative.LIBERA_DRAW_LIST_TEXTURES, renderer.textureCount);
             var inputs = RendererInputs(payload, index, place, LiberaNative.LIBERA_DRAW_LIST_INPUTS, renderer.inputCount);
@@ -88,7 +86,7 @@ namespace LiberaFx.Unity
             try
             {
                 LiberaGpuParticleRuntime.ValidateSpawnableConfiguration(gpuProgram,
-                    spriteMaterial == null ? null : spriteMaterial.engineMaterial, Array.Empty<LiberaGpuTextureBinding>(), generatedIds);
+                    spriteMaterial == null ? null : spriteMaterial.engineMaterial);
             }
             catch (ArgumentException error)
             {
@@ -148,32 +146,10 @@ namespace LiberaFx.Unity
                 metaballIsoLevel = (float)renderer.metaballIsoLevel,
                 metaballVoxelSize = (float)renderer.metaballVoxelSize,
                 metaballMaxGridResolution = (int)renderer.metaballMaxGridResolution,
-                generatedResources = generated,
                 model = model, // null for a Procedural Model without an Engine Material
                 proceduralModel = proceduralModel,
                 proceduralModelMaterial = isModel ? proceduralMaterial : null
             };
-        }
-
-        // Resource slots a fluid output of this scope (or an ancestor scope) feeds; Core matched kinds and producers.
-        private static LiberaFxGeneratedGpuResource[] GeneratedResources(NativeGpuPayload payload, uint program, uint count)
-        {
-            var generated = new List<LiberaFxGeneratedGpuResource>();
-            for (var slot = 0u; slot < count; ++slot)
-            {
-                var resource = payload.Resource(program, slot);
-                if ((resource.flags & LiberaNative.LIBERA_GPU_RESOURCE_GENERATED) == 0) continue;
-                unsafe
-                {
-                    generated.Add(new LiberaFxGeneratedGpuResource
-                    {
-                        resourceId = payload.String(LiberaNative.LIBERA_GPU_STRING_RESOURCE_ID, program, slot),
-                        producerNodeId = NativeDescriptions.Guid(resource.producer),
-                        output = resource.output
-                    });
-                }
-            }
-            return generated.ToArray();
         }
 
         private static LiberaFxRenderMaterialPayload[] RendererMaterials(NativeGpuPayload payload, uint program, uint renderer, uint list, uint count)
@@ -247,7 +223,7 @@ namespace LiberaFx.Unity
 
         // A Ribbon renderer of the program's particles (GpuProgramDelivery.topologyDraws), built and drawn on the GPU.
         private static unsafe LiberaGpuTopologyDrawPayload TopologyDraw(NativeGpuPayload payload, uint program, uint index,
-            string renderView, LiberaFxLodLevels levels)
+            LiberaFxName renderView, LiberaFxLodLevels levels)
         {
             var info = payload.Topology(program, index);
             var draw = new LiberaGpuTopologyDrawPayload
@@ -264,7 +240,8 @@ namespace LiberaFx.Unity
                 cameraFacing = (info.flags & LiberaNative.LIBERA_GPU_TOPOLOGY_CAMERA_FACING) != 0,
                 crossRibbon = (info.flags & LiberaNative.LIBERA_GPU_TOPOLOGY_CROSS_RIBBON) != 0,
                 publishOnly = (info.flags & LiberaNative.LIBERA_GPU_TOPOLOGY_PUBLISH_ONLY) != 0,
-                links = (info.flags & LiberaNative.LIBERA_GPU_TOPOLOGY_LINKS) == 0 ? 0u : (info.flags & LiberaNative.LIBERA_GPU_TOPOLOGY_LINKS_BEND) != 0 ? 2u : 1u,
+                joins = (info.flags & LiberaNative.LIBERA_GPU_TOPOLOGY_JOINS) != 0,
+                links = (info.flags & LiberaNative.LIBERA_GPU_TOPOLOGY_LINKS) == 0 ? 0u : (info.flags & LiberaNative.LIBERA_GPU_TOPOLOGY_LINKS_TETHER) != 0 ? 3u : (info.flags & LiberaNative.LIBERA_GPU_TOPOLOGY_LINKS_BEND) != 0 ? 2u : 1u,
                 constraint = info.constraint, group = info.group, surfaceSet = info.surfaceSet, valueRows = info.valueRows,
                 sort = Sort(info.targetKind, info.slotBlend, info.sortGroup, info.globalOrder, info.order,
                     payload.String(LiberaNative.LIBERA_GPU_STRING_TOPOLOGY_TARGET_SLOT, program, index),

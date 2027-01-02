@@ -67,7 +67,8 @@ struct FPrimitiveSceneDesc;
 class FLiberaGpuMetaballSurface;
 struct FLiberaGpuTopologySurface;
 namespace liberafx::point_set { struct SurfaceEdges; }
-namespace liberafx::gpu { struct FluidGridKey; struct Fluid2DSettings; struct Fluid3DSettings; struct Fluid3DSceneLight; }
+namespace liberafx::gpu { struct FluidGridKey; struct Fluid2DSettings; struct Fluid3DSettings; }
+namespace liberafx { struct SceneLight; }
 
 // One GPU particle system or fluid of an effect's instance. Whoever plays it owns it, and its graphics memory goes with it.
 class LIBERAGPURUNTIME_API FLiberaGpuEffectRuntime
@@ -95,6 +96,10 @@ public:
     /// instances of one template run in one dispatch per kernel, also across effects.
     static void BeginGpuBatch();
     static void EndGpuBatch();
+    /// #400: around one step of a sequence of pictures that is not shown in real time (game thread). The limit for the fluids of a picture
+    /// (LbFluidBudget.h) does not act on it, and the render thread goes on when the graphics card has done it.
+    static void BeginStepApart();
+    static void EndStepApart();
     /// #274: batching on (default) or off (comparisons; the results are the same, bit for bit).
     static void SetGpuBatching(bool enabled);
     /// #309 (docs/design/gpu-live-particles.md): simulation passes over the particles they concern only (default) or over
@@ -133,9 +138,6 @@ public:
     bool SetFluid2D(const liberafx::gpu::Fluid2DSettings& settings, float sizeScale,
         const FMatrix44f& localToWorld, bool visible, bool automaticPlane = true,
         const FMatrix44f& effectToHost = FMatrix44f::Identity, UTexture2D* texture = nullptr);
-    // output: the producer's fluid output, as Core's payload reader gives it (it must match the resource's).
-    bool BindGeneratedTexture(int32 slot, FLiberaGpuEffectRuntime* producer,
-        liberafx::gpu_payload::GeneratedOutput output);
     bool SetFluidPresentation(const FMatrix44f& localToWorld, bool visible, const FMatrix44f* effectToHost = nullptr);
     bool IsFluid2D() const;
     // A Fluid 2D output (Dye, Field or Color) as an engine texture; nullptr for any other output.
@@ -145,9 +147,11 @@ public:
     // space, where pushing Fields are read.
     bool SetFluid3D(const liberafx::gpu::Fluid3DSettings& settings, const FMatrix44f& domainToHost,
         const FMatrix44f& effectToHost, bool visible);
-    // light: the scene's light, `towards` in host axes (fluid-3d-light.md); null: a lit fluid uses its own light.
+    // light: the scene's light, `towards` in host axes (fluid-3d-light.md); null: a lit fluid uses its own light. lightWorld: the number that
+    // the Light Renderers of its world give their lights with (LiberaLightWorld); 0: none of them reaches it.
+    // lightPlay: that of the effect (LiberaLightPlay).
     bool SetFluid3DPresentation(const FMatrix44f& domainToHost, const FMatrix44f& effectToHost, bool visible,
-        const liberafx::gpu::Fluid3DSceneLight* light = nullptr);
+        const liberafx::SceneLight* light = nullptr, uint64 lightWorld = 0, uint64 lightPlay = 0);
     // What others read of the configured fluid, of the package (null: nothing): the coarse grid of its tags (field-kinds.md §7.1), and of a Fluid 3D
     // its dense cells as points and the Point Sets that its water fills (#399, fluid-spray.md; seed: the effect instance's). Before Play.
     bool SetFluidReads(std::shared_ptr<const liberafx::gpu_payload::FluidField> field, std::shared_ptr<const liberafx::gpu_payload::FieldSource> cells = {},
@@ -157,6 +161,8 @@ public:
     bool IsFluid3D() const;
     // True once when the cap of the fluid pool refused the grids of this fluid, a frame or two late.
     bool TakeFluidLeftOut(liberafx::gpu::FluidGridKey& fluid) const;
+    // The same when it waited for room on the graphics card (#622).
+    bool TakeFluidHeldBack(liberafx::gpu::FluidGridKey& fluid) const;
     const liberafx::gpu::Fluid3DSettings* GetFluid3DSettings() const; // null: this is no Fluid 3D
 
     // Effect coordinate basis used by Render Graphs: the view is converted into effect space and
@@ -284,7 +290,6 @@ private:
     FMatrix44f RenderEffectToHost = FMatrix44f::Identity;
     FVector HostOrigin = FVector::ZeroVector;
     FVector EffectOrigin = FVector::ZeroVector;
-    TMap<int32, TWeakPtr<FLiberaGpuState, ESPMode::ThreadSafe>> GeneratedTextureSources;
     // #341: GetTopologyValues, by topology.
     TArray<TStrongObjectPtr<UTextureRenderTarget2D>> TopologyValues;
 };

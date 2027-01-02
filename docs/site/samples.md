@@ -1275,6 +1275,18 @@ CPU · [Point Set](point-sets.md) · [Overview](attribute.md)
 </div>
 <div class="doc-card" markdown="1">
 
+![CpuPointNormals](images/samples/CpuPointNormals.jpg){: loading="lazy"}
+
+CpuPointNormals
+{: .doc-card-title}
+
+Two spheres of the same shape. On one the points have another Normal, so its sparks fly round the axis and not outward.  
+CPU · [Point Set](point-sets.md) · [Overview](attribute.md)
+{: .doc-card-desc}
+
+</div>
+<div class="doc-card" markdown="1">
+
 ![CpuCurveSweep](images/samples/CpuCurveSweep.jpg){: loading="lazy"}
 
 CpuCurveSweep

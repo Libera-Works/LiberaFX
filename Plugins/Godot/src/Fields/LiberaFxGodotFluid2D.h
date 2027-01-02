@@ -50,8 +50,10 @@ struct Fluid2DProgram final {
     float sizeScale = 100.0f;
     bool hasMatrix = false;
     GeneratorInstanceId instanceId = 0;
+    std::uint32_t instanceSeed = 0; // of a spawned instance; the root's comes from the host
     double startTime = 0.0;
     bool automaticPlane = true;
+    std::uint32_t layer = 1; // of its plane, as Fluid3DProgram's
     std::shared_ptr<const gpu_payload::Fluid2D> described; // in the package
     godot::Ref<godot::Texture2D> texture; // of a Flow Map
 };
@@ -71,7 +73,8 @@ public:
     auto attach(godot::Node& owner, godot::String& error) -> Result;
     auto handleEvent(const SpawnableHostEvent& event, godot::String& error) -> Result;
     // The fluids of one step (settings stepOrder), 0 to lastStep().
-    auto advance(SpawnableHost& host, double elapsed, double delta, std::uint32_t step, godot::String& error) -> Result;
+    auto advance(SpawnableHost& host, double elapsed, double delta, std::uint32_t step, int fixedStep, godot::String& error) -> Result;
+    auto drawnLayers() const -> std::uint32_t; // render_views::reachCameras
     auto lastStep() const noexcept -> std::uint32_t;
     void synchronizePresentation(bool exiting = false);
     auto isEmpty() const noexcept -> bool;

@@ -3,6 +3,7 @@
 #include "../Gpu/LiberaFxGodotRaster.h"
 #include <godot_cpp/classes/rendering_device.hpp>
 #include "LiberaFxGodotPlayer.h"
+#include "LiberaFxGodotPreparedDraws.h"
 #include "LiberaFxGodotGpuDetail.h"
 #include "LiberaFxGodotGpuBatch.h"
 #include "LiberaFxGodotGpuWorldBatch.h"
@@ -13,6 +14,8 @@
 #include "../Renderer/Sprite/LiberaFxGodotCpuSpriteBatches.h"
 
 namespace liberafx::godot_adapter {
+
+std::int64_t LiberaFxEffect::_test_package_readings() { return static_cast<std::int64_t>(packageReadings()); }
 
 void LiberaFxEffect::_test_clear_prepared_pools()
 {
@@ -65,6 +68,7 @@ Dictionary LiberaFxEffect::_test_gpu_dispatch_counts()
     out["dispatches"] = static_cast<std::int64_t>(counts.dispatches);
     out["uploads"] = static_cast<std::int64_t>(counts.uploads);
     out["groups"] = static_cast<std::int64_t>(counts.groups);
+    out["graphs"] = static_cast<std::int64_t>(counts.graphs);
     return out;
 }
 
@@ -143,6 +147,14 @@ Dictionary LiberaFxEffect::_test_gpu_batch_memory()
     return out;
 }
 
+Dictionary LiberaFxEffect::_test_prepared_draws()
+{
+    auto out = Dictionary{};
+    out["read"] = static_cast<std::int64_t>(PreparedDraws::read());
+    out["alive"] = static_cast<std::int64_t>(PreparedDraws::alive());
+    return out;
+}
+
 Dictionary LiberaFxEffect::_test_shader_cache()
 {
     auto out = Dictionary{};
@@ -151,6 +163,9 @@ Dictionary LiberaFxEffect::_test_shader_cache()
     out["entries"] = static_cast<std::int64_t>(shaderCacheEntries()); // #385
     out["programs"] = static_cast<std::int64_t>(sharedComputeCreated()); // #304: compute shaders + pipelines made
     out["programs_reused"] = static_cast<std::int64_t>(sharedComputeReused());
+    const auto sets = raster::uniformSets(); // #617
+    out["uniform_sets"] = static_cast<std::int64_t>(sets.made);
+    out["uniform_sets_refused"] = static_cast<std::int64_t>(sets.refused);
     const auto files = compute_files::counts(); // #311
     out["files_read"] = static_cast<std::int64_t>(files.read);
     out["files_written"] = static_cast<std::int64_t>(files.written);

@@ -167,13 +167,15 @@ public sealed partial class GraphWorkspaceViewModel
             !string.IsNullOrWhiteSpace(name.GetString());
     }
 
-    /// <summary>The fluids of the open graph that name a Field in Pushed by which they cannot see (a wire counts before the name).</summary>
-    internal IEnumerable<(Guid NodeId, string Fluid, string Field)> UnknownFluidPushes(GraphSnapshot graph)
+    /// <summary>The fluids of the open graph that name a Field in Pushed by or Filled by which they cannot see (a wire counts before the name),
+    /// with the key of the text that says so.</summary>
+    internal IEnumerable<(Guid NodeId, string TextKey, string Fluid, string Field)> UnknownFluidFields(GraphSnapshot graph)
     {
         foreach (var node in graph.Nodes.Where(node => WorldFieldTable.IsFluid(node.Kind.Value)))
-            if (FluidPushes.Name(node) is { Length: > 0 } name && !graph.Connections.Any(edge => edge.TargetNodeId == node.Id && edge.TargetPortId == FluidPushes.Pin) &&
-                !_document.ReadableFieldNames(node.Id).Contains(name, StringComparer.Ordinal))
-                yield return (node.Id, node.Name, name);
+            foreach (var pin in FluidPushes.Pins)
+                if (FluidPushes.Name(node, pin) is { Length: > 0 } name && !graph.Connections.Any(edge => edge.TargetNodeId == node.Id && edge.TargetPortId == pin) &&
+                    !_document.ReadableFieldNames(node.Id).Contains(name, StringComparer.Ordinal))
+                    yield return (node.Id, pin == FluidPushes.Pin ? "Fluid.PushedBy.Unknown" : "Fluid.FilledBy.Unknown", node.Name, name);
     }
 
     private static GraphSnapshot MapGraph(GraphSnapshot root, IReadOnlyList<Guid> path, Func<GraphSnapshot, GraphSnapshot> map)

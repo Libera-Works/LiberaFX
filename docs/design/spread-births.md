@@ -84,8 +84,14 @@ a jump. Switch it off there.
 
 An advance is cut where a Delay or a life ends, and an advance of several fixed steps runs them one after the other. Every part
 read the same owner, so the first part had the whole way and the others none. Now each part reads the owner at its own time of the
-way since the last part (`OwnerWay` in `LbSpawnableHostInternal.h`), unless it jumped; the last part reads the owner itself, as
-before. An advance of one part changes nothing.
+way since the last part (`OwnerWay` in `LbSpawnableHostInternal.h`), unless it jumped. Without a fixed step the last part ends with the frame and
+reads the owner itself.
+
+A fixed step ends up to one step before the frame: the rest of the time waits for the next one. So it reads the owner **at its own time, on the
+straight line between the owners of two frames** (#632, 2027-01-02), and the owner itself only when it ends with the frame. Until then the last step
+read the owner of the frame, and a step had the way of another time than its own: at 90 frames and 60 steps a second now that of 1/90 s, now that of
+2/90 s, so the inherited speed went from 0.67 to 1.33 times the real one, and the births lay now thin, now dense. Now place, births and speed come from
+one line, and its slope is the real speed. The newest birth lies behind the emitter by the time that waits, as everything that the steps simulate does.
 
 While an effect stands still (frozen, a time scale of 0, held by its budget, paused, or given a frame of 0 seconds; #638) its owner may go elsewhere: the first step after it
 spreads nothing. Its Spawn has no Emitter Delta either (2027-01-01): the delta covers the whole rest but the step has the time of one frame, so
@@ -94,9 +100,22 @@ their Update, because they follow the emitter by it. (GPU particles: in an engin
 The price of taking a frame of 0 seconds as a rest: a game that gives a moving emitter such a frame now and then gets the births of the
 next frame at one place, without the speed of the emitter.
 
+In the step of a jump that the game reports Spawn has no Emitter Delta either (#632): the emitter did not fly there. A graph that wants the jump
+reads it from Owner Discontinuity. The next step begins at the new place, of which the frame gave the time, so its way is shorter than a step; its
+Spawn gets the way of a whole step at that speed.
+
+A fixed step drops time when a frame is longer than its most steps (#632): one second with 4 steps of 1/60 s drops 14/15 of it. The steps share
+the whole way all the same, so the births lie along all of it and a trail has no gap, and the particles that follow the emitter go all of it. But
+the way was not gone in the time of these steps alone, and births that inherit the velocity flew 15 times too fast. So the Emitter Delta of their
+Spawn is only the last part of the way of their step, as long as the emitter goes in the time of one step (`birth_spread::lastPart`, also for the
+turn). A rest is the same rule with no part at all.
+One number tells it, `wayShare`, the time of the step by the time of its way: 1, less when time is dropped, more in the step after a jump, 0 in that of
+a jump and after a rest. CPU particles get it from the host; for GPU particles the host
+writes the rows of Spawn beside those of Update (`kLbGpuSpawnDeltaRow`).
+
 A birth that is not spread is born where the emitter is at the end of the step. So the Emitter Delta of its first Update is
-none, on the CPU and on the GPU, also for births of GPU events (#502). Its Spawn still reads the whole step's (Inherit Velocity), also
-in a step with a jump that the game reports: what that means is for the graph to decide. The exceptions are the first step after a stop and after a rest, above.
+none, on the CPU and on the GPU, also for births of GPU events (#502). Its Spawn still reads the whole step's (Inherit Velocity). The
+exceptions are the first step after a stop, after a rest and in a jump, above.
 
 When the capacity is full, the first births of the step are kept and the ones at the end of the way are dropped (the rule of every
 spawn), so a full trail ends behind the emitter.
@@ -108,7 +127,7 @@ spawn), so a full trail ends behind the emitter.
   instead of one value for all; what is computed from them runs for each particle in those steps only.
 - **GPU** (the Emitter Position stays as it is: Spawn writes in the emitter's space and the matrix comes after it): the host works out the way after every step (`LbSpawnableHostBirthSpread.cpp`) for the systems listed in the render
   configuration (`gpuBirthSpread`: rows of the matrix, if there is one, and Emitter Rates). The engines only copy its 8 rows into
-  `FieldMappings` (rows 27-34), next to the Emitter Delta: `SpawnableHost::gpuBirthSpread`, C
+  `FieldMappings` (rows 15-22), next to the Emitter Delta: `SpawnableHost::gpuBirthSpread`, C
   `libera_spawnable_host_gpu_birth_spread`. The kernel turns them into the matrix of each birth (`LiberaGpuBirth...`). Row 0 =
   (births to spread, fraction at the start, 1 / amount, angle), 1-3 the start, 4-6 the end turned back, 7 the axis
   and, in its last number, 1 for an emitter that stands still: then only row 0 counts.

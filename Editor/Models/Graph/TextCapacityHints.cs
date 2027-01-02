@@ -7,8 +7,8 @@ using LiberaFx.Services.PointSets;
 namespace LiberaFx.Models.Graph;
 
 /// <summary>
-/// #504: what the Problems list says when a particle system places one particle per point of a Text Point Set whose point count is
-/// larger than the system's Capacity. Points past Capacity are never born, leaving part of the text missing.
+/// #504: what the Problems list says when a particle system places one particle per point of a Text or a Point Grid whose point count is
+/// larger than the system's Capacity. Points past Capacity are never born, leaving a part of it missing.
 /// </summary>
 internal static class TextCapacityHints
 {
@@ -17,16 +17,16 @@ internal static class TextCapacityHints
     /// <param name="Path">Nodes from the root down to the particle system.</param>
     public sealed record Found(IReadOnlyList<Guid> Path, string Particle, string PointSet, int PointCount, long Capacity);
 
-    /// <summary>Whether the Attribute Graph holds any Text node (directly or via a Point Set library link).</summary>
-    public static bool HasText(GraphSnapshot root) =>
+    /// <summary>Whether the Attribute Graph holds a Text or a Point Grid (directly or via a Point Set library link).</summary>
+    public static bool HasCountedPoints(GraphSnapshot root) =>
         GraphLayers.Find(root, GraphLayer.Attribute)?.ChildGraph is { } graph &&
-        graph.Nodes.Any(node => TextPointSource.IsText(node) || PointSetLibrary.IsLibrary(node));
+        graph.Nodes.Any(node => TextPointSource.IsText(node) || GridPointSource.IsGrid(node) || PointSetLibrary.IsLibrary(node));
 
     /// <summary>Whether a graph or any group inside it contains a particle system.</summary>
     public static bool HasParticles(GraphSnapshot graph) => graph.Nodes.Any(node =>
         CpuParticleSchema.IsContainer(node.Kind) || node.Kind == GpuParticleEditorService.Kind ||
         (node.Kind == GraphNodeKind.GraphGroup || node.Kind == GraphNodeKind.SpawnableGroup) &&
-        EffectNodeSchema.Read(node) is null && node.ChildGraph is { } child && HasParticles(child));
+        EffectNodeSchema.TryRead(node) is null && node.ChildGraph is { } child && HasParticles(child));
 
     /// <summary>All particle systems under <paramref name="root"/> whose Capacity is below the known point count of a Text they place one particle per point on.</summary>
     public static IEnumerable<Found> Of(GraphSnapshot root)
@@ -52,7 +52,7 @@ internal static class TextCapacityHints
                 }
             }
             else if ((node.Kind == GraphNodeKind.GraphGroup || node.Kind == GraphNodeKind.SpawnableGroup) &&
-                     EffectNodeSchema.Read(node) is null && node.ChildGraph is { } child)
+                     EffectNodeSchema.TryRead(node) is null && node.ChildGraph is { } child)
             {
                 foreach (var found in Find(child, here, textSets)) yield return found;
             }
@@ -105,6 +105,7 @@ internal static class TextCapacityHints
             var wire = incoming[current.Id].FirstOrDefault(edge => edge.TargetPortId == expectedPort);
             if (wire is null || !byId.TryGetValue(wire.SourceNodeId, out var source)) return null;
 
+            if (GridPointSource.IsGrid(source)) return incoming[source.Id].Any() ? null : GridPointSource.PointCount(source);
             if (TextPointSource.IsText(source))
             {
                 // A runtime/game-fed Text input (if connected) has an unknown point count at edit time.
@@ -190,7 +191,7 @@ internal static class TextCapacityHints
         var incoming = graph.Connections.ToLookup(edge => edge.TargetNodeId);
         foreach (var node in graph.Nodes)
         {
-            if (node.Kind == GraphNodeKind.GraphGroup && EffectNodeSchema.Read(node) is null && node.ChildGraph is { } child)
+            if (node.Kind == GraphNodeKind.GraphGroup && EffectNodeSchema.TryRead(node) is null && node.ChildGraph is { } child)
             {
                 CollectCpuVertexSamples(child, textSets, found);
                 continue;
@@ -274,7 +275,7 @@ internal static class TextCapacityHints
         var seeds = new List<(Guid Id, string? Port)>();
         foreach (var node in emission.Nodes)
         {
-            if (node.Kind == GraphNodeKind.GraphGroup && EffectNodeSchema.Read(node) is null && node.ChildGraph is { } child)
+            if (node.Kind == GraphNodeKind.GraphGroup && EffectNodeSchema.TryRead(node) is null && node.ChildGraph is { } child)
             {
                 if (HasPointSetCountBurst(child, setName, out var innerOutputs)) return true;
                 foreach (var outputPort in innerOutputs) seeds.Add((node.Id, outputPort));
@@ -321,7 +322,7 @@ internal static class TextCapacityHints
         var total = 0.0;
         foreach (var node in emission.Nodes)
         {
-            if (node.Kind == GraphNodeKind.GraphGroup && EffectNodeSchema.Read(node) is null && node.ChildGraph is { } child)
+            if (node.Kind == GraphNodeKind.GraphGroup && EffectNodeSchema.TryRead(node) is null && node.ChildGraph is { } child)
                 total += StaticBurstCount(child);
             if (EmissionBirths.Of(node) != EmissionBirths.OnSignal) continue;
             var wire = incoming[node.Id].FirstOrDefault(edge => edge.TargetPortId == "value");

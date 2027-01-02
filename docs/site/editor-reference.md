@@ -41,7 +41,8 @@ the value clears its error without clearing a different inspector's draft.
 | --- | --- | --- |
 | Main window and document tabs | **File → New / Open** | Open multiple documents, switch tabs, save the current document, and use **Save As** for an experimental copy. Each document opens on its [root cards](#a-new-document-the-root-cards). On Windows (MSI) and macOS, double-clicking a `.lfxproj` file also opens it. Docking a tool elsewhere does not change the document. |
 | Graph canvas | Open a document | Place nodes, connect compatible pins, and enter a Group to see its child graph. Use the breadcrumb to return to the parent. See [Graph authoring](authoring.md). |
-| Reroute | Right-click a connection → **Add reroute** | Insert a routing point without changing the connection semantics. Drag its dot to draw one more wire to another node; drag the area around the dot to move it. Signal outputs still allow only one destination. |
+| Reroute | Right-click a connection → **Add reroute** | Insert a routing point without changing the connection semantics. Drag its dot to draw one more wire to another node; drag the area around the dot to move it. If nothing goes into the reroute yet, drag the dot to the left to wire its input. Signal outputs still allow only one destination. |
+| Divide by the frames | Select the cards of one part → right-click → **Add comment**, once for each part. Then right-click → **Divide by the frames** | Each comment frame becomes a part of the graph: values go from frame to frame by name instead of by a long wire, nodes that only read the particle stand in each frame that uses them, and the cards are placed anew. The effect stays the same, and it is one undo step. Cards outside the frames keep their wires. |
 | Named Reroute | Node List → **Named Reroute Declaration / Usage** | Pass a named value (`name ▶`) across a graph without drawing a long physical wire. Declaration accepts one input (with optional passthrough); Usage outputs the matching declaration's value. |
 | Search anything | **Edit → Search anything** or `Ctrl+P` by default | Search across commands, nodes, and assets. Use the arrow keys to select a result and Enter to run or open it. |
 | Outliner | **Window → Outliner** | Browse graph nodes and select one without locating it manually on the canvas. |
@@ -237,9 +238,18 @@ A card shows a small picture of what it works with, so you see a wrong choice at
 - A **Procedural Texture**, **Procedural Material** or **Procedural Model** shows its own result. These pictures are open at first.
 - A node that chooses a **Point Set** by name shows its points, or the line of a spline. With a **Point Set Weight** you see only the points that it leaves. Fields derived from a Point Set and stage nodes on the GPU show it too.
 - A node with one of these results wired in shows that result. These pictures are folded at first.
-- An asset of the engine shows its name and an icon.
+- An **Engine Texture**, **Engine Material** or **Engine Model** shows the picture that its engine has of the asset, and so does a node that one of them is wired into. The editor asks the engine for a picture when a card shows it, so the engine must be [connected](#engine-connection). A picture that came once stays until you close the editor, also without the engine. When it comes, the card grows downward; an automatic layout of the graph leaves room for it. Until then, and when the engine has no picture, a node that the asset is wired into shows one line with a small icon and the name. An **Engine Mesh** of a Point Set shows its points when the engine has sent them, and else this picture.
 
 The picture button in the header of a card folds or opens the pictures of all cards of that kind. **Procedural Texture**, **Procedural Material** and **Procedural Model** count as one kind, so one click folds them all. The editor remembers this for you; the project does not change. Pictures show time 0 and do not move. Instead of a picture you may read **Not found** (no Point Set has this name), **No source yet**, or **Known while playing** (for example live particles or points from the game).
+
+#### Figures in a comment {#comment-figures}
+
+A comment can hold an image, and a figure that LIBERA FX draws: lines, points, arrows, words and the course of a formula. A figure is kept as data. It has the colours of your theme and stays sharp at every zoom.
+
+- **From the cards:** put the comment around the cards and click **Make a figure of the curves and shapes in this frame** in its header. F-Curves share one figure over their seconds, other curves share one from 0 to 1, and each shape or path gets one of its own; there are up to four. The figure shows the cards as they were at that moment; click again after a change.
+- **With an AI assistant:** ask for it, for example "explain this frame and draw how the alpha goes on". The assistant says what to draw (`libera_comment_set_figure`), and LIBERA FX draws it.
+
+One **Undo** takes a figure back. The bin in the header removes the image, and when there is none, the figure.
 
 #### Show only the inputs in use {#folded-inputs}
 
@@ -477,7 +487,7 @@ values. A jump (the end of a Constant key, or two keys at the same time) moves
 to the nearest sample and stays a sharp jump; with 512 samples it lands within
 0.1 % of the curve's length of the key. Raise **Table samples** on the node to
 bring it closer. The line in this pane shows where it lands. F-Curves in GPU-simulated **Particle** cards always use a table, with the effect's
-**Samples per curve** and **Precision**. Before this change they used 17
+**Samples per curve** and **Precision**. A curve may have as many keys as you want: they cost the game nothing, because it reads the table. Before this change they used 17
 samples.
 
 ### Sprite Animation
@@ -539,6 +549,27 @@ and **Connected clients: 0** means no external viewer is connected. After
 connecting, check the target and transfer status before diagnosing an invisible
 effect as a graph problem. See [Engine integration](engine-integration.md) for
 engine setup.
+
+Five switches draw lines over the effect while an engine shows the preview. They answer "why does it move like this?":
+
+- **Speed** is a blue line from each particle along its **Velocity**, as long as its way in the next 0.1 seconds. A particle
+  without a line has a Velocity of 0: a goal or a Position that is set moves it. A system with a **Capacity** above 1,024 shows
+  only some lines, always of the same particles.
+- **Collision shapes** are orange outlines of every [Collide Plane, Collide Sphere and Collide Box](cpu-particles.md#collide-with-planes-spheres-and-boxes), where its
+  particles meet them. A particle stops its **Radius** before the line. Of a plane you see 4 × 4 m around its **Point**, and its
+  **Normal**. When a stage works out a shape's place or size, or a plane's Normal comes over a wire, there is no outline, and the
+  panel names the card.
+- **Forces** are pink lines along the change of each particle's Velocity in the last step: gravity, Fields, Constraints and walls together.
+  Gravity has a line of about half a metre; no line is longer than 2 m.
+- **Links of Constraints** are green for Stretch and purple for Bend. A broken link has no line.
+- **The order of points** is a line along each topology, green at its first point and red at its last. If the effect's own ribbon covers
+  it, hide that ribbon with the eye.
+
+A GPU particle builds at most 8 topologies, and has limited room for attributes. If there is none left for a line, the effect plays
+without it, and the panel names what has no line.
+
+They work for particles on the CPU and on the GPU, in all three engines. They are off at every start, are not saved, and are in no
+export. A system that is hidden in the preview has no lines.
 
 **Show sent Signals** answers "was the Signal sent at all?" while an engine shows the preview. Each **Output Signal** card
 gets the number of Signals it has sent since the effect started, a bar above it when it sent one in the last second,

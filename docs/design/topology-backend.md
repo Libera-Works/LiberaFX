@@ -50,14 +50,18 @@ How Core keeps that promise:
    restarts). Build adds the strip's emitted length to U in UV mode 4 (Tile (World)), wrapped by the repeat length
    (`Uv.y == 0`); the compute path asks for the raw value instead (`uvMode 4, uv = {1, 1}`) and Core reads it back as
    the strip's origin, so `generate_points` sets `uvOrigin` like the CPU path.
-5. **Strip order is canonical.** The Build kernel allocates strips with atomics, so their order on the GPU is not
-   fixed. With rule bit 15 ("identify") set, Build writes each point's source slot into the point's spare lane (as a
-   float value, exact below 2^24: raw slot bits would be denormals, which D3D11 shader compilers may flush); Core
-   sorts the strips the way the CPU emits them: Chain / Sequential / Radial by the first slot, Trail by particle id,
+5. **Strip order is canonical.** On the GPU the strips stand in the order of the slots that build them, whatever thread
+   comes first (#634): Count notes how many points and strips each slot makes and adds them up in a tree (`Places`,
+   `GpuStripPlaces.lsl`, 16 entries a node), and Build takes the sum of all slots before its own. A pair belongs to the lower
+   slot when both list it; the strips of Custom Topology stand by birth rank. The CPU's order is another one for some rules, so Core
+   sorts: with rule bit 15 ("identify") set, Build writes each point's source slot into the point's spare lane (as a
+   float value, exact below 2^24: raw slot bits would be denormals, which D3D11 shader compilers may flush), and Core
+   puts the strips in the order in which the CPU emits them: Chain / Sequential / Radial by the first slot, Trail by particle id,
    Spatial / Propagation by (lower slot, higher slot), Shortest Path by the head's slot.
 6. **Shortest Path converges.** Relax runs n-1 times (n live particles), enough for any path, so the reach equals the
-   CPU's Dijkstra distance. Only the last pass records the farthest distance (rule passes field 2, relax pass 0 for
-   every dispatch but the last, which has relax pass 1). Propagation runs its Passes (1..4) as on the CPU.
+   CPU's Dijkstra distance. A pass reads the distances of the pass before and writes another set (#650), so pass k knows every
+   path of up to k links and nothing else, in any order of the threads. A pass after one that changed nothing returns at once.
+   GPU particles get at most 128 passes (`gpu_work::kLbMostPathLinks`): what is further away is not joined. Propagation runs its Passes (1..4) as on the CPU.
 
 7. **Surface Edges (#479) has no history and no search.** The edges come from the triangles of a Point Set
    (`SurfaceEdges` in `LbPointSet.h`): each once, corners at the same place of rest counted as one, stored for each corner
@@ -69,6 +73,36 @@ How Core keeps that promise:
      total & 0xffff, 0`). A corner writes the edges to its higher corners. The space is 6 points a particle, enough for a
      closed surface (3 edges a corner on average); more edges are dropped. Event Spawn has no such birth number: the converter
      refuses it.
+
+- **Which particles can be neighbours (#524).** Spatial, Shortest Path and Propagation share one search, so Min Distance and Join Group
+  are settings of all three. The rule stands once in Core (`ribbon_topology::mayJoin`) and once in its twin for the kernels
+  (`LiberaTopologyMayJoin`, GpuTopologyJoins.lsl), and both the search and the links ask it. A particle that may not join takes no place among
+  the nearest ones. The group is a scalar attribute; two are of one group when the numbers are equal (-0 is 0). The kernels find it from
+  the constant `Reset`, which these rules do not use otherwise: packet slot, type from bit 16, `LIBERA_RIBBON_JOIN_*` from bit 18, 0 for no
+  groups. On compute for CPU particles the record's Seed carries the group, because these rules do not read the Seed.
+- **Who does not use them pays nothing (#524).** The rule is not in the kernels of `gpu-topology`. A second module, `gpu-topology-joined`,
+  is the same source with GpuTopologyJoins.lsl in the place of GpuTopologyNear.lsl, and has the four kernels that ask for neighbours:
+  Neighbors, Relax, Count and Build. Core names it in a work list only for a neighbour rule with a Min Distance or a Join Group
+  (`gpu::gpuTopologyJoins`); Seed, Trail and Args stay in `gpu-topology`, and the bindings and constants are the same. Godot and Unity make
+  its programs only for an effect that needs them; Unreal compiles it with its other global shaders. The plain kernels compile to the
+  code of before (fxc: Neighbors 220, Relax 285, Count 1280, Build 3465 instruction slots); the joined ones have 329, 401, 1398 and 3579.
+  On the CPU `neighbourEdges` chooses once between two searches, so the inner loop of a plain topology has only its radius test.
+
+What a ribbon reads of its particles' own attributes (#494, #507, #524) goes one way:
+
+1. The author chooses an attribute by its name; the converter finds its place and refuses a name that the particle does not have.
+2. Only particles have such attributes. A Field, a Point Set or a point list is refused with a message that says why.
+3. Each number is one scalar: a width is one, a direction is three, a group is one.
+4. On the CPU Core reads the rows of the Custom channels from the host by slot (`cpuParticleReadMaterialCustom`); no plugin reads them.
+5. On the GPU the kernels read the word from the particle's row by packet slot (`LiberaRibbonParticleBits`, RibbonPointValues.lsl).
+6. The types of the GPU are Float, Int, UInt and Bool; the CPU has floats. A Bool is 1 or 0 on both.
+7. An attribute that nothing writes is 0 on both, and it is not stored.
+8. The values are those of the last step, also when the ribbon is drawn between two steps.
+9. The rule stands once in Core and once in the shared shader, never in a plugin.
+10. A ribbon that reads none has no buffer for them, and its package says nothing of them.
+
+They differ in when they are read: #494 and #507 change how a strip looks, so the values go with each point and mix between two particles.
+#524 decides which strips there are, so it reads the particles before any strip exists, and a group never mixes.
 
 Limits of "the same":
 
@@ -150,6 +184,8 @@ The adapter keeps the last reason and counts updates per backend (`libera_ribbon
   with the CPU path for Chain (with Max Segment and long strips), Sequential, Radial, Trail (Min Distance, deaths,
   slot reuse, same time twice, time going back, Max Length with and without Min Distance, world U), Spatial, Shortest Path (both metrics, falloff, Max Distance),
   Propagation (every aggregate, Include Self) and the Filter, Subdivisions and taper; plus the fallbacks.
+- `liberafx_topology_order_tests` (ctest): plays the kernels of every rule, and the links of a Custom Topology, with the
+  threads in other orders; the strips and their places must be the same, and Shortest Path must link a long line (#634, #650).
 - `liberafx_interop_topology_backend_tests` (ctest): three players of `topo/rules.lfxp` through the C ABI
   (Parent, ComputeOnly with the emulated kernels, ComputeOnly without an executor) draw the same geometry for 120
   frames; the statuses and an invalid backend value are checked.

@@ -30,6 +30,7 @@ A soft shape gets some noise, is bent upward, and takes its colours at the end: 
 | petals in a ring, thorns on a surface | [Array and Copy to Points](#repeat) |
 | a tornado, a tentacle, a neon tube, a vine that grows | [Sweep](#sweep) |
 | a shock wave ring, a dome, a shield, a vase | [Revolve](#revolve) |
+| a plate, a sign, a star, a ring from lines you draw | [Fill](#fill) |
 | clouds, smoke, spots | [Noise](#noise) |
 | tongues of fire, shimmer, ripples | [Displace](#displace) |
 | the colours of fire or poison on a grey picture | [ColorRamp](#color-ramp) |
@@ -117,6 +118,21 @@ Turns a line around the up axis and makes a skin of it.
 **Tip:** choose the profile **Flat** and let its curve rise and fall: the ring gets a crest, like a wave. Sample: `DirectDomeBurst`
 
 More: [Revolve](procedural-resources.md#revolve)
+
+### Fill {#fill}
+
+Makes a flat surface inside closed lines. A line inside another can be a hole.
+
+**Use it for:** signs, plates, stars, flat rings, pieces that break off.
+
+| Setting | Small | Large |
+| --- | --- | --- |
+| **Precision** | The edge follows the line closely, with more points | The edge gets corners |
+| **Distance** (with **Inner points**) | A fine net that bends well | A coarse net |
+
+**Tip:** put **Solidify** after it, and the plate gets thickness.
+
+More: [Fill](procedural-resources.md#fill)
 
 ## Make pictures and materials {#pictures}
 
@@ -301,6 +317,30 @@ Two ready-made [groups](groups.md#where-a-group-can-be-used) in the Node List of
 **Tip:** turn the crystals with **Turn**, not with the sprite: then the light stays where it is. Samples: `SnowCrystals`, `WeatherSnow`
 
 Crystals are calculated once, on the first export: one or two seconds each with 162 cells. After that they come from the store.
+
+### Toon Shading {#toon-shading}
+
+A ready-made [group](groups.md#where-a-group-can-be-used) for flat tones of light and shadow with a clean edge. It looks a little towards the light: where the smoke is thicker here than there, the place is lit.
+
+**Use it for:** toon smoke, dust, clouds and ground smoke. It is the same node for a sprite and for a [fluid](fluid.md#toon).
+
+1. Wire how thick the smoke is at each place to **Density**: a noise, a picture, or a fluid.
+2. Wire **Color** to the Image Result.
+3. Set Blend of the material to **Masked** for a hard cut, or to **Alpha** for a soft one.
+
+| Setting | Small | Large |
+| --- | --- | --- |
+| **Steps** | 2: light and shadow | More tones between them, up to 8 |
+| **Light distance** | Thin shadows at the edges | Wide shadows, and large forms |
+| **Relief** | Flat | Every small change of the thickness becomes light or shadow |
+| **Cut out below** | The smoke reaches far | Only its thick middle is left |
+| **Edge softness** | Hard edges | Soft edges between the tones and at the cut |
+
+**Light angle** turns the light: 0 right, 90 above, 180 left. **Shadow color** and **Light color** are the two ends; the tones between them are mixed evenly. For tones of your own, wire **Light steps** to a [Color Ramp](#color-ramp) instead.
+
+**On a model:** leave **Density** empty and wire your own light, 0 to 1, to **Light**: [Surface Normal](#surface-normal) and a Dot with the direction to the light.
+
+**Cost:** it calculates the picture on Density twice. Make a large noise a texture first.
 
 ### Pixel Size {#pixel-size}
 

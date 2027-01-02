@@ -127,6 +127,7 @@ auto PointSet::sort(const SortOrder& order) noexcept -> Result
             candidate->morphs = std::move(morphs);
         }
         auto colors = colors_ ? std::make_shared<const std::vector<float>>(permute(*colors_, 4)) : nullptr;
+        auto normals = normals_ ? std::make_shared<const std::vector<float>>(permute(*normals_, 3)) : nullptr;
         auto user = std::shared_ptr<const std::vector<std::vector<float>>>{};
         if (user_) {
             auto columns = *user_;
@@ -154,6 +155,7 @@ auto PointSet::sort(const SortOrder& order) noexcept -> Result
         geometry_ = std::move(candidate);
         chains_ = std::move(chains);
         colors_ = std::move(colors);
+        normals_ = std::move(normals);
         user_ = std::move(user);
         strips_ = std::move(table);
         weights_.reset();

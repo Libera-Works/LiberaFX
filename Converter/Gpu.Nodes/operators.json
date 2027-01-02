@@ -182,12 +182,12 @@
     { "id": "FPow", "typePolicy": "FloatBroadcast", "renderGraph": true, "inputs": [{ "id": "a", "type": "Float" }, { "id": "b", "type": "Float", "default": 1 }] },
     {
       "id": "WorldField", "displayName": "World Field", "dslName": "worldField", "typePolicy": "WorldField",
-      "inputs": [{ "id": "in0", "type": "Float3" }],
-      "comment": "World Field (#82 W6-1): a Field of the effect's Field Graph (Resource = Field name, ComponentIndex = output selector, as the CPU World Field) at a simulation-space position. Outputs: GpuWorldFields."
+      "inputs": [{ "id": "in0", "type": "Float3" }, { "id": "skip", "type": "Bool", "optional": true }], "minInputs": 1,
+      "comment": "World Field (#82 W6-1): a Field of the effect's Field Graph (Resource = Field name, ComponentIndex = output selector, as the CPU World Field) at a simulation-space position; with skip, no search runs and nothing is near. Outputs: GpuWorldFields."
     },
     {
       "id": "SceneDepth", "displayName": "Scene Depth", "dslName": "sceneDepth", "typePolicy": "SceneDepth",
-      "inputs": [{ "id": "position", "type": "Float3" }],
+      "inputs": [{ "id": "position", "type": "Float3" }, { "id": "skip", "type": "Bool", "optional": true }], "minInputs": 1,
       "comment": "Scene Depth (world-layers.md W7c): the engine's depth of what the camera sees, through the program's SceneDepth slot. Resource = Scene Depth Field name, Value = [thickness]; ComponentIndex 1 inside, 2 distance, 4 surface normal, 7 surface point (as World Field). Outputs: GpuSceneDepth."
     },
     {

@@ -29,7 +29,7 @@ auto refuse(const char* what) -> bool
 auto moduleOf(std::uint32_t module) -> const GpuWorkModule*
 {
     static const auto modules = [] {
-        auto known = std::array<const GpuWorkModule*, static_cast<std::size_t>(gpu_work::Module::Procedural) + 1>{};
+        auto known = std::array<const GpuWorkModule*, static_cast<std::size_t>(gpu_work::Module::Fluid3DLightPoints) + 1>{};
         const auto add = [&](gpu_work::Module name, const GpuWorkModule& value) { known[static_cast<std::size_t>(name)] = &value; };
         add(gpu_work::Module::ParticleSort, gpuParticleSortModule());
         add(gpu_work::Module::InstanceParameters, gpuParametersModule());
@@ -44,6 +44,7 @@ auto moduleOf(std::uint32_t module) -> const GpuWorkModule*
         add(gpu_work::Module::FieldReduce, gpuFieldReduceModule());
         add(gpu_work::Module::FieldGather, gpuFieldGatherModule());
         add(gpu_work::Module::Topology, gpuTopologyModule());
+        add(gpu_work::Module::TopologyJoined, gpuTopologyJoinedModule());
         add(gpu_work::Module::TopologyCustom, gpuTopologyCustomModule());
         add(gpu_work::Module::TopologyInterpolate, gpuTopologyInterpolateModule());
         add(gpu_work::Module::TopologyRender, gpuTopologyRenderModule());
@@ -60,8 +61,10 @@ auto moduleOf(std::uint32_t module) -> const GpuWorkModule*
         add(gpu_work::Module::Fluid3DVolumeTexture, fluid3DTextureModule());
         add(gpu_work::Module::Fluid2D, fluidModule());
         add(gpu_work::Module::Fluid3DLight, fluid3DLightModule());
+        add(gpu_work::Module::Fluid3DLightPoints, fluid3DLightPointsModule());
         add(gpu_work::Module::Procedural, proceduralModule());
         add(gpu_work::Module::LiveInstances, gpuLiveModule());
+        add(gpu_work::Module::MirroredModels, gpuMirroredModule());
         return known;
     }();
     return module < modules.size() ? modules[module] : nullptr;
@@ -186,7 +189,7 @@ auto GpuKeptBuffers::uniforms(RenderingDevice& device, const RID& shader, std::v
         ++binding;
     }
     if (parameters.is_valid()) bindings.append(raster::uniform(RenderingDevice::UNIFORM_TYPE_UNIFORM_BUFFER, binding, parameters));
-    const auto made = device.uniform_set_create(bindings, shader, 0);
+    const auto made = raster::uniformSet(device, bindings, shader);
     if (made.is_valid()) sets.push_back({shader, made, parameters, buffers});
     return made;
 }

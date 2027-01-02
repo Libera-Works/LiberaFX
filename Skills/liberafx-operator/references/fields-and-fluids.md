@@ -11,6 +11,8 @@
 - To make particles react to other effects: tag the source system, turn on its Write to World Field, add a collecting
   node in the World Field graph with a Field name, then read that name with a **World Field** node in the receiving
   particle's Spawn or Update. An effect played alone sees only itself unless **Exclude this effect** is turned off.
+- Read several outputs of one Field with **one** World Field node: it searches once for all of them, two nodes search twice.
+  `position` reads at another place; `enabled` off makes no search (outputs as with nothing near, Distance = Radius).
 
 ## Local Field
 
@@ -67,6 +69,12 @@
 - The source of a fluid, 2D and 3D: with `sourceSetsSpeed` true (preset) what is inside it moves at `sourceVelocityX/Y(/Z)` in m/s, at any radius; 0
   holds the flow still there. False: it only pours, and the flow carries that away (rising by heat alone, rain on a pond). A push without a set
   speed is the force kind `SourcePush` (m/s², acts inside the source while it is on). Water is never faster than `maximumWaterSpeed`.
+- Fluid 2D only: `sourceRing` > 0 makes the source a ring of this radius (m), `sourceRadius` to both sides of the line; a `sourceRadius` much larger than the
+  domain pours everywhere. `drainStrength` > 0 (1/s) with `drainX/Y` (0..1) and `drainRadius` (m) takes fluid away there and draws the flow in. A Pull-in
+  Field or a force towards a point does not: use the drain.
+- **Shape of a smoke** (Fluid 3D, smoke only): wire an SDF Field to the pin `filledBy`, or write its name in the parameter `filledBy`. The Field's `radius` is the
+  soft edge; `fillAmount` is the density inside, `fillErosion` 0..1 with `fillErosionSize` (m) eats from the edge. `still: true` for a cloud or mist that does not
+  move: no simulation, made again only when the shape changes, and no Field or particle reads it.
 - To let a fluid carry particles: tag a Fluid 2D / 3D, turn on its Write to World Field, collect it with **Collect
   Libera Fluids** (`WorldFieldCollectFluids`) and add that Field's Force to the particles' Velocity. The engine reads
   the fluid back from the GPU 2 to 3 frames late; the editor preview shows no fluid flow in the Field, so verify it in
@@ -79,6 +87,8 @@
 - Spray of water (#399): `libera_add_spray` with the node id of a Fluid 3D with water (outside Spawnable Groups) adds
   Event Points (`events` = spray) and a GPU Particle whose drops end in the water by the module **End in Water**.
   Change Amount and From speed on the Event Points; sample `Fluid3DSpray`.
+  `foam: true` adds foam in its place (`events` = foam, From speed 0.3): patches that lie on the water by the module
+  **Stay on Water**. Call the tool twice for both.
 
 ## Bake
 
@@ -92,5 +102,8 @@
   bakes the shapes or `bakeMesh` (OBJ, PLY, glTF, FBX; placed by `bakeMeshUp`, `bakeMeshFront`, `bakeMeshUnit`,
   `bakeMeshMirror`) into a distance grid and sets `source` = 1; GPU `collide("<sdf>:position", …)` also works on SDF
   Fields.
+- A Point Set can be a shape itself, without a bake: `WorldFieldSdfShape` with `primitive` = 5 and `pointSet` = its name (Procedural Model, Point File,
+  curve). `thickness` is for sheets and lines, `cells` = 0 chooses the grid. `center` and `rotation` stay live. A set that changes its shape while
+  playing, an engine mesh and external points are refused.
 - On a Point Set Output (Attribute graph) it freezes the set as built at 0 s into `frozenData` and sets `useFrozen`;
   the package then carries the points instead of the source. Curves and engine-fed sets cannot be frozen.

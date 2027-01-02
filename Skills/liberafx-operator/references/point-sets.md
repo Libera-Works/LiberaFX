@@ -53,12 +53,26 @@
   the vertices (points only; to emit anywhere on the faces keep the vertices and pick Surface). `values` in the answer
   lists the other numbers of the file (intensity, flow): pass those you want as `values` ("intensity", or
   "Glow=intensity" for another name) and read them with Read Point Attribute (`PointSetReadAttribute`).
+- **Join Lines** (`PointSetJoinLines`): inputs `lines1` to `lines8`, output `points`; one Point Set with the lines of Procedural Splines, Texts
+  with `points` `curves`, Branches or other Join Lines, in the order of the inputs. A ring and its hole for one Fill, or a few strokes for one Sweep.
+- Lines that branch (#657): a **Branches** node (`PointSetBranches`) between a Procedural Spline, a Text with `points` curves or another Branches
+  and the Point Set Output: lightning, cracks, roots, trees, veins. `levels`, `count`, `from`, `to`, `angle`, `around` sides|turn|random,
+  `plane` upright|ground, `length`, `lengthCurve`, `width`, `kinks`, `kinkSize`, `smooth`, `pull`, `random`, `seed`, `variants`. Each line has
+  `Level`, `Width`, `Begin`, `Span`, `Variant`, `Random` (Read Point Attribute, no wire on `location`). Skin: a Sweep along the set with
+  `radius` = `Width * 0.05`, `end` = `(Grow - Begin) / Span`; one of the variants: `- abs(Variant - Chosen) * 1000` on `end`. In a picture:
+  Distance to Lines from the Point Set. Lines are made at export. A model with such pins has 16,384 vertices at most: few `segments` and `sides`.
+- Points in rows and columns (#358): **Point Grid** (`PointSetGrid`) as the Point Set's source, for a cloth, a floor of
+  lights, a wall or a block. Never make a grid from Particle ID with divide, floor and modulo. `columns`, `rows`,
+  `layers`, `spacing` in metres, `stands` floor|wall; centred on the origin, at most 65,536 points, no triangles. Point
+  index = column, then row, then layer, and particle i takes point i: Point Set Sample on vertices with Births before
+  (Particle ID - 1). Read Point Attribute gives `Column`, `Row`, `Layer` (Float, from 0).
 - Words of particles (#116): a **Text** node (`PointSetText`) as the Point Set's source in the Attribute Graph; start
   from `CpuTextBurst`. Set `text`, `font` (a family name, a font file, "" = the editor's Inter), `secondFont` (for the
   letters that the first one lacks) and `weight` like any parameter: the card takes the letters from the font at once,
-  and never needs it again. `points` outline|fill|both, `spacing` in metres (at most 65,536 points), `size`,
-  `letterSpacing`, `lineSpacing`, `align`. `points` = curves gives the outlines as closed curves, several in one set
-  and without attributes: connect Particle ID to `curve` of Sample Curve or Follow Curve. Read Point Attribute gives
+  and never needs it again. `pairs` true lets AV stand closer (false when you add the node; set it for a new text); `vertical` true writes
+  lines that go down and from right to left: Latin words are turned, full-width letters stand. `points` outline|fill|both, `spacing` in metres (at most 65,536 points), `size`,
+  `letterSpacing`, `lineSpacing`, `align`. `points` = curves gives the outlines as closed curves, several in one set,
+  with the attributes below except `Outline` and `Along`: connect Particle ID to `curve` of Sample Curve or Follow Curve. Read Point Attribute gives
   `Letter`, `Line`, `Outline`, `Along` (Float), `LetterPlace` (Float2), `LetterCenter` (Float3): Letter × 0.2 s as a
   delay = letter by letter; Position − LetterCenter = out of the letter. Do not claim that a font may be used: say
   that the user checks its licence.
@@ -98,6 +112,9 @@
   count, fraction) and **Point Noise** (`PointSetNoise`: `frequency`, `octaves` 1..8, `seed`; value 0..1) feed the
   Render Output's `color`. It replaces each point's Color; a Point Set Weight reads the new colours. The viewer shows
   them. Sample: `CpuPointAttributes`.
+- **Another direction** (#491): wire a Float3 into the Render Output's `normal` and every reader of the points gets it at length 1, so particles
+  that fly along the Normal go another way from the same shape. Not connected, zero or not finite: the point's own Normal. The drawn model,
+  Tangent and Binormal do not change; a skin turns it, morphs leave it; refused on a spline. Sample: `CpuPointNormals`.
 - **User attribute columns** (#107): set the Render Output's `pointAttributes` text (`"Glow:Float, Drift:Float3"`,
   types Float..Float4, max 16, not a built-in name); each adds a pin `attr_<Name>` to wire per point. Read on CPU
   particles with **Read Point Attribute** (`PointSetReadAttribute`: input `location`, params `attribute` = the name,

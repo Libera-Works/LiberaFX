@@ -101,6 +101,10 @@ int main()
 {
     check<double>();
     check<float>();
+    // #647 the Draw Stack inside one Global Order, and a Global Order before every place of the one below it.
+    LIBERAFX_CHECK(libera_decal_sort_order(0, 0) == 0 && libera_decal_sort_order(0, 1) > 0 && libera_decal_sort_order(1, 0) > libera_decal_sort_order(0, 70000));
+    LIBERAFX_CHECK(libera_decal_sort_order(-1, 70000) < 0 && libera_decal_sort_order(-128, 0) < libera_decal_sort_order(-127, 0));
+    LIBERAFX_CHECK(liberafx::decal::sortDistance(2, 100) == 20000);
     std::puts("decal boxes: ok");
     return 0;
 }

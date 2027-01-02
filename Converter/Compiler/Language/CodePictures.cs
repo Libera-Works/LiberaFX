@@ -26,11 +26,11 @@ internal static class CodePictures
     public static string Resolve(string word) => !word.Contains('.') && EffectCalls.Find(word) is not null && EffectCalls.Find(Area + word) is not null ? Area + word : word;
     public static string Short(string word) => word.StartsWith(Area, StringComparison.Ordinal) && word[Area.Length..] is var bare && Resolve(bare) == word ? bare : word;
     /// <summary>The calls that a text in a picture can have, as it writes them.</summary>
-    public static IEnumerable<string> Calls => EffectCalls.All.Where(call => EffectCalls.Find(call) is { } node && PictureTypes.Has(node.Kind) && CodeText.Refusal(node) is null).Select(Short);
+    private static IEnumerable<string> Calls(ContentText? content) => CodeText.Offered(content).Where(call => PictureTypes.Has(EffectCalls.Find(call)!.Kind)).Select(Short);
 
     /// <summary>Why a word is no call of a picture.</summary>
-    public static string NoCall(string word) => EffectCalls.Find(Area + word) is not null ? $"There is no call '{word}'. In the graph of a picture it is {Area}{word}."
-        : (EffectCalls.Find(word) is null ? $"There is no call '{word}'." : $"The graph of a picture has no node '{word}'.") + NearNames.Hint(word, word.StartsWith(Area, StringComparison.Ordinal) ? Calls.Select(Resolve) : Calls);
+    public static string NoCall(string word, ContentText? content) => EffectCalls.Find(Area + word) is not null ? $"There is no call '{word}'. In the graph of a picture it is {Area}{word}."
+        : (EffectCalls.Find(word) is null ? $"There is no call '{word}'." : $"The graph of a picture has no node '{word}'.") + NearNames.Hint(word, word.StartsWith(Area, StringComparison.Ordinal) ? Calls(content).Select(Resolve) : Calls(content));
 
     /// <summary>The node of a call that takes nothing, such as <c>image.uv</c>: it needs no brackets.</summary>
     public static GraphNodeDefinition? Alone(string call) => EffectCalls.Find(call) is { InputPorts: null or { Count: 0 } } definition && definition.Parameters.All(item => item.Hidden) && PictureTypes.Has(definition.Kind) ? definition : null;

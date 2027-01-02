@@ -1,5 +1,6 @@
 // #565: the source of a Fluid 2D has a speed, as that of a Fluid 3D: what is inside it moves at this speed, whatever the radius and the length of a step.
 // A source that does not set the speed only pours, and the force "Push at the source" acts inside its circle (docs/design/fluid-sources.md).
+// #346: the source can be a ring, and a drain takes fluid away.
 
 #include "../TestCheck.h"
 #include "../../Source/Gpu/LbFluid2DReference.h"
@@ -130,6 +131,117 @@ auto pushes() -> void
     off.step(0.001f);
     LIBERAFX_CHECK(velocity(off)[kLbMiddle].x == 0);
 }
+
+auto away(int x, int y) -> float { return std::hypot((x + 0.5f) / kLbCells - 0.5f, (y + 0.5f) / kLbCells - 0.5f); }
+auto dye(const Simulation& run, int x, int y) -> float4 { return run.fields[std::size_t(gpu::Fluid2DField::Dye)][std::size_t(x + kLbCells * y)]; }
+// Smoke and side-view water keep their amount in w, water from above its depth in x.
+auto amount(const Simulation& run, int x, int y) -> float { return run.settings.model == 2 ? dye(run, x, y).x : dye(run, x, y).w; }
+auto total(const Simulation& run) -> double
+{
+    auto sum = 0.0;
+    for (auto y = 0; y < kLbCells; ++y)
+        for (auto x = 0; x < kLbCells; ++x) sum += amount(run, x, y);
+    return sum / (kLbCells * kLbCells);
+}
+
+// A ring pours on its line and nowhere else, as much as its soft edge holds: length of the line times two thirds of the radius.
+auto rings() -> void
+{
+    for (const auto model : {0u, 1u, 2u})
+    {
+        auto s = settings(model);
+        s.sourceSetsSpeed = false;
+        s.sourceDensity = 10;
+        s.sourceRadius = 0.08f;
+        s.sourceRing = 0.3f;
+        if (model == 1) s.initialWaterDepth = 0.0001f;
+        auto before = Simulation(s), run = Simulation(s);
+        run.step(0.001f);
+        for (auto y = 0; y < kLbCells; ++y)
+            for (auto x = 0; x < kLbCells; ++x)
+            {
+                const auto line = std::fabs(away(x, y) - s.sourceRing);
+                const auto more = amount(run, x, y) - amount(before, x, y);
+                if (line > s.sourceRadius + 0.03f) LIBERAFX_CHECK(std::fabs(more) < 1e-5f);
+                if (line < 0.01f) LIBERAFX_CHECK(more > 1e-3f);
+            }
+        const auto poured = total(run) - total(before), wanted = 0.001 * 10 * 2 * 3.14159265 * 0.3 * 2 * 0.08 / 3;
+        std::printf("model %u: a ring pours %.7f in a millisecond, its soft edge holds %.7f\n", model, poured, wanted);
+        LIBERAFX_CHECK(std::fabs(poured - wanted) < 0.1 * wanted);
+    }
+}
+
+// Without a strength there is no drain, whatever is written beside it.
+auto noDrain() -> void
+{
+    for (const auto model : {0u, 1u, 2u, 3u})
+    {
+        auto s = settings(model);
+        s.sourceDensity = 5;
+        s.sourceVelocityY = 1;
+        auto placed = s;
+        placed.drainX = 0.2f;
+        placed.drainRadius = 1;
+        LIBERAFX_CHECK(same(play(s, 20), play(placed, 20)));
+    }
+}
+
+auto drains() -> void
+{
+    // Smoke at rest: what the drain takes in a second, strength * pi * radius^2 / 6, comes through every circle around it. The box is closed, so the
+    // rest of it gives way evenly: the part outside the circle comes through.
+    auto s = settings(0);
+    s.sourceEnabled = false;
+    s.drainRadius = 0.2f;
+    s.drainStrength = 4;
+    const auto still = play(s, 60);
+    auto inwards = 0.0, least = 1.0;
+    auto cells = 0;
+    for (auto y = 0; y < kLbCells; ++y)
+        for (auto x = 0; x < kLbCells; ++x)
+        {
+            const auto distance = away(x, y);
+            if (std::fabs(distance - 0.25f) > 0.01f) continue;
+            const auto v = velocity(still)[std::size_t(x + kLbCells * y)];
+            const auto in = -(v.x * ((x + 0.5f) / kLbCells - 0.5f) + v.y * ((y + 0.5f) / kLbCells - 0.5f)) / distance;
+            inwards += in;
+            least = std::fmin(least, in);
+            ++cells;
+        }
+    const auto wanted = 4 * 3.14159265 * 0.04 / 6 * (1 - 3.14159265 * 0.0625) / (2 * 3.14159265 * 0.25);
+    std::printf("towards the drain: %.4f m/s, at least %.4f; %.4f is right\n", inwards / cells, least, wanted);
+    LIBERAFX_CHECK(cells > 20 && least > 0 && std::fabs(inwards / cells - wanted) < 0.1 * wanted);
+
+    // The smoke of a ring gets to the middle only with a drain there.
+    s.sourceEnabled = true;
+    s.sourceSetsSpeed = false;
+    s.sourceDensity = 10;
+    s.sourceRadius = 0.08f;
+    s.sourceRing = 0.3f;
+    s.drainStrength = 20;
+    const auto drawn = amount(play(s, 120), kLbCells / 2, kLbCells / 2);
+    s.drainStrength = 0;
+    const auto left = amount(play(s, 120), kLbCells / 2, kLbCells / 2);
+    std::printf("smoke in the middle of the ring: %.3f with a drain, %.3f without\n", drawn, left);
+    LIBERAFX_CHECK(drawn > 1 && left < 0.01f);
+
+    // Water gets less, by no more than the drain can take, and no cell gets less than none.
+    for (const auto model : {1u, 2u})
+    {
+        auto water = settings(model);
+        water.sourceEnabled = false;
+        water.drainY = model == 1 ? 0.3f : 0.5f;
+        water.drainRadius = 0.2f;
+        water.drainStrength = 4;
+        const auto before = total(Simulation(water));
+        const auto run = play(water, 60);
+        const auto most = 4 * 3.14159265 * 0.04 / 6 * (model == 1 ? 1 : 0.25);
+        std::printf("model %u: %.4f water, %.4f after a second; the drain can take %.4f\n", model, before, total(run), most);
+        LIBERAFX_CHECK(before - total(run) > 0.3 * most && before - total(run) < 1.1 * most);
+        for (auto y = 0; y < kLbCells; ++y)
+            for (auto x = 0; x < kLbCells; ++x) LIBERAFX_CHECK(amount(run, x, y) >= 0);
+    }
+}
 } // namespace fluid2d_source_tests
 
 int main()
@@ -138,5 +250,8 @@ int main()
     fluid2d_source_tests::speeds();
     fluid2d_source_tests::pours();
     fluid2d_source_tests::pushes();
+    fluid2d_source_tests::rings();
+    fluid2d_source_tests::noDrain();
+    fluid2d_source_tests::drains();
     return 0;
 }

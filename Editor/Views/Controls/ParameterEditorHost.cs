@@ -200,8 +200,16 @@ public sealed class ParameterEditorHost : ContentControl
         Grid.SetRow(status, 1);
         Grid.SetColumn(missing, 1);
         Grid.SetRow(missing, 2);
-        Content = shell;
+        Content = parameter.Heading.Length == 0 ? shell : new StackPanel { Children = { Heading(parameter.Heading), shell } };
         RefreshLocalizedLabels(editorKind);
+    }
+
+    private static TextBlock Heading(string name)
+    {
+        var heading = new TextBlock { Name = "ParameterHeading", Text = name, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 8, 0, 2), Classes = { "quiet-text" } };
+        heading.Bind(TextBlock.FontSizeProperty, new DynamicResourceExtension("EditorCaptionFontSize"));
+        ToolTip.SetTip(heading, name);
+        return heading;
     }
 
     private static Control CreateMissingAssetRow(NodeParameterEditorViewModel parameter)
@@ -367,6 +375,15 @@ public sealed class ParameterEditorHost : ContentControl
         {
             var curve = new CurveKeysEditor(CurveParameter.Parse(parameter.InspectorValue));
             curve.Committed += edited => parameter.TrySetInspectorValue(edited.ToJson());
+            void ShowInput()
+            {
+                curve.Outside = parameter.CurveOutside;
+                curve.ShowInput(parameter.CurveInputRange, parameter.CanFitCurveInput);
+            }
+            void Edited(object? sender, EventArgs e) => ShowInput();
+            curve.FitInput += parameter.FitCurveInput;
+            curve.AttachedToVisualTree += (_, _) => { parameter.History.StateChanged += Edited; ShowInput(); };
+            curve.DetachedFromVisualTree += (_, _) => parameter.History.StateChanged -= Edited;
             parameter.PropertyChanged += (_, e) =>
             {
                 if (e.PropertyName is null or "" or nameof(parameter.JsonValue) or nameof(parameter.ValueText)) curve.Curve = CurveParameter.Parse(parameter.InspectorValue);

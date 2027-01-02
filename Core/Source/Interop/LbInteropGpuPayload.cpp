@@ -127,6 +127,7 @@ void copyForces(const Node* nodes, std::uint32_t count, LiberaGpuFluidForce* out
         force.inputB = node.inputB;
         force.roughness = node.roughness;
         force.animationSpeed = node.animationSpeed;
+        force.eachPlay = node.eachPlay;
     }
 }
 
@@ -356,8 +357,6 @@ LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_info(LiberaGpuPayloadHandle 
     full.fluid2DCount = static_cast<std::uint32_t>(scope.fluids2D.size());
     full.fluid3DCount = static_cast<std::uint32_t>(scope.fluids3D.size());
     full.generatedDrawBindingCount = static_cast<std::uint32_t>(scope.generatedDrawBindings.size());
-    full.ancestorProducerCount = static_cast<std::uint32_t>(scope.ancestorProducers.size());
-    full.parentScopeCount = static_cast<std::uint32_t>(scope.parentScopes.size());
     full.sortGroupCount = static_cast<std::uint32_t>(std::min<std::size_t>(scope.sortGroups.size(), 16));
     for (auto index = 0u; index < full.sortGroupCount; ++index) full.sortGroupGlobalOrder[index] = scope.sortGroups[index];
     return copyOut(full, info);
@@ -382,7 +381,7 @@ LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_program(LiberaGpuPayloadHand
     full.spawnRate = item->spawnRate.value_or(0.0);
     std::memcpy(full.spawnRateSource, item->spawnRateSource.data(), 16);
     full.spawnRateComponent = item->spawnRateComponent;
-    full.resourceCount = static_cast<std::uint32_t>(item->resources.size());
+    full.sceneDepthStages = item->sceneDepthStages;
     full.rendererCount = static_cast<std::uint32_t>(item->renderers.size());
     full.topologyDrawCount = static_cast<std::uint32_t>(item->topologyDraws.size());
     full.particleFieldCount = static_cast<std::uint32_t>(item->particleFields.size());
@@ -418,7 +417,7 @@ LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_constraints(
     if (!item || constraint >= item->constraints.size()) return missing(payload);
     const auto& c = item->constraints[constraint];
     auto full = LiberaGpuConstraints{sizeof(LiberaGpuConstraints), c.iterations, c.substeps, c.compliance, c.bendCompliance,
-        c.damping, c.breakStretch, c.collideRadius, c.collideFriction, c.shapeCount, {}, c.idOffset, c.prevOffset, c.linkOffset,
+        c.damping, c.breakStretch, c.collideRadius, c.collideFriction, c.tetherLength, c.shapeCount, {}, c.idOffset, c.prevOffset, c.linkOffset,
         c.restOffset, c.invMassOffset, c.restScaleOffset, c.tensionOffset, c.scratchFloat4PerParticle, c.linkWordsPerParticle};
     std::copy(c.shapes.begin(), c.shapes.end(), full.shapes);
     return copyOut(full, constraints);
@@ -432,23 +431,6 @@ LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_kernel(
     const auto& kernel = item->kernels[stage];
     auto full = LiberaGpuKernelInfo{sizeof(LiberaGpuKernelInfo), kernel.instructions, kernel.registers, kernel.threadsX,
         kernel.dispatchGroupsX, static_cast<std::uint32_t>(kernel.packet.size())};
-    return copyOut(full, info);
-}
-
-LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_resource(
-    LiberaGpuPayloadHandle payload, uint32_t index, uint32_t slot, LiberaGpuResourceInfo* info)
-{
-    const auto* item = program(payload, index);
-    const auto* resource = item ? at(item->resources, slot) : nullptr;
-    if (!resource) return missing(payload);
-    auto full = LiberaGpuResourceInfo{};
-    full.structSize = sizeof(full);
-    full.kind = static_cast<std::uint32_t>(resource->kind);
-    full.slot = resource->slot;
-    full.flags = (resource->producer ? LIBERA_GPU_RESOURCE_GENERATED : 0u);
-    full.stages = resource->stages;
-    full.output = static_cast<std::uint32_t>(resource->output);
-    if (resource->producer) std::memcpy(full.producer, resource->producer->data(), 16);
     return copyOut(full, info);
 }
 
@@ -551,11 +533,12 @@ LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_topology(
     full.rule = static_cast<std::uint32_t>(draw->rule);
     full.flags = (draw->includeSelf ? LIBERA_GPU_TOPOLOGY_INCLUDE_SELF : 0u) | (draw->cameraFacing ? LIBERA_GPU_TOPOLOGY_CAMERA_FACING : 0u) |
         (draw->crossRibbon ? LIBERA_GPU_TOPOLOGY_CROSS_RIBBON : 0u) |
-        (draw->custom ? LIBERA_GPU_TOPOLOGY_HAS_CUSTOM : 0u) | (draw->custom && draw->custom->wrap ? LIBERA_GPU_TOPOLOGY_CUSTOM_WRAP : 0u) |
+        (draw->joins() ? LIBERA_GPU_TOPOLOGY_JOINS : 0u) | (draw->custom ? LIBERA_GPU_TOPOLOGY_HAS_CUSTOM : 0u) | (draw->custom && draw->custom->wrap ? LIBERA_GPU_TOPOLOGY_CUSTOM_WRAP : 0u) |
         (draw->renderGraph ? LIBERA_GPU_TOPOLOGY_HAS_RENDER_GRAPH : 0u) | (draw->drawMatrix ? LIBERA_GPU_TOPOLOGY_HAS_DRAW_MATRIX : 0u) |
         (draw->bounds ? LIBERA_GPU_TOPOLOGY_HAS_BOUNDS : 0u) | (draw->publishOnly ? LIBERA_GPU_TOPOLOGY_PUBLISH_ONLY : 0u) |
         (draw->proceduralMaterial ? LIBERA_GPU_TOPOLOGY_HAS_PROCEDURAL_MATERIAL : 0u) | (draw->loop ? LIBERA_GPU_TOPOLOGY_LOOP : 0u) |
         (draw->links != 0 ? LIBERA_GPU_TOPOLOGY_LINKS : 0u) | (draw->links == 2 ? LIBERA_GPU_TOPOLOGY_LINKS_BEND : 0u) |
+        (draw->links == 3 ? LIBERA_GPU_TOPOLOGY_LINKS_TETHER : 0u) |
         (draw->direct ? LIBERA_GPU_TOPOLOGY_DIRECT : 0u) | (draw->look ? LIBERA_GPU_TOPOLOGY_HAS_LOOK : 0u);
     if (draw->proceduralMaterial) std::memcpy(full.proceduralMaterial, draw->proceduralMaterial->data(), 16);
     full.materialCount = static_cast<std::uint32_t>(draw->materials.size());
@@ -661,14 +644,15 @@ LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_point_set_publish(
 }
 
 LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_fluid3d_events(
-    LiberaGpuPayloadHandle payload, uint32_t owner, uint32_t index, LiberaGpuPointSetPublish* publish, float* amount, float* fromSpeed)
+    LiberaGpuPayloadHandle payload, uint32_t owner, uint32_t index, LiberaGpuPointSetPublish* publish, float* amount, float* fromSpeed, uint32_t* foam)
 {
     const auto* fluid = payload ? at(payload->payload.fluids3D, owner) : nullptr;
     const auto* row = fluid ? at(fluid->surfaceEvents, index) : nullptr;
     if (!row) return missing(payload);
-    if (!amount || !fromSpeed) return LIBERA_INVALID_ARGUMENT;
+    if (!amount || !fromSpeed || !foam) return LIBERA_INVALID_ARGUMENT;
     *amount = row->events.amount;
     *fromSpeed = row->events.fromSpeed;
+    *foam = row->events.foam;
     return copyPublish(row->publish, publish);
 }
 
@@ -749,6 +733,11 @@ LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_fluid2d_settings(
     full.colorA = s.colorA;
     full.exposureCompensation = s.exposureCompensation;
     full.fieldDepth = s.fieldDepth;
+    full.sourceRing = s.sourceRing;
+    full.drainX = s.drainX;
+    full.drainY = s.drainY;
+    full.drainRadius = s.drainRadius;
+    full.drainStrength = s.drainStrength;
     full.forceCount = s.forceCount;
     full.pushedBy = s.pushedBy;
     full.stepOrder = s.stepOrder;
@@ -816,6 +805,11 @@ LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_fluid3d_settings(
     static_assert(sizeof(full.light) == sizeof(s.light)); // the same layout: LbInteropFluid.cpp
     std::memcpy(&full.light, &s.light, sizeof(full.light));
     full.sourceSeconds = s.sourceSeconds;
+    full.filledBy = s.filledBy;
+    full.fillAmount = s.fillAmount;
+    full.fillErosion = s.fillErosion;
+    full.fillErosionSize = s.fillErosionSize;
+    full.still = s.still;
     return copyOut(full, settings);
 }
 
@@ -835,20 +829,6 @@ LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_generated_draw_binding(
     return copyOut(full, binding);
 }
 
-LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_ancestor_producer(
-    LiberaGpuPayloadHandle payload, uint32_t index, LiberaGpuAncestorProducer* producer)
-{
-    const auto* item = payload ? at(payload->payload.ancestorProducers, index) : nullptr;
-    if (!item) return missing(payload);
-    auto full = LiberaGpuAncestorProducer{};
-    full.structSize = sizeof(full);
-    std::memcpy(full.nodeId, item->nodeId.data(), 16);
-    full.kind = static_cast<std::uint32_t>(item->kind);
-    full.hasContainer = item->container ? 1u : 0u;
-    if (item->container) std::memcpy(full.container, item->container->data(), 16);
-    return copyOut(full, producer);
-}
-
 namespace interop_gpu_payload_detail {
 // The text, or null: the package has no such place.
 auto textOf(LiberaGpuPayloadHandle payload, std::uint32_t which, std::uint32_t owner, std::uint32_t index, std::uint32_t part) -> const std::string*
@@ -863,16 +843,6 @@ auto textOf(LiberaGpuPayloadHandle payload, std::uint32_t which, std::uint32_t o
     case LIBERA_GPU_STRING_PROGRAM_ID: text = item ? &item->programId : nullptr; break;
     case LIBERA_GPU_STRING_CONTENT_HASH: text = item ? &item->contentHash : nullptr; break;
     case LIBERA_GPU_STRING_KERNEL_ID: text = item && index < 2 ? &item->kernels[index].id : nullptr; break;
-    case LIBERA_GPU_STRING_RESOURCE_ID:
-    case LIBERA_GPU_STRING_RESOURCE_PATH:
-    {
-        const auto* resource = item ? at(item->resources, index) : nullptr;
-        if (resource)
-        {
-            text = which == LIBERA_GPU_STRING_RESOURCE_ID ? &resource->id : &resource->path;
-        }
-        break;
-    }
     case LIBERA_GPU_STRING_RENDERER_FLOW_ID:
     case LIBERA_GPU_STRING_RENDERER_MATERIAL:
     case LIBERA_GPU_STRING_RENDERER_TARGET_SLOT:
@@ -946,8 +916,6 @@ auto valuesOf(LiberaGpuPayloadHandle payload, std::uint32_t which, std::uint32_t
     {
     case LIBERA_GPU_VALUES_CONTAINERS:
         return Values{scope.containers.data(), scope.containers.size(), 16};
-    case LIBERA_GPU_VALUES_PARENT_SCOPES:
-        return Values{scope.parentScopes.data(), scope.parentScopes.size(), 16};
     case LIBERA_GPU_VALUES_KERNEL_PACKET:
         if (item && index < 2) return bytes(item->kernels[index].packet);
         break;

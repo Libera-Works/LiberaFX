@@ -86,10 +86,20 @@ float LiberaRadialBlurDistance(float depth, vec3 read)
 #endif
 
 
-// offset is what the buffer Distortion holds at uv.
-vec4 LiberaPostDistortion(vec2 uv, vec2 offset)
+// Where the picture at uv comes from. offset: R and G of the buffer Distortion at uv, times the strength.
+vec2 LiberaPostDistortionFrom(vec2 uv, vec2 offset)
 {
-    return textureLod(libera_screen,clamp(uv - offset, vec2(0.0, 0.0), vec2(1.0, 1.0)),0.0);
+    return clamp(uv - offset, vec2(0.0, 0.0), vec2(1.0, 1.0));
+}
+
+// #525: front is how much stands in front of the distortion, B of the buffer Distortion: here at uv, there at the place `from`. What is in
+// front stays where it is, and none of it gets into the bent picture beside it. A buffer without B gives 0.
+vec4 LiberaPostDistortion(vec2 uv, vec2 from, float here, float there)
+{
+    vec4 bent = textureLod(libera_screen,from,0.0);
+    float front = clamp(max(here, there), 0.0, 1.0);
+    if (front <= 0.0) return bent;
+    return mix(bent, textureLod(libera_screen,uv,0.0), front);
 }
 
 // #556: along the vector that the places of the blur left in the buffer Radial Blur (sum, read at uv). pixel: where on the screen, in pixels.

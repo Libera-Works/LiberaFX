@@ -169,6 +169,11 @@
             "value": "surface",
             "name": "Spread over the surface",
             "displayNameKey": "PointSet.FilePointsFrom.Surface"
+          },
+          {
+            "value": "inside",
+            "name": "Spread through the inside",
+            "displayNameKey": "PointSet.FilePointsFrom.Inside"
           }
         ]
       }

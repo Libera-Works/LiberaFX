@@ -34,7 +34,7 @@ Every effect reads the world as it was at the start of the frame, so the order i
 
 | Node (World Field graph) | Does |
 |---|---|
-| **Collect Libera Particles** | Collects, each frame, the particles of every effect whose tags match. **Radius** sets how far its influence reaches. **Shape** 1 joins each system's particles into ribbons, like a trail ([example](#glow-near-a-stream)). **Remember what comes in** records each particle that came within Radius of the centre (**Offset**): when and in which order; it forgets a particle that has been outside for **Forget after** seconds. |
+| **Collect Libera Particles** | Collects, each frame, the particles of every effect whose tags match. **Radius** sets how far its influence reaches. **Shape** 1 joins each system's particles into ribbons, like a trail ([example](#glow-near-a-stream)). Where more than 4096 ribbon segments are in reach of one place, such a Field does nothing; the log says so once. Make **Radius** smaller, or set **Max particles** lower. When it leaves particles out because of **Max particles**, the log says so once too. **Remember what comes in** records each particle that came within Radius of the centre (**Offset**): when and in which order; it forgets a particle that has been outside for **Forget after** seconds. |
 | **Primitive Field** | Puts a shape Field (sphere, box or capsule) into the world, with your tags, that pushes nearby things. See [Publish a Field](#publish-a-field). |
 | **Collect Libera Fields** | Collects the Fields other effects publish whose tags match. **Combine** chooses how several Fields mix: **Add** sums their forces (Influence is the strongest one), **Strongest** keeps only the strongest and **Weakest** only the weakest. The result never depends on which effect published first. |
 | **Collect External Shapes** | Collects the shapes the game registers with a **Libera Field Source** (spheres, capsules and boxes, with tags, velocity, a strength and four Channels). **Push** **Out** pushes away from the nearest shape (a negative Strength pulls in); **Around** turns around the shape's up axis. See [Fields from the game](#fields-from-the-game). |
@@ -120,10 +120,10 @@ Besides collecting and publishing, the World Field graph can build Fields of its
 
 | Node | Does |
 |---|---|
-| **Composite Field** | Combines the two Fields wired to **A** and **B** (wire a Field node's output into them). **Add** sums the forces; **Multiply** masks A by B's Influence; **Blend** mixes A to B by **Blend**, or by the Influence of the Field wired to **Weight**. **By** takes the Density or the Temperature instead of the Influence there; **Max** / **Min** keep the one with the stronger / weaker Influence. To combine more Fields, wire a Composite into the next Composite's A (up to 8 in a chain). |
+| **Composite Field** | Combines the Fields wired to **A** and **B** (wire a Field node's output into them). Drop a third Field and more on the same card, and they join in the same way (**C**, **D** …). **Add** sums the forces; **Multiply** masks A by B's Influence; **Blend** mixes A to B by **Blend**, or by the Influence of the Field wired to **Weight**. **By** takes the Density or the Temperature instead of the Influence there; **Max** / **Min** keep the one with the stronger / weaker Influence. **Blend** takes only A and B. For another Operation, wire a Composite into the next Composite's A (at most 9 Fields in a chain). |
 | **Carry Field** | Another Field, moved along by a flow: see [A Field carried by a fluid](#carry-field). |
-| **Procedural Field** | A formula of the position, with no edge. **Noise**: curl noise (it swirls without piling up), with **Frequency**, **Octaves**, **Flow speed** and **Seed**; its Influence is a 0–1 noise. **Gradient**: 0 at **Offset** to 1 at Offset + **End**, pushing along End. **Radial**: pushes out from Offset, fading to 0 at **Radius** by the **Falloff** power. |
-| **Derived Field** | A Field read from lines the effect already has: a CPU particle system's particles joined in birth order (**Ribbon**), a topology's lines (**Topology**), or a curve Point Set (**Curve**: a Procedural Spline or an Engine Spline). It gives Distance, Direction, Along and Tangent of the nearest line within **Radius**, and a **Force** that pulls toward it (Direction × Strength × Influence). From a curve, **Flow** pushes along the line (Tangent × Flow) and **Swirl** turns around it ((Tangent × Direction) × Swirl). It reads at most 4,096 points: for Trails, particles × points per trail × the **Pieces per link** of an [Interpolate](particle-topology.md#interpolate). More are left out and counted (`fieldTruncations`). |
+| **Procedural Field** | A formula of the position, with no edge. **Noise**: curl noise (it swirls without piling up), with **Frequency**, **Octaves**, **Flow speed** and **Seed** (wire a Random Int into it for [another pattern at each play](time-and-determinism.md#seeds)); its Influence is a 0–1 noise. **Gradient**: 0 at **Offset** to 1 at Offset + **End**, pushing along End. **Radial**: pushes out from Offset, fading to 0 at **Radius** by the **Falloff** power. |
+| **Derived Field** | A Field read from lines the effect already has: a CPU particle system's particles joined in birth order (**Ribbon**), a topology's lines (**Topology**), or a curve Point Set (**Curve**: a Procedural Spline or an Engine Spline). It gives Distance, Direction, Along and Tangent of the nearest line within **Radius**, and a **Force** that pulls toward it (Direction × Strength × Influence). From a curve, **Flow** pushes along the line (Tangent × Flow) and **Swirl** turns around it ((Tangent × Direction) × Swirl). It reads at most 4,096 points: for Trails, particles × points per trail × the **Pieces per link** of an [Interpolate](particle-topology.md#interpolate). More are left out and counted (`fieldTruncations`), and the log says once how many. |
 | **Line Velocity Field** | How fast the lines of a topology move: the **Velocity** of the nearest place on them within **Radius**, and **Force** = Velocity × Strength. A Trail keeps the velocity its head had when it laid each point; the points of other lines give their velocity now. It does not pull and does not fade: [combine it](#carried-by-a-ribbon) with a Derived Field of the same topology. |
 | **Simulation Field** | Air that moves on its own: a grid of cells (**Half size** around **Offset**, **Cell size**) pushed every frame by the Field wired to **Source**. The air is carried along by itself, spreads by **Diffusion** and fades over **Decay** seconds. **Fluid** keeps it from piling up, so a push rolls up into swirls and vortex rings. Readers get **Velocity**, and **Force** = Velocity × Strength. |
 | **Particle Field** | A Field made from one particle system's particles. **Particle system** names a CPU or GPU particle system of the same scope (the root for the World Field graph). Every frame its particles are gathered into a grid (**Half size** around **Offset**, **Cell size**; at most 64 cells along an axis, 32768 in all, 65536 particles). **Gather Density**: Force pushes away from crowded cells. **Gather Velocity**: Velocity is the particles' mean velocity and Force = Velocity × Strength. **Gather Attribute**: the mean of a custom attribute (**Attribute** is its name; of a Vector 4 or Color the first three values). Influence = particles in the cell ÷ **Full density** (at most 1). A CPU system is read as of the frame start (1 frame late, also when a system reads its own Field); a GPU system is gathered on the GPU and read back (2–3 frames late, shown on the node with the bytes a frame). CPU and GPU gather the same grid bit for bit. |
@@ -204,7 +204,7 @@ In the sample **FieldSmokeSwirl** the smoke has no motion of its own. Four Field
 | **Push** | Clears the smoke from the middle outward at 2.5 s. | Primitive Field; a negative Strength, **Delay** 2.5, **Growth** and **Shell** for a ring that runs outward |
 
 1. Add the four Fields in the World Field graph. Give each a **Field name**.
-2. Add them two at a time with **Composite Field** (Operation **Add**). The last one is named `Flow`.
+2. Add them with **Composite Field** (Operation **Add**) and name the result `Flow`. Drop all four on the one card. The sample uses three cards, one after the other, to show each sum.
 3. In the particles' Update, add **World Field**, choose `Flow`, and add Force × Step Delta to the velocity. **Drag** after it keeps the smoke from running away.
 
 The particles read only `Flow`, so you can add, remove or retime a force without opening them. Try it: set Push's Delay to 1, or Swirl's Direction to (0, -1, 0).
@@ -215,7 +215,14 @@ The smoke plays on the CPU: up to about 1,500 particles.
 
 ## Read a field in particles
 
-In a **Particle** card (CPU or GPU), add **World Field** to Spawn or Update and choose the field (wire its **Position** pin to sample somewhere other than the particle's current position). Its outputs:
+In a **Particle** card (CPU or GPU), add **World Field** to Spawn or Update and choose the field. Its inputs:
+
+| Input | Meaning |
+|---|---|
+| **Position** | Reads the Field at this place instead of at the particle. |
+| **Enabled** | While it is off, the particle does not search the Field, so it costs almost nothing. The outputs are those of a place with nothing near: Influence, Force and the others are 0, and Distance is the Field's Radius. |
+
+A World Field node searches its Field once, however many outputs you wire. To read several outputs of one Field at one place, use one node. Its outputs:
 
 | Output | Meaning |
 |---|---|
@@ -229,13 +236,14 @@ In a **Particle** card (CPU or GPU), add **World Field** to Spawn or Update and 
 | **Along**, **Tangent** | With a ribbon-shaped field: 0 to 1 along the ribbon, and its direction. |
 | **Captured**, **Time Since Captured**, **Capture Order** | With a field that remembers: whether the nearest particle was captured, how long ago, and its place in the order (0 first). |
 
-**World Field (Scalar)** and **World Field (Vector3)** read one output as a single value. GPU particles read the same outputs through **World Field**, and a Field can push a Fluid 2D or Fluid 3D (**Pushed by**); see [Particles on the GPU](gpu-particles.md), [Fluid](fluid.md#push-the-fluid-with-world-fields-wind).
+A Field can push a Fluid 2D or Fluid 3D (**Pushed by**); see [Particles on the GPU](gpu-particles.md), [Fluid](fluid.md#push-the-fluid-with-world-fields-wind).
 
 ## Surfaces: SDF Field
 
 An **SDF Field** is the signed distance to a surface: particles can stick to it, flow along it, bounce off it or test whether they are inside. Add it in the World Field graph and give it a **Field name**.
 
 - **Source — Shapes:** chain **SDF Shape** nodes through **Previous** and wire the last one into **Shapes**. Each shape is a **Sphere** (Size X = radius), **Box** (Size = half size), **Capsule** (X = radius, Y = half length along Y), **Torus** (X = ring radius, Y = tube radius) or **Plane** (the XZ plane facing +Y), with a **Centre** and **Rotation** (degrees). The first shape starts the surface; each next one folds in by **Operation**: Union, Subtract, Intersect, or their Smooth versions, which blend over **Smooth** metres.
+- **A Point Set as a shape:** set the SDF Shape to **Point Set** and name a [Point Set](point-sets.md) of this effect: a Procedural Model, a model file, a curve. It works with the other shapes, so you can cut a ball out of it. The distances are made when the effect is converted. **Centre** and **Rotation** still move it while the effect plays. **Thickness** is for what has no inside, such as a flat sheet or a line. **Cells** says how fine the grid is along its longest side; 0 chooses it for you. The shape itself must stand still: one that bends over time, a model of the engine and points from the game are refused, and the message says what to use instead.
 - **Source — Baked:** press **Bake** in Node Properties. The editor bakes the shapes, or the OBJ, PLY, glTF or FBX file named in **Bake from mesh file** (relative to the saved project), into a distance grid of **Bake resolution** cells along its longest side (at most 64) and switches Source to Baked. The grid covers the shapes plus Radius; outside it, the distance keeps growing correctly. The status line says when the shapes, the mesh or the settings changed since. **Up in the file**, **Front in the file**, **Metres for one unit** and **Mirror left and right** place the file as on a [Point File](point-sets.md#point-files) card: with the same settings the surface lies on the points of that card. An FBX says its axes and its unit, and naming it fills these settings in. You can also bake from the command line ([Batch conversion](batch-conversion.md)).
 - **Force mode:** **Repel** pushes out of the surface within **Radius**; **Attract** pulls toward the surface and holds particles **Hover** metres outside it; **Flow** moves them along the surface (the **Flow direction** pressed onto it); **None** only answers questions.
 
@@ -280,6 +288,23 @@ CPU and GPU particles read the same values. A Local Field does not collect exter
 ## Build lines from a field
 
 The **World Topology** card builds points and lines from what a World Field collected, for example the particles a field remembered, and a Ribbon renderer can draw them. A field gives the particles as they were at the start of the frame, so such a line ends where a fast particle was one frame before. For the particles of one system in the same effect, use its own Topology Graph: those lines are never late. `AkiraField.lfxproj` shows lines from a field that remembers, `FieldPlasmaBall.lfxproj` lines from the particles themselves. See [Topology](particle-topology.md).
+
+### One effect draws the trails of many {#shared-trail}
+
+Arrows, sparks and bullets can come from many effects, and one effect draws all their trails. A trail then runs out to its end, also when the effect of its arrow is already gone.
+
+In each effect that flies:
+
+1. Select its **Particle** card, turn on **Write to World Field** and give it a tag, for example `Libera.Arrow`. The particle runs on the CPU.
+
+In the effect that draws, place it once in the level and leave it there:
+
+1. In the **World Field** graph add **Collect Libera Particles** with the same tag and a **Field name**, for example `Arrows`. Turn on **Remember what comes in**, set **Forget after** to 0, and make **Radius** as large as the place where the arrows fly.
+2. In the **World Topology** graph make **Source** (`Arrows`) → **Trail** → **Topology Output** (`Trails`). **Length (seconds)** of the Trail says how long a trail is.
+3. In the Effect Graph add a **Particle** card with a Rate and a Burst of 0 (Fields run with the CPU particles), and a Direct Draw with a **Direct Ribbon Renderer** that draws `Trails`.
+4. Click empty space in the Effect Graph and turn off **End automatically when idle**.
+
+Each trail has the colour of its particle, from 0 to 1. The width is that of the ribbon, not the size of the particle. Particles that run on the GPU can be collected too, but they come some frames late and white. An effect that nobody collects costs nothing more.
 
 ## Samples
 

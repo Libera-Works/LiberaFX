@@ -10,11 +10,16 @@ public sealed record GeometryCopies(bool Align, uint Seed, float ScaleFrom, floa
     public string? PointSet { get; init; }
     /// <summary>Its index in the table of the scope, once the compiler has bound it (GeometryPointSetBinding).</summary>
     public int PointSetIndex { get; init; } = -1;
+    /// <summary>The columns of the scope that get the number of each copy and the place it stands on, when something reads them, or -1 (GeometryCopyAttributes).</summary>
+    public int CopyColumn { get; init; } = -1;
+    public int CenterColumn { get; init; } = -1;
 }
 
-/// <summary>The Point Set whose triangles a Point Set node starts from ("" while none is chosen).</summary>
+/// <summary>The Point Set whose triangles a Point Set node starts from, or whose lines a Fill node fills ("" while none is chosen).</summary>
 public sealed record GeometryMesh(string PointSet)
 {
+    /// <summary>What a Fill node sets, or null: the triangles of the set itself.</summary>
+    public GeometryFill? Fill { get; init; }
     /// <summary>Its index in the table of the scope, once the compiler has bound it (GeometryPointSetBinding).</summary>
     public int PointSetIndex { get; init; } = -1;
 }
@@ -22,12 +27,17 @@ public sealed record GeometryMesh(string PointSet)
 /// <summary>
 /// One geometry node that reaches the result. <paramref name="Inputs"/> are indices of earlier rows. One of
 /// <paramref name="Shape"/>, <paramref name="Modifier"/>, <paramref name="Copies"/>, <paramref name="Sweep"/> and
-/// <paramref name="Mesh"/> is set; a Merge has none.
+/// <paramref name="Mesh"/> is set, or <see cref="Part"/> or <see cref="Keeps"/>; a Merge has none.
 /// </summary>
 public sealed record GeometryRow(Guid Id, GraphNodeKind Kind, string Name, IReadOnlyList<int> Inputs, ProceduralRecipe? Shape = null,
     ProceduralModifier? Modifier = null, GeometryCopies? Copies = null, GeometrySweep? Sweep = null,
     GeometryMesh? Mesh = null)
 {
+    /// <summary>What a Part node selects, or null.</summary>
+    public GeometryPart? Part { get; init; }
+    /// <summary>A Keep Part node: only the selected part stays, or with <see cref="Rest"/> only the other one.</summary>
+    public bool Keeps { get; init; }
+    public bool Rest { get; init; }
     /// <summary>The values that can be pins of the Model, or null.</summary>
     public ProceduralModifier? Pins => Modifier ?? Sweep?.Pins(Id, CustomName);
     /// <summary>The Point Set that the node reads, or null.</summary>
@@ -46,13 +56,9 @@ public static class ProceduralGeometryGraph
 {
     public const string OperatorPrefix = "libera.nodes.geometry/";
     public const string ResultKind = "GeometryResult";
-    /// <summary>The steps of a plan: kLbMaxGeometrySteps in LbGeometryPlan.h.</summary>
-    public const int MaximumNodes = 64;
-    public const string ShapeKind = "GeometryShape", MergeKind = "GeometryMerge", CopyKind = "GeometryCopyToPoints", SweepKind = "GeometrySweep", RevolveKind = "GeometryRevolve", MeshKind = "GeometryPointSet";
-    internal const string PointsPort = "points", PointsFrom = "pointsFrom", PointSet = "pointSet", PointSetIndex = "set", FromPointSet = "pointSet", Path = "path", Follows = "follows", PathCurves = "pathCurves", PathCorners = "pathCorners";
-    /// <summary>The Point Sets one model can read: kLbMaxGeometryPointSets in LbGeometryPlan.h.</summary>
-    public const int MaximumPointSets = 8;
-    private const string ShapeOperator = "Shape", MergeOperator = "Merge", CopyOperator = "CopyToPoints", SweepOperator = "Sweep", RevolveOperator = "Revolve", MeshOperator = "PointSet";
+    public const string ShapeKind = "GeometryShape", MergeKind = "GeometryMerge", CopyKind = "GeometryCopyToPoints", SweepKind = "GeometrySweep", RevolveKind = "GeometryRevolve", MeshKind = "GeometryPointSet", FillKind = "GeometryFill", PartKind = "GeometryPart", KeepKind = "GeometryKeepPart";
+    internal const string PointsPort = "points", PointsFrom = "pointsFrom", PointSet = "pointSet", PointSetIndex = "set", FromPointSet = "pointSet", Path = "path", Follows = "follows", PathCurves = "pathCurves", PathCorners = "pathCorners", CopyColumn = "copyColumn", CenterColumn = "centerColumn";
+    private const string ShapeOperator = "Shape", MergeOperator = "Merge", CopyOperator = "CopyToPoints", SweepOperator = "Sweep", RevolveOperator = "Revolve", MeshOperator = "PointSet", FillOperator = "Fill", PartOperator = "Part", KeepOperator = "KeepPart";
     internal const double ColumnWidth = 300, ShapeWidth = 400, RowHeight = 280;
     private static readonly Guid ShapeStage = new("89e9b18d-9ea2-48c0-bb26-a890000000fe"), ResultStage = new("89e9b18d-9ea2-48c0-bb26-a890000000ff");
     private static readonly string[] Pivots = ["Center", "Base", "Tip", "Origin", "Custom", "Start", "End", "Vertex"];
@@ -141,8 +147,6 @@ public static class ProceduralGeometryGraph
             made.Add(current.Node.Id, rows.Count);
             rows.Add(Row(current.Node, current.Sources.Select(source => made[source.Id]).ToArray()));
         }
-        if (rows.Count > MaximumNodes)
-            throw new InvalidDataException($"The graph of a Procedural Model can have {MaximumNodes} nodes; it has {rows.Count}.");
         return rows;
     }
 
@@ -179,12 +183,8 @@ public static class ProceduralGeometryGraph
     }
 
     /// <summary>The steps that read a Point Set, one for each set, in the order of the steps: their place is the slot of the plan.</summary>
-    internal static GeometryRow[] PointSetRows(IReadOnlyList<GeometryRow> rows)
-    {
-        var sets = rows.Where(row => row.PointSet is not null).DistinctBy(row => row.PointSet, StringComparer.Ordinal).ToArray();
-        return sets.Length <= MaximumPointSets ? sets
-            : throw new InvalidDataException($"A Procedural Model can read {MaximumPointSets} Point Sets; it has {sets.Length}.");
-    }
+    internal static GeometryRow[] PointSetRows(IReadOnlyList<GeometryRow> rows) =>
+        [.. rows.Where(row => row.PointSet is not null).DistinctBy(row => row.PointSet, StringComparer.Ordinal)];
 
     /// <summary>The nodes that reach the result and read a Point Set.</summary>
     internal static IEnumerable<GraphNodeSnapshot> PointSetReaders(GraphSnapshot graph) =>
@@ -194,9 +194,16 @@ public static class ProceduralGeometryGraph
     {
         CopyKind => Says(node, PointsFrom),
         SweepKind or RevolveKind => Says(node, Path),
-        MeshKind => true,
+        MeshKind or FillKind => true,
         _ => false
     };
+
+    /// <summary>#651: what a Fill node sets, or null while one of its values is not usable.</summary>
+    internal static GeometryMesh? FillOf(GraphNodeSnapshot node)
+    {
+        try { return Row(node, []).Mesh; }
+        catch (InvalidDataException) { return null; } // the export names it
+    }
 
     private static bool Says(GraphNodeSnapshot node, string parameter) =>
         node.Parameters?.FirstOrDefault(value => value.Id == parameter)?.Value is { ValueKind: JsonValueKind.String } from && from.GetString() == FromPointSet;
@@ -267,7 +274,14 @@ public static class ProceduralGeometryGraph
             .. copies.PointSet is { } set ? new[] { Value(PointsFrom, "string", FromPointSet), Value(PointSet, "string", set) } : []
         ]
         : row.Sweep is { } sweep ? sweep.Revolves ? RevolveValues(sweep, row.Kind) : Values(sweep, row.Kind)
-        : row.Mesh is { } mesh ? [Value(PointSet, "string", mesh.PointSet)]
+        : row.Mesh is { } mesh ? [Value(PointSet, "string", mesh.PointSet), .. mesh.Fill?.Values() ?? []]
+        : row.Part is { } part ?
+        [
+            Value("by", "string", GeometryPart.Rules[part.By]), Value("center", "vector3", part.Center), Value("size", "vector3", part.Size),
+            Value("direction", "vector3", part.Direction), Value("angle", "float", part.Angle), Value("uvFrom", "vector2", part.UvFrom), Value("uvTo", "vector2", part.UvTo),
+            Value("first", "int", part.First), Value("run", "int", part.Run), Value("every", "int", part.Every), Value("rest", "bool", part.Rest)
+        ]
+        : row.Keeps ? [Value("rest", "bool", row.Rest)]
         : [];
 
     private static NodeParameterSnapshot[] RevolveValues(GeometrySweep sweep, GraphNodeKind kind) =>
@@ -299,7 +313,7 @@ public static class ProceduralGeometryGraph
         .. ProceduralGraph.ExposedValue(kind, sweep.Exposed) is { } exposed ? new[] { exposed } : []
     ];
 
-    private static NodeParameterSnapshot Value(string id, string type, object value) => new(id, type, JsonSerializer.SerializeToElement(value));
+    internal static NodeParameterSnapshot Value(string id, string type, object value) => new(id, type, JsonSerializer.SerializeToElement(value));
 
     /// <summary>The values of a Shape that somebody adds. A Shape saved without values is a square (its definition), so all are written.</summary>
     internal static NodeParameterSnapshot[] NewShapeValues() => Values(ShapeCards.Recipe(ShapeCards.First));
@@ -326,6 +340,7 @@ public static class ProceduralGeometryGraph
         Add("axis", "string", Axes[modifier.Axis]);
         Add("count", "int", (int)modifier.Count);
         Add("seed", "int", unchecked((int)modifier.Seed));
+        Add("smoothBelow", "int", (int)modifier.SmoothBelow);
         Add("keepOriginal", "bool", (modifier.Flags & KeepOriginal) != 0);
         Add("radial", "bool", (modifier.Flags & Radial) != 0);
         Add("customPivot", "bool", (modifier.Flags & CustomPivot) != 0);
@@ -369,7 +384,10 @@ public static class ProceduralGeometryGraph
             case ShapeOperator: return row with { Shape = Shape(values) };
             case MergeOperator: return row;
             case CopyOperator: return row with { Copies = Copies(values) };
-            case MeshOperator: return row with { Mesh = new(values.Text(PointSet).Trim()) { PointSetIndex = (int)values.Number(PointSetIndex) } };
+            case MeshOperator: return row with { Mesh = Mesh(values) };
+            case FillOperator: return row with { Mesh = Mesh(values) with { Fill = Fill(values) } };
+            case PartOperator: return row with { Part = Part(values) };
+            case KeepOperator: return row with { Keeps = true, Rest = values.Flag("rest") };
             case SweepOperator or RevolveOperator:
                 var sweep = Swept(values);
                 sweep.Validate(node.Name);
@@ -399,13 +417,43 @@ public static class ProceduralGeometryGraph
         PivotVertex = values.Count("pivotVertex")
     });
 
+    private static GeometryMesh Mesh(NodeValues values) => new(values.Text(PointSet).Trim()) { PointSetIndex = (int)values.Number(PointSetIndex) };
+
+    private static GeometryFill Fill(NodeValues values)
+    {
+        var fill = new GeometryFill
+        {
+            EveryInnerLine = values.Choice("holes", GeometryFill.HoleRules) == 1,
+            Precision = values.Number("precision"),
+            InnerPoints = values.Flag("innerPoints"),
+            Distance = values.Number("distance"),
+            Flipped = values.Flag("flipped")
+        };
+        fill.Validate(values.Node.Name);
+        return fill;
+    }
+
+    private static GeometryPart Part(NodeValues values)
+    {
+        var part = new GeometryPart
+        {
+            By = values.Choice("by", GeometryPart.Rules), Center = values.Vector("center"), Size = values.Vector("size"),
+            Direction = values.Vector("direction"), Angle = values.Number("angle"), UvFrom = values.Vector("uvFrom"), UvTo = values.Vector("uvTo"),
+            First = values.Whole("first"), Run = values.Whole("run"), Every = values.Whole("every"), Rest = values.Flag("rest")
+        };
+        part.Validate(values.Node.Name);
+        return part;
+    }
+
     private static GeometryCopies Copies(NodeValues values)
     {
         var copies = new GeometryCopies(values.Flag("align"), unchecked((uint)values.Whole("seed")), values.Number("scaleFrom"),
             values.Number("scaleTo"), values.Vector("rotationFrom"), values.Vector("rotationTo"))
         {
             PointSet = ReadsPointSet(values.Node) ? values.Text(PointSet).Trim() : null,
-            PointSetIndex = (int)values.Number(PointSetIndex)
+            PointSetIndex = (int)values.Number(PointSetIndex),
+            CopyColumn = (int)values.Number(CopyColumn),
+            CenterColumn = (int)values.Number(CenterColumn)
         };
         if (copies.ScaleFrom < 0 || copies.ScaleTo < 0) throw new InvalidDataException($"'{values.Node.Name}' needs scales that are not negative.");
         return copies;
@@ -471,6 +519,7 @@ public static class ProceduralGeometryGraph
             Count = values.Has("count") ? values.Count("count") : 1,
             // 32 bits without a sign, as in the packet.
             Seed = values.Has("seed") ? unchecked((uint)values.Whole("seed")) : 1,
+            SmoothBelow = values.Has("smoothBelow") ? values.Count("smoothBelow") : 0,
             Values = numbers
         };
     }
@@ -502,7 +551,8 @@ public static class ProceduralGeometryGraph
 
         private float Finite(string id, float value) => float.IsFinite(value) && Math.Abs(value) <= 1000000 ? value : strict ? throw Invalid(id) : 0;
         private InvalidDataException Invalid(string id) =>
-            new($"'{node.Name}' has an invalid value for {Definition.Parameters.Single(parameter => parameter.Id == id).Name}.");
+            new($"'{node.Name}' has an invalid value for {Definition.Parameters.Single(parameter => parameter.Id == id).Name}." +
+                (node.Parameters?.FirstOrDefault(item => item.Id == id) is { } saved ? CurveParameter.Why(saved.Type, saved.Value) : ""));
         private JsonElement Read(string id)
         {
             var parameter = Definition.Parameters.Single(item => item.Id == id);

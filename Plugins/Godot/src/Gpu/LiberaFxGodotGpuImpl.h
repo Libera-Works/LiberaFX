@@ -27,6 +27,7 @@ struct PackageGpuRenderer::Impl : std::enable_shared_from_this<PackageGpuRendere
     godot::RID publishShader;
     godot::RID publishPipeline;
     GpuWorkPrograms graphPrograms; // gpu-render-graph
+    GpuWorkPrograms mirrorPrograms; // #631 the models that mirror their mesh
     GpuWorkPrograms modelPrograms, spritePrograms; // gpu-model-instances and gpu-sprite-instances (GPU Model and Sprite Renderer)
     godot::RID channelShader, channelPipeline; // The sprite channels' copy into their data texture.
     GpuTopologyPipelines topologyPipelines; // Created only when a program has topology draws.
@@ -64,6 +65,7 @@ struct PackageGpuRenderer::Impl : std::enable_shared_from_this<PackageGpuRendere
     std::unique_ptr<PackageFluid2DRenderer> fluids;
     std::unique_ptr<PackageFluid3DRenderer> volumes;
     std::uint64_t rootId = 0;
+    std::uint64_t ownerId = 0; // the node that attach was given; an effect with fluids alone has no root
     bool stopping = false;
     // #135: per-emitter visibility skip (LiberaFxGodotGpuVisibility.cpp), decided on the main thread before present.
     visibility::Tracker visibility;

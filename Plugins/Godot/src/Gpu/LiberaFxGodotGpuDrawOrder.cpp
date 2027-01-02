@@ -30,7 +30,11 @@ void placeNode(std::uint64_t visualId, const godot::Vector3& anchor, const draw_
     auto* node = godot::Object::cast_to<godot::GeometryInstance3D>(godot::ObjectDB::get_instance(visualId));
     if (!node) return;
     const auto transform = godot::Transform3D(godot::Basis(), anchor);
-    if (node->get_transform() != transform) node->set_transform(transform);
+    if (node->get_transform() != transform)
+    {
+        node->set_transform(transform);
+        draw_order::jumped(node->get_instance());
+    }
     draw_order::applyNode(*node, key, owner.coordinates.unitsPerMetre, &anchor, tier); // #146/#185 LOD view layers
     // GPU positions never reach the CPU: only a Fixed box replaces the scene-wide one (Auto is a compile error).
     auto* instance = godot::Object::cast_to<godot::MultiMeshInstance3D>(node);

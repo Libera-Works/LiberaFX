@@ -92,6 +92,12 @@ struct ReachConstants {
 };
 static_assert(sizeof(ReachConstants) == 5 * 16);
 
+struct MirroredModelsConstants {
+    std::uint32_t count;
+    float firstRow;
+    std::uint32_t padding[2];
+};
+
 } // namespace gpu_work_detail
 
 using namespace gpu_work_detail;
@@ -376,6 +382,20 @@ auto addReach(Builder& builder, const ReachInput& input, std::uint32_t instances
     constants.count = input.particles;
     addStep(builder, module, 1, Stage::None, {rows, reach, given(builder, outputs, module, 2)}, constants, input.particles);
     return reach;
+}
+
+auto addMirroredModels(Builder& builder, const MirroredModelsInput& input, std::uint32_t instances, std::uint32_t mirrored, const IndirectGroups& indirect)
+    -> std::uint32_t
+{
+    const auto looks = input.turn < kLbMirrorLookTurns || input.turn % kLbMirrorLookTurns == 0;
+    if (input.instances == 0 || (input.split == 0 && !looks)) return kLbUnbound;
+    constexpr auto module = Module::MirroredModels;
+    const auto rows = given(builder, instances, module, 0), moved = input.split != 0 ? given(builder, mirrored, module, 1) : kLbUnbound;
+    const auto seen = made(builder, 4, 1, module, 2);
+    builder.resources[seen].clear = 1;
+    addStep(builder, module, input.split != 0 ? 1 : 0, Stage::None, {rows, moved, seen}, MirroredModelsConstants{input.instances, input.firstRow, {}}, input.instances);
+    setIndirect(builder, indirect, module);
+    return seen;
 }
 
 auto reachOf(const std::uint32_t words[2]) noexcept -> double

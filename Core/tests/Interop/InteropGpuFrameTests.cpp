@@ -2,6 +2,7 @@
 // compiled packages an effect plays, and its steps go into a work list as they are.
 #include "../TestCheck.h"
 #include "liberafx/LiberaFX.h"
+#include "liberafx/engine/Gpu/LbGpuParticleLayout.h"
 
 #include <cmath>
 #include <cstdint>
@@ -15,6 +16,7 @@
 #include <vector>
 
 namespace interop_gpu_frame_tests {
+constexpr auto kLbRowBytes = std::size_t{liberafx::gpu::kLbGpuFieldMappingRowCount} * 4 * sizeof(float);
 
 void calls()
 {
@@ -166,7 +168,7 @@ void play(const std::filesystem::path& path)
                 item.buffers.worldFields = next++;
                 item.buffers.spawnProgram = next++;
                 item.buffers.updateProgram = next++;
-                for (auto& texture : item.buffers.textures) texture = next++;
+                item.buffers.sceneDepth = next++;
                 item.buffers.events = item.buffers.spawnState = item.buffers.fieldMappings = LIBERA_GPU_WORK_UNBOUND;
                 auto inputs = LiberaGpuWorkInputs{};
                 inputs.structSize = sizeof inputs;
@@ -178,7 +180,7 @@ void play(const std::filesystem::path& path)
                 // The rows are in the list as they are in the frame.
                 const auto* rows = reinterpret_cast<const std::uint8_t*>(item.values.fieldMappings);
                 auto found = false;
-                for (auto at = std::uint64_t{}; at + 560 <= list.dataSize && !found; at += 4) found = std::memcmp(list.data + at, rows, 560) == 0;
+                for (auto at = std::uint64_t{}; at + kLbRowBytes <= list.dataSize && !found; at += 4) found = std::memcmp(list.data + at, rows, kLbRowBytes) == 0;
                 LIBERAFX_CHECK(found && item.values.capacity == static_cast<std::uint32_t>(info.capacity));
                 ++steps;
                 born += static_cast<int>(item.values.spawnCount);

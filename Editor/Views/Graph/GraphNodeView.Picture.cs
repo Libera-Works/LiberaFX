@@ -14,13 +14,13 @@ public partial class GraphNodeView : UserControl
     private void OnPicturePointerPressed(object? sender, PointerPressedEventArgs e)
     {
         OnHeaderPointerPressed(sender, e);
-        (_picturePressed, _pictureDragged) = (_dragNode is not null, false);
+        (_picturePressed, _pictureDragged) = (_drag.Node is not null, false);
     }
 
     private void OnPicturePointerMoved(object? sender, PointerEventArgs e)
     {
-        if (!_picturePressed || _dragEditor is null) return;
-        var moved = e.GetPosition(_dragEditor) - _pointerStart;
+        if (!_picturePressed || _drag.Node is null) return;
+        var moved = _drag.Moved(e);
         _pictureDragged |= Math.Abs(moved.X) + Math.Abs(moved.Y) > PictureDragDistance;
         if (_pictureDragged) OnHeaderPointerMoved(sender, e);
     }
@@ -34,8 +34,8 @@ public partial class GraphNodeView : UserControl
             OnHeaderPointerReleased(sender, e);
             return;
         }
-        var clicked = _dragNode;
-        ResetDrag();
+        var clicked = _drag.Node;
+        _drag.End();
         e.Pointer.Capture(null);
         e.Handled = true;
         if (clicked is null || !clicked.Workspace.Nodes.Contains(clicked)) return;

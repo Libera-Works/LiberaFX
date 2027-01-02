@@ -360,7 +360,7 @@
         "vector3_": {"x":3926,"y":329,"title":"Vector3"},
         "placeInTheCloud": {"x":1440,"y":295,"title":"Place in the cloud"},
         "path": {"x":712,"y":277,"title":"Path"},
-        "random": {"x":342,"y":295,"title":"Random"},
+        "random": {"x":342,"y":277,"title":"Random"},
         "particleAttributes": {"x":0,"y":85,"title":"Particle attributes"},
         "readPointAttributes": {"x":1082,"y":277,"title":"Read Point Attributes"},
         "multiply": {"x":1812,"y":282,"title":"Multiply"},
@@ -430,29 +430,29 @@
         "output Place = halfInTheBoxHalfNearThePath"
       ],
       "layout": {
-        "On the path": {"x":1577,"y":618},
+        "On the path": {"x":1577,"y":658},
         "leftToRight": {"x":740,"y":0,"title":"Left to right"},
-        "lowToHigh": {"x":740,"y":354,"title":"Low to high"},
-        "backToFront": {"x":740,"y":708,"title":"Back to front"},
-        "inACube": {"x":1110,"y":432,"title":"In a cube"},
-        "aroundItsMiddle": {"x":1577,"y":432,"title":"Around its middle"},
-        "inTheBox": {"x":2044,"y":470,"title":"In the box"},
-        "sidewaysFirst": {"x":0,"y":213,"title":"Sideways, first"},
-        "sidewaysSecond": {"x":0,"y":567,"title":"Sideways, second"},
-        "sidewaysMostlyInTheMiddle": {"x":370,"y":924,"title":"Sideways, mostly in the middle"},
-        "upFirst": {"x":0,"y":921,"title":"Up, first"},
-        "upSecond": {"x":0,"y":1275,"title":"Up, second"},
-        "upMostlyInTheMiddle": {"x":370,"y":1086,"title":"Up, mostly in the middle"},
-        "forwardFirst": {"x":0,"y":1629,"title":"Forward, first"},
-        "forwardSecond": {"x":0,"y":1983,"title":"Forward, second"},
-        "forwardMostlyInTheMiddle": {"x":370,"y":1248,"title":"Forward, mostly in the middle"},
-        "beside": {"x":740,"y":1062,"title":"Beside"},
-        "around0": {"x":1110,"y":756,"title":"Around 0"},
-        "upTo32MAway": {"x":1577,"y":756,"title":"Up to 3.2 m away"},
-        "nearThePath": {"x":2044,"y":656,"title":"Near the path"},
-        "whichHalf": {"x":2044,"y":116,"title":"Which half"},
-        "halfInTheBoxHalfNearThePath": {"x":2511,"y":358,"title":"Half in the box, half near the path"},
-        "Place": {"x":2951,"y":358}
+        "lowToHigh": {"x":740,"y":372,"title":"Low to high"},
+        "backToFront": {"x":740,"y":744,"title":"Back to front"},
+        "inACube": {"x":1110,"y":472,"title":"In a cube"},
+        "aroundItsMiddle": {"x":1577,"y":472,"title":"Around its middle"},
+        "inTheBox": {"x":2044,"y":510,"title":"In the box"},
+        "sidewaysFirst": {"x":0,"y":204,"title":"Sideways, first"},
+        "sidewaysSecond": {"x":0,"y":576,"title":"Sideways, second"},
+        "sidewaysMostlyInTheMiddle": {"x":370,"y":978,"title":"Sideways, mostly in the middle"},
+        "upFirst": {"x":0,"y":948,"title":"Up, first"},
+        "upSecond": {"x":0,"y":1320,"title":"Up, second"},
+        "upMostlyInTheMiddle": {"x":370,"y":1140,"title":"Up, mostly in the middle"},
+        "forwardFirst": {"x":0,"y":1692,"title":"Forward, first"},
+        "forwardSecond": {"x":0,"y":2064,"title":"Forward, second"},
+        "forwardMostlyInTheMiddle": {"x":370,"y":1302,"title":"Forward, mostly in the middle"},
+        "beside": {"x":740,"y":1116,"title":"Beside"},
+        "around0": {"x":1110,"y":796,"title":"Around 0"},
+        "upTo32MAway": {"x":1577,"y":796,"title":"Up to 3.2 m away"},
+        "nearThePath": {"x":2044,"y":696,"title":"Near the path"},
+        "whichHalf": {"x":2044,"y":138,"title":"Which half"},
+        "halfInTheBoxHalfNearThePath": {"x":2511,"y":398,"title":"Half in the box, half near the path"},
+        "Place": {"x":2951,"y":398}
       },
       "ids": {
         "On the path": "19bd8bbb-8f75-4503-ac58-db247bda0748",
@@ -498,8 +498,8 @@
         "output Brightness = howBright"
       ],
       "layout": {
-        "smallOrLarge": {"x":0,"y":411,"title":"Small or large"},
-        "dimOrBright": {"x":0,"y":57,"title":"Dim or bright"},
+        "smallOrLarge": {"x":0,"y":402,"title":"Small or large"},
+        "dimOrBright": {"x":0,"y":30,"title":"Dim or bright"},
         "onlyAFew": {"x":370,"y":443,"title":"Only a few"},
         "aLittleLarger": {"x":370,"y":257,"title":"A little larger"},
         "mostOfThem": {"x":740,"y":291,"title":"Most of them"},
@@ -568,40 +568,40 @@
         "Blink = blink"
       ],
       "layout": {
-        "slowOrFast": {"x":30,"y":354,"title":"Slow or fast"},
+        "slowOrFast": {"x":30,"y":336,"title":"Slow or fast"},
         "upTo3More": {"x":400,"y":306,"title":"Up to 3 more"},
         "ownPace": {"x":770,"y":258,"title":"Own pace"},
         "time": {"x":770,"y":120,"title":"Time"},
-        "timeAtItsPace": {"x":1140,"y":196,"title":"Time at its pace"},
+        "timeAtItsPace": {"x":1140,"y":202,"title":"Time at its pace"},
         "earlyOrLate": {"x":770,"y":444,"title":"Early or late"},
-        "ownStart": {"x":1140,"y":358,"title":"Own start"},
-        "whereItIsInItsBlink": {"x":1510,"y":265,"title":"Where it is in its blink"},
-        "upAndDown": {"x":1880,"y":247,"title":"Up and down"},
-        "aFifth": {"x":2250,"y":217,"title":"A fifth"},
-        "blink": {"x":2620,"y":169,"title":"Blink"},
-        "Heat": {"x":3410,"y":574,"reroute":{"x":3780,"y":678,"uses":[{"x":7030,"y":354,"to":["heatAdds.b"]}]}},
+        "ownStart": {"x":1140,"y":364,"title":"Own start"},
+        "whereItIsInItsBlink": {"x":1510,"y":271,"title":"Where it is in its blink"},
+        "upAndDown": {"x":1880,"y":253,"title":"Up and down"},
+        "aFifth": {"x":2250,"y":223,"title":"A fifth"},
+        "blink": {"x":2620,"y":175,"title":"Blink"},
+        "Heat": {"x":3410,"y":579,"reroute":{"x":3780,"y":678,"uses":[{"x":7030,"y":354,"to":["heatAdds.b"]}]}},
         "Brightness": {"x":3780,"y":354},
-        "whichBlue": {"x":3410,"y":216,"title":"Which blue"},
+        "whichBlue": {"x":3410,"y":198,"title":"Which blue"},
         "blueOrLightBlue": {"x":3780,"y":120,"title":"Blue or light blue"},
-        "coldColour": {"x":4240,"y":280,"title":"Cold colour"},
+        "coldColour": {"x":4240,"y":285,"title":"Cold colour"},
         "whichHotColour": {"x":3780,"y":816,"title":"Which hot colour"},
-        "goldOrPink": {"x":4240,"y":628,"title":"Gold or pink"},
+        "goldOrPink": {"x":4240,"y":633,"title":"Gold or pink"},
         "heatTakes60": {"x":3780,"y":492,"title":"Heat takes 60 %"},
-        "lessBlueWhenHot": {"x":4240,"y":442,"title":"Less blue when hot"},
-        "coldPart": {"x":4700,"y":388,"title":"Cold part"},
-        "hotPart": {"x":4700,"y":550,"title":"Hot part"},
-        "coldAndHot": {"x":5070,"y":457,"title":"Cold and hot"},
-        "colourNow": {"x":5440,"y":526,"title":"Colour now"},
-        "redGreenBlue": {"x":5810,"y":526,"title":"Red, green, blue"},
-        "opaque": {"x":6140,"y":526,"title":"Opaque"},
-        "Color": {"x":6510,"y":526},
+        "lessBlueWhenHot": {"x":4240,"y":447,"title":"Less blue when hot"},
+        "coldPart": {"x":4700,"y":393,"title":"Cold part"},
+        "hotPart": {"x":4700,"y":555,"title":"Hot part"},
+        "coldAndHot": {"x":5070,"y":462,"title":"Cold and hot"},
+        "colourNow": {"x":5440,"y":531,"title":"Colour now"},
+        "redGreenBlue": {"x":5810,"y":531,"title":"Red, green, blue"},
+        "opaque": {"x":6140,"y":531,"title":"Opaque"},
+        "Color": {"x":6510,"y":531},
         "Width": {"x":7730,"y":120},
         "heatAdds": {"x":7360,"y":306,"title":"Heat adds"},
         "largerWhenHot": {"x":7730,"y":258,"title":"Larger when hot"},
         "side": {"x":8100,"y":177,"title":"Side"},
         "bothSides": {"x":8470,"y":177,"title":"Both sides"},
         "Size": {"x":8800,"y":177},
-        "Blink": {"x":2990,"y":169,"title":"Named Reroute Declaration","uses":[{"x":5070,"y":619,"to":["colourNow.b"]}]}
+        "Blink": {"x":2990,"y":175,"title":"Named Reroute Declaration","uses":[{"x":5070,"y":624,"to":["colourNow.b"]}]}
       },
       "comments": [
         {
@@ -611,7 +611,7 @@
           "values": {
             "text": ["Every grain gets brighter and darker at its own pace, by a fifth around 0.8.","粒ごとに違う速さで明るくなったり暗くなったりします。0.8 を中心に、上下 0.2 です。"],
             "width": 3260,
-            "height": 798
+            "height": 816
           }
         },
         {
@@ -624,7 +624,7 @@
               "Heat に応じて、冷たい青から、熱い金色かピンクになります。そこに明滅を掛けます。色はここで変えます。"
             ],
             "width": 3500,
-            "height": 1170
+            "height": 1188
           }
         },
         {"title":"Size","x":7000,"y":0,"values":{"text":["A hot grain is about twice as wide.","熱い粒は、約 2 倍の幅になります。"],"width":2070,"height":492}}
@@ -880,40 +880,40 @@
         "Blink = blink"
       ],
       "layout": {
-        "slowOrFast": {"x":30,"y":354,"title":"Slow or fast"},
+        "slowOrFast": {"x":30,"y":336,"title":"Slow or fast"},
         "upTo3More": {"x":400,"y":306,"title":"Up to 3 more"},
         "ownPace": {"x":770,"y":258,"title":"Own pace"},
         "time": {"x":770,"y":120,"title":"Time"},
-        "timeAtItsPace": {"x":1140,"y":196,"title":"Time at its pace"},
+        "timeAtItsPace": {"x":1140,"y":202,"title":"Time at its pace"},
         "earlyOrLate": {"x":770,"y":444,"title":"Early or late"},
-        "ownStart": {"x":1140,"y":358,"title":"Own start"},
-        "whereItIsInItsBlink": {"x":1510,"y":265,"title":"Where it is in its blink"},
-        "upAndDown": {"x":1880,"y":247,"title":"Up and down"},
-        "aFifth": {"x":2250,"y":217,"title":"A fifth"},
-        "blink": {"x":2620,"y":169,"title":"Blink"},
-        "Heat": {"x":3410,"y":574,"reroute":{"x":3780,"y":678,"uses":[{"x":7030,"y":354,"to":["heatAdds.b"]}]}},
+        "ownStart": {"x":1140,"y":364,"title":"Own start"},
+        "whereItIsInItsBlink": {"x":1510,"y":271,"title":"Where it is in its blink"},
+        "upAndDown": {"x":1880,"y":253,"title":"Up and down"},
+        "aFifth": {"x":2250,"y":223,"title":"A fifth"},
+        "blink": {"x":2620,"y":175,"title":"Blink"},
+        "Heat": {"x":3410,"y":579,"reroute":{"x":3780,"y":678,"uses":[{"x":7030,"y":354,"to":["heatAdds.b"]}]}},
         "Brightness": {"x":3780,"y":354},
-        "whichBlue": {"x":3410,"y":216,"title":"Which blue"},
+        "whichBlue": {"x":3410,"y":198,"title":"Which blue"},
         "blueOrLightBlue": {"x":3780,"y":120,"title":"Blue or light blue"},
-        "coldColour": {"x":4240,"y":280,"title":"Cold colour"},
+        "coldColour": {"x":4240,"y":285,"title":"Cold colour"},
         "whichHotColour": {"x":3780,"y":816,"title":"Which hot colour"},
-        "goldOrPink": {"x":4240,"y":628,"title":"Gold or pink"},
+        "goldOrPink": {"x":4240,"y":633,"title":"Gold or pink"},
         "heatTakes60": {"x":3780,"y":492,"title":"Heat takes 60 %"},
-        "lessBlueWhenHot": {"x":4240,"y":442,"title":"Less blue when hot"},
-        "coldPart": {"x":4700,"y":388,"title":"Cold part"},
-        "hotPart": {"x":4700,"y":550,"title":"Hot part"},
-        "coldAndHot": {"x":5070,"y":457,"title":"Cold and hot"},
-        "colourNow": {"x":5440,"y":526,"title":"Colour now"},
-        "redGreenBlue": {"x":5810,"y":526,"title":"Red, green, blue"},
-        "opaque": {"x":6140,"y":526,"title":"Opaque"},
-        "Color": {"x":6510,"y":526},
+        "lessBlueWhenHot": {"x":4240,"y":447,"title":"Less blue when hot"},
+        "coldPart": {"x":4700,"y":393,"title":"Cold part"},
+        "hotPart": {"x":4700,"y":555,"title":"Hot part"},
+        "coldAndHot": {"x":5070,"y":462,"title":"Cold and hot"},
+        "colourNow": {"x":5440,"y":531,"title":"Colour now"},
+        "redGreenBlue": {"x":5810,"y":531,"title":"Red, green, blue"},
+        "opaque": {"x":6140,"y":531,"title":"Opaque"},
+        "Color": {"x":6510,"y":531},
         "Width": {"x":7730,"y":120},
         "heatAdds": {"x":7360,"y":306,"title":"Heat adds"},
         "largerWhenHot": {"x":7730,"y":258,"title":"Larger when hot"},
         "side": {"x":8100,"y":177,"title":"Side"},
         "bothSides": {"x":8470,"y":177,"title":"Both sides"},
         "Size": {"x":8800,"y":177},
-        "Blink": {"x":2990,"y":169,"title":"Named Reroute Declaration","uses":[{"x":5070,"y":619,"to":["colourNow.b"]}]}
+        "Blink": {"x":2990,"y":175,"title":"Named Reroute Declaration","uses":[{"x":5070,"y":624,"to":["colourNow.b"]}]}
       },
       "comments": [
         {
@@ -923,7 +923,7 @@
           "values": {
             "text": ["Every grain gets brighter and darker at its own pace, by a fifth around 0.8.","粒ごとに違う速さで明るくなったり暗くなったりします。0.8 を中心に、上下 0.2 です。"],
             "width": 3260,
-            "height": 798
+            "height": 816
           }
         },
         {
@@ -936,7 +936,7 @@
               "Heat に応じて、冷たい青から、熱い金色かピンクになります。そこに明滅を掛けます。色はここで変えます。"
             ],
             "width": 3500,
-            "height": 1170
+            "height": 1188
           }
         },
         {"title":"Size","x":7000,"y":0,"values":{"text":["A hot grain is about twice as wide.","熱い粒は、約 2 倍の幅になります。"],"width":2070,"height":492}}
@@ -1048,19 +1048,19 @@
         "ribbonColor = color(value: (1, 1, 1, 1))"
       ],
       "layout": {
-        "write": {"x":2087,"y":210,"title":"Spawn output"},
-        "spawn": {"x":1647,"y":0,"title":"Spawn"},
-        "onceRoundIn10S": {"x":370,"y":77,"title":"Once round in 10 s"},
-        "aLittleAheadOrBehind": {"x":0,"y":173,"title":"A little ahead or behind"},
-        "onThePath": {"x":740,"y":59,"title":"On the path"},
-        "placeInTheBundle": {"x":1207,"y":278,"title":"Place in the bundle"},
-        "ownPlaceInTheBundle": {"x":740,"y":407,"title":"Own place in the bundle"},
-        "placeWithTheEmitter": {"x":1647,"y":138,"title":"Place with the emitter"},
-        "emitterInput": {"x":1207,"y":20,"title":"Emitter input"},
-        "longLife": {"x":1647,"y":576,"title":"Long life"},
-        "ribbonWidth": {"x":1647,"y":438,"title":"Ribbon width"},
-        "wideOrThin": {"x":1207,"y":440,"title":"Wide or thin"},
-        "ribbonColor": {"x":1647,"y":300,"title":"Ribbon color"}
+        "write": {"x":2109,"y":210,"title":"Spawn output"},
+        "spawn": {"x":1669,"y":0,"title":"Spawn"},
+        "onceRoundIn10S": {"x":392,"y":62,"title":"Once round in 10 s"},
+        "aLittleAheadOrBehind": {"x":0,"y":140,"title":"A little ahead or behind"},
+        "onThePath": {"x":762,"y":44,"title":"On the path"},
+        "placeInTheBundle": {"x":1229,"y":272,"title":"Place in the bundle"},
+        "ownPlaceInTheBundle": {"x":762,"y":392,"title":"Own place in the bundle"},
+        "placeWithTheEmitter": {"x":1669,"y":138,"title":"Place with the emitter"},
+        "emitterInput": {"x":1229,"y":14,"title":"Emitter input"},
+        "longLife": {"x":1669,"y":576,"title":"Long life"},
+        "ribbonWidth": {"x":1669,"y":438,"title":"Ribbon width"},
+        "wideOrThin": {"x":1229,"y":434,"title":"Wide or thin"},
+        "ribbonColor": {"x":1669,"y":300,"title":"Ribbon color"}
       },
       "ids": {
         "write": "b89105ce-5648-424b-bb8f-8e88c05a61d0",
@@ -1097,16 +1097,16 @@
         "onceRoundIn10S": {"held":{"a":{"type":"float","value":0}}}
       },
       "layout": {
-        "write": {"x":2087,"y":168,"title":"Update output"},
-        "update": {"x":1647,"y":129,"title":"Update"},
+        "write": {"x":2109,"y":186,"title":"Update output"},
+        "update": {"x":1669,"y":147,"title":"Update"},
         "particleAttributes": {"x":0,"y":0,"title":"Particle attributes"},
-        "onceRoundIn10S": {"x":370,"y":207,"title":"Once round in 10 s"},
+        "onceRoundIn10S": {"x":392,"y":216,"title":"Once round in 10 s"},
         "aLittleAheadOrBehind": {"x":0,"y":348,"title":"A little ahead or behind"},
-        "onThePath": {"x":740,"y":189,"title":"On the path"},
-        "placeInTheBundle": {"x":1207,"y":408,"title":"Place in the bundle"},
-        "ownPlaceInTheBundle": {"x":740,"y":537,"title":"Own place in the bundle"},
-        "placeWithTheEmitter": {"x":1647,"y":267,"title":"Place with the emitter"},
-        "emitterInput": {"x":1207,"y":150,"title":"Emitter input"}
+        "onThePath": {"x":762,"y":198,"title":"On the path"},
+        "placeInTheBundle": {"x":1229,"y":426,"title":"Place in the bundle"},
+        "ownPlaceInTheBundle": {"x":762,"y":546,"title":"Own place in the bundle"},
+        "placeWithTheEmitter": {"x":1669,"y":285,"title":"Place with the emitter"},
+        "emitterInput": {"x":1229,"y":168,"title":"Emitter input"}
       },
       "ids": {
         "write": "6a2746d1-00ff-4788-99a6-b1298e85651f",

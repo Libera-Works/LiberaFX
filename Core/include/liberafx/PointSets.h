@@ -17,7 +17,7 @@ extern "C" {
 /* #201 Shared Point Sets (docs/design/shared-point-sets.md), on the world's owner thread between advances. The next
    advance hands every effect that reads `name` (asset-rooted, '/'-separated, at most 512 bytes) the points of all its
    publishers. positions: count x 3 doubles in the basis' host coordinates; ids: a stable id a point, unique within the
-   call; attributeNames: up to 15 names; values: count x attributeCount x 4 floats, in the host's
+   call; attributeNames: their names; values: count x attributeCount x 4 floats, in the host's
    axes and units like the positions: a reading effect gets Normal, Velocity, Rotation (a quaternion x, y, z, w) and
    Radius converted with this basis (#367), any other name as given. The reserved name "Alive"
    may be added to them: a point whose value is 0 is absent now, but keeps its place (its last position, Alive 0), so the
@@ -55,12 +55,18 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_effect_world_dangling
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_point_set_freeze(
     LiberaSpawnableHostHandle host, uint32_t index, float points[], uint64_t pointCapacity, uint64_t* outPointFloats,
     uint32_t indices[], uint64_t indexCapacity, uint64_t* outIndexCount, uint32_t* outPrimitive);
+/* #513 (docs/design/shape-fields.md) the same of set `index` of a Point Set table ("LFPS", as in a package) at time 0, without an
+   effect, for tools that make a hit shape of it. Only for sets that stand still. A curve gives its arc-length steps as lines; then only
+   the positions of the points are filled. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_point_set_table_read(
+    const uint8_t* table, uint64_t tableBytes, uint32_t index, float points[], uint64_t pointCapacity, uint64_t* outPointFloats,
+    uint32_t indices[], uint64_t indexCapacity, uint64_t* outIndexCount, uint32_t* outPrimitive);
 /* Field topology (W4): what Field `field` (index in the scope's Field table;
    it must remember) holds now, in capture order: id = capture order,
    effect-space position, white, size 1. written < capacity ends the read.
    A zero container UUID and instanceId=0 select the root effect. */
 /* #103 Engine Mesh Point Sets. point_set_mesh_identities writes the asset identities the
-   package's Point Sets need as NUL-terminated UTF-8 strings one after another (outBytes = the
+   package's Point Sets need and have no mesh for yet as NUL-terminated UTF-8 strings one after another (outBytes = the
    total size, count = how many); with too small a capacity it writes nothing and returns
    LIBERA_INSUFFICIENT_WORK with outBytes and outCount set. set_point_set_mesh supplies one mesh in
    host space (the mesh's units and axes; the host's coordinate basis converts it; triangles as
@@ -75,8 +81,13 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_set_po
    With too small a capacity the text stays and the answer is LIBERA_INSUFFICIENT_WORK with bytes set. Read after each advance. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_point_set_message(
     LiberaSpawnableHostHandle host, char* buffer, uint32_t capacity, uint32_t* outBytes);
+/* #581: a mesh or texture that the game does not have is left out: its Point Set is empty (of a texture: reads 0), the effect
+   plays, and point_set_message names both once. Ask this before each step: *outNow is 1, at most twice a second, while one is
+   missing. Then ask the identities again and give what has come in the meantime. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_take_point_set_assets_turn(
+    LiberaSpawnableHostHandle host, uint32_t* outNow);
 /* #102 Engine Textures read by Point Texture (docs/design/morph-colors.md). point_set_texture_identities lists the asset
-   identities the package's Point Attributes read (buffer rules as point_set_mesh_identities). set_point_set_texture sends
+   identities the package's Point Attributes read and have no texture for yet (buffer rules as point_set_mesh_identities). set_point_set_texture sends
    one texture once: width x height RGBA8 texels (4 bytes each, no row padding), row 0 at UV v = 0 of the engine's own
    meshes; srgb 1 when R, G and B are sRGB-encoded (read back as linear). At most 2048 a side; width or height 0
    clears it. The sets that read it are coloured again at the next step. */
@@ -86,11 +97,29 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_set_po
     LiberaSpawnableHostHandle host, const char* identity, uint32_t width, uint32_t height, const uint8_t* rgba, uint32_t srgb);
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_point_set_curve_preview(
     const float* knots, uint32_t count, uint32_t type, uint32_t closed, float samples[], uint32_t capacity, uint32_t* outFloats);
+/* The handles with which a Bezier curve goes where the Catmull-Rom curve (type 1) through these knots goes: arrive and leave are written into
+   the knots, 16 floats each; the ends of an open curve keep their outer one. The only place that knows the smooth curve's rule is Core. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_point_set_curve_handles(float knots[], uint32_t count, uint32_t closed);
+/* #651 what a Fill makes of the lines of a curve set, for the editor. knots: 16 floats each; stripKnots and stripFlags (LIBERA_FILL_STRIP_*): one a line;
+   type: 0 Bezier, 1 Catmull-Rom; distance 0: no points inside. outResult: what is wrong (LIBERA_FILL_*), lines that are joined by a straight
+   edge, lines inside the surface that make no hole, points, triangles. */
+#define LIBERA_FILL_OK 0u
+#define LIBERA_FILL_NOT_CURVES 1u
+#define LIBERA_FILL_NOT_FINITE 2u
+#define LIBERA_FILL_TOO_MANY 3u
+#define LIBERA_FILL_NO_SURFACE 4u
+/* STRIP_PART: a part begins with this line, as a letter; each part is filled alone. Either the first line of a set has it or none. */
+#define LIBERA_FILL_STRIP_CLOSED 1u
+#define LIBERA_FILL_STRIP_PART 2u
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_point_set_fill_preview(
+    const float* knots, uint32_t count, const uint32_t* stripKnots, const uint8_t* stripFlags, uint32_t strips,
+    uint32_t type, uint32_t everyInnerLine, float precision, float distance, uint32_t outResult[5]);
 /* #106 Point Attributes preview (editor viewer; no host): runs an LFPA rule (the compiled per-point graph) over count
    Core vertices (18 floats each: position 3, normal 3, tangent 4, uv0 2, uv1 2, color 4) and writes count RGBA colours,
-   as the runtime does when it builds the Point Set. */
+   as the runtime does when it builds the Point Set. normals (may be null) gets 3 floats a point: the Normals that the rule writes,
+   or the points' own. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_point_set_attributes_preview(
-    const uint8_t* rule, uint32_t ruleBytes, const float* vertices, uint32_t count, float colors[]);
+    const uint8_t* rule, uint32_t ruleBytes, const float* vertices, uint32_t count, float colors[], float normals[]);
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_point_set_skinned_mesh_identities(
     LiberaSpawnableHostHandle host, char* buffer, uint32_t capacity, uint32_t* outBytes, uint32_t* outCount);
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_set_point_set_mesh_skin(
@@ -203,9 +232,10 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_point_set
     LiberaGpuPayloadHandle payload, uint32_t program, uint32_t index, LiberaGpuPointSetPublish* outPublish);
 /* #399 A Point Set that the water of Fluid 3D `fluid` fills (LiberaGpuFluidInfo.surfaceEventCount of them). outPublish: slots = the particle
    records that a list with LiberaGpuWorkFluid3DSpray (GpuWork.h) writes, one for a block of the grid; topology 0xffffffff, events 0 (the live
-   records). outAmount: points a second from a square metre at full strength; outFromSpeed: m/s. */
+   records). outAmount: points a second from a square metre at full strength; outFromSpeed: m/s. outFoam: 1 for foam, 0 for drops. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_fluid3d_events(
-    LiberaGpuPayloadHandle payload, uint32_t fluid, uint32_t index, LiberaGpuPointSetPublish* outPublish, float* outAmount, float* outFromSpeed);
+    LiberaGpuPayloadHandle payload, uint32_t fluid, uint32_t index, LiberaGpuPointSetPublish* outPublish, float* outAmount, float* outFromSpeed,
+    uint32_t* outFoam);
 
 #pragma pack(pop)
 

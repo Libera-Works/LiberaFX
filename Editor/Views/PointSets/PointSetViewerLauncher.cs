@@ -60,7 +60,10 @@ public static class PointSetViewerLauncher
             void Changed(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
             {
                 if (e.PropertyName == nameof(GraphNodeViewModel.Parameters))
-                    window.SourceChanged(node.Workspace.CreateCurrentSnapshot().Nodes.FirstOrDefault(item => item.Id == model.Id) ?? model);
+                {
+                    var now = node.Workspace.CreateCurrentSnapshot();
+                    window.SourceChanged(now.Nodes.FirstOrDefault(item => item.Id == model.Id) is { } card ? PointSetTable.Alone(now, card) : model);
+                }
             }
             watched.PropertyChanged += Changed;
             window.Closed += (_, _) => watched.PropertyChanged -= Changed;

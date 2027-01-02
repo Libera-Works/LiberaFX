@@ -312,28 +312,28 @@
       ],
       "layout": {
         "aLittleBesideIt": {"x":30,"y":258,"title":"A little beside it"},
-        "whereItMeetsTheFlow": {"x":497,"y":268,"title":"Where it meets the flow"},
+        "whereItMeetsTheFlow": {"x":497,"y":280,"title":"Where it meets the flow"},
         "Place": {"x":30,"y":120},
-        "size3": {"x":497,"y":430,"title":"Size ×3"},
-        "Size of the swirls": {"x":30,"y":612},
-        "threeSteps": {"x":867,"y":542,"title":"Three steps"},
-        "Distance": {"x":497,"y":568},
-        "step3": {"x":1237,"y":542,"title":"Step ×3"},
-        "_1InSwirls": {"x":867,"y":260,"title":"1: in swirls"},
-        "_1TheFlowHere": {"x":1237,"y":260,"title":"1: the flow here"},
-        "_1AStep": {"x":1677,"y":388,"title":"1: a step"},
-        "_1ItsNewPlace": {"x":2047,"y":364,"title":"1: its new place"},
-        "Way 1": {"x":2417,"y":201},
-        "_2InSwirls": {"x":2417,"y":388,"title":"2: in swirls"},
-        "_2TheFlowHere": {"x":2787,"y":388,"title":"2: the flow here"},
-        "_2AStep": {"x":3227,"y":388,"title":"2: a step"},
-        "_2ItsNewPlace": {"x":3597,"y":364,"title":"2: its new place"},
-        "Way 2": {"x":3967,"y":270},
-        "_3InSwirls": {"x":3967,"y":408,"title":"3: in swirls"},
-        "_3TheFlowHere": {"x":4337,"y":388,"title":"3: the flow here"},
-        "_3AStep": {"x":4777,"y":388,"title":"3: a step"},
-        "_3ItsNewPlace": {"x":5147,"y":364,"title":"3: its new place"},
-        "Way 3": {"x":5517,"y":364}
+        "size3": {"x":497,"y":442,"title":"Size ×3"},
+        "Size of the swirls": {"x":30,"y":630},
+        "threeSteps": {"x":867,"y":554,"title":"Three steps"},
+        "Distance": {"x":497,"y":580},
+        "step3": {"x":1237,"y":554,"title":"Step ×3"},
+        "_1InSwirls": {"x":867,"y":272,"title":"1: in swirls"},
+        "_1TheFlowHere": {"x":1237,"y":272,"title":"1: the flow here"},
+        "_1AStep": {"x":1677,"y":400,"title":"1: a step"},
+        "_1ItsNewPlace": {"x":2047,"y":376,"title":"1: its new place"},
+        "Way 1": {"x":2417,"y":211},
+        "_2InSwirls": {"x":2417,"y":400,"title":"2: in swirls"},
+        "_2TheFlowHere": {"x":2787,"y":400,"title":"2: the flow here"},
+        "_2AStep": {"x":3227,"y":400,"title":"2: a step"},
+        "_2ItsNewPlace": {"x":3597,"y":376,"title":"2: its new place"},
+        "Way 2": {"x":3967,"y":282},
+        "_3InSwirls": {"x":3967,"y":420,"title":"3: in swirls"},
+        "_3TheFlowHere": {"x":4337,"y":400,"title":"3: the flow here"},
+        "_3AStep": {"x":4777,"y":400,"title":"3: a step"},
+        "_3ItsNewPlace": {"x":5147,"y":376,"title":"3: its new place"},
+        "Way 3": {"x":5517,"y":376}
       },
       "comments": [
         {
@@ -346,7 +346,7 @@
               "どの粒も同じ流れに乗るので、はじめは隣どうしがいっしょに動きます。入る場所を少しずらしてあるので、だんだん離れます。1 歩ごとに、前の歩が終わった場所でカール ノイズを読みます。"
             ],
             "width": 5807,
-            "height": 750
+            "height": 768
           }
         }
       ],

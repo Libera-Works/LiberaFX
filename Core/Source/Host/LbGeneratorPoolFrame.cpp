@@ -2,12 +2,39 @@
 // one slot lookup instead of four), and the check that lets the loop skip a pump with nothing to do. The steps, their
 // order and every result are those of the separate calls (LbGeneratorPoolEvaluation.cpp), so playback is unchanged.
 #include "LbGeneratorPoolInternal.h"
+#include "LbTicks.h"
 
 #include <algorithm>
 #include <cstring>
 
 namespace liberafx
 {
+namespace
+{
+auto sameLive(const GeneratorCapture &a, const GeneratorCapture &b) noexcept -> bool
+{
+    return a.inputSlot == b.inputSlot && a.component == b.component && std::memcmp(a.nodeId, b.nodeId, sizeof(a.nodeId)) == 0 &&
+           std::memcmp(&a.value, &b.value, sizeof(a.value)) == 0;
+}
+} // namespace
+
+void GeneratorPool::moveStart(GeneratorInstanceId id, double seconds) noexcept
+{
+    auto lock = std::lock_guard<std::mutex>(impl_->mutex);
+    if (auto *const slot = impl_->find(id))
+    {
+        slot->start = ticks::add(slot->start, seconds);
+        slot->signalEffectTime = ticks::add(slot->signalEffectTime, seconds);
+    }
+}
+
+auto GeneratorPool::liveDiffers(GeneratorInstanceId id, const GeneratorCapture *values, std::size_t count) const noexcept -> bool
+{
+    auto lock = std::lock_guard<std::mutex>(impl_->mutex);
+    const auto *const slot = impl_->find(id);
+    return slot && (slot->liveApplied.size() != count || !std::equal(values, values + count, slot->liveApplied.begin(), sameLive));
+}
+
 auto GeneratorPool::prepareInstance(GeneratorInstanceId id, const InstanceFrame &frame) noexcept -> Result
 {
     auto lock = std::unique_lock<std::mutex>(impl_->mutex);
@@ -48,15 +75,10 @@ auto GeneratorPool::prepareInstance(GeneratorInstanceId id, const InstanceFrame 
         {
             return Result::InvalidArgument;
         }
-        const auto same = [](const GeneratorCapture &a, const GeneratorCapture &b) {
-            return a.inputSlot == b.inputSlot && a.component == b.component &&
-                   std::memcmp(a.nodeId, b.nodeId, sizeof(a.nodeId)) == 0 &&
-                   std::memcmp(&a.value, &b.value, sizeof(a.value)) == 0;
-        };
         const auto *values = frame.captures;
         const auto count = frame.captureCount;
         if (!(count && slot->liveApplied.size() == count &&
-              std::equal(values, values + count, slot->liveApplied.begin(), same)))
+              std::equal(values, values + count, slot->liveApplied.begin(), sameLive)))
         {
             result = generator_pool_detail::applyParameters(*slot->instance, values, count);
             if (result != Result::Ok)

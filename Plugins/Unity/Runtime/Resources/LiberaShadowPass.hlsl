@@ -37,4 +37,4 @@ Pixel shadowVert(Vertex input)
     output.position = LiberaShadowClip(mul(UNITY_MATRIX_I_V, float4(output.view, 1.0)).xyz, normal / max(length(normal), 0.000001));
     return output;
 }
-half4 shadow(Pixel input) : SV_Target { if (_LiberaSurface >= 0.0) frag(input); return 0; }
+half4 shadow(Pixel input) : SV_Target { UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(input); if (_LiberaSurface >= 0.0) frag(input); return 0; }

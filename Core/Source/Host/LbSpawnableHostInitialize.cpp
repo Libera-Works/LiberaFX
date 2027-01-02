@@ -59,6 +59,7 @@ auto SpawnableHost::Impl::initialize() -> Result {
     }
     state->depth = static_cast<std::uint8_t>(depth);
     endsIdleInstances = endsIdleInstances || state->data->endWhenIdle;
+    if (state->data->pausedBy && !pauses) pauses = std::make_unique<PausedGroups>(); // #515
     if (const auto &parent = state->data->parentContainerId) {
       findTemplate(parent->data())->ownsTemplates = true;
     }
@@ -317,6 +318,7 @@ auto SpawnableHost::Impl::initialize() -> Result {
       }
       state.spawnCallbacks[childIndex].stopped = &candidate->qualityStopped; // #231
       state.spawnCallbacks[childIndex].skipped = &candidate->qualitySkippedSpawns; // #254
+      state.spawnCallbacks[childIndex].pauses = pauses.get(); // #515
       state.spawnCallbacks[childIndex++].pool = candidate->pool.get();
       if (candidate->data->signalInputs) {
         for (const auto &input : *candidate->data->signalInputs) {
@@ -463,7 +465,7 @@ auto SpawnableHost::Impl::initialize() -> Result {
   {
     return result;
   }
-  setSeeds(packageData.seed, packageData.seed); // #213, #416
+  setSeeds(packageData.seed, {packageData.seed, packageData.seed}); // #213, #416
   attachWorld(*cpuParticles);
   gatherSharedPointReads();
   auto cpuSignalCount = std::size_t{};

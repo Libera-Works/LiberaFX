@@ -130,7 +130,7 @@ title: Attribute
 
 ### Point Attributes {#point-attributes}
 
-点ごとに、色や自分で決めた値を付けます。粒は、生まれた点の値を受け取ります。
+点ごとに、色、別の向き（Normal）、自分で決めた値を付けます。粒は、生まれた点の値を受け取ります。
 
 **使いどころ：** まだらに色の違う炎、絵の色をした粒、場所で変わる光り方。
 
@@ -139,6 +139,8 @@ title: Attribute
 | **周波数** | 大きなかたまりで色が変わる | 細かい斑点になる |
 
 **コツ：** 絵の色を点に付けるには **Point Texture** を使います。ロゴの絵から粒を出すと、粒がロゴの色になります。サンプル：`CpuPointAttributes`、`CpuLogoMorph`
+
+**コツ：** **Normal** に向きをつなぐと、法線の向きへ飛ぶ粒が、同じ形のままその向きへ飛びます。[粒の飛ぶ向きを変える](point-sets.md#write-the-normal)で説明しています。サンプル：`CpuPointNormals`
 
 詳しく：[点に色を付ける](point-sets.md#colour-the-points)
 

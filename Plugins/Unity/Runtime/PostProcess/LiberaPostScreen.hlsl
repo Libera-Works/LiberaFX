@@ -52,9 +52,13 @@ float4 _LiberaRadialBlurDepthRead;
 // 0 to 1 over the view, V down, as the functions want it.
 float2 LiberaScreenUv(Varyings input) { return float2(input.texcoord.x, 1.0 - input.texcoord.y); }
 
-float2 LiberaDistortion(float2 uv)
+float4 LiberaDistortionAt(float2 uv) { return SAMPLE_TEXTURE2D_LOD(_LiberaDistortion, sampler_LinearClamp, float2(uv.x, 1.0 - uv.y), 0); }
+
+float4 LiberaDistortion(float2 uv)
 {
-    return SAMPLE_TEXTURE2D_LOD(_LiberaDistortion, sampler_LinearClamp, float2(uv.x, 1.0 - uv.y), 0).rg * _LiberaDistortionStrength;
+    float4 here = LiberaDistortionAt(uv);
+    float2 from = LiberaPostDistortionFrom(uv, here.rg * _LiberaDistortionStrength);
+    return LiberaPostDistortion(uv, from, here.b, LiberaDistortionAt(from).b);
 }
 
 // The buffer's first row is the top of the view (LiberaFxRadialBlur).

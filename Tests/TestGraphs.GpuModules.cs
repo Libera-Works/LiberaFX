@@ -133,8 +133,7 @@ internal static partial class TestGraphs
         var (program, groups) = GpuModulesProgram(engines);
         var state = new GpuEditorState
         {
-            Program = program,
-            ResourceAssetPaths = program.Resources.ToDictionary(resource => resource.Id, _ => "builtin:white")
+            Program = program
         };
         // With its emission and its renderer, so that they are arranged together with the groups.
         var id = root.AddChild("GpuParticle", GpuModulesGpuName, groups, (GpuParticleEditorService.ParameterId, "gpuState",

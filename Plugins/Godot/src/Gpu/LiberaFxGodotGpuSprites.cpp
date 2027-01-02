@@ -4,6 +4,7 @@
 #include "../Renderer/LiberaFxGodotLodFadeMaterial.h"
 #include "../Renderer/LiberaFxGodotSurface.h"
 #include "LiberaFxGodotGpuDetail.h"
+#include "LiberaFxGodotRaster.h"
 
 namespace liberafx::godot_adapter {
 namespace gpu_runtime_detail {
@@ -79,14 +80,14 @@ auto recordSpriteInstances(RenderingDevice& device, const GpuWorkPrograms& progr
     const auto parts = spriteParts(emitter);
     const auto instances = emitter.capacity * parts;
     if (instances == 0) return true;
-    if (!resourceOwner.spriteChannelUniforms.is_valid())
+    if (!resourceOwner.materialShared && !resourceOwner.spriteChannelUniforms.is_valid())
     {
         auto channelBindings = TypedArray<RDUniform>{};
         channelBindings.append(storageUniform(0, resourceOwner.spriteCustom));
         channelBindings.append(imageUniform(1, resourceOwner.spriteChannels));
         channelBindings.append(storageUniform(2, resourceOwner.particleSort.drawnSlots));
         channelBindings.append(imageUniform(3, resourceOwner.particleSort.slotImage));
-        resourceOwner.spriteChannelUniforms = device.uniform_set_create(channelBindings, channelShader, 0);
+        resourceOwner.spriteChannelUniforms = raster::uniformSet(device, channelBindings, channelShader);
         if (!resourceOwner.spriteChannelUniforms.is_valid()) return false;
     }
     auto input = instancesInput(emitter);

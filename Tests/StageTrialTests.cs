@@ -59,7 +59,7 @@ internal static class StageTrialTests
     private static string Short(Exception error) => (error is GpuValidationException check ? string.Join("; ", check.Diagnostics.Take(2).Select(item => item.Code + ": " + item.Message)) : $"{error.GetType().Name}: {error.Message}")
         .ReplaceLineEndings(" ").Replace('\t', ' ');
 
-    private static string Look(IntPtr library, GraphNodeSnapshot particle, GraphNodeSnapshot[] layers)
+    internal static string Look(IntPtr library, GraphNodeSnapshot particle, GraphNodeSnapshot[] layers)
     {
         var flags = new SortedSet<string>(StringComparer.Ordinal);
         GraphSnapshot Bare(GraphSnapshot graph)

@@ -208,6 +208,9 @@ void leftovers() {
     require(host->valuedSignalFiringsPerFrame()==7,"A reused host kept the Signal limit of its last play.");
     host->fluidLeftOut(fluid,1);
     require(host->nextPointSetMessage(text),"A reused host did not tell that a fluid does not run.");
+    host->fluidHeldBack(fluid); require(host->nextPointSetMessage(text),"No message of a fluid that waits.");
+    check(pool->release(lease)); check(pool->acquire(lease,host));
+    host->fluidHeldBack(fluid); require(host->nextPointSetMessage(text),"A reused host did not tell that a fluid waits.");
     check(pool->release(lease));
 }
 void compare(SpawnableHost& actual,SpawnableHost& expected,const std::array<std::uint8_t,16>& system) {

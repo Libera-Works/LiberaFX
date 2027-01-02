@@ -53,7 +53,17 @@ This editor capture shows how to select a step and edit its settings. It shows t
 A texture pin also takes an **Engine Texture**, a picture that you made in another program and
 imported into your engine. Choose it once for each target engine
 ([Engine resources per engine](production-workflow.md#engine-resources)). The engine loads it with its
-own import settings: colours marked as sRGB arrive as linear light, and mipmaps are used. At the edge the picture repeats.
+own import settings: colours marked as sRGB arrive as linear light, and mipmaps are used.
+Two choices on the **Engine Texture** say how a Procedural Material reads it, the same in each engine:
+
+* **Edge**: **Repeat** starts the picture again at its edge. **Stop** keeps the colour of the edge. Choose **Stop** for a picture
+  that you put up once: then no colour of the opposite side shows at its edge.
+* **Read as**: **Colour**, or **Normal map**. A normal map gives the same direction as the operation **Normal Map**, so you
+  connect it to **Normal**. Choose **green down** or **green up**, as the program that made the picture wrote it. If bumps look
+  like dents in light from above, choose the other one. In Unity and in Unreal, import the picture as a normal map.
+
+An Engine Material reads its textures with the engine's own settings, so it refuses an Engine Texture with another choice than
+**Repeat** and **Colour**.
 The preview of LIBERA FX has no picture of your engine, and shows white in its place.
 
 No imported engine mesh or image is required for these generated resources.
@@ -177,6 +187,29 @@ The sample `DirectPetals.lfxproj` is one model: a bent Leaf repeated around a mi
 merged with a Sphere, and copied to the points of a larger Sphere. The angle of its
 Bend is a pin, so **Instance Age** opens and closes all flowers.
 
+## Change only a part of a model {#part}
+
+A modifier changes the whole model. To change only a part, add a **Part** before it. Every step after the Part changes only
+what the Part selects, until the next Part. A Merge, a Copy to Points and a Keep Part also end it.
+
+| Select by | What is in the part |
+| --- | --- |
+| **Box** | The points in a box with a **Center** and a **Size** in metres |
+| **Face direction** | The triangles that face along **Direction**, up to **Angle** degrees away from it. The top of a model: 0, 1, 0 |
+| **UV** | The points between **UV from** and **UV to** |
+| **Every few triangles** | **How many** triangles out of each **Out of**, from number **First** on |
+| **Everything** | The whole model again: ends the part before it |
+
+* **The rest instead** selects what the rule leaves out.
+* **Keep Part** removes the triangles that are not in the part. For example, a Box, a Part by **Face direction** and a Keep Part
+  leave only the lid. Use Part by **Every few triangles** and Keep Part to make a model that falls to pieces.
+* A modifier that adds points (Array, Subdivide, Solidify, and a Mirror that keeps the original) cannot change only a part.
+  The error says so. Put a Keep Part before it: then the part is a model of its own, which a **Merge** joins to the rest.
+* When the points move before the Part, a part by Box or Face direction follows them from frame to frame. A Keep Part cannot
+  follow it, because the number of triangles would change; the error says what to do instead.
+
+In Nodes, the two are called **Geometry Part** and **Geometry Keep Part**.
+
 ## Sweep a section along a path {#sweep}
 
 **Sweep** moves a section along a path and makes one skin from it: a tornado, a
@@ -206,6 +239,9 @@ tighten while the effect plays. The curves stay as they are.
 * On a whole **Circle** or closed spline the last ring joins the first one, if the radius curve has the same value
   at both ends and the twist fits the section (a square: 90 degrees). If it
   does not fit, the Inspector shows the nearest twists that do (not for a spline).
+* Along a Point Set with several curves, **Radius**, **Twist**, **Start** and **End** can take a value from an
+  attribute of each curve: letters that are drawn one after the other (`Letter`), or [branches that get thinner](branches.md).
+  The skin keeps the attributes of its curve. This is not possible with an Engine Spline.
 * When the radius is larger than the bend of the path, the skin goes through itself. Use a
   smaller radius or a wider path.
 * The limits are 256 segments and 128 sides, and those of [every model](#merge-and-copy-to-points).
@@ -251,6 +287,63 @@ the game sends: use an **Engine Spline** in place of the Procedural Spline.
 
 For a beam of light along a spline of the game, use a ribbon that faces the camera instead of a
 tube: see the sample `CpuSplineBeam.lfxproj` and [Glowing line](#glowing-line).
+
+## Fill lines with a surface {#fill}
+
+**Fill** makes a flat surface inside closed lines: a sign, a plate, a star or a flat ring. A model starts with it: on the
+first card, set **Starts from** to **Fill**. In Nodes, add a Fill and wire it as you wire a Shape.
+
+The lines come from Point Sets of the Attribute Graph: a **Procedural Spline**, or a **Text** with *Points: Curves*.
+
+**A plate with a hole:**
+
+1. Draw two closed Procedural Splines, one inside the other. Wire both into a [Join Lines](point-sets.md#join-lines) card, and this into a Point Set Output.
+2. Choose that Point Set in **Lines**.
+3. Set **Holes** to **Every inner line**.
+4. Add **Solidify** after the Fill for thickness. **Smooth below** decides which corners of the side stay sharp: those that turn by more degrees.
+
+| Setting | What it does |
+| --- | --- |
+| **Lines** | The Point Set with the lines. All its lines are filled together |
+| **Holes** | **By direction**: an inner line makes a hole when it runs the other way round, as the letters of a font do. **Every inner line**: each inner line makes a hole, and a line inside the hole is a surface again |
+| **Precision** | How far the edge may lie beside a curved line, in metres. Smaller values make more points |
+| **Inner points**, **Distance** | Points inside the surface too, about this far from each other. Use them when a Bend, Twist or Wave follows, or when particles start on the points |
+| **Flip faces** | The surface faces the other way |
+
+* The card says it when a line is not closed (a straight edge joins its ends), when an inner line makes no hole, and when the lines enclose nothing.
+* The surface is flat. Points beside the plane of the lines are put onto it.
+* The texture lies over the box around all lines: its top left corner is (0, 0).
+* The lines stand still. An Engine Spline, which the game can move, cannot be filled.
+* A Fill takes one Point Set. [Join Lines](point-sets.md#join-lines) puts the lines of several cards into one.
+
+### Letters with a face and thickness {#solid-letters}
+
+1. In the Attribute Graph add a [Text](point-sets.md#text), set **Points** to **Curves**, and wire it into a Point Set Output with the name `Word`.
+2. Add a Procedural Model that starts with a **Fill**, and choose `Word` in **Lines**. Leave **Holes** at **By direction**: the holes of A, B and 8 are right.
+3. Add **Solidify** for thickness, and any modifier after it.
+
+* **Each letter is filled alone.** Letters that overlap stay two surfaces.
+* **UV0** is the place in the whole word, **UV1** the place in the letter: use UV1 for a picture on each letter.
+* **Particles from the faces:** put the model into the Attribute Graph with a Point Set Output of its own, and choose it in **Emit from Shape** with **Surface**. **Read Point Attribute** gives each
+  particle its `Letter`, `Line`, `LetterPlace` and `LetterCenter`, so [One by One](one-by-one.md) can let the letters start one after the other.
+
+#### Each letter turns in after the one before {#letters-in-turn}
+
+1. Add **Geometry Transform** after Solidify. Turn on **Use custom modifier center**, and show **Rotate Y** and **Center X** as pins of the model.
+2. Beside the model add two **Read Point Attribute** cards and leave their **Location** empty: the name `Letter`, and `LetterCenter` with the type Float3. Name the second card `Middle`.
+3. Write two formulas on the pins of the model:
+
+   | Pin | Formula |
+   | --- | --- |
+   | Rotate Y | `(1 - clamp((time() - Letter * 0.1) / 0.4, 0, 1)) * 90` |
+   | Center X | `breakVector3(Middle).x` |
+
+Without a Location, Read Point Attribute reads **the vertex itself**. Each letter then has values of its own.
+
+* It works with every attribute that reaches the card: those of a [Point Attributes](point-sets.md) card too, such as the brightness of a picture. **Read Point Attributes** gives UV0, UV1 and Color in the same way.
+* Transform, Twist, Bend, Taper, Wave, Swirl, Noise, Round and Inflate take such values. Cards that make new points, as Solidify, do not, and the message names the card. A **Sweep** along the curves of a Point Set takes them too, one value for each curve.
+* **Copies** work in the same way. After **Copy to Points** read `Copy`, the number of the copy from 0 on, and `CopyCenter` (Float3), the place it stands on: `Copy * 0.1` in place of `Letter * 0.1`. Particles that are born on the model can read both too.
+* The cost goes with the number of **different** values: 26 letters are 26 calculations, however many vertices they have. An attribute that differs at every vertex costs one for each vertex.
 
 ## Turn a profile around an axis {#revolve}
 
@@ -329,7 +422,7 @@ Three steps of a Procedural Texture or Material turn a plain noise into fire, sm
   **Smooth** and **Linear** blend between keys. **Step** keeps each colour up to the next
   key, for a toon look. **First and last key** shows these two keys as numbers, which can
   be pins. If the position of one is wired, the keys between them move with it.
-* **Curve** sends every channel through a curve that you draw, with the input from 0 to 1.
+* **Curve** sends every channel through a curve that you draw, with the input from 0 to 1. Below 0 and above 1 it keeps the value of that end, or starts again: **Outside 0 to 1** says which, and the curve editor draws it at both sides. When the editor knows what the wire gives, such as -1 to 1 from a **Sine**, it says so, and **Bring to 0 to 1** puts a **Remap** in the wire.
   **Outside 0 to 1** chooses what other inputs give: the value at that end, or the curve again.
 * **Displace** moves a **Picture** by a **Map**, such as a noise. Where the map is 0.5, nothing
   moves. **Strength** is the distance in UV, and **Direction** is in degrees. With **Read map as**
@@ -342,6 +435,7 @@ Dot product, CrossVector3, Length, Normalize, Mask Vector4 and Break Vector4. Th
 
 Point at a pin to see its type: **Scalar** is one number, **Vector2** a UV or an offset, **Vector3** a direction, **Color** a colour
 and **Vector4** any four numbers. A maths node gives the widest type that goes into it: a UV times a number is a UV.
+Pins and wires have a colour for each type, and a wire is wider the more numbers it carries.
 You can join different types. One number goes into every channel, and a pin that needs one number takes the first channel.
 Only **Normal** refuses one number and a Vector2, because a direction has three numbers: make it with **Normal Map** or **Compose Vector3**.
 
@@ -590,6 +684,44 @@ whatever its number of corners, and a star has a tip above.
 **Polar UV** gives the angle around a center and the distance from it as a UV. Put it before a Noise for rays, or before Stripes for rings.
 Whole numbers across meet at the seam.
 
+### Let shapes melt into each other {#melt}
+
+**Max** of two shapes leaves a sharp fold where they meet. Liquid, clouds and toon smoke need a round one. Three lines in a [Code node](code-node.md#picture) do it.
+
+1. Add a **Code** node in the graph of the texture or material and write:
+
+```text
+A    : input Scalar = 0
+B    : input Scalar = 0
+Melt : input Scalar = 0.4
+
+near = max(Melt - abs(A - B), 0) / max(Melt, 0.0001)
+
+output Distance = max(A, B) + near * near * Melt / 4
+```
+
+2. Connect the **Distance** of two **Shape** nodes to **A** and **B**.
+3. Connect the output to **Smoothstep** or **Color Ramp**. The edge of the melted shape is at 0.
+
+**Melt** says how near the two distances must be to flow together. 0 is the same as Max. For a third shape, use the node again behind the first one.
+When your distance is *lower* inside, write `min(A, B) -` in place of `max(A, B) +`.
+
+**Many round drops or puffs** need no Shape nodes. Each one adds a hill, and the edge is where the sum is 1:
+
+```text
+// Six puffs in a row
+Cloud = sum 6 {
+    x = 0.2 + index * 0.12
+    y = 0.55 + 0.08 * sin(index * 2.4)
+    away = image.length(image.uv - vector2(x, y))
+    0.004 / (away * away + 0.001)
+}
+
+output Shape = smoothstep(Cloud, 0.9, 1.1)
+```
+
+Write `sin(index * 2.4 + time)` and the puffs bob up and down. Each puff is calculated for every pixel, so use this in a Procedural Texture when it stands still.
+
 ### Hexagons on a sphere {#tiles-on-a-sphere}
 
 The other tiles shrink to nothing at the poles of a ball. **Hexagons on a sphere** does not: all tiles have nearly one size.
@@ -653,7 +785,7 @@ The lines can also be the curves of a [Point Set](point-sets.md): a text, or a s
 | --- | --- |
 | **Seen from** | Front, side or top: which side of the curves is the picture. |
 | **Margin** | The free edge on each side. The curves fill the rest and keep their proportions. |
-| **Width** | The full width of all lines, in widths of the picture. |
+| **Width** | The full width of the lines, in widths of the picture. Lines with an attribute `Width`, as those of [Branches](branches.md), multiply it by theirs. |
 
 - Corners and ends are always round.
 - The distance is to the outline. So the inside of a letter is outside of the line, like the space around it.
@@ -730,12 +862,48 @@ You changed the texture? Right-click the card and choose **Write pictures again*
 
 The local preview evaluates the resource recipe without an engine connection. Linked external stage inputs use preview defaults; inspect the status below the image. Use the target engine to confirm material shading, transparency, lighting and the complete effect.
 
+## Where a texture cannot be calculated {#no-picture}
+
+Godot's Compatibility renderer and Unreal's Mobile renderer below Shader Model 5 cannot calculate a picture while the game runs. There a
+Procedural Texture plays from [the file that the import makes](engine-integration.md#texture-assets). A texture that moves or has a wired pin has no file.
+
+**The effect plays without that picture.** A material that reads the texture gets black, fully transparent, in its place. What you see depends on what the material does with it:
+
+| The texture gives | You see |
+| --- | --- |
+| The opacity, or all the light of an Additive material | Nothing of this draw |
+| A part that is added, such as streaks on a glow | The rest, without the streaks |
+| The colour of an opaque surface | A black surface |
+
+Everything else in the effect plays as always. The log says it once for each card, with the card's name:
+
+```text
+LIBERA FX: Campfire: the Procedural Texture 'Flame noise' is left out: this renderer cannot make a picture while the game runs. …
+```
+
+To see the picture there too, give the texture no time and no connected inputs, and import the effect again. Move it in the material instead: a
+[noise that only scrolls](#bake-what-does-not-change) looks the same that way. If the draw is not worth showing without its picture,
+switch it off for that renderer in [Quality and LOD](quality-lod.md).
+
 ## Limits and resource behavior
 
-A model can have 63 modifiers (64 nodes with its shape). Static model output is bounded at
+The number of nodes in a model has no limit of its own. What its nodes keep in memory has one: 32 MiB. The
+heavy ones are the nodes that change while playing: each keeps 24 bytes for a vertex, so 384 KiB with 16,384
+vertices. Static model output is bounded at
 65,536 vertices / 131,072 triangles; animated output is bounded at 16,384
 vertices / 32,768 triangles. The model pivot resolves against the undeformed
 source shape and remains stable while modifiers animate.
+
+### How often a model is made again {#rebuild}
+
+A model that does not change is made once, and all effects that play share it. A model that can change is made again
+only in a frame where one of its values is another than before, and only from the first node that changed.
+
+There is no limit on how many models change in one frame, and nothing waits for the next frame: the model that you see is
+always the one of this frame, the same in every engine. Each model is limited instead, to 16,384 vertices. So the cost of
+a frame is the sum of the models that change in it. On a desktop processor a Plane with a Wave took about 0.01 ms, and a
+Cylinder with 200 × 70 segments and five modifiers about 3 ms. Ten effects with that cylinder are 30 ms, too much for a
+frame: take fewer segments, or move the model in its material.
 
 Procedural Texture defaults to 256×256; its size is a power of two from 16 to
 8,192. The Inspector shows the graphics memory next to each size:

@@ -2,7 +2,7 @@
 // thread; here it goes to the render thread, which reads it where it is, runs its steps and gives it back. Nothing of it goes back into Core.
 //
 // Who owns what on which thread:
-//   game thread     GpuSystem and the GpuFrames of a component; GOpenBatches and GFramesWait
+//   game thread     GpuSystem and the GpuFrames of a component; GOpenBatches, GFramesWait and GStepApart
 //   render thread   a frame from its command to its give, with the states of its systems; GWaiting
 #include "LiberaGpuEffectRuntime.h"
 #include "LiberaGpuState.h"
@@ -15,11 +15,13 @@ struct FLiberaGpuTakenFrame
 {
     std::shared_ptr<liberafx::gpu::GpuFrames> Home; // also of a component that is gone
     const LiberaGpuFrame* Frame = nullptr;
+    uint64 Picture = 0; // GFrameCounter of the game thread; 0: a step apart
     TArray<TSharedPtr<FLiberaGpuState, ESPMode::ThreadSafe>> States; // by LiberaGpuFrame::systems
 };
 
 static int32 GOpenBatches = 0;
 static bool GFramesWait = false;
+static bool GStepApart = false;
 
 // #274, #278: the steps of systems that share pools, of all frames since BeginGpuBatch, and those frames.
 struct FLiberaGpuWaitingSteps
@@ -104,7 +106,7 @@ static void RunFrame(FRHICommandListImmediate& commandList, FLiberaGpuTakenFrame
             const auto& step = frame.steps[first];
             auto* state = taken.States[step.system].Get();
             if ((step.flags & LIBERA_GPU_FRAME_COPY) != 0) RunOrWait(commandList, {state, {}, EKind::CapturePrevious}); // #250
-            RunOrWait(commandList, {state, {&frame, &step, taken.States.GetData()}});
+            RunOrWait(commandList, {state, {&frame, &step, taken.States.GetData(), taken.Picture}});
         }
     }
     for (auto index = 0u; index < frame.systemCount; ++index)
@@ -182,7 +184,7 @@ void FLiberaGpuEffectRuntime::SubmitFrame(const std::shared_ptr<liberafx::gpu::G
     check(IsInGameThread());
     const auto* frame = frames->take();
     if (!frame) return;
-    auto taken = FLiberaGpuTakenFrame{frames, frame, FLbStates::Get().Take()};
+    auto taken = FLiberaGpuTakenFrame{frames, frame, GStepApart ? 0 : GFrameCounter, FLbStates::Get().Take()};
     for (auto index = 0u; index < frame->systemCount; ++index)
     {
         const auto& system = frame->systems[index];
@@ -199,6 +201,19 @@ void FLiberaGpuEffectRuntime::SubmitFrame(const std::shared_ptr<liberafx::gpu::G
         RunFrame(commandList, MoveTemp(taken));
         if (!waits) RunWaitingSteps(commandList);
     });
+}
+
+void FLiberaGpuEffectRuntime::BeginStepApart()
+{
+    check(IsInGameThread() && !GStepApart);
+    GStepApart = true;
+}
+
+void FLiberaGpuEffectRuntime::EndStepApart()
+{
+    check(IsInGameThread() && GStepApart);
+    GStepApart = false;
+    ENQUEUE_RENDER_COMMAND(LiberaGpuStepApart)([](FRHICommandListImmediate& commandList) { commandList.SubmitAndBlockUntilGPUIdle(); });
 }
 
 void FLiberaGpuEffectRuntime::BeginGpuBatch()

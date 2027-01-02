@@ -44,14 +44,14 @@ LIBERA FX は、エフェクトにどれだけコストがかかっているか�
 | `group-memory` | 本当の制約 | 1 つの Spawnable Group のインスタンスが使うメモリは 4 MiB まで（既定。パーティクルは含みません）。メモリが残っていない Spawn は作られず、数えられます。エフェクトは続きます。 |
 | `vertex-animation-size` | 本当の制約 | テクスチャで動くモデル 1 つにつき、1024 テクセルの行が 8192 行、4096 フレーム、262144 頂点、1048576 三角形、65536 部品 |
 | `field-grid-cells` | 本当の制約 | 1 軸 64 セル、全体で 32768 セル |
+| `sdf-grid-cells` | 本当の制約 | 1 軸 256 セル、1 つの [SDF Field](fields.md#surfaces-sdf-field) の形状すべてで 262144 セル |
 | `fields-per-effect` | 本当の制約 | 256 Field |
 | `constraint-shapes` | 本当の制約 | Constraint 1 つにつき [Constraint Shape](constraints.md#constraint-shapes) 8 つ |
 | `fluid-memory-cap` | 本当の制約 | プラットフォームプロファイルの `fluidMemoryMiB`（[品質とプラットフォームの上限](scalability.md)） |
 | `fluid-light-grid-cells` | 本当の制約 | [Fluid 3D に当たる光](fluid.md#light)：1 軸 64 セル、全体で 32768 セル、最大 512 KiB。大きな Fluid では影がやわらかくなります。光を当てなければ格子も負荷もありません |
 | `gpu-particle-capacity` | 本当の制約 | GPU で動かす各 Particle カードの容量 |
 | `gpu-registers` | 本当の制約 | コンパイルされた GPU ステージあたり 512 ワードのレジスタ（Float は 1 ワード、Float3 は 3 ワード。読まれなくなった値のワードは再利用され、定数はレジスタを使わない） |
-| `gpu-texture-slots` | 本当の制約 | GPU で動かす Particle 1 つにつきテクスチャ 4 枚（Scene Depth が 1 枚使います。Field は使いません） |
-| `unreal-srv-64` | 本当の制約 | シェーダーステージあたり 64 SRV（GPU で動かす Particle は 8） |
+| `unreal-srv-64` | 本当の制約 | シェーダーステージあたり 64 SRV（GPU で動かす Particle は 5） |
 | `unity-d3d11-uav-8` | 本当の制約 | D3D11 のコンピュートカーネルあたり 8 UAV（GPU で動かす Particle は 4） |
 | `generated-draw-bindings` | 本当の制約 | スコープあたり 64 の生成描画テクスチャ |
 | `gpu-particle-stride` | 本当の制約 | GPU パーティクル 1 粒につき 512 バイト（カスタム属性を含む） |
@@ -67,11 +67,12 @@ LIBERA FX は、エフェクトにどれだけコストがかかっているか�
 | `repeated-picture` | 本当の制約 | Procedural Texture の[繰り返し](procedural.md#repeat-picture)は、一辺 256 マス、100,000 回、64 枚まで |
 | `material-textures` | 本当の制約 | 12 つの [Procedural Material](procedural-resources.md) が読めるテクスチャは 12 種類まで。同じテクスチャを 2 か所で読んでも 1 つと数えます |
 | `picture-line-pieces` | 本当の制約 | [線までの距離](procedural-resources.md#lines) ノード 1 つにつき、点から点までの線が 4,096 本まで |
-| `procedural-model-size` | 本当の制約 | [Procedural Model](procedural-resources.md#merge-and-copy-to-points) 1 つにつき 65,536 頂点、131,072 三角形まで。再生中に変わるモデルは 16,384 頂点、32,768 三角形まで。ノードは 64 個まで。メッセージにノードの名前が出ます |
+| `procedural-model-size` | 本当の制約 | [Procedural Model](procedural-resources.md#merge-and-copy-to-points) 1 つにつき 65,536 頂点、131,072 三角形まで。再生中に変わるモデルは 16,384 頂点、32,768 三角形まで。使うメモリは 32 MiB まで。メッセージにノードの名前が出ます。ノードの数そのものに上限はありません。[変わったモデルは、いくつあっても同じフレームで作り直します](procedural-resources.md#rebuild) |
 | `procedural-resources` | 一時的な制限 | スコープあたり 64 Procedural のリソース |
-| `composite-field-steps` | 一時的な制限 | Composite の連結は 8 段まで |
+| `composite-field-steps` | 一時的な制限 | Composite の連結は Field 9 つまで |
 | `render-config-size` | 一時的な制限 | スコープあたり 4 MiB のレンダー設定 |
 | `package-size` | 本当の制約 | 1 つのエフェクトにつき 512 MiB。エディタはこれより大きいパッケージを書き出さず、どのエンジンもインポートしません |
+| `live-preview-size` | 本当の制約 | ライブプレビューでエンジンに表示できるエフェクトは 1 つにつき 128 MiB まで。どのエンジンでも同じです。これより大きいエフェクトは、書き出してインポートすれば使えます |
 | `gpu-particle-counts` | 未実装の機能 | 生きている GPU パーティクル数は読み戻さない |
 | `gpu-time-per-effect` | 未実装の機能 | GPU 時間はフレーム全体でのみ計測 |
 | `rule-graph-tier` | 未実装の機能 | ルールグラフは品質ティア High を読む |

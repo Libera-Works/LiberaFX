@@ -50,8 +50,8 @@ internal static class GeometryPlanWriterTests
             new(GeometryOperation.Sweep) { Sweep = new GeometrySweepRule { Path = 3, Slot = 5, Moving = true, Tile = true } },
             new(GeometryOperation.CopyToPoints, 5) { Copies = new GeometryCopyRule { Source = 1, Slot = 3, Count = 41, Moving = true,
                 Align = false, Animated = true, Seed = 78, Scale = [.8f, 1.6f], RotationFrom = [4.1f, 4.2f, 4.3f],
-                RotationTo = [5.1f, 5.2f, 5.3f] } },
-            new(GeometryOperation.PointSet) { MeshSlot = 6 },
+                RotationTo = [5.1f, 5.2f, 5.3f], CopyColumn = 9 } },
+            new(GeometryOperation.PointSet) { MeshSlot = 6, Fill = new GeometryFill { EveryInnerLine = true, Flipped = true, Precision = .003f, InnerPoints = true, Distance = .07f } },
             new(GeometryOperation.Merge, 8, 9)
         ];
     }
@@ -77,7 +77,7 @@ internal static class GeometryPlanWriterTests
         var shape = new GeometryStep(GeometryOperation.Shape) { Shape = new ProceduralRecipe() };
         foreach (var bad in new GeometryStep[][]
         {
-            [], Enumerable.Repeat(shape, 65).ToArray(),
+            [], // #356: the number of steps has no limit of its own
             [shape, new(GeometryOperation.Merge, 1)],
             [shape, new(GeometryOperation.Keep, 0) { Group = 16 }],
             [shape, new(GeometryOperation.Merge, 0, 0, 0, 0, 0, 0, 0, 0, 0)],

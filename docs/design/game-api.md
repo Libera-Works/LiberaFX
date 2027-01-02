@@ -3,7 +3,7 @@
 Status, 2026-12-25. Built: **Finish** (§6), the six defect fixes (§1.6), **A1** (§7), **A2** (one object per engine, its states and the names
 of §3), hearing a Signal by name (§8, §9), the global scope in the engines (**G3**), the clips (**C1** to **C4**) and **R4**.
 Built from **A3**: the initial values on each component, and the ports before Play (#424); the Finished event, "when finished" and
-the error event in Godot (§10); setting a property before Play (§11). Not built from it: starting late, spawn helpers in Unity and Godot, hiding or freezing one effect by itself. **A4** is not built:
+the error event in Godot (§10); setting a property before Play (§11). Not built from it: starting late, hiding or freezing one effect by itself. **A4** is not built:
 advancing by hand is in Core and the C ABI only. Of **S**, the page is written (`docs/site/control-from-the-game.md`).
 
 **§0.1 and §1 describe the engines before A2** and stay as the reason for the names of §3. What an engine has today is in the
@@ -254,7 +254,7 @@ the point in 1.2. C ABI names start with `libera_spawnable_host_` unless the fun
 | Meaning | Unreal | Unity | Godot | C ABI |
 | --- | --- | --- | --- | --- |
 | Place it | component / actor | component | node | |
-| Create from code | `SpawnEffectAtLocation`, `SpawnEffectAttached` | `LiberaFxEffect.Spawn(asset, position, rotation, parent)` | `LiberaFxEffect.new()` and `add_child` | `pool_acquire_with_options` |
+| Create from code | `SpawnEffectAtLocation`, `SpawnEffectAttached` | `LiberaFxEffect.Spawn(asset, position, rotation, parent)` (2027-01-02) | `LiberaFxEffect.new()` and `add_child`: two lines, so no helper | `pool_acquire_with_options` |
 | Create without playing | `bAutoPlay = false` | `playOnEnable = false` | `autoplay = false` | do not advance |
 | Prepare: the instance exists, no time has passed | `Prepare()` | `Prepare()` | `prepare()` | acquire only |
 | Options: game tags, seed, time scale, time source, origin, initial properties | arguments / properties | `LiberaFxSpawnOptions` | properties | `LiberaInstanceOptions`, extended |

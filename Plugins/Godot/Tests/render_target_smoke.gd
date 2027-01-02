@@ -94,6 +94,8 @@ func run() -> void:
 			return
 		if not await distortion(name, false):
 			return
+		if not await chosen_cameras(name):
+			return
 	for name in ["slot-direct-model", "slot-direct-ribbon", "slot-gpu-model", "slot-engine-material",
 			"direct-metaball-distortion", "gpu-metaball-distortion", "direct-material-metaball-distortion"]:
 		if not await layer(name, false):
@@ -229,6 +231,39 @@ func distortion(name: String, game_texture: bool) -> bool:
 	if not check(drawn_in_scene == 0, label + ": nothing under the target draws into the scene (%d)" % drawn_in_scene):
 		return false
 	return check(changed > 20, label + ": the module Distortion moves scene pixels (%d)" % changed)
+
+
+# #580: a play that the game shows to chosen cameras only reaches the slot of those cameras.
+func chosen_cameras(name: String) -> bool:
+	var scene := make_scene(true)
+	for i in range(4):
+		await process_frame
+	await RenderingServer.frame_post_draw
+	var before: Image = scene.viewport.get_texture().get_image()
+	var player: Variant = await play(scene, name, "Left")
+	if player == null:
+		return false
+	var without := moved_pixels(before, scene.viewport.get_texture().get_image())
+	scene.camera.add_to_group("libera_view_Left")
+	for i in range(3):
+		player._advance(0.0)
+		await process_frame
+	await RenderingServer.frame_post_draw
+	var within := moved_pixels(before, scene.viewport.get_texture().get_image())
+	finish(scene, player)
+	return check(without == 0, name + ": a camera that does not draw the Render View Left is not bent (%d)" % without) and \
+			check(within > 20, name + ": a camera that draws it is (%d)" % within)
+
+
+func moved_pixels(before: Image, after: Image) -> int:
+	var moved := 0
+	for y in range(SIZE.y):
+		for x in range(SIZE.x):
+			var a := before.get_pixel(x, y)
+			var b := after.get_pixel(x, y)
+			if absf(a.r - b.r) + absf(a.g - b.g) + absf(a.b - b.b) > 0.05:
+				moved += 1
+	return moved
 
 
 # A renderer drawn through the slot's layer view (#132), the game's RGBA16F texture registered for the slot.
@@ -370,7 +405,7 @@ func make_scene(board: bool) -> Dictionary:
 	return {"viewport": viewport, "camera": camera}
 
 
-func play(scene: Dictionary, name: String) -> Variant:
+func play(scene: Dictionary, name: String, view := "") -> Variant:
 	var package := FileAccess.get_file_as_bytes("res://" + name + ".lfxp")
 	if not check(not package.is_empty(), name + ": compiler fixture exists"):
 		return null
@@ -380,6 +415,7 @@ func play(scene: Dictionary, name: String) -> Variant:
 	scene.viewport.add_child(player)
 	if name.begins_with("slot-") and not check(bind(player), name + ": assets bind"):
 		return null
+	player.render_view = view
 	if not check(player._play_package(package) == 0 and player.is_playing(), name + ": package loads and plays"):
 		return null
 	player.set_process_internal(false)

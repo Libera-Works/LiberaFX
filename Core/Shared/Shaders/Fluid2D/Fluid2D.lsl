@@ -89,8 +89,22 @@ float LiberaFluidSourceWeight(int2 cell)
 {
     float2 uv = (float2(cell) + float2(0.5, 0.5)) / LIBERA_CONST(Grid).xy;
     float distanceFromSource = length((uv - LIBERA_CONST(Source).xy) * LIBERA_CONST(Domain).xy);
-    float weight = clamp(1.0 - distanceFromSource / LIBERA_CONST(Source).z, 0.0, 1.0);
+    float weight = clamp(1.0 - abs(distanceFromSource - LIBERA_CONST(SourceRing)) / LIBERA_CONST(Source).z, 0.0, 1.0);
     return weight * weight * LiberaFluidSourceOn();
+}
+// The drain (docs/design/fluid-sources.md section 9): how much of the fluid goes away in a second here.
+float LiberaFluidDrainRate(int2 cell)
+{
+    if (LIBERA_CONST(Drain).w <= 0.0) return 0.0;
+    float2 uv = (float2(cell) + float2(0.5, 0.5)) / LIBERA_CONST(Grid).xy;
+    float weight = clamp(1.0 - length((uv - LIBERA_CONST(Drain).xy) * LIBERA_CONST(Domain).xy) / LIBERA_CONST(Drain).z, 0.0, 1.0);
+    return weight * weight * LIBERA_CONST(Drain).w;
+}
+// The part of the water in a cell that this step takes away.
+float LiberaFluidDrained(int2 cell)
+{
+    float rate = LiberaFluidDrainRate(cell);
+    return rate > 0.0 ? 1.0 - LiberaMathExp(-rate * LIBERA_CONST(Grid).z) : 0.0;
 }
 
 int LiberaFluidModelId() { return int(LIBERA_CONST(Model).x + 0.5); }
@@ -150,7 +164,7 @@ float LiberaFluidWaterEnter(float amount, int2 to)
 {
     return LiberaFluidWaterWhole(min(amount, max(2.0 - LiberaFluidLoad0(to).w, 0.0) * 0.25));
 }
-// The middle of the circle of the source, where its water comes out.
+// The middle of the circle of the source, or of the line of its ring, where its water comes out.
 float LiberaFluidPourRadius()
 {
     float2 h = LiberaFluidCellSize();
@@ -161,14 +175,17 @@ float LiberaFluidPourShare(float2 position)
     float2 h = LiberaFluidCellSize();
     float2 uv = position / LIBERA_CONST(Grid).xy;
     float away = length((uv - LIBERA_CONST(Source).xy) * LIBERA_CONST(Domain).xy);
-    return saturate(0.5 + (LiberaFluidPourRadius() - away) / min(h.x, h.y)) * LiberaFluidSourceOn();
+    return saturate(0.5 + (LiberaFluidPourRadius() - abs(away - LIBERA_CONST(SourceRing))) / min(h.x, h.y)) * LiberaFluidSourceOn();
 }
 // How fast the source fills a cell. All of its water goes into the middle of its circle, as much as the soft edge of the circle would give: poured
 // over the whole circle it would be spray.
 float LiberaFluidPourWeight(int2 cell)
 {
     float radius = LIBERA_CONST(Source).z, core = LiberaFluidPourRadius();
-    return LiberaFluidPourShare(float2(cell) + float2(0.5, 0.5)) * radius * radius / (6.0 * core * core);
+    float circle = radius * radius / (6.0 * core * core);
+    // The same for a ring: its soft edge gives a third of its width.
+    if (LIBERA_CONST(SourceRing) > 0.0) circle = lerp(circle, radius / (3.0 * core), saturate(LIBERA_CONST(SourceRing) / radius));
+    return LiberaFluidPourShare(float2(cell) + float2(0.5, 0.5)) * circle;
 }
 // 1 over the way from the centre of a water cell to the surface, in cells, where its neighbour is air; 1 between two water cells.
 float LiberaFluidWaterNear(float a, float b)
@@ -406,6 +423,11 @@ void DivergenceMain(uint3 id)
             inverseCell.y * inverseCell.y *
             (LiberaFluidWaterNear(volume, LiberaFluidLoad1(cell + int2(0, -1)).w) + LiberaFluidWaterNear(volume, LiberaFluidLoad1(cell + int2(0, 1)).w));
     }
+    else
+    {
+        // What the drain takes has to come from around it: the pressure lets the flow run together there.
+        divergence += LiberaFluidDrainRate(cell);
+    }
     LIBERA_STORE(Write0, index, float4(divergence, solved, 0, 0));
 }
 
@@ -505,6 +527,7 @@ void MoveWaterMain(uint3 id)
     if (LiberaFluidInside(right)) next += LiberaFluidWaterEnter(LiberaFluidWaterOutflow(right).x * max(LiberaFluidLoad0(right).w, 0.0), cell);
     if (LiberaFluidInside(down)) next += LiberaFluidWaterEnter(LiberaFluidWaterOutflow(down).w * max(LiberaFluidLoad0(down).w, 0.0), cell);
     if (LiberaFluidInside(up)) next += LiberaFluidWaterEnter(LiberaFluidWaterOutflow(up).z * max(LiberaFluidLoad0(up).w, 0.0), cell);
+    next -= LiberaFluidWaterWhole(next * LiberaFluidDrained(cell));
     next += LiberaFluidWaterWhole(min(max(1.0 - next, 0.0), LIBERA_CONST(Source).w * LiberaFluidPourWeight(cell) * LIBERA_CONST(Grid).z));
     LIBERA_STORE(Write0, LiberaFluidIndex(cell), float4(0, 0, 0, max(next, 0.0)));
 }
@@ -629,6 +652,7 @@ void ShallowWaterMain(uint3 id)
     float guarded = LiberaFluidLoad0(cell).w;
     if (q.x < -0.000001 || q.x > maximumDepth) guarded = 1.0;
     q.x = clamp(q.x, 0.0, maximumDepth);
+    q = q * (1.0 - LiberaFluidDrained(cell)); // the water that goes takes its speed with it
     float source = LiberaFluidSourceWeight(cell);
     q.x += min(maximumDepth - q.x, LIBERA_CONST(Grid).z * LIBERA_CONST(Source).w * source);
     q.yz += q.x * LIBERA_CONST(Grid).z * LiberaFluidAuthoredForce(cell, center.x, 0.0);

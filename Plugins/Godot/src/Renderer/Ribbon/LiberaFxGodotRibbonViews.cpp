@@ -196,6 +196,7 @@ auto RibbonRenderer::updateViewVariants(godot::Node3D& scope, const SpawnableHos
         if (materialFades_) lod_fade_material::apply(variant.instance.get(), key);
         server->instance_set_scenario(variant.instance.get(), world.is_valid() ? world->get_scenario() : godot::RID{});
         server->instance_set_transform(variant.instance.get(), placed_);
+        draw_order::jumped(variant.instance.get());
         draw_order::applyInstance(variant.instance.get(), sortKey_, sortUnitsPerMetre_); // its Draw Stack place
         server->instance_set_layer_mask(variant.instance.get(), lod_views::variantMask(key, group));
         server->instance_set_visible(variant.instance.get(), scope.is_visible_in_tree());

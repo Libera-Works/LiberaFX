@@ -1,7 +1,9 @@
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Documents;
 using Avalonia.Controls.Primitives;
+using Avalonia.Data;
 using Avalonia.Input;
 using Avalonia.Threading;
 using Avalonia.LogicalTree;
@@ -12,6 +14,7 @@ using Avalonia.Interactivity;
 using System.ComponentModel;
 using System.Text.Json;
 using LiberaFx.Models.Graph;
+using LiberaFx.Services.Figures;
 using LiberaFx.Services.Settings;
 using LiberaFx.ViewModels.Graph;
 using LiberaFx.Views.Controls;
@@ -27,6 +30,7 @@ public partial class GraphNodeView : UserControl
     private IconButton EditButton => Part<IconButton>("EditCommentButton")!;
     private Grid TextArea => Part<Grid>("CommentBody")!;
     private Image PictureView => Part<Image>("EmbeddedImage")!;
+    private CommentFigureView? FigureView => Part<CommentFigureView>("Figures");
     private TextBlock PictureStatus => Part<TextBlock>("ImageStatus")!;
 
     /// <summary>A named part of this card; null while the card does not have it.</summary>
@@ -39,6 +43,8 @@ public partial class GraphNodeView : UserControl
         _imageNode.PropertyChanged -= OnImageNodeChanged;
         _imageNode = null;
         PictureView.Source = null;
+        FigureView?.Show([]);
+        _figure = "";
         _commentBitmap?.Dispose();
         _commentBitmap = null;
     }
@@ -172,6 +178,7 @@ public partial class GraphNodeView : UserControl
         _commentBitmap?.Dispose();
         _commentBitmap = null;
         SetImageStatus(null);
+        UpdateCommentFigure();
         var definition = _imageNode?.Definition.Parameters.FirstOrDefault(item => item.Id == "image");
         var value = definition is null ? null : _imageNode!.GetParameterValue(definition).GetString();
         if (string.IsNullOrEmpty(value)) return;
@@ -193,6 +200,45 @@ public partial class GraphNodeView : UserControl
         {
             SetImageStatus("Panels.CommentImageDecodeFailed");
         }
+    }
+
+    private string _figure = "";
+
+    // #362: the figures are data. A text that is none, from a file that was edited by hand, says why.
+    private void UpdateCommentFigure()
+    {
+        var text = _imageNode?.Parameters?.FirstOrDefault(item => item.Id == CommentFigure.ParameterId)?.Value is { ValueKind: JsonValueKind.String } value ? value.GetString()! : "";
+        if (text == _figure) return;
+        _figure = text;
+        try
+        {
+            var figures = CommentFigure.Parse(text);
+            (figures.Count > 0 ? FigureView ?? MakeFigureView() : FigureView)?.Show(figures);
+        }
+        catch (InvalidDataException error)
+        {
+            FigureView?.Show([]);
+            SetImageStatus(null, error.Message);
+        }
+    }
+
+    // Most comments have no figure, and a control costs time in each card. A LazyPart hears of a new figure later than this view does.
+    private CommentFigureView MakeFigureView()
+    {
+        var view = new CommentFigureView { Name = "Figures", VerticalAlignment = Avalonia.Layout.VerticalAlignment.Top, IsHitTestVisible = false };
+        view.Bind(WidthProperty, new Binding(nameof(GraphNodeViewModel.CommentPictureWidth)));
+        view.Bind(AutomationProperties.NameProperty, view.GetResourceObservable("Text.Comments.Figure"));
+        Part<DockPanel>("CommentPictures")!.Children.Add(view);
+        return view;
+    }
+
+    private async void OnMakeFigureClick(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is not GraphNodeViewModel { IsComment: true } node) return;
+        var figures = await FrameFigures.OfAsync(FrameFigures.Inside(node.Workspace.CreateCurrentSnapshot(), node.Id, node.CommentWidth, node.CommentHeight));
+        if (!ReferenceEquals(DataContext, node) || !node.Workspace.Nodes.Contains(node)) return; // the graph was left while the points were made
+        if (figures.Count == 0) SetImageStatus("Comments.NothingToDraw");
+        else node.Workspace.SetParameter(node, CommentFigure.ParameterId, CommentFigure.ToValue(figures));
     }
 
     private async void OnAddImageClick(object? sender, RoutedEventArgs e)
@@ -277,8 +323,11 @@ public partial class GraphNodeView : UserControl
 
     private void OnRemoveImageClick(object? sender, RoutedEventArgs e)
     {
+        // One step of Undo takes one thing away: the image, and without one the figure.
         if (DataContext is GraphNodeViewModel { IsComment: true } node)
-            node.Workspace.SetParameter(node, "image", JsonSerializer.SerializeToElement(""));
+            node.Workspace.SetParameter(node, HasImage(node) ? "image" : CommentFigure.ParameterId, JsonSerializer.SerializeToElement(""));
     }
 
+    private static bool HasImage(GraphNodeViewModel node) =>
+        node.Parameters?.FirstOrDefault(item => item.Id == "image")?.Value is { ValueKind: JsonValueKind.String } image && image.GetString()!.Length > 0;
 }

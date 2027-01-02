@@ -158,6 +158,9 @@ public sealed class GodotShaderBackend : BuiltInShaderBackend
         if (profile == ShaderProfiles.Material && output.Path.EndsWith(".gdshaderinc", StringComparison.Ordinal))
         {
             var include = ModuleAssembler.Assemble(module, profile, Id, new GlslDialect(material: true, include: true));
+            if (GlslDialect.MissingInAnInclude(include.Body) is { Length: > 0 } words)
+                throw new InvalidDataException($"Shader module '{module.Id}': {string.Join(", ", words)} is not in Godot's shading language, and a .gdshaderinc brings no stand-in for it. " +
+                    "Write it out, such as clamp(x, 0.0, 1.0) for saturate(x).");
             return new(output.Path, context.Banner(module) + "\n" + ModuleAssembler.GuardStart(output.Guard) + include.Body +
                 ModuleAssembler.GuardEnd(output.Guard), include.Bindings);
         }

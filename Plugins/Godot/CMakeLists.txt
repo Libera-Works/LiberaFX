@@ -58,6 +58,8 @@ add_library(liberafx_godot SHARED
     src/Player/LiberaFxGodotViewPlace.cpp
     src/Player/LiberaFxGodotViewPlaceLayout.cpp
     src/Player/LiberaFxGodotPlayerBindings.cpp
+    src/Player/LiberaFxGodotPlayerDraws.cpp
+    src/Player/LiberaFxGodotPreparedDraws.cpp
     src/Player/LiberaFxGodotPlayerPointSets.cpp
     src/Player/LiberaFxGodotPlayerPointSetCurves.cpp
     src/Player/LiberaFxGodotPlayerBoneSlots.cpp
@@ -76,6 +78,8 @@ add_library(liberafx_godot SHARED
     src/Renderer/LiberaFxGodotCpuParticles.cpp
     src/Renderer/Decal/LiberaFxGodotCpuDecals.cpp
     src/Renderer/Light/LiberaFxGodotCpuLights.cpp
+    src/Renderer/Project/LiberaFxGodotRenderers.cpp
+    src/Renderer/Project/LiberaFxGodotProjectDraws.cpp
     src/Renderer/Light/LiberaFxGodotEngineLights.cpp
     src/Renderer/Light/LiberaFxGodotFakeLights.cpp
     src/Renderer/Light/LiberaFxGodotFakeLightPass.cpp
@@ -99,6 +103,7 @@ add_library(liberafx_godot SHARED
     src/Renderer/LiberaFxGodotRenderSubmission.cpp
     src/Renderer/LiberaFxGodotDrawVisibility.cpp
     src/Renderer/Decal/LiberaFxGodotDecalBox.cpp
+    src/Renderer/Decal/LiberaFxGodotDecalLimit.cpp
     src/Renderer/Sprite/LiberaFxGodotCpuSpritesGpu.cpp
     src/Renderer/Sprite/LiberaFxGodotCpuSpriteBatches.cpp
     src/Renderer/Ribbon/LiberaFxGodotRibbon.cpp
@@ -128,6 +133,7 @@ add_library(liberafx_godot SHARED
     src/Gpu/LiberaFxGodotGpuWork.cpp
     src/Gpu/LiberaFxGodotGpuInstances.cpp
     src/Gpu/LiberaFxGodotGpuLive.cpp
+    src/Gpu/LiberaFxGodotGpuMirrored.cpp
     src/Gpu/LiberaFxGodotGpuMaterialParameters.cpp
     src/Gpu/LiberaFxGodotGpuBlend.cpp
     src/Gpu/LiberaFxGodotRaster.cpp
@@ -270,6 +276,7 @@ target_include_directories(liberafx_godot PRIVATE
     src/Renderer/Ribbon
     src/Renderer/Decal
     src/Renderer/Light
+    src/Renderer/Project
     src/Gpu)
 target_link_libraries(liberafx_godot PRIVATE godot::cpp LiberaRuntimeCore liberafx_live_preview)
 target_compile_features(liberafx_godot PRIVATE cxx_std_17)
@@ -280,7 +287,7 @@ endif()
 # The class documentation in the editor's help (F1). A release template has no use for it.
 if(NOT GODOTCPP_TARGET STREQUAL "template_release")
     find_package(Python3 3.4 REQUIRED) # godot-cpp finds it for its own folder only
-    target_doc_sources(liberafx_godot "${CMAKE_CURRENT_SOURCE_DIR}/doc_classes/LiberaFxEffect.xml;${CMAKE_CURRENT_SOURCE_DIR}/doc_classes/LiberaFxGameIoEvent.xml;${CMAKE_CURRENT_SOURCE_DIR}/doc_classes/LiberaFxGlobals.xml;${CMAKE_CURRENT_SOURCE_DIR}/doc_classes/LiberaFxRandom.xml;${CMAKE_CURRENT_SOURCE_DIR}/doc_classes/LiberaFxViewPlace.xml;${CMAKE_CURRENT_SOURCE_DIR}/doc_classes/LiberaPostProcessController.xml;${CMAKE_CURRENT_SOURCE_DIR}/doc_classes/LiberaScreenEffect.xml;${CMAKE_CURRENT_SOURCE_DIR}/doc_classes/LiberaScreenRect.xml")
+    target_doc_sources(liberafx_godot "${CMAKE_CURRENT_SOURCE_DIR}/doc_classes/LiberaFxEffect.xml;${CMAKE_CURRENT_SOURCE_DIR}/doc_classes/LiberaFxGameIoEvent.xml;${CMAKE_CURRENT_SOURCE_DIR}/doc_classes/LiberaFxGlobals.xml;${CMAKE_CURRENT_SOURCE_DIR}/doc_classes/LiberaFxRandom.xml;${CMAKE_CURRENT_SOURCE_DIR}/doc_classes/LiberaFxViewPlace.xml;${CMAKE_CURRENT_SOURCE_DIR}/doc_classes/LiberaPostProcessController.xml;${CMAKE_CURRENT_SOURCE_DIR}/doc_classes/LiberaRenderer.xml;${CMAKE_CURRENT_SOURCE_DIR}/doc_classes/LiberaRendererFrame.xml;${CMAKE_CURRENT_SOURCE_DIR}/doc_classes/LiberaRendererSetup.xml;${CMAKE_CURRENT_SOURCE_DIR}/doc_classes/LiberaRenderers.xml;${CMAKE_CURRENT_SOURCE_DIR}/doc_classes/LiberaScreenEffect.xml;${CMAKE_CURRENT_SOURCE_DIR}/doc_classes/LiberaScreenRect.xml")
 endif()
 option(LIBERAFX_GODOT_TEST_HOOKS "Compile isolated GPU verification hooks" OFF)
 if(LIBERAFX_GODOT_TEST_HOOKS)

@@ -103,7 +103,7 @@ bool FLiberaGpuEffectRuntime::WriteTopologySurface(const TSharedPtr<FLiberaGpuMe
     LiberaGpuAfterSteps([state, target, topologyIndex, cameraInverseView, cameraOrigin,
         cameraProjection](FRHICommandListImmediate& commandList)
     {
-        if (!state->Topologies.IsValidIndex(topologyIndex)) return;
+        if (target->bReleased || !state->Topologies.IsValidIndex(topologyIndex)) return;
         auto& topology = state->Topologies[topologyIndex];
         const auto& draw = *topology.Draw;
         const auto featureLevel = GMaxRHIFeatureLevel;

@@ -4,7 +4,8 @@
 //
 // Space: like the sprite and model batches, the mesh stays in the draw space (effect world under the
 // Draw Matrix, else the scope's own space) and the instance transform is the draw transform (the
-// coordinate basis times the Draw Matrix, else the scope node). Visibility follows the owner through
+// coordinate basis times the Draw Matrix, else the scope node). Where that transform mirrors, as Godot's axes mirror the
+// effect's, the vertices have the mirror in them and the instance has none. Visibility follows the owner through
 // synchronizeCpuScope. Triangles are wound as Godot front faces (clockwise) seen from outside.
 #include "../LiberaFxGodotSurface.h"
 #include "LiberaFxGodotRenderDetail.h"
@@ -33,8 +34,8 @@
 namespace liberafx::godot_adapter {
 
 // A CPU metaball renderer as Core describes it (Render Graph, Marching Cubes settings, Draw Matrix rows) and its
-// material: a Procedural Material, an Engine Material (slot 0 with its textures and inputs, as a sprite's), else the
-// built-in default surface.
+// material: a Procedural Material or an Engine Material (slot 0 with its textures and inputs, as a sprite's). A package
+// always names one (#647).
 auto PackageRenderRenderer::readCpuMetaball(const draw::Draw& described, const TextureBindings& textureBindings,
     const MaterialBindings& materialBindings, const std::vector<GeneratedGpuDrawTexture>* generated,
     CpuParticleDraw& draw) -> Result
@@ -47,18 +48,11 @@ auto PackageRenderRenderer::readCpuMetaball(const draw::Draw& described, const T
     // The material, read like a sprite's (one surface, slot 0).
     const auto procedural = described.proceduralMaterial.has_value();
     const auto engine = !described.materials.empty();
-    if (procedural && engine) return Result::InvalidBinary;
-    if (!procedural && !engine)
-    {
-        draw.material = sprites::MaterialChoice{};
-    }
-    else
-    {
-        auto source = sprites::materialSource(described);
-        source.material = procedural ? "builtin:procedural-material" : "builtin:engine-material";
-        const auto result = prepareSpriteMaterial(source, textureBindings, materialBindings, draw.material);
-        if (result != Result::Ok) return result;
-    }
+    if (procedural == engine) return Result::InvalidBinary;
+    auto source = sprites::materialSource(described);
+    source.material = procedural ? "builtin:procedural-material" : "builtin:engine-material";
+    if (const auto result = prepareSpriteMaterial(source, textureBindings, materialBindings, draw.material); result != Result::Ok)
+        return result;
     draw.proceduralMaterial = draw.material.procedural;
     // Fluid 2D outputs bound to this renderer's Engine Material (the GPU payload's generatedDrawBindings).
     if (generated)
@@ -165,8 +159,13 @@ auto PackageRenderRenderer::updateCpuMetaball(SpawnableHost& host, const Spawnab
     if (const auto placed = placeEffectDraw(host.coordinateBasis(), godot::Transform3D(godot::Basis(), drawOffset), surfaceTransform,
             surfacePlacement); placed != Result::Ok)
         return placed;
+    // Under a mirrored instance Godot takes the front of a two-sided material for its back and turns the normals inwards:
+    // its light would be black. So the vertices have the mirror in them, as the members of a model's mirrored batch.
+    const auto mirrored = surfacePlacement.instance.basis.determinant() < 0;
+    const auto toMesh = mirrored ? kMirror : godot::Transform3D{};
+    const auto instanceTransform = surfacePlacement.instance * toMesh;
     // Draw order (sort-order.md): the instance sits at the sort anchor; the surface's vertices shift into it.
-    server->instance_set_transform(renderable.instance.get(), surfacePlacement.instance);
+    draw_order::moveInstance(renderable.instance.get(), renderable.placed, instanceTransform);
     const auto quality = host.hostQuality(); // #146/#185 LOD view layers of a limited draw, every frame
     if (renderable.fadeKey == 0) // #249 a group's copy gets its group's cameras from updateCpuParticles
         draw_order::applyInstance(renderable.instance.get(), draw.sort, host.coordinateBasis().unitsPerMetre,
@@ -175,7 +174,8 @@ auto PackageRenderRenderer::updateCpuMetaball(SpawnableHost& host, const Spawnab
     else draw_order::applyStackPlace(renderable.instance.get(), draw.sort, host.coordinateBasis().unitsPerMetre);
     renderable.drawWorld = surfaceTransform;
     renderable.hasDrawWorld = !draw.drawRows.empty();
-    renderable.placed = surfacePlacement.instance;
+    renderable.placed = instanceTransform;
+    renderable.metaballMirrored = mirrored;
     renderable.sortShift = surfacePlacement.shift;
     renderable.hasPlaced = true;
     // A Procedural Material blends and culls as it says, once its scope exists; its program binds each frame.
@@ -199,6 +199,7 @@ auto PackageRenderRenderer::updateCpuMetaball(SpawnableHost& host, const Spawnab
     auto result = host.cpuParticleCount(scope, draw.systemNodeId.data(), count);
     if (result != Result::Ok) return result;
     auto spheres = std::vector<liberafx::metaball::Sphere>{};
+    auto shapes = std::vector<liberafx::metaball::Shape>{}; // empty: all are balls
     if (count > 0)
     {
         const auto& graph = *draw.renderGraph;
@@ -265,6 +266,7 @@ auto PackageRenderRenderer::updateCpuMetaball(SpawnableHost& host, const Spawnab
                 !std::isfinite(sphere.radius) || !std::isfinite(sphere.weight))
                 return Result::NonFinite;
             spheres.push_back(sphere);
+            if (slots[4] != 0) shapes.push_back(liberafx::metaball::ShapeAt(row + slots[4]));
         }
     }
     const auto settings = liberafx::metaball::Settings{draw.metaballIsoLevel, draw.metaballVoxelSize, draw.metaballMaxGridResolution};
@@ -273,14 +275,15 @@ auto PackageRenderRenderer::updateCpuMetaball(SpawnableHost& host, const Spawnab
         renderable.cullBox = {}; // an empty surface is always built: it may appear anywhere
         if (!renderable.bounds.present || renderable.metaballMesh->get_surface_count() == 0) return Result::Ok;
         auto box = renderable.metaballMesh->get_aabb();
-        if (!bounds::resolve(renderable.bounds, owner_, surfacePlacement.instance, box, box)) return Result::NonFinite;
+        if (!bounds::resolve(renderable.bounds, owner_, instanceTransform, box, box)) return Result::NonFinite;
         if (renderable.metaballMesh->get_custom_aabb() != box) renderable.metaballMesh->set_custom_aabb(box);
         renderable.cullBox = box;
         return Result::Ok;
     };
-    // #492: balls at rest keep their surface. The vertices also have the shift of the sort anchor in them.
-    const double shift[] = {surfacePlacement.shift.x, surfacePlacement.shift.y, surfacePlacement.shift.z};
-    if (!renderable.metaballMemory.mustBuild(spheres.data(), spheres.size(), settings, shift, std::size(shift)))
+    const auto* shaped = shapes.empty() ? nullptr : shapes.data();
+    // #492: balls at rest keep their surface. The vertices also have the shift of the sort anchor and the mirror in them.
+    const double place[] = {surfacePlacement.shift.x, surfacePlacement.shift.y, surfacePlacement.shift.z, mirrored ? 1.0 : 0.0};
+    if (!renderable.metaballMemory.mustBuild(spheres.data(), spheres.size(), settings, place, std::size(place), shaped))
         return boundSurface();
     // #499: another renderer of the scope with the same surface (colour and Distortion of one system) lends its mesh. A mesh
     // that another one draws is never written again: its owner takes a new one. The culling box is on the mesh.
@@ -303,7 +306,7 @@ auto PackageRenderRenderer::updateCpuMetaball(SpawnableHost& host, const Spawnab
         own.instantiate();
         show(own);
     }
-    const auto mesh = liberafx::metaball::BuildMesh(spheres.data(), spheres.size(), settings, godotThreads());
+    const auto mesh = liberafx::metaball::BuildMesh(spheres.data(), spheres.size(), settings, godotThreads(), shaped);
     ++renderable.metaballBuilds;
     renderable.metaballMesh->clear_surfaces();
     if (mesh.indices.empty() || mesh.indices.size() % 3 != 0)
@@ -335,14 +338,14 @@ auto PackageRenderRenderer::updateCpuMetaball(SpawnableHost& host, const Spawnab
     for (auto index = std::int64_t{}; index < vertexCount; ++index)
     {
         const auto& vertex = mesh.vertices[static_cast<std::size_t>(index)];
-        positionData[index] = godot::Vector3(vertex.position[0], vertex.position[1], vertex.position[2]) + surfacePlacement.shift;
-        normalData[index] = godot::Vector3(vertex.normal[0], vertex.normal[1], vertex.normal[2]);
+        positionData[index] = toMesh.basis.xform(godot::Vector3(vertex.position[0], vertex.position[1], vertex.position[2]) + surfacePlacement.shift);
+        normalData[index] = toMesh.basis.xform(godot::Vector3(vertex.normal[0], vertex.normal[1], vertex.normal[2]));
         uvData[index] = godot::Vector2(vertex.uv[0], vertex.uv[1]);
         colorData[index] = godot::Color(vertex.color[0], vertex.color[1], vertex.color[2], vertex.color[3]);
         for (auto lane = 0; lane < 4; ++lane) exactData[index * 4 + lane] = godot::Math::make_half_float(std::clamp(vertex.color[lane], -65504.0f, 65504.0f));
     }
     // Godot's front faces are clockwise: a triangle whose (b - a) x (c - a) agrees with its outward
-    // vertex normals is reversed. Godot itself reverses culling for a mirrored instance transform.
+    // vertex normals is reversed.
     for (auto first = std::size_t{}; first < mesh.indices.size(); first += 3)
     {
         auto a = mesh.indices[first], b = mesh.indices[first + 1], c = mesh.indices[first + 2];
@@ -400,8 +403,9 @@ auto PackageRenderRenderer::metaballStats() const -> godot::Array
         entry["triangles"] = triangles;
         // Triangles wound as Godot front faces seen from outside (clockwise against their normals).
         entry["outward_triangles"] = outward;
-        // In the draw space, as built (the mesh itself is shifted to the sort anchor, sort-order.md).
-        const auto aabb = renderable.metaballMesh->get_aabb();
+        // In the draw space, as built (the mesh itself is shifted to the sort anchor, sort-order.md, and mirrored).
+        const auto built = renderable.metaballMesh->get_aabb();
+        const auto aabb = renderable.metaballMirrored ? kMirror.xform(built) : built;
         entry["aabb"] = godot::AABB(aabb.position - renderable.sortShift, aabb.size);
         entry["transform"] = renderable.hasDrawWorld ? renderable.drawWorld
             : node && node->is_inside_tree() ? node->get_global_transform() : godot::Transform3D{};
@@ -409,7 +413,7 @@ auto PackageRenderRenderer::metaballStats() const -> godot::Array
         out.push_back(entry);
     };
     for (auto index = std::size_t{}; index < rootCpuRenderables_.size(); ++index)
-        add(rootCpuRenderables_[index], root_, index < rootCpuParticles_.size() ? &rootCpuParticles_[index] : nullptr);
+        add(rootCpuRenderables_[index], root_, index < draws_->rootCpuParticles.size() ? &draws_->rootCpuParticles[index] : nullptr);
     for (const auto& child : children_)
         for (const auto& renderable : child.cpuRenderables) add(renderable, child.node, nullptr);
     return out;

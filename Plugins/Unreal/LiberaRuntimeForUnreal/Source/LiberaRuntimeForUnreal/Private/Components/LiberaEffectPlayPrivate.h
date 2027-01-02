@@ -18,6 +18,7 @@
 #include "LiberaNativeNodesInternal.h"
 #include "LiberaSpawnableAsset.h"
 #include "LiberaSpawnableRenderState.h"
+#include "Render/LiberaRenderCamera.h"
 #include "LiberaProceduralMaterial.h"
 #include "LiberaProceduralScope.h"
 #include "LiberaQualityContext.h"
@@ -90,6 +91,21 @@ inline FLiberaCameraViewSample SampleLiberaGameView(const FLiberaEffectPlay& eff
     if (auto* overrideCamera = effect.Effect().EffectCameraOverride.Get(); IsValid(overrideCamera))
         return SampleLiberaCameraComponent(overrideCamera);
     auto Sample = FLiberaCameraViewSample{};
+    // #580: an effect shown to chosen cameras only reads the first of them.
+    auto Location = FVector::ZeroVector;
+    auto Rotation = FQuat::Identity;
+    auto Projection = FVector4d{};
+    if (const auto* eye = LiberaReadViewCamera(effect, effect.PlayView, Location, Rotation, Projection))
+    {
+        Sample.Transform = FTransform(Rotation, Location);
+        Sample.bValid = true;
+        Sample.Camera = eye->GetUniqueID();
+        Sample.bOrthographic = Projection.X > 0.5;
+        (Sample.bOrthographic ? Sample.OrthoHeight : Sample.Fov) = Projection.Y;
+        Sample.Aspect = Projection.Z;
+        Sample.Near = Projection.W;
+        return Sample;
+    }
     auto* world = effect.GetWorld();
     if (!world || !world->IsGameWorld()) return Sample;
     auto* owner = effect.GetOwner();

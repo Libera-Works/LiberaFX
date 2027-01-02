@@ -32,6 +32,10 @@ int main()
            !validName("dash-name") && !validName("abcdefghijklmnopqrstuvwxyz0123456"));
     LIBERAFX_CHECK(effective("") == kLbGame && effective("Minimap") == "Minimap");
 
+    // #580: the view of a play takes the place of Game, and of no other view.
+    LIBERAFX_CHECK(ofPlay("", "") == kLbGame && ofPlay("Game", "") == kLbGame && ofPlay("Minimap", "") == "Minimap");
+    LIBERAFX_CHECK(ofPlay("", "Left") == "Left" && ofPlay("Game", "Left") == "Left" && ofPlay("Minimap", "Left") == "Minimap");
+
     // An untagged camera draws Game only.
     LIBERAFX_CHECK(cameraDraws("", "") && cameraDraws("Game", "") && !cameraDraws("Minimap", ""));
     // A tagged camera draws exactly what it names.

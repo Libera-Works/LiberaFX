@@ -6,6 +6,7 @@
 #include "../../Source/Collision/LbSceneDepthCollide.h"
 #include "../TestCheck.h"
 #include "liberafx/engine/Gpu/LbGpuLayout.generated.h"
+#include "liberafx/engine/Gpu/LbGpuParticleLayout.h"
 
 #include <cstdio>
 #include <limits>
@@ -71,8 +72,19 @@ inline void storeEvents(uint index, const LiberaParticle& p) { LiberaParticle_ST
 #define LIBERA_LAYOUT(buffer) (gInstructions[3u].y)
 #define LIBERA_LOAD_ROW(buffer, index, row) (g##buffer[(index) * LiberaParticle_ROWS(LIBERA_LAYOUT(buffer)) + (row)])
 #define LIBERA_STORE_ROW(buffer, index, row, value) (g##buffer[(index) * LiberaParticle_ROWS(LIBERA_LAYOUT(buffer)) + (row)] = (value))
-// No case reads a Field or a Point Set.
-inline auto LiberaWorldFieldRead(uint, uint, const float3&) -> float4 { return {}; }
+// A Field whose every output is the number of its search, or 0.5 where none ran: the cases count the searches (#521, #523).
+struct LiberaWorldFieldSample { float number = 0; };
+inline auto gSearches = 0u;
+inline auto LiberaWorldFieldEmptySample() -> LiberaWorldFieldSample { return {}; }
+inline auto LiberaWorldFieldNothingNear(uint, const float3&) -> LiberaWorldFieldSample { return {0.5f}; }
+inline auto LiberaWorldFieldSearch(uint, const float3&) -> LiberaWorldFieldSample { return {static_cast<float>(++gSearches)}; }
+inline auto LiberaWorldFieldOutput(uint, uint selector, const LiberaWorldFieldSample& sample) -> float4
+{
+    auto result = float4{};
+    result.x = sample.number + 100.0f * static_cast<float>(selector);
+    return result;
+}
+// No case reads a Point Set.
 inline auto LiberaPointSetCurvePick(uint, uint, float, float, float, float, uint, uint) -> float4 { return {}; }
 inline auto LiberaPointSetSample(uint, uint, float, uint, float) -> float4 { return {}; }
 inline auto LiberaPointSetRead(const float4&, uint) -> float4 { return {}; }
@@ -133,14 +145,15 @@ struct Step
 constexpr std::uint32_t kCapacity = 3;
 
 // Two particles are born in the first step and none later.
-static auto play(const Kernel& spawn, const Kernel& update, std::uint32_t layout, const std::vector<float>& steps, const std::vector<lsl::float4>& way = {}) -> std::vector<Step>
+static auto play(const Kernel& spawn, const Kernel& update, std::uint32_t layout, const std::vector<float>& steps, const std::vector<lsl::float4>& way = {}, const std::vector<lsl::float4>& birthWay = {}) -> std::vector<Step>
 {
     LIBERAFX_CHECK(record::gpuParticleLayoutKnown(layout));
     lsl::gParticles.values.assign(kCapacity * record::gpuParticleRows(layout), {});
     lsl::gRegisters.values.assign(kCapacity * 16, 0);
     lsl::gSpawnState.values.assign(16, 0);
-    lsl::gFieldMappings.values.assign(35, {});
-    std::copy(way.begin(), way.end(), lsl::gFieldMappings.values.begin() + 22); // of the emitter in each step
+    lsl::gFieldMappings.values.assign(record::kLbGpuFieldMappingRowCount, {});
+    std::copy(way.begin(), way.end(), lsl::gFieldMappings.values.begin() + record::kLbGpuEmitterDeltaRow); // of the emitter in each step
+    std::copy(birthWay.begin(), birthWay.end(), lsl::gFieldMappings.values.begin() + record::kLbGpuSpawnDeltaRow); // the part of it that Spawn reads
     lsl::gInstances.values.assign(8, {});
     lsl::cCapacity = kCapacity;
     lsl::cSpawnStart = lsl::cSpawnTotal = lsl::cSpawnRange = lsl::cQualityTier = lsl::cParticleBase = 0;
@@ -273,7 +286,7 @@ static void sceneDepth()
             const auto column = static_cast<int>(part(17) * 70) - 3, row = static_cast<int>(part(101) * 36) - 2;
             const double place[3] = {((column + 0.5) / 32 - 1) * wide / std::fabs(image.p00), (1 - (row + 0.5) / 16) * wide / std::fabs(image.p11), z};
             const auto cpu = liberafx::scene_depth::sample(image, identity, identity, place);
-            const auto gpu = lsl::LiberaGpuSceneDepth(0, 0, {static_cast<float>(place[0]), static_cast<float>(place[1]), static_cast<float>(z)});
+            const auto gpu = lsl::LiberaGpuSceneDepthHit(0, {static_cast<float>(place[0]), static_cast<float>(place[1]), static_cast<float>(z)}, false);
             LIBERAFX_CHECK(cpu.valid == gpu.valid);
             ++(cpu.valid ? hits : misses);
             if (!cpu.valid) continue;
@@ -287,9 +300,39 @@ static void sceneDepth()
     image = {};
 }
 
+// #521, #523: a World Field searches once for all the outputs of its node, each node for itself, and not at all where the node does not want it.
+static void worldFields()
+{
+    const auto steps = std::vector<float>(3, 0.125f);
+    const auto searches = [&](bool two, std::uint32_t skip, float expected) {
+        auto spawn = Kernel{}, update = Kernel{};
+        spawn.write(record::kLbGpuParticleLifetimeSlot, kFloat, spawn.constant(9.0f));
+        const auto place = update.constant(kFloat3, {1, 2, 3});
+        if (skip != kNone) skip = update.constant(kBool, {static_cast<float>(skip)});
+        const auto read = [&](std::uint32_t op, std::uint32_t a, std::uint32_t b, std::uint32_t output) {
+            const auto value = update.add(op, kFloat, a, b, 7);
+            update.code.back() = output;
+            return value;
+        };
+        // Outputs 1 and 2 of one node, and output 1 of another one behind it.
+        const auto first = read(54, place, skip, 1), second = read(two ? 54 : 91, two ? place : first, two ? skip : kNone, 2);
+        const auto other = read(54, place, kNone, 1);
+        update.write(record::kLbGpuParticleRotationSlot, kFloat, update.add(3, kFloat, update.add(3, kFloat, first, second), other));
+        lsl::gSearches = 0;
+        const auto run = play(spawn, update, record::kLbGpuFullParticleLayout, steps);
+        LIBERAFX_CHECK(run[0].particles[0].rotation == expected);
+        return lsl::gSearches; // of two particles in three steps
+    };
+    LIBERAFX_CHECK(searches(true, kNone, 100 + 1 + 200 + 2 + 100 + 3) == 18); // three reads alone
+    LIBERAFX_CHECK(searches(false, kNone, 100 + 1 + 200 + 1 + 100 + 2) == 12);
+    LIBERAFX_CHECK(searches(false, 0, 100 + 1 + 200 + 1 + 100 + 2) == 12);
+    LIBERAFX_CHECK(searches(false, 1, 100.5f + 200.5f + 100 + 1) == 6); // only the other node searches
+}
+
 int main()
 {
     sceneDepth();
+    worldFields();
     constexpr auto kPosition = record::kLbGpuParticlePositionSlot, kSize = record::kLbGpuParticleSizeSlot, kAge = record::kLbGpuParticleAgeSlot;
     constexpr auto kLifetime = record::kLbGpuParticleLifetimeSlot, kAlive = record::kLbGpuParticleAliveSlot;
     constexpr auto kInfinity = std::numeric_limits<float>::infinity(), kNan = std::numeric_limits<float>::quiet_NaN();
@@ -365,17 +408,17 @@ int main()
         const auto& particle = run[0].particles[0];
         LIBERAFX_CHECK(particle.alive && particle.position[1] == 0 && deaths(run, 0) == 0);
     }
-    for (const auto rested : {0.0f, 1.0f})
     {
-        // After a rest the births have no way of the emitter; the particles that live have it, and never the mark.
+        // #632: the births have their own way of the emitter: a part of it after a rest or dropped time. The particles that live have the whole.
         auto spawn = born(9), update = Kernel{};
         const auto way = [](Kernel& kernel, std::uint32_t row, std::uint32_t type) { return kernel.add(2, type, kNone, kNone, row); };
         spawn.write(kPosition, kFloat3, way(spawn, 11, kFloat3));
         spawn.write(record::kLbGpuParticleColorSlot, kFloat4, way(spawn, 10, kFloat4));
         update.write(record::kLbGpuParticleVelocitySlot, kFloat3, way(update, 11, kFloat3));
-        const auto run = play(spawn, update, record::kLbGpuFullParticleLayout, {0.125f, 0.125f}, {{1, 0, 0, 4}, {0, 1, 0, 5}, {0, 0, 1, 6}, {2, 0, 0, 1}, {4, 5, 6, rested}});
+        const auto run = play(spawn, update, record::kLbGpuFullParticleLayout, {0.125f, 0.125f}, {{1, 0, 0, 4}, {0, 1, 0, 5}, {0, 0, 1, 6}, {2, 0, 0, 1}, {4, 5, 6, 0}},
+            {{1, 0, 0, 1}, {0, 1, 0, 2}, {0, 0, 1, 3}, {5, 0, 0, 1}, {1, 2, 3, 0}});
         const auto& first = run[0].particles[0];
-        LIBERAFX_CHECK(first.position[0] == (rested ? 0 : 4) && first.position[2] == (rested ? 0 : 6) && first.color[0] == (rested ? 0 : 2) && first.color[3] == 1);
+        LIBERAFX_CHECK(first.position[0] == 1 && first.position[2] == 3 && first.color[0] == 5 && first.color[3] == 1);
         LIBERAFX_CHECK(first.velocity[0] == 0 && run[1].particles[0].velocity[0] == 4 && run[1].particles[0].velocity[2] == 6);
     }
     namedAttributes();

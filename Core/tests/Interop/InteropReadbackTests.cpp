@@ -163,6 +163,7 @@ auto copied(const gpu_payload::Constraints& from, const gpu_payload::Program& pr
     out.breakStretch = from.breakStretch;
     out.collideRadius = from.collideRadius;
     out.collideFriction = from.collideFriction;
+    out.tetherLength = from.tetherLength;
     for (const auto& set : program.pointSetPublishes)
         if (set.events == gpu_point_set::kLbEventLinks) out.breakEvents = program.capacity * 2;
     return out;
@@ -187,6 +188,7 @@ auto copied(const gpu_payload::TopologyDraw& from, std::uint32_t capacity) -> Li
     out.loop = from.loop;
     out.valueRows = from.valueRows;
     out.uvMode = from.uvMode;
+    out.joinGroup = from.joinGroup;
     out.maxAge = from.maxAge;
     out.minDistance = from.minDistance;
     out.maxSegment = from.maxSegment;

@@ -18,7 +18,10 @@ namespace LiberaFx.Unity
         // A Flow Map (model 4): its texture.
         private readonly Texture sourceMap;
         private bool askedForWhole;
+        private uint sourceMapWhole; // 1: in the last step
+        private readonly uint seed; // of the effect instance
         private ComputeBuffer worldFieldData;
+        private LiberaStillWords worldFieldSent;
         private int worldFieldWords;
         private readonly LiberaFluidGridReader fluidGrids;
         private Matrix4x4 effectToWorld = Matrix4x4.identity, domainToEffect = Matrix4x4.identity;
@@ -39,6 +42,8 @@ namespace LiberaFx.Unity
         internal RenderTexture ColorOutput => colorOutput;
         internal double DiscardedDelta { get; private set; }
         internal int LastSubsteps { get; private set; }
+        internal bool HeldBack { get; set; } // #622: it waited for room on the graphics card
+        internal LiberaFluidGridKey GridKey => gridKey;
         internal LiberaFluidField FluidField { get; private set; } // null: not a source
 
         internal static ComputeShader ValidateAssets()
@@ -56,13 +61,14 @@ namespace LiberaFx.Unity
         }
 
         internal LiberaFluid2DInstance(Transform owner, LiberaFxPreparedFluidProgram prepared,
-            LiberaFxRenderStatisticsCounter statistics, in LiberaGpuSourceScope scope = default)
+            LiberaFxRenderStatisticsCounter statistics, uint seed = 0, in LiberaGpuSourceScope scope = default, LiberaFxName renderView = default)
         {
             this.owner = owner;
             // Identity until the scope places it: an unconnected Draw Matrix is the host world origin.
             sourceToWorld = Matrix4x4.identity;
             NodeId = prepared.nodeId;
             settings = prepared.settings;
+            this.seed = seed;
             fluidGrids = new LiberaFluidGridReader(settings.inLoop != 0);
             sizeScale = prepared.sizeScale;
             sourceMap = prepared.texture;
@@ -107,7 +113,7 @@ namespace LiberaFx.Unity
                 material.SetFloat("_LiberaFluidIgnition", settings.ignitionTemperature);
                 material.SetFloat("_ExposureCompensation", settings.exposureCompensation);
                 material.SetVector("_LiberaFluidFields_TexelSize", new Vector4(1f / settings.width, 1f / settings.height, settings.width, settings.height));
-                submission = new LiberaFxRenderSubmission(look, statistics) { owner = owner };
+                submission = new LiberaFxRenderSubmission(look, statistics) { owner = owner, renderView = renderView };
                 submission.Configure(mesh, material, 0, owner.gameObject.layer, statistics);
                 Reset();
             }
@@ -150,9 +156,19 @@ namespace LiberaFx.Unity
             if (delta == 0) return;
             // A Flow Map stands still: it is made once for each of its readers. One that went away and comes back is served again.
             var native = settings.Native();
-            NativeDescriptions.Require(LiberaNative.libera_gpu_work_fluid2d_needs_step(&native, ref state, FluidField?.Source.State.readers ?? 0,
+            var readers = FluidField?.Source.State.readers ?? 0;
+            NativeDescriptions.Require(LiberaNative.libera_gpu_work_fluid2d_needs_step(&native, ref state, readers,
                 FluidField != null && FluidField.Source.TakeLost() ? 1u : 0u, out var needed), "libera_gpu_work_fluid2d_needs_step");
             if (needed == 0) return;
+            if (settings.ModelId == 4)
+            {
+                sourceMapWhole = SourceMapIsWhole() ? 1u : 0u;
+                NativeDescriptions.Require(LiberaNative.libera_gpu_work_fluid2d_waits(&native, ref state, readers, sourceMapWhole, out var waits), "libera_gpu_work_fluid2d_waits");
+                if (waits != 0) return;
+            }
+            NativeDescriptions.Require(LiberaNative.libera_fluid2d_pace(&native, ref state, LiberaFluidPictures.Now, ref delta, out var held), "libera_fluid2d_pace");
+            HeldBack |= held != 0;
+            if (held != 0 && delta == 0) return; // it waits. A Flow Map is also made while the effect is paused
             if (worldFieldWords > 0) fluidGrids.Place(worldFieldData);
             Run(delta, FluidField != null && FluidField.BeginStep());
         }
@@ -161,7 +177,7 @@ namespace LiberaFx.Unity
         private void Run(double delta, bool toGpu = false)
         {
             LiberaGpuWork.Clear(); // an exception may have left some
-            var native = settings.Native(); // read each time: settings stay live
+            var native = settings.Native(seed); // read each time: settings stay live
             var discarded = state.discarded;
             ref var item = ref LiberaGpuWork.AddFluid2D(work);
             fixed (NativeGpuWorkFluid2DState* kept = &state)
@@ -182,7 +198,7 @@ namespace LiberaFx.Unity
                 if (settings.ModelId == 4)
                 {
                     item.sourceMap = LiberaGpuWork.Give(sourceMap);
-                    item.sourceMapWhole = delta > 0 && SourceMapIsWhole() ? 1u : 0u;
+                    item.sourceMapWhole = sourceMapWhole;
                     item.sourceMapFromBottom = 1; // Unity's textures start at the bottom, a Flow Map at the first row of the picture
                 }
                 // Fluid Field: once per frame while a Field collects the tags, the coarse grids for its readers. Core knows those on the CPU.
@@ -219,7 +235,7 @@ namespace LiberaFx.Unity
                 worldFieldData?.Release();
                 worldFieldData = new ComputeBuffer(Math.Max(1024, block), 4);
             }
-            if (count > 0) worldFieldData.SetData(words, 0, 0, count);
+            if (count > 0) worldFieldSent.Send(worldFieldData, words, count, count);
             worldFieldWords = block;
         }
 

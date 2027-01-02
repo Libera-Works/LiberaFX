@@ -28,6 +28,7 @@ namespace LiberaFx.Unity.Editor
         static string report = "", playing = "";
         static Camera game, view;
         static int pictures;
+        const int Texels = 128; // of the picture that looks for a shadow, in each direction
 
         public static void Run()
         {
@@ -206,53 +207,73 @@ namespace LiberaFx.Unity.Editor
             UnityEngine.Object.DestroyImmediate(effect.gameObject);
         }
 
-        // A wall behind the effect, in the last picture of its rehearsal: dark where the effect with Cast Shadows stands in the light.
+        // A wall 3 m behind the effect, in the last picture of its rehearsal: dark where the effect with Cast Shadows stands in the light. The
+        // ball is 0.11 m in radius (a particle's 0.25 m at the Iso Level 0.5), so the picture is larger than Prewarm's own of 16 texels: here
+        // one is 4 cm at the wall. In Built-in a white wall is brighter than 1 and a soft shadow as small as this fades away: there the wall is dark
+        // and the shadow hard.
         static void Shadows(RenderPipelineAsset pipeline)
         {
             var before = GraphicsSettings.defaultRenderPipeline;
+            var (distance, shadows) = (QualitySettings.shadowDistance, QualitySettings.shadows);
             LiberaVisualScene.UsePipeline(pipeline);
+            QualitySettings.shadowDistance = 16; // over the picture alone
+            QualitySettings.shadows = ShadowQuality.HardOnly;
             var suns = UnityEngine.Object.FindObjectsByType<Light>(FindObjectsSortMode.None).Where(light => light.enabled).ToArray();
             foreach (var sun in suns) sun.enabled = false;
             var eye = LiberaFxPrewarm.MakeView(game);
             var wall = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            var paint = new Material(wall.GetComponent<Renderer>().sharedMaterial);
+            if (!pipeline) paint.color = new Color(.3f, .3f, .3f);
+            wall.GetComponent<Renderer>().sharedMaterial = paint;
             try
             {
                 wall.layer = LiberaFxPrewarm.Layer;
                 wall.transform.SetPositionAndRotation(eye.transform.position + eye.transform.forward * 8, eye.transform.rotation);
+                eye.fieldOfView = 36;
+                var small = eye.targetTexture;
+                eye.targetTexture = new RenderTexture(small) { width = Texels, height = Texels, hideFlags = HideFlags.DontSave };
+                UnityEngine.Object.DestroyImmediate(small);
                 wall.transform.localScale = Vector3.one * 40;
                 foreach (var renderer in new[] { "direct-metaball", "cpu-metaball", "gpu-metaball" })
                 {
-                    var dark = Brightness(eye, "surface-" + renderer + "-opaque").Zip(Brightness(eye, "shadow-" + renderer + "-opaque"), (off, on) => off - on > .1f).Count(shade => shade);
-                    var name = (pipeline ? "URP" : "Built-in") + ", shadow of a " + renderer;
-                    report += name + ": " + dark + " of 256 texels\n";
-                    if (dark == 0) problems.Add(name + ": Prewarm does not draw it.");
+                    var off = Picture(eye, "surface-" + renderer + "-opaque");
+                    var on = Picture(eye, "shadow-" + renderer + "-opaque");
+                    var ball = on.Count(color => color.g > .2f && color.g > color.r * 2); // the wall is grey
+                    var deepest = off.Zip(on, (without, with) => without.r - with.r).Max();
+                    var dark = off.Zip(on, (without, with) => without.r - with.r > .05f).Count(shade => shade);
+                    var name = (pipeline ? "URP" : "Built-in") + ", a " + renderer;
+                    report += name + ": " + ball + " texels, its shadow " + dark + ", at most " + deepest.ToString("F3") + " darker\n";
+                    if (ball == 0) problems.Add(name + ": Prewarm does not draw it.");
+                    if (dark == 0) problems.Add(name + ": Prewarm does not draw its shadow: the wall is at most " + deepest.ToString("F3") + " darker.");
                 }
             }
             finally
             {
                 UnityEngine.Object.DestroyImmediate(wall);
+                UnityEngine.Object.DestroyImmediate(paint);
                 var target = eye.targetTexture;
                 UnityEngine.Object.DestroyImmediate(eye.gameObject);
                 UnityEngine.Object.DestroyImmediate(target);
                 foreach (var sun in suns) sun.enabled = true;
+                (QualitySettings.shadowDistance, QualitySettings.shadows) = (distance, shadows);
                 LiberaVisualScene.UsePipeline(before);
             }
         }
 
-        static float[] Brightness(Camera eye, string name)
+        static Color[] Picture(Camera eye, string name)
         {
             var effect = Owner(Load(Path.Combine(Environment.GetEnvironmentVariable("LIBERAFX_MATERIAL_PARAMETER_FIXTURES"), name + ".lfxp")));
             if (LiberaFxEffect.Rehearse(effect, eye) is { } problem) problems.Add(problem);
             UnityEngine.Object.DestroyImmediate(effect.gameObject);
-            var flat = RenderTexture.GetTemporary(16, 16, 0, RenderTextureFormat.ARGBFloat, RenderTextureReadWrite.Linear);
+            var flat = RenderTexture.GetTemporary(Texels, Texels, 0, RenderTextureFormat.ARGBFloat, RenderTextureReadWrite.Linear);
             Graphics.Blit(eye.targetTexture, flat); // without its samples
             var active = RenderTexture.active;
             RenderTexture.active = flat;
-            var pixels = new Texture2D(16, 16, TextureFormat.RGBAFloat, false, true);
-            pixels.ReadPixels(new Rect(0, 0, 16, 16), 0, 0);
+            var pixels = new Texture2D(Texels, Texels, TextureFormat.RGBAFloat, false, true);
+            pixels.ReadPixels(new Rect(0, 0, Texels, Texels), 0, 0);
             RenderTexture.active = active;
             RenderTexture.ReleaseTemporary(flat);
-            var result = pixels.GetPixels().Select(color => color.maxColorComponent).ToArray();
+            var result = pixels.GetPixels();
             UnityEngine.Object.DestroyImmediate(pixels);
             return result;
         }

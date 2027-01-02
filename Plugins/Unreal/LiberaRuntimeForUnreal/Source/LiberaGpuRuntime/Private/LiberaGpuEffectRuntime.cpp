@@ -2,6 +2,7 @@
 #include "Algo/AllOf.h"
 #include "Hash/CityHash.h"
 #include "GameFramework/Actor.h"
+#include "Misc/App.h"
 #include "LiberaGpuState.h"
 #include "liberafx/Numbers.h"
 #include "liberafx/engine/PointSets/LbPointSet.h"
@@ -313,7 +314,6 @@ bool FLiberaGpuEffectRuntime::SetEffect(TSharedPtr<const FLiberaGpuEffect> newEf
     FluidConfiguration.Reset();
     Fluid3DConfiguration.Reset();
     Effect = MoveTemp(newEffect);
-    GeneratedTextureSources.Reset();
     LastError.Reset();
     return true;
 }
@@ -415,7 +415,7 @@ bool FLiberaGpuEffectRuntime::SetFluid3D(const liberafx::gpu::Fluid3DSettings& s
 }
 
 bool FLiberaGpuEffectRuntime::SetFluid3DPresentation(const FMatrix44f& domainToHost, const FMatrix44f& effectToHost, bool visible,
-    const liberafx::gpu::Fluid3DSceneLight* light)
+    const liberafx::SceneLight* light, uint64 lightWorld, uint64 lightPlay)
 {
     check(IsInGameThread());
     if (!Fluid3DConfiguration || !LiberaFluid3DTransformsValid(domainToHost, effectToHost))
@@ -426,20 +426,31 @@ bool FLiberaGpuEffectRuntime::SetFluid3DPresentation(const FMatrix44f& domainToH
     Fluid3DConfiguration->DomainToHost = domainToHost;
     Fluid3DConfiguration->EffectToHost = effectToHost;
     Fluid3DConfiguration->bVisible = visible;
-    Fluid3DConfiguration->SceneLight = light ? *light : liberafx::gpu::Fluid3DSceneLight{};
+    Fluid3DConfiguration->SceneLight = light ? *light : liberafx::SceneLight{};
+    auto& chosen = Fluid3DConfiguration->EffectLights;
+    const auto& settings = Fluid3DConfiguration->Settings;
+    if (!visible || lightWorld == 0 || !liberafx::gpu::fluid3DWantsEffectLights(settings)) chosen.Reset();
+    else
+    {
+        if (!chosen) chosen = MakeUnique<liberafx::draw::BoxLightSelection>();
+        const auto box = FMatrix44d(domainToHost); // column vectors, as Core has them
+        chosen->update(lightWorld, liberafx::gpu::fluid3DLeavesOut(settings, lightPlay), &box.M[0][0], {settings.domainWidth, settings.domainHeight, settings.domainDepth}, FApp::GetCurrentTime());
+    }
+    const auto effectLights = chosen ? chosen->lights() : liberafx::draw::BoxLights{};
     if (State && State->Volume)
     {
         if (Fluid3DConfiguration->Settings.model == 2) LiberaWaterExtent::Update();
         auto state = State;
         const auto domainToEffect = Fluid3DConfiguration->DomainToEffect();
         ENQUEUE_RENDER_COMMAND(LiberaGpuFluid3DPresentation)(
-            [state, domainToHost, domainToEffect, visible, scene = Fluid3DConfiguration->SceneLight](FRHICommandListImmediate&)
+            [state, domainToHost, domainToEffect, visible, scene = Fluid3DConfiguration->SceneLight, effectLights](FRHICommandListImmediate&)
             {
                 if (!state->Volume) return;
                 state->Volume->DomainToHost = domainToHost;
                 state->Volume->DomainToEffect = domainToEffect;
                 state->Volume->bVisible = visible;
                 state->Volume->Light.Scene = scene;
+                state->Volume->Light.EffectLights = effectLights;
             });
     }
     LastError.Reset();
@@ -458,25 +469,16 @@ bool FLiberaGpuEffectRuntime::TakeFluidLeftOut(liberafx::gpu::FluidGridKey& flui
     return true;
 }
 
+bool FLiberaGpuEffectRuntime::TakeFluidHeldBack(liberafx::gpu::FluidGridKey& fluid) const
+{
+    if (!State || !(State->Volume ? State->Volume->bHeldBack : State->bFluidHeldBack).exchange(false)) return false;
+    fluid = State->Volume ? liberafx::gpu::fluidGridKey(State->Volume->Settings) : liberafx::gpu::fluidGridKey(State->FluidSettings);
+    return true;
+}
+
 bool FLiberaGpuEffectRuntime::IsFluid3D() const
 {
     return Fluid3DConfiguration.IsValid();
-}
-
-bool FLiberaGpuEffectRuntime::BindGeneratedTexture(int32 slot,
-    FLiberaGpuEffectRuntime* producer, liberafx::gpu_payload::GeneratedOutput output)
-{
-    check(IsInGameThread());
-    const auto program = Effect ? Effect->GetProgram() : FLiberaGpuEffect::FProgram{};
-    if (!program || slot < 0 || slot >= int32(program->resources.size()) || !program->resources[slot].producer || !producer || !producer->State || !producer->State->bFluid2D ||
-        output != program->resources[slot].output)
-    {
-        LastError = TEXT("Generated GPU texture binding is invalid or its producer is inactive.");
-        return false;
-    }
-    GeneratedTextureSources.Add(slot, producer->State);
-    LastError.Reset();
-    return true;
 }
 
 void FLiberaGpuEffectRuntime::SetLodTokens(TArray<uint32> tokens)
@@ -620,6 +622,7 @@ bool FLiberaGpuEffectRuntime::ResetEffect()
         state->Volume->DomainToEffect = configuration.DomainToEffect();
         state->Volume->bVisible = configuration.bVisible;
         state->Volume->Light.Scene = configuration.SceneLight;
+        if (configuration.EffectLights) state->Volume->Light.EffectLights = configuration.EffectLights->lights();
         state->Volume->Seed = configuration.Seed;
         if (configuration.SurfaceEvents)
             for (const auto& events : *configuration.SurfaceEvents)
@@ -692,29 +695,7 @@ bool FLiberaGpuEffectRuntime::ResetEffect()
             state->EffectToHost = RenderEffectToHost;
             state->UnitsPerMetre = float(RenderBasis.unitsPerMetre);
         }
-        for (auto slot = 0; slot < int32(program.resources.size()); ++slot)
-        {
-            const auto& resource = program.resources[slot];
-            FLiberaGpuRenderTexture binding;
-            binding.bBuiltinWhite = resource.path == "builtin:white";
-            binding.bGenerated = resource.producer.has_value();
-            binding.bGeneratedFields = resource.output == liberafx::gpu_payload::GeneratedOutput::Field;
-            binding.bGeneratedStraight = resource.output == liberafx::gpu_payload::GeneratedOutput::Color;
-            binding.bSceneDepth = resource.kind == liberafx::gpu_payload::ResourceKind::SceneDepth;
-            state->bUsesSceneDepth |= binding.bSceneDepth;
-            if (binding.bGenerated)
-            {
-                const auto* producer = GeneratedTextureSources.Find(slot);
-                if (!producer || !producer->IsValid())
-                {
-                    LastError = TEXT("Generated texture producer is not active in this scope.");
-                    return false;
-                }
-                binding.GeneratedOwner = producer->Pin();
-            }
-            if (const auto& texture = Effect->GetTextures()[slot]) binding.Reference = texture->TextureReference.TextureReferenceRHI;
-            state->Textures.Add(MoveTemp(binding));
-        }
+        state->bUsesSceneDepth = program.sceneDepthStages != 0;
         state->MaximumRegisters = FMath::Max(program.kernels[0].registers, program.kernels[1].registers);
         TopologyValues.Reset();
         for (const auto& draw : program.topologyDraws)

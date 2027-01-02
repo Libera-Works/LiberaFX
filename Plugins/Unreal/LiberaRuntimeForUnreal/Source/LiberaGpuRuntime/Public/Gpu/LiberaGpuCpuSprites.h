@@ -11,6 +11,7 @@
 #include "Render/LiberaRenderTargetPass.h"
 #include "liberafx/engine/Renderer/LbCpuSpriteGpu.h"
 #include "liberafx/engine/Renderer/LbDrawDescription.h"
+#include "liberafx/engine/Renderer/LbDrawnPlaces.h"
 #include "liberafx/engine/Renderer/LbRenderGraph.h"
 
 class FSceneInterface;
@@ -54,6 +55,13 @@ struct FLiberaGpuCpuSpriteFrame
     // A batch frame may leave Particles, Custom and SegmentOf empty and name its members' frames here instead: the
     // render thread then gathers them straight into the upload (no copy on the game thread). Count is their sum.
     TArray<TSharedPtr<const FLiberaGpuCpuSpriteFrame, ESPMode::ThreadSafe>> Parts;
+    // #573, opaque and masked models while a view asks for their velocity: which particle each of Particles is, one more than the highest of
+    // their slots, and whether the game put the effect somewhere else in this frame.
+    TArray<liberafx::CpuParticlePlace> Places;
+    uint32 PlaceRows = 0;
+    bool bPutElsewhere = false;
+    // Where the slots of each of Parts (or of this frame alone) are in the tables of the primitive; empty: no velocity.
+    TArray<liberafx::PlaceMember> PlaceMembers;
     // Whether Particles (or Parts) hold Count particles.
     bool HasParticles() const;
 };

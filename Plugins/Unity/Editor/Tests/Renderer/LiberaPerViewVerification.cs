@@ -49,6 +49,7 @@ namespace LiberaFx.Unity.Editor
             LiberaFxLodViews.Reset();
             var left = MakeCamera("Left Camera", -3);
             var right = MakeCamera("Right Camera", 3);
+            CheckNumbers(left, right, Path.Combine(directory, "per-view.lfxp"));
             foreach (var file in new[] { "per-view.lfxp", "per-view-gpu.lfxp", "per-view-gpu-ribbon.lfxp", "per-view-ribbon.lfxp",
                          "per-view-chain-ribbon.lfxp" })
                 Check(directory, file, left, right);
@@ -57,6 +58,75 @@ namespace LiberaFx.Unity.Editor
                          "per-view-wrap.lfxp", "per-view-wrap-gpu.lfxp" })
                 CheckModel(directory, file, left, right);
             CheckDecals(directory, left, right);
+        }
+
+        // #388: which camera draws which view goes by the numbers of the names. The lists are made again after a change, not for an effect that
+        // starts or ends, and a question allocates nothing.
+        static void CheckNumbers(Camera left, Camera right, string file)
+        {
+            var game = LiberaFxSharedNameList.Name("Game");
+            var map = LiberaFxSharedNameList.Name("PerViewMap");
+            var lower = LiberaFxSharedNameList.Name("perviewmap");
+            void Is(string when, bool leftGame, bool leftMap, bool rightGame, bool rightMap)
+            {
+                var found = (LiberaFxRenderViewFilter.Draws(left, game), LiberaFxRenderViewFilter.Draws(left, map),
+                    LiberaFxRenderViewFilter.Draws(right, game), LiberaFxRenderViewFilter.Draws(right, map));
+                Check(found == (leftGame, leftMap, rightGame, rightMap), "Render Views, " + when + ": " + found);
+                Check(!LiberaFxRenderViewFilter.Draws(left, lower), "Render Views, " + when + ": a name in lower case is another name.");
+            }
+            Is("no list", true, false, true, false);
+            var tag = left.gameObject.AddComponent<LiberaFxRenderViews>();
+            var other = new GameObject("Render View numbers").AddComponent<LiberaFxEffect>();
+            try
+            {
+                Is("an empty list", true, false, true, false);
+                tag.Views = new[] { "not a name!" };
+                Is("only a name that cannot be", true, false, true, false);
+                tag.Views = new[] { "PerViewMap" };
+                Is("a list", false, true, true, false);
+                Check(LiberaFxRenderViewFilter.CameraFor(map, right) == left && LiberaFxRenderViewFilter.CameraFor(game, right) == right,
+                    "Render Views: a view is evaluated for the camera that draws it.");
+                tag.Views[0] = "Game"; // a copy
+                Is("a changed copy", false, true, true, false);
+                tag.Views = new[] { "PerViewMap", "Game" };
+                Is("a list with Game", true, true, true, false);
+                tag.enabled = false;
+                Is("the list is off", true, false, true, false);
+                tag.enabled = true;
+
+                other.SetCameraView("PerViewMap", right);
+                Is("an effect maps the other camera", true, true, false, true);
+                var builds = LiberaFxRenderViewFilter.BuildsForTest;
+                other.SetCameraView("PerViewMap", right);
+                var played = Play("per-view.lfxp", File.ReadAllBytes(file), null);
+                Is("an effect starts", true, true, false, true);
+                played.Stop();
+                Object.DestroyImmediate(played.gameObject);
+                Is("an effect ends", true, true, false, true);
+                Check(LiberaFxRenderViewFilter.BuildsForTest == builds, "Render Views: an effect that starts and ends makes no lists again.");
+                var allocated = LiberaManagedAllocations.Count(() =>
+                {
+                    for (var index = 0; index < 20; ++index)
+                    {
+                        LiberaFxRenderViewFilter.Draws(left, map);
+                        LiberaFxRenderViewFilter.Draws(right, game);
+                        LiberaFxRenderViewFilter.CameraFor(map, right);
+                    }
+                });
+                Check(allocated == 0, "Render Views: the questions of a frame allocate " + allocated + " objects.");
+                other.SetCameraView("PerViewMap", null);
+                Is("the mapping is gone", true, true, true, false);
+                other.SetCameraView("PerViewMap", right);
+                other.gameObject.SetActive(false);
+                other.ReleaseInEditMode(); // Unity calls no OnDisable of it outside Play
+                Is("the mapping effect is off", true, true, true, false);
+            }
+            finally
+            {
+                Object.DestroyImmediate(tag);
+                Object.DestroyImmediate(other.gameObject);
+            }
+            Is("the list is gone", true, false, true, false);
         }
 
         // The projectors placed while the main camera is on one side, on the other, and back.

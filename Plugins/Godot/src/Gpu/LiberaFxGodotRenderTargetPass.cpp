@@ -211,7 +211,7 @@ auto RenderTargetPass::buffer(RenderingDevice& rd, std::vector<std::pair<RID, st
 auto RenderTargetPass::render(RenderingDevice& rd, RenderSceneBuffersRD& buffers, RenderSceneData& scene,
     std::uint64_t scenario, std::uint64_t camera) -> RID
 {
-    auto frame = snapshot(scenario);
+    auto frame = snapshot(scenario, camera);
     const auto internal = buffers.get_internal_size();
     if (frame.slots.empty() || internal.x <= 0 || internal.y <= 0) return RID{};
     auto anyDraw = std::any_of(frame.sprites.begin(), frame.sprites.end(), [](const auto& draws) { return !draws.empty(); });
@@ -328,6 +328,9 @@ auto RenderTargetPass::render(RenderingDevice& rd, RenderSceneBuffersRD& buffers
                     rd.free_rid(draw.set);
                 continue;
             }
+            const auto& material = sprites->material;
+            const auto program = resolve(material.program, RID{});
+            if (!program.is_valid()) continue; // the program's texture is not there yet
             auto instances = sprites->gpuInstances, custom = sprites->gpuCustom;
             auto count = sprites->count;
             const auto drawSlot = drawIndex++;
@@ -350,10 +353,8 @@ auto RenderTargetPass::render(RenderingDevice& rd, RenderSceneBuffersRD& buffers
                 rd.buffer_update(custom, 0, customBytes, bytes);
             }
             if (count == 0 || !instances.is_valid() || !custom.is_valid()) continue;
-            const auto& material = sprites->material;
-            const auto program = material.program.is_valid() ? material.count : 0u;
-            const auto values = program ? resolve(material.values, RID{}) : RID{};
-            const auto extra = program && material.extraCount ? resolve(material.extra, RID{}) : RID{};
+            const auto values = resolve(material.values, RID{});
+            const auto extra = material.extraCount ? resolve(material.extra, RID{}) : RID{};
             auto constants = PackedByteArray{};
             constants.resize(constantBytes);
             constants.fill(0);
@@ -362,10 +363,10 @@ auto RenderTargetPass::render(RenderingDevice& rd, RenderSceneBuffersRD& buffers
             putFloats(data + 64, float(sprites->origin[0]), float(sprites->origin[1]), float(sprites->origin[2]), 0.0f);
             putWords(data + 80, count, sprites->customStride, sprites->particlesPerPart,
                 (depthTest ? 1u : 0u) | (values.is_valid() ? 2u : 0u));
-            putWords(data + 96, program, static_cast<std::uint32_t>(material.result), extra.is_valid() ? material.extraCount : 0u,
+            putWords(data + 96, material.count, static_cast<std::uint32_t>(material.result), extra.is_valid() ? material.extraCount : 0u,
                 extra.is_valid() ? material.extraWidth : 0u);
             // Godot's device depth is reversed as Unreal's: a fragment is visible when z >= the scene's z.
-            putFloats(data + 112, material.time, material.emission, 1.0f, program ? material.surface : -2.0f);
+            putFloats(data + 112, material.time, material.emission, 1.0f, material.surface);
             // Slot pixel -> scene depth uv: the slot texture covers the whole view.
             putFloats(data + 128, 1.0f / float(size.x), 1.0f / float(size.y), 0.0f, 0.0f);
             const auto parameters = buffer(rd, constantBuffers_, drawSlot, constantBytes, true);
@@ -374,7 +375,7 @@ auto RenderTargetPass::render(RenderingDevice& rd, RenderSceneBuffersRD& buffers
             bindings.append(uniform(RenderingDevice::UNIFORM_TYPE_STORAGE_BUFFER, 0, instances));
             bindings.append(uniform(RenderingDevice::UNIFORM_TYPE_STORAGE_BUFFER, 1, custom));
             bindings.append(uniform(RenderingDevice::UNIFORM_TYPE_SAMPLER_WITH_TEXTURE, 2, pointSampler_, depthTest ? kLbSceneDepth : white_));
-            bindings.append(uniform(RenderingDevice::UNIFORM_TYPE_SAMPLER_WITH_TEXTURE, 3, pointSampler_, program ? resolve(material.program, white_) : white_));
+            bindings.append(uniform(RenderingDevice::UNIFORM_TYPE_SAMPLER_WITH_TEXTURE, 3, pointSampler_, program));
             for (auto texture = 0; texture < LIBERA_PIXEL_MAX_TEXTURES; ++texture)
                 bindings.append(uniform(RenderingDevice::UNIFORM_TYPE_SAMPLER_WITH_TEXTURE, 4 + texture, linearSampler_,
                     resolve(material.textures[static_cast<std::size_t>(texture)], white_, (material.pictures >> texture & 1u) != 0)));
@@ -382,7 +383,7 @@ auto RenderTargetPass::render(RenderingDevice& rd, RenderSceneBuffersRD& buffers
             bindings.append(uniform(RenderingDevice::UNIFORM_TYPE_SAMPLER_WITH_TEXTURE, kLbAfterTextures, pointSampler_, extra.is_valid() ? extra : white_));
             bindings.append(uniform(RenderingDevice::UNIFORM_TYPE_SAMPLER_WITH_TEXTURE, kLbAfterTextures + 1, pointSampler_, values.is_valid() ? values : white_));
             bindings.append(uniform(RenderingDevice::UNIFORM_TYPE_UNIFORM_BUFFER, kLbAfterTextures + 2, parameters));
-            const auto set = rd.uniform_set_create(bindings, shader_, 0);
+            const auto set = raster::uniformSet(rd, bindings, shader_);
             const auto blend = sprites->blend >= 0 ? sprites->blend : render_targets::blendIndex(definition.blend);
             const auto drawPipeline = pipeline(rd, blend, framebufferFormat);
             if (!set.is_valid() || !drawPipeline.is_valid())

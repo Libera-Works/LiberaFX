@@ -34,7 +34,7 @@ public sealed partial class EditorNativeHostSession : IDisposable
     private ulong _handle;
     private bool _disposed;
     private bool _counted;
-    private bool _finished;
+    private bool _finished, _warm;
     private static int _activeOwners;
     public static int ActiveOwnerCount => Volatile.Read(ref _activeOwners);
     public int ActiveCount => _instances.Count;
@@ -88,14 +88,25 @@ public sealed partial class EditorNativeHostSession : IDisposable
     /// <summary>#271: the wall time of the last Advance's native calls (event draining not included).</summary>
     public double LastAdvanceSeconds { get; private set; }
 
+    /// <summary>The first call takes the whole Effect Warmup: an engine spreads a heavy one over several frames for its GPU
+    /// (#630), but nothing is drawn here, and a measured time must not count those frames.</summary>
     public void Advance(double time, double delta = 0)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         LastAdvanceSeconds = 0;
+        Step(time, delta, false);
+        if (_warm || _package.WarmupTime == 0) return;
+        _warm = true;
+        if (RootVisible) Step(0, 0, true);
+    }
+
+    private void Step(double time, double delta, bool allSteps)
+    {
         for (var attempt = 0; attempt < 64; ++attempt)
         {
             var start = System.Diagnostics.Stopwatch.GetTimestamp();
-            var result = _world != 0 ? AdvanceThroughWorld(time, delta) // #233
+            var result = _world != 0 ? AdvanceThroughWorld(time, delta, allSteps) // #233
+                : allSteps ? Fn<AdvanceHostBy>("libera_spawnable_host_advance_by")(_handle, delta)
                 : Fn<AdvanceHost>("libera_spawnable_host_advance")(_handle, time, delta);
             LastAdvanceSeconds += System.Diagnostics.Stopwatch.GetElapsedTime(start).TotalSeconds; // #271
             Drain();
@@ -292,6 +303,8 @@ public sealed partial class EditorNativeHostSession : IDisposable
     private delegate int Create(byte[] data, ulong bytes, uint active, ulong memory, uint events, uint budget, out ulong handle);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
     private delegate int AdvanceHost(ulong handle, double time, double delta);
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    private delegate int AdvanceHostBy(ulong handle, double seconds);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
     private delegate int MeshIdentities(ulong handle, byte[]? buffer, uint capacity, out uint bytes, out uint count);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]

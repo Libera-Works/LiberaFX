@@ -18,6 +18,7 @@
 #include "liberafx/engine/Renderer/LbMetaballMemory.h"
 #include "Light/LiberaFxGodotEngineLights.h"
 #include "Light/LiberaFxGodotFakeLights.h"
+#include "Project/LiberaFxGodotProjectDraws.h"
 #include "liberafx/engine/Host/LbSpawnableHost.h"
 #include "liberafx/engine/Renderer/LbParticleSprite.h"
 #include "LiberaFxGodotMaterialParameters.h"
@@ -80,9 +81,12 @@ using MaterialBindings = std::unordered_map<std::string, godot::Ref<godot::Mater
 // CPU package renderer. Engine assets are supplied explicitly by the Godot caller.
 class PackageRenderRenderer final {
 public:
+    struct Draws;
+    // kept: what an earlier play of the effect has read (PreparedDraws); null in it: it is read here, and given back.
     static auto create(const host::EffectPlan& plan, const MeshBindings& meshBindings,
                        const TextureBindings& textureBindings, const MaterialBindings& materialBindings,
-                       std::unique_ptr<PackageRenderRenderer>& out, godot::String& error, PackageGpuRenderer* gpu = nullptr) -> Result;
+                       std::unique_ptr<PackageRenderRenderer>& out, godot::String& error, PackageGpuRenderer* gpu = nullptr,
+                       std::shared_ptr<const Draws>* kept = nullptr) -> Result;
     ~PackageRenderRenderer();
 
     // `host` has the graphics memory of the effect; `error`: what does not fit, with `effectName`.
@@ -94,12 +98,14 @@ public:
     auto updateValues(SpawnableHost& host, double effectTime) -> Result;
     auto renderStats() const -> godot::Dictionary;
     // #300: why renderers of this effect keep a material per effect (Core's draw::Draw::unmerged of every scope).
-    auto unmerged() const -> const godot::PackedStringArray& { return unmerged_; }
-    // #302: the project renderers this effect names and nobody registered.
-    auto missingRenderers() const -> const godot::PackedStringArray& { return missingRenderers_; }
+    auto unmerged() const -> const godot::PackedStringArray& { return draws_->unmerged; }
+    // #302: the project renderers this effect names and nobody has registered by now, each once.
+    auto missingRenderers() const -> godot::PackedStringArray;
     auto missingRenderers(const std::uint8_t containerId[16]) const -> std::uint32_t; // the draws left out in one instance of this group
     // Once when a play starts: counts the root's draws that were left out and warns once per renderer name and run.
     void reportMissingRenderers(SpawnableHost& host, const godot::String& effect) const;
+    // #647: the slots of the CPU particles' models that nobody gave a material; Core has the sentence for the log.
+    void reportPlainSlots(SpawnableHost& host) const;
     // #257: the three numbers the player reports every frame (renderStats' ribbon_vertices,
     // cpu_particle_active_records, draw_skips), without building the dictionary.
     void engineCounts(std::uint64_t& ribbonVertices, std::uint64_t& cpuActiveRecords, std::uint64_t& drawSkips) const;
@@ -113,11 +119,6 @@ public:
     void resetRibbonHistories();
 
 private:
-    // #302: the project draws of one render configuration that are left out; names collects those of the whole effect.
-    struct MissingRenderers final {
-        godot::PackedStringArray& names;
-        std::uint32_t draws = 0;
-    };
     struct Input final {
         std::array<std::uint8_t, 16> sourceNodeId{};
         std::array<double, 4> defaults{};
@@ -151,6 +152,7 @@ private:
         godot::Ref<godot::QuadMesh> quad;
         std::unordered_map<std::int32_t, godot::Ref<godot::ShaderMaterial>> shaderMaterials;
         OwnedRenderingRid instance;
+        std::uint64_t picture = 0; // #515: ScopePause::picture that the strip was built from, or 0
     };
     struct CpuParticleDraw final {
         std::vector<std::uint32_t> materialCustomSlots;
@@ -206,6 +208,7 @@ private:
         bool decal = false;
         double decalMaxAngle = 180;
         std::shared_ptr<const liberafx::draw::Draw> light; // #150 a Light Renderer: what draw::LightCard reads
+        std::shared_ptr<const liberafx::draw::Draw> project; // #302 a renderer of the project; material is its Engine Material
     };
     struct CpuParticleRenderInstance final {
         bool castShadows = false;
@@ -230,12 +233,17 @@ private:
         std::vector<float> particleExtraBatch;
         std::size_t instanceStride = 16;
         godot::Ref<godot::QuadMesh> quad;
-        godot::PackedFloat32Array buffer;
+        InstanceRows buffer;
         std::uint32_t capacity = 0;
         std::uint32_t activeCount = 0;
         godot::Basis boundsBasis;
         godot::Transform3D drawWorld;
         bool hasDrawWorld = false;
+        std::uint64_t picture = 0;       // #515: ScopePause::picture that its instances were written for, or 0,
+        godot::Transform3D pictureAt;    // and where they stood then: the positions are relative to it
+        godot::Vector3 pictureShift;
+        // Nothing of it has to be written again.
+        [[nodiscard]] bool rests(std::uint64_t still) const noexcept { return still != 0 && still == picture; }
         // The instance transform of the last update: the draw basis at the sort anchor; the positions written
         // then are shifted by sortShift into it (draw_order::place).
         godot::Transform3D placed;
@@ -267,7 +275,7 @@ private:
         // Model particles placed with a mirrored (negative-determinant) axis set. Godot reverses
         // culling per instance, not per MultiMesh member, so these draw from a second MultiMesh
         // whose instance is mirrored by kMirror and whose members are kMirror * their placement.
-        godot::PackedFloat32Array mirrorBuffer;
+        InstanceRows mirrorBuffer;
         std::uint32_t mirrorCapacity = 0;
         std::uint32_t mirrorCount = 0;
         OwnedRenderingRid mirrorMultiMesh;
@@ -275,6 +283,7 @@ private:
         godot::Ref<godot::ArrayMesh> metaballMesh;
         liberafx::metaball::SurfaceMemory metaballMemory; // #492: what metaballMesh was built from
         std::int64_t metaballBuilds = 0;
+        bool metaballMirrored = false; // metaballMesh is kMirror times the surface in the draw space
         // A sprite under a Render Texture target: its entry in the slot registry (#131).
         std::unique_ptr<render_targets::Handle> renderTarget;
         // A model, metaball or Engine Material sprite under a Render Texture target: its layer (#132).
@@ -287,11 +296,13 @@ private:
         godot::Ref<godot::Texture2D> decalAlbedo, decalNormal, decalEmission;
         godot::Color decalTint{1, 1, 1, 1};
         std::uint64_t decalKey = 0; // #249 the decal set's LOD key (lod_views::nextDrawKey)
+        std::uint64_t decalsCounted = 0; // #546 decal_limit::isTurn
         // #150 a Light Renderer's lights.
         std::unique_ptr<liberafx::draw::LightCard> lights;
         std::shared_ptr<fake_lights::Set> fakeLights; // a card of Fake Lights: its share of the picture pass
         EngineLights engineLights;
-        std::uint64_t lightKey = 0;
+        std::uint64_t lightKey = 0; // the LOD key of these and of a project's renderer
+        project_renderers::CardOwner project; // #302
         // #151 fix 2b: a sprite drawn through the GPU sprite chain (instances written on the GPU), null on the CPU path.
         std::shared_ptr<gpu_detail::CpuSpriteGpu> gpuSprites;
         // #265: this draw's member of its shared world's batch while it batches (released with the renderable).
@@ -299,6 +310,7 @@ private:
         // #300: what each instance gives its material; null when the material does not include parameters.gdshaderinc.
         std::unique_ptr<material_parameters::Values> parameters;
         bool materialShared = false; // the sprite's material is every effect's: nothing is set on it
+        bool materialWaits = false;  // #617: the quad gets the sprite's material when it draws itself (drawsItself)
         double vertexReach = 0; // #375: the CPU path's longest World Offset, host units
         std::vector<std::uint32_t> mirroredParticles; // a CPU model's, whose values come after the plain ones
         // #285: the MultiMesh's RenderingDevice buffer the slot pass reads, fetched again when the MultiMesh grows.
@@ -311,6 +323,15 @@ private:
         bool skipped = false; // this frame built nothing (off or unseen)
         std::uint32_t cameraMask = 0; // #303 split per camera: the layer bit of the camera it is built for, else 0
         bool cameraSplit = false; // #285 split per camera: this instance shows to group 0's camera only
+
+        // Godot holds 19 descriptors for the material of a Procedural Material's sprite from the moment when something draws with it, so
+        // a draw that a batch draws from its first frame on never gives its quad the material.
+        void drawsItself()
+        {
+            if (!materialWaits) return;
+            quad->set_material(drawMaterial);
+            materialWaits = false;
+        }
     };
     // #249: the key LOD and LOD Fade use for a CPU draw (its instance, or a group copy's draw).
     static auto materialReadsLodFade(const CpuParticleDraw& draw, const CpuParticleRenderInstance& renderable) -> bool; // #285
@@ -322,10 +343,19 @@ private:
     static inline const godot::Transform3D kMirror{godot::Basis(-1, 0, 0, 0, 1, 0, 0, 0, 1), godot::Vector3{}};
     struct TemplateDraws final {
         std::array<std::uint8_t, 16> containerId{};
-        std::uint32_t missingRenderers = 0; // #302: its draws whose renderer is not registered
         std::vector<Draw> draws;
         std::vector<CpuParticleDraw> cpuParticles;
     };
+public:
+    // What is read of the CPU draws of an effect before it plays. Nothing changes it afterwards, so the plays of an effect share one.
+    struct Draws final {
+        godot::PackedStringArray unmerged; // #300: of all scopes
+        std::vector<Draw> root;
+        std::vector<CpuParticleDraw> rootCpuParticles;
+        std::vector<TemplateDraws> templates;
+        godot::String rootRenderView = "Game";
+    };
+private:
     struct VisualScope final {
         VisualScope() = default;
         VisualScope(const VisualScope&) = delete;
@@ -347,6 +377,7 @@ private:
     };
 
     PackageGpuRenderer* gpu_ = nullptr;
+    std::uint64_t stillPicture_ = 0; // #515: ScopePause::picture of the scope that is updated now
     std::unique_ptr<ProceduralPackageRenderer> procedural_;
     PackageRenderRenderer(const MeshBindings& meshBindings,
                           const TextureBindings& textureBindings);
@@ -362,7 +393,7 @@ private:
                           std::vector<Draw>& out,
                           std::vector<CpuParticleDraw>& cpuParticles,
                           const std::vector<GeneratedGpuDrawTexture>* generated,
-                          godot::String& renderView, godot::PackedStringArray& unmerged, MissingRenderers& missing, godot::String& error) -> Result;
+                          godot::String& renderView, godot::PackedStringArray& unmerged, godot::String& error) -> Result;
     static auto readRibbon(const draw::Draw& described, const godot::String& view,
         const TextureBindings& textureBindings, const MaterialBindings& materialBindings,
         const std::vector<GeneratedGpuDrawTexture>* generated, Draw& draw) -> Result;
@@ -403,6 +434,12 @@ private:
         CpuParticleDraw& draw) -> Result;
     static auto readCpuSprite(const draw::Draw& described, const TextureBindings& textureBindings,
         const MaterialBindings& materialBindings, CpuParticleDraw& draw) -> Result;
+    // #302 (Project/LiberaFxGodotProjectDraws.cpp): what the project's code draws.
+    static auto readCpuProject(const draw::Draw& described, const TextureBindings& textureBindings,
+        const MaterialBindings& materialBindings, CpuParticleDraw& draw) -> Result;
+    auto updateCpuProject(SpawnableHost& host, const SpawnableScope& scope, const CpuParticleDraw& draw,
+        CpuParticleRenderInstance& renderable, godot::Node3D& node) -> Result;
+    static auto missingDraws(const std::vector<CpuParticleDraw>& draws, std::vector<const draw::ProjectRenderer*>* each = nullptr) -> std::uint32_t;
     static auto uuidString(const std::uint8_t* bytes) -> godot::String;
     auto makeRenderable(godot::Node3D& parent, const Draw& draw,
                         RenderInstance& out, const std::array<std::uint8_t, 16>& container = {},
@@ -517,7 +554,7 @@ private:
     auto currentRibbonCamera() const -> godot::Camera3D*;
 public:
     // #128: the root scope's Render View (the post process values go to the camera that draws it).
-    auto rootRenderView() const -> const godot::String& { return rootRenderView_; }
+    auto rootRenderView() const -> const godot::String& { return draws_->rootRenderView; }
 private:
     void synchronizeScope(godot::Node3D& scope, std::vector<RenderInstance>& renderables,
                           bool enabled, bool exiting = false);
@@ -536,12 +573,7 @@ private:
 
     MeshBindings meshBindings_;
     TextureBindings textureBindings_;
-    godot::PackedStringArray unmerged_;
-    godot::PackedStringArray missingRenderers_; // #302
-    std::uint32_t rootMissingRenderers_ = 0;
-    std::vector<Draw> rootDraws_;
-    std::vector<CpuParticleDraw> rootCpuParticles_;
-    std::vector<TemplateDraws> templates_;
+    std::shared_ptr<const Draws> draws_; // create sets it
     LiberaRenderScopeNode* root_ = nullptr;
     godot::Transform3D coordinateFrame_;
     std::vector<RenderInstance> rootRenderables_;
@@ -565,7 +597,6 @@ private:
     // at the sort anchor, both computed in double through effectOrigin_.
     auto placeEffectDraw(const CoordinateBasis& coordinates, const godot::Transform3D& effectDraw,
         godot::Transform3D& world, draw_order::Placement& placement) const -> Result;
-    godot::String rootRenderView_ = "Game";
     // The scope owner's frame for package bounds (bounds.md), refreshed with the sort anchor.
     CoordinateBasis coordinates_ = CoordinateBasis::godot();
     bounds::Owner owner_;

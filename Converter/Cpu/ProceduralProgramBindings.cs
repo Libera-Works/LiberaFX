@@ -107,7 +107,7 @@ internal static class ProceduralProgramBindings
                     $"The first one too many is '{nodes[extra.Producer!.Value].Name}' on its pin texture{extra.Slot}." + LimitRegistry.Cite("material-textures"));
             }
             if (read.Any(texture => texture.Output is not null)) recipe = FluidPicture.Mark(node, recipe, fluids.Value);
-            recipe = ProceduralPixelCompilation.WithEngineSlots(recipe, read);
+            recipe = ProceduralPixelCompilation.WithEngineSlots(EngineTextureWiring.Mark(recipe, read, nodes), read);
             var program = kind == "ProceduralModel" ? null : PixelProgramCompiler.Compile(kind, recipe, node, incoming);
             var inputs = ResourceInputs(node, program, recipe, effective, nodes, incoming);
             var textures = read.Select((texture, slot) => texture.Output is null ? new { slot, producerNodeId = texture.Producer } : (object)new { slot, producerNodeId = texture.Producer, outputId = texture.Output }).ToArray();
@@ -148,6 +148,12 @@ internal static class ProceduralProgramBindings
                     if (active.GetValueOrDefault(ProceduralResourceSchema.Port(modifier.Id, block)) is { SourceNodeId: not null } input)
                         result.Add(new { input.Id, Step = step, Block = block, input.Width, input.SourceNodeId, input.SourceComponent, input.Defaults });
                 }
+            }
+            // After the last step: what the rules of its cards read from outside (GeometryRules).
+            for (var block = 0; block < (GeometryRules.Of(node.Parameters)?.OuterBlocks ?? 0); block++)
+            {
+                var input = active[GeometryRules.OuterPort(block)];
+                result.Add(new { input.Id, Step = rows.Count + block / 4, Block = block % 4, input.Width, input.SourceNodeId, input.SourceComponent, input.Defaults });
             }
         }
         else

@@ -88,7 +88,7 @@ static auto readStep(Words& words, std::uint32_t index, Step& step) -> Problem
     else if (step.operation == Operation::Modifier)
     {
         auto& m = step.modifier;
-        words.all(m.kind, m.axis, m.flags, m.count, m.seed, m.reserved0, m.reserved1, m.reserved2, m.values);
+        words.all(m.kind, m.axis, m.flags, m.count, m.seed, m.smoothBelow, m.reserved1, m.reserved2, m.values);
     }
     else if (step.operation == Operation::Group)
     {
@@ -99,7 +99,7 @@ static auto readStep(Words& words, std::uint32_t index, Step& step) -> Problem
     else if (step.operation == Operation::CopyToPoints)
     {
         auto& c = step.copies;
-        words.all(c.source, c.slot, c.count, c.moving, c.align, c.animated, c.seed, c.scale, c.rotationFrom, c.rotationTo);
+        words.all(c.source, c.slot, c.count, c.moving, c.align, c.animated, c.seed, c.scale, c.rotationFrom, c.rotationTo, c.copyColumn, c.centerColumn);
     }
     else if (step.operation == Operation::Sweep)
     {
@@ -110,7 +110,7 @@ static auto readStep(Words& words, std::uint32_t index, Step& step) -> Problem
     else if (step.operation == Operation::PointSet)
     {
         auto& m = step.mesh;
-        words.all(m.slot, m.points, m.triangles, m.columns, m.edges, m.boundary, m.places);
+        words.all(m.slot, m.points, m.triangles, m.columns, m.edges, m.boundary, m.places, m.fill, m.everyInnerLine, m.flip, m.precision, m.distance);
     }
     return !words.ok ? Problem::Packet : validParameters(step) ? Problem::None : Problem::Parameters;
 }
@@ -126,7 +126,7 @@ Result readPacket(const std::uint8_t* bytes, std::size_t size, std::vector<Step>
         }
         return Result::InvalidArgument;
     };
-    if (bytes == nullptr || size > kLbMaxGeometryPacketBytes)
+    if (bytes == nullptr)
     {
         return fail(Problem::Packet, 0);
     }
@@ -137,7 +137,7 @@ Result readPacket(const std::uint8_t* bytes, std::size_t size, std::vector<Step>
     {
         return fail(Problem::Packet, 0);
     }
-    if (header[2] == 0 || header[2] > kLbMaxGeometrySteps)
+    if (header[2] == 0)
     {
         return fail(Problem::Order, 0);
     }

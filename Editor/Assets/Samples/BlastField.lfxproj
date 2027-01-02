@@ -496,16 +496,16 @@
         "initialTint = color(value: (2.5, 1.2, 0.4, 1))"
       ],
       "layout": {
-        "spawn": {"x":810,"y":0,"title":"Spawn"},
-        "write": {"x":1307,"y":363,"title":"Spawn output"},
-        "emitterInput": {"x":370,"y":126,"title":"Emitter input"},
-        "emitterPosition": {"x":810,"y":138,"title":"Emitter position"},
-        "deterministicRandomDirection": {"x":0,"y":384,"title":"Deterministic random direction"},
-        "sphereDirection": {"x":370,"y":384,"title":"Sphere direction"},
-        "outwardSpeed": {"x":810,"y":372,"title":"Outward speed"},
-        "particleLifetime": {"x":810,"y":884,"title":"Particle lifetime"},
-        "glowDiameter": {"x":810,"y":696,"title":"Glow diameter"},
-        "initialTint": {"x":810,"y":558,"title":"Initial tint"}
+        "spawn": {"x":832,"y":0,"title":"Spawn"},
+        "write": {"x":1329,"y":363,"title":"Spawn output"},
+        "emitterInput": {"x":392,"y":126,"title":"Emitter input"},
+        "emitterPosition": {"x":832,"y":138,"title":"Emitter position"},
+        "deterministicRandomDirection": {"x":0,"y":366,"title":"Deterministic random direction"},
+        "sphereDirection": {"x":392,"y":384,"title":"Sphere direction"},
+        "outwardSpeed": {"x":832,"y":372,"title":"Outward speed"},
+        "particleLifetime": {"x":832,"y":884,"title":"Particle lifetime"},
+        "glowDiameter": {"x":832,"y":696,"title":"Glow diameter"},
+        "initialTint": {"x":832,"y":558,"title":"Initial tint"}
       },
       "ids": {
         "spawn": "a539a82a-34db-427f-9742-91c47ca3f664",

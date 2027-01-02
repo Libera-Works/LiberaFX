@@ -58,7 +58,7 @@ public sealed class GraphInteractionOverlay : Control
             {
                 GraphSceneLayer.DrawConnection(context, start, end,
                     connection.Source.Definition.GetOutputPortCategory(connection.SourcePortId),
-                    selected: connection.IsSelected, zoom: editor.DebugZoom);
+                    selected: connection.IsSelected, zoom: editor.DebugZoom, pictureType: connection.Source.PictureOutputType(connection.SourcePortId));
             }
         }
         if (_pending && graph.PendingOutputNode is { } source && graph.ConnectionPreviewPoint is { } endPoint)
@@ -69,7 +69,7 @@ public sealed class GraphInteractionOverlay : Control
                 editor.GraphPointToOverlay(endPoint, this) is { } end)
             {
                 GraphSceneLayer.DrawConnection(context, start, end,
-                    source.Definition.GetOutputPortCategory(graph.PendingOutputPortId), zoom: editor.DebugZoom);
+                    source.Definition.GetOutputPortCategory(graph.PendingOutputPortId), zoom: editor.DebugZoom, pictureType: source.PictureOutputType(graph.PendingOutputPortId));
             }
         }
         if (_pending && graph.PendingInputNode is { } target && graph.ConnectionPreviewPoint is { } fromPoint)
@@ -80,7 +80,7 @@ public sealed class GraphInteractionOverlay : Control
                 editor.GraphPointToOverlay(targetPoint, this) is { } end)
             {
                 GraphSceneLayer.DrawConnection(context, start, end,
-                    target.Definition.GetInputPortCategory(graph.PendingInputPortId), zoom: editor.DebugZoom);
+                    target.Definition.GetInputPortCategory(graph.PendingInputPortId), zoom: editor.DebugZoom, pictureType: target.PictureInputType(graph.PendingInputPortId));
             }
         }
     }

@@ -16,7 +16,7 @@ title: 標準ノード図鑑
 
 [クォータニオンと乱数](quaternion-random.md)では、回転の表現と再現可能な乱数の使い方を説明します。
 
-標準ノードの 496 定義を掲載しています。一部の型別定義は、独立した検索項目ではなく、接続に応じて切り替わります。ピンと既定値は基本定義のものです。掲載は全エンジンでの再生を保証するものではありません。
+標準ノードの 502 定義を掲載しています。一部の型別定義は、独立した検索項目ではなく、接続に応じて切り替わります。ピンと既定値は基本定義のものです。掲載は全エンジンでの再生を保証するものではありません。
 
 - [実行フローと寿命](#category-control)
   - [Signal ノード (2)](#family-15)
@@ -65,12 +65,12 @@ title: 標準ノード図鑑
   - [Flow (3)](#family-group-flow)
   - [ノイズ (4)](#family-group-noise)
   - [Point Attributes (3)](#family-group-point-attributes)
-  - [Point Set (16)](#family-group-point-sets)
+  - [Point Set (19)](#family-group-point-sets)
   - [プレビュー (1)](#family-group-preview)
-  - [Procedural (95)](#family-group-procedural)
+  - [Procedural (98)](#family-group-procedural)
   - [Render Graph (10)](#family-group-render-graph)
   - [Topology (15)](#family-group-topology)
-- [標準 Group モジュール (55)](#standard-modules)
+- [標準 Group モジュール (57)](#standard-modules)
 
 <span id="category-control"></span>
 ## 実行フローと寿命
@@ -2420,6 +2420,7 @@ title: 標準ノード図鑑
   - 最小値 `min` (`float`): `0`
   - 最大値 `max` (`float`): `1`
   - ノードシード（整数 0..65535） `nodeSeed` (`float`): `0`
+  - 乱数の元 `seedFrom` (`RandomSeedSource`): 入っている場所と同じ (0) — 選択肢: 入っている場所と同じ / いつも同じ / 共通（ゲーム） / 完全にランダム
 
 <span id="node-randominsphere"></span>
 #### 単位球内の乱数
@@ -2433,6 +2434,7 @@ title: 標準ノード図鑑
   - シード（整数 0..4294967295） `seed` (`float`): `0`
   - サンプル番号（整数 0..4294967295） `sampleIndex` (`float`): `0`
   - ノードシード（整数 0..65535） `nodeSeed` (`float`): `0`
+  - 乱数の元 `seedFrom` (`RandomSeedSource`): 入っている場所と同じ (0) — 選択肢: 入っている場所と同じ / いつも同じ / 共通（ゲーム） / 完全にランダム
 
 <span id="node-randomint"></span>
 #### 整数乱数（Scalar）
@@ -2448,6 +2450,7 @@ title: 標準ノード図鑑
   - 最小値（端を含む整数） `min` (`float`): `0`
   - 最大値（端を含む整数） `max` (`float`): `10`
   - ノードシード（整数 0..65535） `nodeSeed` (`float`): `0`
+  - 乱数の元 `seedFrom` (`RandomSeedSource`): 入っている場所と同じ (0) — 選択肢: 入っている場所と同じ / いつも同じ / 共通（ゲーム） / 完全にランダム
 
 <span id="node-randomunitsphere"></span>
 #### 単位球面上の乱数
@@ -2461,6 +2464,7 @@ title: 標準ノード図鑑
   - シード（整数 0..4294967295） `seed` (`float`): `0`
   - サンプル番号（整数 0..4294967295） `sampleIndex` (`float`): `0`
   - ノードシード（整数 0..65535） `nodeSeed` (`float`): `0`
+  - 乱数の元 `seedFrom` (`RandomSeedSource`): 入っている場所と同じ (0) — 選択肢: 入っている場所と同じ / いつも同じ / 共通（ゲーム） / 完全にランダム
 
 <span id="node-randomvector3"></span>
 #### 3D ベクトル乱数
@@ -2476,6 +2480,7 @@ title: 標準ノード図鑑
   - 最小 XYZ `min` (`vector3`): `[0, 0, 0]`
   - 最大 XYZ `max` (`vector3`): `[1, 1, 1]`
   - ノードシード（整数 0..65535） `nodeSeed` (`float`): `0`
+  - 乱数の元 `seedFrom` (`RandomSeedSource`): 入っている場所と同じ (0) — 選択肢: 入っている場所と同じ / いつも同じ / 共通（ゲーム） / 完全にランダム
 
 ### カーブノード {#family-0}
 
@@ -2510,13 +2515,15 @@ title: 標準ノード図鑑
 <span id="node-spawnablegroup"></span>
 #### Spawnable Group
 
-`SpawnableGroup` — ダブルクリックして生成されるインスタンスを編集します。Then は Spawn 時に即座に発火し、Destroy は自然終了時のみ発火します。
+`SpawnableGroup` — ダブルクリックして生成されるインスタンスを編集します。Then は Spawn 時に即座に発火し、Destroy は自然終了時のみ発火します。一時停止 がオンの間、インスタンスは止まります。時間が止まり、計算もされず、止まったときの絵のまま表示されます。
 
-- **入力:** Spawn `spawn`: `Signal`, インスタンスの行列 `instanceMatrix`: `Matrix`
+- **入力:** Spawn `spawn`: `Signal`, インスタンスの行列 `instanceMatrix`: `Matrix`, 一時停止 `paused`: `Bool`
 - **出力:** Then (immediate) `then`: `Signal`, Destroy (natural) `destroy`: `Signal`
 - **使える場所:** Effect Graph、Spawnable Group
 - **設定と既定値:**
   - インスタンスの行列の取り込み `instanceMatrixBinding` (`SpawnInputMode`): 生成時に固定 (0) — 選択肢: 生成時に固定 / 随時更新
+  - 乱数の元 `seedFrom` (`SystemSeedSource`): エフェクト (0) — 選択肢: エフェクト / いつも同じ（自分のシード） / 完全にランダム
+  - シード `seed` (`float`): `0`
 
 ### Group の入出力 {#family-5}
 
@@ -2880,13 +2887,14 @@ title: 標準ノード図鑑
 <span id="node-cpuparticlemetaballrenderer"></span>
 #### CPU Metaball Renderer
 
-`CpuParticleMetaballRenderer` — 生存している CPU パーティクル（Direct Draw では 1 点）を Marching Cubes で滑らかな 3D メタボールメッシュとして描画します。Material ピンに エンジンマテリアル または Procedural Material を接続できます（未接続なら、カメラを向いた所ほど明るい面）。パーティクルの色は頂点カラーとして表面で滑らかにブレンドされます。「影を落とす」をオンにすると、不透明（Opaque）かマスク（Masked）のマテリアルが影を落とします（最初はオフ）。
+`CpuParticleMetaballRenderer` — 生存している CPU パーティクル（Direct Draw では 1 点）を Marching Cubes で滑らかな 3D メタボールメッシュとして描画します。Material ピンに エンジンマテリアル または Procedural Material を接続できます（未接続なら、カメラを向いた所ほど明るい面）。パーティクルの色は頂点カラーとして表面で滑らかにブレンドされます。「影を落とす」をオンにすると、不透明（Opaque）かマスク（Masked）のマテリアルが影を落とします（最初はオフ）。形状で、すべてのパーティクルを箱・カプセル・リングにできます。Render Graph の出力形状（0 球、1 箱、2 カプセル、3 リング）につなぐとパーティクルごとに選べて、違う形どうしが溶け合います。サイズは形を囲む箱の全体の大きさ（メートル。カプセルは Y 方向に立ち、輪は水平で Y が太さ）、3 つの軸が向き、溶け合う幅は表面からどこまで離れた相手と溶け合うか（1 ボクセルサイズ以上）です。球は半径だけを使います。
 
 - **入力:** Material `material`: `Material`
 - **出力:** なし
 - **使える場所:** パーティクル直下
 - **エンジンに必要な機能:** CPU のメタボール（[レンダラーごとの表](engine-differences.md#renderers)）
 - **設定と既定値:**
+  - 形状 `shape` (`string`): `"sphere"`
   - Iso Level `isoLevel` (`float`): `0.5`
   - Voxel Size `voxelSize` (`float`): `0.1`
   - Max Grid Resolution `maxGridResolution` (`int`): `48`
@@ -3001,13 +3009,15 @@ title: 標準ノード図鑑
 <span id="node-enginetexture"></span>
 #### エンジンテクスチャ
 
-`EngineTexture` — エンジン側のテクスチャアセット (対象エンジンごとに 1 つ) です。エンジンマテリアル や Renderer のマテリアルのテクスチャパラメーターのピン、または Procedural Material のテクスチャのピンへ接続します。
+`EngineTexture` — エンジン側のテクスチャアセット (対象エンジンごとに 1 つ) です。エンジンマテリアル や Renderer のマテリアルのテクスチャパラメーターのピン、または Procedural Material のテクスチャのピンへ接続します。 Procedural Material では、「端」で絵の外側を選びます (「止める」は端の色のまま)。「読み方」をノーマルマップにすると、絵を向きとして読みます。
 
 - **入力:** なし
 - **出力:** Texture `value`: `Texture`
 - **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ
 - **設定と既定値:**
   - Texture `assetPath` (`string`): `""`
+  - 端 `edge` (`string`): `"repeat"`
+  - 読み方 `readAs` (`string`): `"color"`
 
 <span id="node-vertexanimation"></span>
 #### 頂点アニメーション
@@ -3179,7 +3189,7 @@ title: 標準ノード図鑑
 <span id="node-pointsetreadattribute"></span>
 #### Read Point Attribute
 
-`PointSetReadAttribute` — Location にある Point Set の、自分で作った属性を名前で読みます。Point Attributes カードで属性を宣言し（描画出力 の「Point attributes」に、例えば Size:Float）、ここに同じ名前を入れて型を選びます。三角形の上では角の値を混ぜます。その属性を宣言していない Point Set では 0 になります。 共有名の属性では、Velocity・Rotation・Radius がゲームの軸と単位から変換され、ほかの名前は送られたまま届きます。Normal は Read Point Attributes で読みます。
+`PointSetReadAttribute` — Location にある Point Set の、自分で作った属性を名前で読みます。Point Attributes カードで属性を宣言し（描画出力 の「Point attributes」に、例えば Size:Float）、ここに同じ名前を入れて型を選びます。三角形の上では角の値を混ぜます。その属性を宣言していない Point Set では 0 になります。 共有名の属性では、Velocity・Rotation・Radius がゲームの軸と単位から変換され、ほかの名前は送られたまま届きます。Normal は Read Point Attributes で読みます。 Location をつながないと、頂点そのものの属性を読みます。Procedural Model のピンに入れる値に使え、言葉の文字を 1 つずつ、それぞれの中心で回せます。
 
 - **入力:** Location `location`: `Location`
 - **出力:** 値 `value`: `FloatX4`
@@ -3300,7 +3310,7 @@ title: 標準ノード図鑑
 <span id="node-cpuparticleconstraintsolver"></span>
 #### Constraint Solver
 
-`CpuParticleConstraintSolver` — パーティクル同士をつないで、ロープ、鎖、ゴムひも、布にします。パーティクルの Connect（更新のあとのステージ）にある Constraint の、いちばん下に置きます。すべての粒の Update が終わったあと、つながった粒どうしを、Topology がつないだときの距離へ引き戻します。つながりは自分では作りません。「伸びのつながり」でこの Constraint より上にある Topology の ◆（たとえば Source → Chain → Topology の出力）を選ぶと、その Topology がつないだ粒の組がすべてつながりになります。「曲げのつながり」（任意）で 2 つ目の Topology を選ぶと、そのつながりは柔らかく（「曲げの柔らかさ」）なり、形が折れ曲がりにくくなります（例: カスタム Topology で Link To = Index + 2）。Topology は同じステップの中で粒をつなぐので、生まれた粒は、生まれたときからつながっています。InvMass（パーティクルステージ出力 の詳細ピン。GPU Particle では同じ名前の属性）は粒の動きやすさで、0（または負の値や有限でない値）にすると固定され、自分の Update にだけ従います。自然長の倍率（同じカードの詳細ピン、既定 1）は粒のつながりの静止長の倍率で、両端の平均が使われます。1 より小さいと縮み、負の値は 0 と同じです。補正と減衰を受けるのは生きたつながりを持つ粒だけで、ほかの粒は Update の動きのままです。硬さは「伸びやすさ」で決まり、0 で伸びず、大きいほど伸びます。「反復回数」と「サブステップ」は、つながりがその硬さに届くまで補正する量で、増やすほど重くなります。「減衰」は毎ステップ動きを弱めます。「破断の伸び率」を 1 より大きくすると、その比率より伸びたつながりが切れ、両方の粒が生きている間は切れたままです。上に Constraint Shape カード（平面、球、箱、最大 8 枚）を並べると、同じ反復の中でつながった粒を押さえるので、つながりに引かれて突き抜けません。「衝突の半径」はどの形からもその距離だけ離し、「衝突の摩擦」（0〜1）は形の上の滑りを弱めます。張り（パーティクルステージ入力 の詳細ピン）で、粒のいちばん伸びたつながりが静止長からどれだけ離れているか（0.1 = 10%）を読めます。1 つのパーティクルに Constraint をいくつでも置けます。上から順に動き、下のものが勝ちます。床を持たない下の Constraint が、上の Constraint の床を突き抜けさせることがあります。そのときは、両方に同じ Constraint Shape を置きます。InvMass と 自然長の倍率 は Spawn か Update で書きます。
+`CpuParticleConstraintSolver` — パーティクル同士をつないで、ロープ、鎖、ゴムひも、布にします。パーティクルの Connect（更新のあとのステージ）にある Constraint の、いちばん下に置きます。すべての粒の Update が終わったあと、つながった粒どうしを、Topology がつないだときの距離へ引き戻します。つながりは自分では作りません。「伸びのつながり」でこの Constraint より上にある Topology の ◆（たとえば Source → Chain → Topology の出力）を選ぶと、その Topology がつないだ粒の組がすべてつながりになります。「曲げのつながり」（任意）で 2 つ目の Topology を選ぶと、そのつながりは柔らかく（「曲げの柔らかさ」）なり、形が折れ曲がりにくくなります（例: カスタム Topology で Link To = Index + 2）。「テザーのつながり」（任意）で選んだ Topology の粒の組は、離れすぎないことだけを守ります。つながれたときの距離に「テザーの長さ」を掛けた距離より遠くへは行かず、近づくのは自由です。すべての粒を、吊るしている固定した粒とつなぐと（1 本のロープなら カスタム Topology で Link To = 0）、反復回数が少なくても長いロープや布が伸びません。固定した粒は何本でもテザーを持てます。テザーは切れず、Tension にも入りません。Topology は同じステップの中で粒をつなぐので、生まれた粒は、生まれたときからつながっています。InvMass（パーティクルステージ出力 の詳細ピン。GPU Particle では同じ名前の属性）は粒の動きやすさで、0（または負の値や有限でない値）にすると固定され、自分の Update にだけ従います。自然長の倍率（同じカードの詳細ピン、既定 1）は粒のつながりの静止長の倍率で、両端の平均が使われます。1 より小さいと縮み、負の値は 0 と同じです。補正と減衰を受けるのは生きたつながりを持つ粒だけで、ほかの粒は Update の動きのままです。硬さは「伸びやすさ」で決まり、0 で伸びず、大きいほど伸びます。「反復回数」と「サブステップ」は、つながりがその硬さに届くまで補正する量で、増やすほど重くなります。「減衰」は毎ステップ動きを弱めます。「破断の伸び率」を 1 より大きくすると、その比率より伸びたつながりが切れ、両方の粒が生きている間は切れたままです。上に Constraint Shape カード（平面、球、箱、最大 8 枚）を並べると、同じ反復の中でつながった粒を押さえるので、つながりに引かれて突き抜けません。「衝突の半径」はどの形からもその距離だけ離し、「衝突の摩擦」（0〜1）は形の上の滑りを弱めます。張り（パーティクルステージ入力 の詳細ピン）で、粒のいちばん伸びたつながりが静止長からどれだけ離れているか（0.1 = 10%）を読めます。1 つのパーティクルに Constraint をいくつでも置けます。上から順に動き、下のものが勝ちます。床を持たない下の Constraint が、上の Constraint の床を突き抜けさせることがあります。そのときは、両方に同じ Constraint Shape を置きます。InvMass と 自然長の倍率 は Spawn か Update で書きます。
 
 - **入力:** 形 `shapes`: `Constraint`
 - **出力:** 定義上の既定ピン: `ConstraintSolver`
@@ -3308,11 +3318,13 @@ title: 標準ノード図鑑
 - **設定と既定値:**
   - 伸びのつながり `stretchTopology` (`string`): `""`
   - 曲げのつながり `bendTopology` (`string`): `""`
+  - テザーのつながり `tetherTopology` (`string`): `""`
   - 反復回数 `iterations` (`int`): `8`
   - サブステップ `substeps` (`int`): `1`
   - 伸びやすさ `compliance` (`float`): `0`
   - 曲げの柔らかさ `bendCompliance` (`float`): `0.001`
   - 減衰 `damping` (`float`): `0.01`
+  - テザーの長さ `tetherLength` (`float`): `1`
   - 切れる伸び率 `breakStretch` (`float`): `0`
   - 衝突の半径 `collideRadius` (`float`): `0`
   - 衝突の摩擦 `collideFriction` (`float`): `0`
@@ -3760,18 +3772,19 @@ title: 標準ノード図鑑
 <span id="node-cpuparticleworldfield"></span>
 #### World Field
 
-`CpuParticleWorldField` — このエフェクトの World Field グラフ にある Field を名前で読みます。Field はフレーム開始時のワールド内のすべての Libera エフェクトを見ます。Influence は最も近いソースで 1、Radius で 0。Direction は最も近いソースへの向き、Force は集めた Field の力を合成したものです。リボン形の Field では、Along はリボンに沿った 0〜1 の位置、Tangent はリボンの向きです。覚える Field では、最も近いパーティクルについて Captured（捕まっていれば 1）、Time Since Captured（捕まってからの秒数）、Capture Order（捕まった順。最初が 0）を出します。外部の形では、Distance は符号つき、Direction は表面の法線、Velocity は最も近い形の速度です。単独で再生したエフェクト (プレビューなど) は自分しか見えないので、自分のパーティクルを読むには 自分を除く をオフにします。 Position は読む場所です。つながなければパーティクル自身の位置を読みます。例: Force を Velocity に足すと、パーティクルが別のエフェクトへ引き寄せられます。 Color（詳細）は、最も近い収集点が持つ色です。パーティクルの色、または Point Set の点の Color です（各チャンネル 8 ビット）。 Channels（詳細）は最も近い外部の形の 4 つの値（Libera Field Source の Channels）です。例: ゲームが設定する溜め量。
+`CpuParticleWorldField` — このエフェクトの World Field グラフ にある Field を名前で読みます。Field はフレーム開始時のワールド内のすべての Libera エフェクトを見ます。Influence は最も近いソースで 1、Radius で 0。Direction は最も近いソースへの向き、Force は集めた Field の力を合成したものです。リボン形の Field では、Along はリボンに沿った 0〜1 の位置、Tangent はリボンの向きです。覚える Field では、最も近いパーティクルについて Captured（捕まっていれば 1）、Time Since Captured（捕まってからの秒数）、Capture Order（捕まった順。最初が 0）を出します。外部の形では、Distance は符号つき、Direction は表面の法線、Velocity は最も近い形の速度です。単独で再生したエフェクト (プレビューなど) は自分しか見えないので、自分のパーティクルを読むには 自分を除く をオフにします。 Position は読む場所です。つながなければパーティクル自身の位置を読みます。Enabled がオフの間は Field を探しません。出力は近くに何もないときの値になり、Distance は Radius です。1 つのノードから複数の出力を読んでも、探すのは 1 回だけです。例: Force を Velocity に足すと、パーティクルが別のエフェクトへ引き寄せられます。 Color（詳細）は、最も近い収集点が持つ色です。パーティクルの色、または Point Set の点の Color です（各チャンネル 8 ビット）。 Channels（詳細）は最も近い外部の形の 4 つの値（Libera Field Source の Channels）です。例: ゲームが設定する溜め量。
 
-- **入力:** Position `position`: `FloatX3`
+- **入力:** Position `position`: `FloatX3`, Enabled `enabled`: `Bool`
 - **出力:** Influence `influence`: `Float`, Inside `inside`: `Float`, Distance `distance`: `Float`, Direction `direction`: `FloatX3`, Force `force`: `FloatX3`, Count `count`: `Float`, Nearest Point `nearest`: `FloatX3`, Along `along`: `Float`, Tangent `tangent`: `FloatX3`, Captured `captured`: `Float`, Time Since Captured `sinceCaptured`: `Float`, Capture Order `captureOrder`: `Float`, Velocity `velocity`: `FloatX3`, Density `density`: `Float`, Temperature `temperature`: `Float`, Color `color`: `Color`, Channels `channels`: `FloatX4`
 - **使える場所:** CPU ステージ、GPU ステージ
 - **設定と既定値:**
   - Field `field` (`string`): `""`
+  - Enabled `enabled` (`bool`): `true`
 
 <span id="node-cpuparticleworldfieldcolor"></span>
 #### World Field (Color)
 
-`CpuParticleWorldFieldColor` — このエフェクトの World Field グラフ にある Field を名前で読みます。Field はフレーム開始時のワールド内のすべての Libera エフェクトを見ます。Influence は最も近いソースで 1、Radius で 0。Direction は最も近いソースへの向き、Force は集めた Field の力を合成したものです。リボン形の Field では、Along はリボンに沿った 0〜1 の位置、Tangent はリボンの向きです。覚える Field では、最も近いパーティクルについて Captured（捕まっていれば 1）、Time Since Captured（捕まってからの秒数）、Capture Order（捕まった順。最初が 0）を出します。外部の形では、Distance は符号つき、Direction は表面の法線、Velocity は最も近い形の速度です。単独で再生したエフェクト (プレビューなど) は自分しか見えないので、自分のパーティクルを読むには 自分を除く をオフにします。 Position は読む場所です。つながなければパーティクル自身の位置を読みます。例: Force を Velocity に足すと、パーティクルが別のエフェクトへ引き寄せられます。 Color（詳細）は、最も近い収集点が持つ色です。パーティクルの色、または Point Set の点の Color です（各チャンネル 8 ビット）。 Channels（詳細）は最も近い外部の形の 4 つの値（Libera Field Source の Channels）です。例: ゲームが設定する溜め量。
+`CpuParticleWorldFieldColor` — このエフェクトの World Field グラフ にある Field を名前で読みます。Field はフレーム開始時のワールド内のすべての Libera エフェクトを見ます。Influence は最も近いソースで 1、Radius で 0。Direction は最も近いソースへの向き、Force は集めた Field の力を合成したものです。リボン形の Field では、Along はリボンに沿った 0〜1 の位置、Tangent はリボンの向きです。覚える Field では、最も近いパーティクルについて Captured（捕まっていれば 1）、Time Since Captured（捕まってからの秒数）、Capture Order（捕まった順。最初が 0）を出します。外部の形では、Distance は符号つき、Direction は表面の法線、Velocity は最も近い形の速度です。単独で再生したエフェクト (プレビューなど) は自分しか見えないので、自分のパーティクルを読むには 自分を除く をオフにします。 Position は読む場所です。つながなければパーティクル自身の位置を読みます。Enabled がオフの間は Field を探しません。出力は近くに何もないときの値になり、Distance は Radius です。1 つのノードから複数の出力を読んでも、探すのは 1 回だけです。例: Force を Velocity に足すと、パーティクルが別のエフェクトへ引き寄せられます。 Color（詳細）は、最も近い収集点が持つ色です。パーティクルの色、または Point Set の点の Color です（各チャンネル 8 ビット）。 Channels（詳細）は最も近い外部の形の 4 つの値（Libera Field Source の Channels）です。例: ゲームが設定する溜め量。
 
 - **入力:** Result `kind`: `Float`, Field `field`: `Float`
 - **出力:** Value `value`: `Color`
@@ -3783,7 +3796,7 @@ title: 標準ノード図鑑
 <span id="node-cpuparticleworldfieldscalar"></span>
 #### World Field (Scalar)
 
-`CpuParticleWorldFieldScalar` — このエフェクトの World Field グラフ にある Field を名前で読みます。Field はフレーム開始時のワールド内のすべての Libera エフェクトを見ます。Influence は最も近いソースで 1、Radius で 0。Direction は最も近いソースへの向き、Force は集めた Field の力を合成したものです。リボン形の Field では、Along はリボンに沿った 0〜1 の位置、Tangent はリボンの向きです。覚える Field では、最も近いパーティクルについて Captured（捕まっていれば 1）、Time Since Captured（捕まってからの秒数）、Capture Order（捕まった順。最初が 0）を出します。外部の形では、Distance は符号つき、Direction は表面の法線、Velocity は最も近い形の速度です。単独で再生したエフェクト (プレビューなど) は自分しか見えないので、自分のパーティクルを読むには 自分を除く をオフにします。 Position は読む場所です。つながなければパーティクル自身の位置を読みます。例: Force を Velocity に足すと、パーティクルが別のエフェクトへ引き寄せられます。 Color（詳細）は、最も近い収集点が持つ色です。パーティクルの色、または Point Set の点の Color です（各チャンネル 8 ビット）。 Channels（詳細）は最も近い外部の形の 4 つの値（Libera Field Source の Channels）です。例: ゲームが設定する溜め量。
+`CpuParticleWorldFieldScalar` — このエフェクトの World Field グラフ にある Field を名前で読みます。Field はフレーム開始時のワールド内のすべての Libera エフェクトを見ます。Influence は最も近いソースで 1、Radius で 0。Direction は最も近いソースへの向き、Force は集めた Field の力を合成したものです。リボン形の Field では、Along はリボンに沿った 0〜1 の位置、Tangent はリボンの向きです。覚える Field では、最も近いパーティクルについて Captured（捕まっていれば 1）、Time Since Captured（捕まってからの秒数）、Capture Order（捕まった順。最初が 0）を出します。外部の形では、Distance は符号つき、Direction は表面の法線、Velocity は最も近い形の速度です。単独で再生したエフェクト (プレビューなど) は自分しか見えないので、自分のパーティクルを読むには 自分を除く をオフにします。 Position は読む場所です。つながなければパーティクル自身の位置を読みます。Enabled がオフの間は Field を探しません。出力は近くに何もないときの値になり、Distance は Radius です。1 つのノードから複数の出力を読んでも、探すのは 1 回だけです。例: Force を Velocity に足すと、パーティクルが別のエフェクトへ引き寄せられます。 Color（詳細）は、最も近い収集点が持つ色です。パーティクルの色、または Point Set の点の Color です（各チャンネル 8 ビット）。 Channels（詳細）は最も近い外部の形の 4 つの値（Libera Field Source の Channels）です。例: ゲームが設定する溜め量。
 
 - **入力:** Result `kind`: `Float`, Field `field`: `Float`
 - **出力:** Value `value`: `Float`
@@ -3795,7 +3808,7 @@ title: 標準ノード図鑑
 <span id="node-cpuparticleworldfieldvec3"></span>
 #### World Field (Vector3)
 
-`CpuParticleWorldFieldVec3` — このエフェクトの World Field グラフ にある Field を名前で読みます。Field はフレーム開始時のワールド内のすべての Libera エフェクトを見ます。Influence は最も近いソースで 1、Radius で 0。Direction は最も近いソースへの向き、Force は集めた Field の力を合成したものです。リボン形の Field では、Along はリボンに沿った 0〜1 の位置、Tangent はリボンの向きです。覚える Field では、最も近いパーティクルについて Captured（捕まっていれば 1）、Time Since Captured（捕まってからの秒数）、Capture Order（捕まった順。最初が 0）を出します。外部の形では、Distance は符号つき、Direction は表面の法線、Velocity は最も近い形の速度です。単独で再生したエフェクト (プレビューなど) は自分しか見えないので、自分のパーティクルを読むには 自分を除く をオフにします。 Position は読む場所です。つながなければパーティクル自身の位置を読みます。例: Force を Velocity に足すと、パーティクルが別のエフェクトへ引き寄せられます。 Color（詳細）は、最も近い収集点が持つ色です。パーティクルの色、または Point Set の点の Color です（各チャンネル 8 ビット）。 Channels（詳細）は最も近い外部の形の 4 つの値（Libera Field Source の Channels）です。例: ゲームが設定する溜め量。
+`CpuParticleWorldFieldVec3` — このエフェクトの World Field グラフ にある Field を名前で読みます。Field はフレーム開始時のワールド内のすべての Libera エフェクトを見ます。Influence は最も近いソースで 1、Radius で 0。Direction は最も近いソースへの向き、Force は集めた Field の力を合成したものです。リボン形の Field では、Along はリボンに沿った 0〜1 の位置、Tangent はリボンの向きです。覚える Field では、最も近いパーティクルについて Captured（捕まっていれば 1）、Time Since Captured（捕まってからの秒数）、Capture Order（捕まった順。最初が 0）を出します。外部の形では、Distance は符号つき、Direction は表面の法線、Velocity は最も近い形の速度です。単独で再生したエフェクト (プレビューなど) は自分しか見えないので、自分のパーティクルを読むには 自分を除く をオフにします。 Position は読む場所です。つながなければパーティクル自身の位置を読みます。Enabled がオフの間は Field を探しません。出力は近くに何もないときの値になり、Distance は Radius です。1 つのノードから複数の出力を読んでも、探すのは 1 回だけです。例: Force を Velocity に足すと、パーティクルが別のエフェクトへ引き寄せられます。 Color（詳細）は、最も近い収集点が持つ色です。パーティクルの色、または Point Set の点の Color です（各チャンネル 8 ビット）。 Channels（詳細）は最も近い外部の形の 4 つの値（Libera Field Source の Channels）です。例: ゲームが設定する溜め量。
 
 - **入力:** Result `kind`: `Float`, Field `field`: `Float`
 - **出力:** Value `value`: `FloatX3`
@@ -3848,12 +3861,13 @@ title: 標準ノード図鑑
 
 `Fluid3D` — 3D の格子で煙・炎・水のボリュームを計算します。Fluid 3D のページを参照してください。
 
-- **入力:** 描画行列 `drawMatrix`: `Matrix`, Pushed by `pushedBy`: `Field`, Field の強さ `fieldStrength`: `Float`
+- **入力:** 描画行列 `drawMatrix`: `Matrix`, Pushed by `pushedBy`: `Field`, Filled by `filledBy`: `Field`, Field の強さ `fieldStrength`: `Float`
 - **出力:** Field `field`: `Field`
 - **使える場所:** Local Field
 - **エンジンに必要な機能:** 流体（[レンダラーごとの表](engine-differences.md#renderers)）
 - **設定と既定値:**
   - Pushed by `pushedBy` (`string`): `""`
+  - Filled by `filledBy` (`string`): `""`
   - World Field に書き込む `fieldWrite` (`bool`): `false`
   - Field の強さ `fieldStrength` (`float`): `1`
   - Field 読み戻しのセル（タグ付きの流体） `fieldCell` (`float`): `0.5`
@@ -4061,10 +4075,10 @@ title: 標準ノード図鑑
 <span id="node-topologypoint"></span>
 #### Topology の点
 
-`TopologyPoint` — 規則を実行している点です。Index は生きている点を生まれた順に数えた番号（0 が一番古い）、Count は生きている点の数です。
+`TopologyPoint` — 規則を実行している点です。Index は生きている点を生まれた順に数えた番号（0 が一番古い）、Count は生きている点の数です。経過時間と寿命は秒、正規化経過時間は生まれたときが 0、終わりが 1 です。Point Set の点には年齢がないので、3 つとも 0 です。
 
 - **入力:** なし
-- **出力:** 番号 `index`: `Float`, Count `count`: `Float`, 位置 `position`: `FloatX3`, 色 `color`: `Color`, サイズ `size`: `Float`, ID `id`: `Float`
+- **出力:** 番号 `index`: `Float`, Count `count`: `Float`, 位置 `position`: `FloatX3`, 色 `color`: `Color`, サイズ `size`: `Float`, 経過時間 `age`: `Float`, 寿命 `life`: `Float`, 正規化経過時間 `normalizedAge`: `Float`, ID `id`: `Float`
 - **使える場所:** Custom Topology
 
 ### Field {#family-group-field}
@@ -4151,9 +4165,9 @@ title: 標準ノード図鑑
 <span id="node-worldfieldcomposite"></span>
 #### Composite Field
 
-`WorldFieldComposite` — このグラフの 2 つの Field を合成します。A と B に Field ノードの出力をワイヤでつなぎます。Add は力を足します（影響度は強い方）。Multiply は A に B の影響度（「使う値」で密度か温度も選べます）を掛けるマスクです（Noise × Primitive の球 = 球の中だけの乱流）。Blend は Blend の値、または Weight につないだ Field の影響度・密度・温度で A から B へ混ぜます。Max / Min は影響度が強い方 / 弱い方を選びます。もっと多くの Field を合成するときは、Composite を次の Composite の A につなぎます（最大 8 段）。例: (Noise × Bounds) + Bounds で、球の中で渦を巻き、外へ出たものを引き戻します。
+`WorldFieldComposite` — このグラフの Field を合成します。A と B に Field ノードの出力をワイヤでつなぎます。3 つ目からの Field もカードにそのままドロップすれば、同じ演算で合わさります（C、D …）。Add は力を足します（影響度は強い方）。Multiply は A に B の影響度（「使う値」で密度か温度も選べます）を掛けるマスクです（Noise × Primitive の球 = 球の中だけの乱流）。Blend が使うのは A と B だけで、Blend の値、または Weight につないだ Field の影響度・密度・温度で A から B へ混ぜます。Max / Min は影響度が強い方 / 弱い方を選びます。別の演算も使うときは、Composite を次の Composite の A につなぎます（1 つの連結で Field は 9 つまで）。例: (Noise × Bounds) + Bounds で、球の中で渦を巻き、外へ出たものを引き戻します。
 
-- **入力:** A `a`: `Field`, B `b`: `Field`, 重み `weight`: `Field`, 混ぜ具合 `blend`: `Float`
+- **入力:** A `a`: `Field`, B `b`: `Field`, 重み `weight`: `Field`, 混ぜ具合 `blend`: `Float`, C, D, … `more0..6`: `Field`（動的 0〜7、既定 0）
 - **出力:** Field `field`: `Field`
 - **使える場所:** World Field、Local Field
 - **設定と既定値:**
@@ -4300,18 +4314,21 @@ title: 標準ノード図鑑
 <span id="node-worldfieldsdfshape"></span>
 #### SDF Shape
 
-`WorldFieldSdfShape` — SDF Field の形状の 1 つです。球（サイズ X = 半径）、箱（サイズ = 半分の大きさ）、カプセル（X = 半径、Y = Y 方向の半分の長さ）、トーラス（X = 輪の半径、Y = 管の半径、Y 軸まわり）、平面（+Y を向く XZ 平面）。Previous で形状をつなぎ、それぞれが前の形状に「演算」で合わさります（最初の形状が表面の始まり）。スムーズ演算は「滑らか」メートルにわたってなめらかにつなぎます。
+`WorldFieldSdfShape` — SDF Field の形状の 1 つです。球（サイズ X = 半径）、箱（サイズ = 半分の大きさ）、カプセル（X = 半径、Y = Y 方向の半分の長さ）、トーラス（X = 輪の半径、Y = 管の半径、Y 軸まわり）、平面（+Y を向く XZ 平面）、Point Set（Attribute Graph で作った、動かない形：モデル・文字・曲線。「厚み」は、内側のない形に付く厚さ）。Previous で形状をつなぎ、それぞれが前の形状に「演算」で合わさります（最初の形状が表面の始まり）。スムーズ演算は「滑らか」メートルにわたってなめらかにつなぎます。
 
 - **入力:** Previous `previous`: `SdfShape`, 滑らか（m） `smooth`: `Float`, 中心 `center`: `FloatX3`, 回転（度） `rotation`: `FloatX3`, サイズ `size`: `FloatX3`
 - **出力:** 形状 `shape`: `SdfShape`
 - **使える場所:** World Field、Local Field
 - **設定と既定値:**
-  - 形状 `primitive` (`WorldFieldSdfPrimitive`): 球 (0) — 選択肢: 球 / 箱 / カプセル / トーラス / 平面
+  - 形状 `primitive` (`WorldFieldSdfPrimitive`): 球 (0) — 選択肢: 球 / 箱 / カプセル / トーラス / 平面 / Point Set
   - 演算 `operation` (`WorldFieldSdfOperation`): 和 (0) — 選択肢: 和 / 差 / 積 / スムーズ和 / スムーズ差 / スムーズ積
   - 滑らか（m） `smooth` (`float`): `0.25`
   - 中心 `center` (`vector3`): `[0, 0, 0]`
   - 回転（度） `rotation` (`vector3`): `[0, 0, 0]`
   - サイズ `size` (`vector3`): `[0.5, 0.5, 0.5]`
+  - Point Set `pointSet` (`string`): `""`
+  - セル数（0：自動） `cells` (`int`): `0`
+  - 厚さ（m） `thickness` (`float`): `0.05`
 
 <span id="node-worldfieldsimulation"></span>
 #### Simulation Field
@@ -4466,11 +4483,42 @@ title: 標準ノード図鑑
 <span id="node-pointsetattributes"></span>
 #### Point Attributes
 
-`PointSetAttributes` — 小さなグラフで各点の Color を計算します。計算は Point Set を作るときに 1 回だけです。カードの「グラフを編集」から開きます。Point Set Point で点の Position、Normal、Color、U、V、番号、Count、Fraction が、Point Noise で位置のなめらかなノイズ（0〜1）が取れます。結果を Color につなぎます。例: Point Noise → Vector4（R・G・B ＝ ノイズ、A ＝ 1）→ Color で、まだら模様になります。後ろに Point Set Weight を置くと、明るいところだけから出せます。Point Set Weight は、このカードが書いた色を読みます。Skeletal Mesh では基本ポーズで色を決めます。
+`PointSetAttributes` — 小さなグラフで各点の Color を計算します。必要なら Normal も書けます。計算は Point Set を作るときに 1 回だけです。カードの「グラフを編集」から開きます。Point Set Point で点の Position、Normal、Color、U、V、番号、Count、Fraction が、Point Noise で位置のなめらかなノイズ（0〜1）が取れます。結果を Color につなぎます。例: Point Noise → Vector4（R・G・B ＝ ノイズ、A ＝ 1）→ Color で、まだら模様になります。後ろに Point Set Weight を置くと、明るいところだけから出せます。Point Set Weight は、このカードが書いた色を読みます。同じ形から別の向きへ粒を飛ばすときは、向きを Normal につなぎます。点を読む側が、長さ 1 にそろえた向きを受け取ります。描画するモデルは変わりません。何もつながないときや、結果が 0 の点では、元の Normal のままです。Skeletal Mesh ではどちらも基本ポーズで決め、Normal は骨と一緒に回ります。
 
 - **入力:** ソース `value`: `Model`
 - **出力:** 点 `points`: `Model`
 - **使える場所:** Attribute
+
+<span id="node-pointsetbranches"></span>
+#### Branches
+
+`PointSetBranches` — 線の上に小さい線を、その上にもっと小さい線を、計算で生やします。雷、ひび、根、木、葉っぱの葉脈に使います。つなぐのは、Procedural Spline、「点の置き方」を「曲線」にした Text、またはもう1枚の Branches です。段数: 何回枝分かれするか。0 なら、来た線を折るだけです。1本の線の枝の数: 「始まる所」から「終わる所」までのあいだに生える本数（0 が線の始まり、1 が終わり）。角度: 線からどれだけ開くか。線のまわりの向き: 1つの面の左右、前の枝から決まった角度ずつ回す、ランダム。長さ: 枝の長さを、生えた線の長さの何倍にするか。「場所ごとの長さ」で、線のどこに生えるかで変えられます。太さ: 枝の属性 Width を、生えた線の何倍にするか。それだけでは見た目は変わりません。折れ: 線の途中の何か所を横へずらすか。「折れの大きさ」は、ずらす幅（線の長さの何倍か）です。「なめらか」にすると、角を作らずに曲げます。引っぱり: 枝を下などの決まった向きへ曲げます。ばらつき: 場所、長さ、角度がどれだけ違うか。シード: 数を変えると別の形になり、同じ数ならいつも同じ形です。種類の数: この Point Set 1つに、違う形をいくつ入れるか。
+
+線は1本ごとに属性を持ちます。Level（来た線が 0）、Width（来た線が 1）、Begin と Span（根元から一番遠い先までの道のりの、どこから始まり、どれだけを占めるか。0 から 1）、Variant（0 から）、Random（0 から 1）です。この線に沿う Geometry Sweep で、Radius の式を Width * 0.05 にすると枝が細くなり、End の式を (Grow - Begin) / Span にすると、Grow が 0 から 1 へ進むあいだに、全体が根元から伸びます。形は書き出しの時に計算します。
+
+- **入力:** 線 `value`: `Model`
+- **出力:** 点 `points`: `Model`
+- **使える場所:** Attribute
+- **設定と既定値:**
+  - 段数 `levels` (`int`): `2`
+  - 1本の線の枝の数 `count` (`int`): `5`
+  - 始まる所 `from` (`float`): `0.15`
+  - 終わる所 `to` (`float`): `0.95`
+  - 角度（度） `angle` (`float`): `35`
+  - 線のまわりの向き `around` (`string`): `"random"`
+  - 平面 `plane` (`string`): `"upright"`
+  - 回す角度（度） `turn` (`float`): `137.5`
+  - 長さ `length` (`float`): `0.5`
+  - 場所ごとの長さ `lengthCurve` (`curve`): `[{"time": 0, "value": 1, "interpolation": "linear"}, {"time": 1, "value": 1, "interpolation": "linear"}]`
+  - 太さ `width` (`float`): `0.6`
+  - 折れ `kinks` (`int`): `7`
+  - 折れの大きさ `kinkSize` (`float`): `0.08`
+  - 来た線も折る `kinkGiven` (`bool`): `true`
+  - 滑らか `smooth` (`bool`): `false`
+  - 引っぱり `pull` (`vector3`): `[0, 0, 0]`
+  - ばらつき `random` (`float`): `0.5`
+  - シード `seed` (`int`): `1`
+  - 種類の数 `variants` (`int`): `1`
 
 <span id="node-pointsetconstrain"></span>
 #### 点の Constraint
@@ -4486,11 +4534,13 @@ title: 標準ノード図鑑
   - 重力 `gravity` (`vector3`): `[0, -9.81, 0]`
   - Field `field` (`string`): `""`
   - Field の強さ `fieldStrength` (`float`): `1`
+  - テザーのつながり `tetherTopology` (`string`): `""`
   - 反復回数 `iterations` (`int`): `8`
   - サブステップ `substeps` (`int`): `1`
   - 伸びやすさ `compliance` (`float`): `0`
   - 曲げの柔らかさ `bendCompliance` (`float`): `0.001`
   - 減衰 `damping` (`float`): `0.01`
+  - テザーの長さ `tetherLength` (`float`): `1`
   - 切れる伸び率 `breakStretch` (`float`): `0`
   - 衝突の半径 `collideRadius` (`float`): `0`
   - 衝突の摩擦 `collideFriction` (`float`): `0`
@@ -4538,7 +4588,7 @@ title: 標準ノード図鑑
 <span id="node-pointsetevents"></span>
 #### イベントの点
 
-`PointSetEvents` — CPU または GPU のパーティクルシステムのうち、直前のフレームでイベントが起きたパーティクルを、三角形のない Point Set にします（属性は パーティクルの点 と同じで、イベントの瞬間の値です）。イベント: 死亡（Life が尽きた、またはグラフが Life を 0 にした）と イベントを発行（Spawn または Update のイベントを発行ノード）。イベント名: その名前のイベントだけ、または（すべて）。切れたつながり: Constraint が切ったつながり（「切れる伸び率」が 1 より大きいとき）1 本につき 1 点です。元は CPU または GPU のパーティクルシステムか、点の Constraint のある Point Set です。Position = つながりの中央、Normal = 向き、UV0 =（伸びた割合、乱数）、UV1.x = 休止長、PointA と PointB = 両端（パーティクルは生成番号、点はその番号）。水のしぶき: Fluid 3D の水面のうち、すぐそばの水との速さの差が「速さの下限」より大きい場所です。Position = 水面の上、Normal = しずくが飛び出す向き（上向きで、少しだけ水から離れる向き）、UV1 =（速さの差 m/s、下限をどれだけ超えたか 0〜1）、Color = 水の色。「量」は、最大の強さ（下限の 2 倍の速さ）のとき 1 平方メートルから 1 秒に出る点の数です。読めるのは GPU パーティクルだけです。読み手には前のフレームのイベントが見えます（水のしぶきは同じフレーム）。1 システムまたは 1 つの Point Set につき 1 フレーム最大 4096 件で、それを超えた分は捨てて数えます。1 イベントにつき K 個生成するには、Point Set Count（これまでのイベント数）× K を Emission カードの Requested total に足し、Spawn では Point Set Sample（Pick を Vertex、Index = Floor(生成インデックス ÷ K)）で各イベントの値を読みます。GPU パーティクルシステムの Emission で同じようにつなぐと、K 個を CPU を通さずに GPU で生みます（K は 1〜1024 の整数）。例: 打ち上げロケットの死亡を イベントの点「Burst」にすると、消えたロケット 1 つが火花 40 個になります。
+`PointSetEvents` — CPU または GPU のパーティクルシステムのうち、直前のフレームでイベントが起きたパーティクルを、三角形のない Point Set にします（属性は パーティクルの点 と同じで、イベントの瞬間の値です）。イベント: 死亡（Life が尽きた、またはグラフが Life を 0 にした）と イベントを発行（Spawn または Update のイベントを発行ノード）。イベント名: その名前のイベントだけ、または（すべて）。切れたつながり: Constraint が切ったつながり（「切れる伸び率」が 1 より大きいとき）1 本につき 1 点です。元は CPU または GPU のパーティクルシステムか、点の Constraint のある Point Set です。Position = つながりの中央、Normal = 向き、UV0 =（伸びた割合、乱数）、UV1.x = 休止長、PointA と PointB = 両端（パーティクルは生成番号、点はその番号）。水のしぶき: Fluid 3D の水面のうち、すぐそばの水との速さの差が「速さの下限」より大きい場所です。Position = 水面の上、Normal = しずくが飛び出す向き（上向きで、少しだけ水から離れる向き）、UV1 =（速さの差 m/s、下限をどれだけ超えたか 0〜1）、Color = 水の色。水の泡: 水面のうち、まわりの多くの側で水の速さが違う（かき混ぜられている）場所です。Position = 水面の上、Normal × UV1.x = そこの水の速度。「量」は、最大の強さ（下限の 2 倍の速さ）のとき 1 平方メートルから 1 秒に出る点の数です。読めるのは GPU パーティクルだけです。読み手には前のフレームのイベントが見えます（水のしぶきと泡は同じフレーム）。1 システムまたは 1 つの Point Set につき 1 フレーム最大 4096 件で、それを超えた分は捨てて数えます。1 イベントにつき K 個生成するには、Point Set Count（これまでのイベント数）× K を Emission カードの Requested total に足し、Spawn では Point Set Sample（Pick を Vertex、Index = Floor(生成インデックス ÷ K)）で各イベントの値を読みます。GPU パーティクルシステムの Emission で同じようにつなぐと、K 個を CPU を通さずに GPU で生みます（K は 1〜1024 の整数）。例: 打ち上げロケットの死亡を イベントの点「Burst」にすると、消えたロケット 1 つが火花 40 個になります。
 
 - **入力:** 定義上の既定ピン: `Model`
 - **出力:** 点 `points`: `Model`
@@ -4574,7 +4624,7 @@ title: 標準ノード図鑑
 <span id="node-pointsetfile"></span>
 #### Point File
 
-`PointSetFile` — OBJ・PLY・glTF・FBX ファイルの点です。モデルにも、スキャンした点群にも使えます。エディタがファイルを一度読み、点をプロジェクトの中に保存します。ゲームにも別の PC にも元のファイルは要りません。モデルは面も持つので、Surface を使うと粒が面積に応じて広がります。点群は点だけです。Position、Normal、UV0、Color をファイルから読みます。OBJ と PLY には、上の向きと 1 単位の長さが書かれていません。ファイルの上、ファイルの正面、1 単位のメートルを確かめてください。設定を変えるとファイルを読み直します。例: Point File「statue.ply」→ Point Set Output「Statue」として、Statue からほこりを出します。
+`PointSetFile` — OBJ・PLY・glTF・FBX ファイルの点です。モデルにも、スキャンした点群にも使えます。エディタがファイルを一度読み、点をプロジェクトの中に保存します。ゲームにも別の PC にも元のファイルは要りません。モデルは面も持つので、Surface を使うと粒が面積に応じて広がります。点群は点だけです。点の数を決めて、表面や内側に均等に散らすこともできます。Position、Normal、UV0、Color をファイルから読みます。OBJ と PLY には、上の向きと 1 単位の長さが書かれていません。ファイルの上、ファイルの正面、1 単位のメートルを確かめてください。設定を変えるとファイルを読み直します。例: Point File「statue.ply」→ Point Set Output「Statue」として、Statue からほこりを出します。
 
 - **入力:** 定義上の既定ピン: `Model`
 - **出力:** 点 `points`: `Model`
@@ -4591,6 +4641,31 @@ title: 標準ノード図鑑
   - 数（散らすとき） `count` (`int`): `10000`
   - シード（散らすとき） `seed` (`int`): `0`
   - 保存されたら読み直す `readOnSave` (`bool`): `false`
+
+<span id="node-pointsetgrid"></span>
+#### Point Grid
+
+`PointSetGrid` — 点を列・行・段に並べた格子です。原点が中心で、となりの点との距離は「間隔」（メートル）です。「床」では行が +Z へ進み、段は上へ重なります。「壁」では行が上から下へ進み、段は +Z を向いて見る人から遠ざかる方へ重なります。番号は行に沿って進み、次の行、次の段へと続きます。Read Point Attribute で、粒ごとの Column（列）、Row（行）、Layer（段）が 0 からの番号で読めます。UV0 は、行に沿って 0 から 1、最初の行から最後の行へ 0 から 1 です。点は 65,536 個までです。点 1 つに粒 1 つを出すには、Point Set Count をバーストにつなぎます。例：Point Grid（14 列、10 行）→ Point Set Output「Cloth」。Spawn で Point Set Sample「Cloth」の Index にパーティクル ID をつなぐと、粒ごとの位置になります。
+
+- **入力:** 定義上の既定ピン: `Model`
+- **出力:** 点 `points`: `Model`
+- **使える場所:** Attribute
+- **検索でも見つかる語:** `rows`, `columns`, `array`, `lattice`, `格子`, `グリッド`, `整列`, `列`, `行`
+- **設定と既定値:**
+  - 列 `columns` (`int`): `10`
+  - 行 `rows` (`int`): `10`
+  - 段 `layers` (`int`): `1`
+  - 間隔 `spacing` (`float`): `0.2`
+  - 置き方 `stands` (`string`): `"floor"`
+
+<span id="node-pointsetjoinlines"></span>
+#### Join Lines
+
+`PointSetJoinLines` — 最大8枚のカードの線を、1つの Point Set にまとめます。つなげるのは Procedural Spline、「点」を「曲線」にした Text、Branches です。線はつながらず、閉じた線も開いた線も、幅や値もそのままです。何本かの線を1枚のカードに一緒に渡すときに使います。たとえば Fill の外側の輪と穴、1つの Sweep や「線までの距離」で描く何本かの線です。
+
+- **入力:** 線 1 `lines1`: `Model`, 線 2 `lines2`: `Model`, 線 3 `lines3`: `Model`, 線 4 `lines4`: `Model`, 線 5 `lines5`: `Model`, 線 6 `lines6`: `Model`, 線 7 `lines7`: `Model`, 線 8 `lines8`: `Model`
+- **出力:** 点 `points`: `Model`
+- **使える場所:** Attribute
 
 <span id="node-pointsetoutput"></span>
 #### Point Set Output
@@ -4784,6 +4859,22 @@ title: 標準ノード図鑑
   - 回転（まで・度） `rotationTo` (`vector3`): `[0, 0, 0]`
   - シード `seed` (`int`): `1`
 
+<span id="node-geometryfill"></span>
+#### 塗りつぶし
+
+`GeometryFill` — Point Setの閉じた線の内側に、平らな面を張ります。穴も開けられます。厚みは「厚みをつける」で付けます。
+
+- **入力:** なし
+- **出力:** ジオメトリ `value`: `Geometry`
+- **使える場所:** Procedural Model
+- **設定と既定値:**
+  - 線 `pointSet` (`string`): `""`
+  - 穴 `holes` (`string`): `"byDirection"`
+  - 精度 `precision` (`float`): `0.002`
+  - 内側にも点を置く `innerPoints` (`bool`): `false`
+  - 点の間隔 `distance` (`float`): `0.05`
+  - 面を裏返す `flipped` (`bool`): `false`
+
 <span id="node-geometryinflate"></span>
 #### 膨らませる
 
@@ -4800,6 +4891,17 @@ title: 標準ノード図鑑
   - 中心 X `centerX` (`float`): `0`
   - 中心 Y `centerY` (`float`): `0`
   - 中心 Z `centerZ` (`float`): `0`
+
+<span id="node-geometrykeeppart"></span>
+#### 選んだところを残す
+
+`GeometryKeepPart` — 選んだところの三角形だけを残し、ほかを消します。
+
+- **入力:** ジオメトリ `geometry`: `Geometry`
+- **出力:** ジオメトリ `value`: `Geometry`
+- **使える場所:** Procedural Model
+- **設定と既定値:**
+  - 選んだところ以外 `rest` (`bool`): `false`
 
 <span id="node-geometrymerge"></span>
 #### 結合
@@ -4851,6 +4953,27 @@ title: 標準ノード図鑑
   - 中心 X `centerX` (`float`): `0`
   - 中心 Y `centerY` (`float`): `0`
   - 中心 Z `centerZ` (`float`): `0`
+
+<span id="node-geometrypart"></span>
+#### 一部を選ぶ
+
+`GeometryPart` — 一部を選びます。この後のステップは、次の「一部を選ぶ」まで、選んだところだけを変えます。
+
+- **入力:** ジオメトリ `geometry`: `Geometry`
+- **出力:** ジオメトリ `value`: `Geometry`
+- **使える場所:** Procedural Model
+- **設定と既定値:**
+  - 選び方 `by` (`string`): `"box"`
+  - 中心 `center` (`vector3`): `[0, 0.5, 0]`
+  - サイズ `size` (`vector3`): `[10, 1, 10]`
+  - 方向 `direction` (`vector3`): `[0, 1, 0]`
+  - 角度 `angle` (`float`): `45`
+  - UV の始め `uvFrom` (`vector2`): `[0, 0]`
+  - UV の終わり `uvTo` (`vector2`): `[1, 0.5]`
+  - 最初の番号 `first` (`int`): `0`
+  - 選ぶ枚数 `run` (`int`): `1`
+  - 何枚ごとに `every` (`int`): `2`
+  - 選んだところ以外 `rest` (`bool`): `false`
 
 <span id="node-geometrypointset"></span>
 #### Point Set
@@ -4921,7 +5044,7 @@ title: 標準ノード図鑑
 <span id="node-geometryshape"></span>
 #### 基本形状
 
-`GeometryShape` — 基本メッシュの形状・分割数・サイズ・ピボットを設定します。平面（Plane）は X と Y の向きに立っています。床にするには、X 軸まわりに 90 度回します。均等な球と均等な半球は、点が均等に並び、同じ位置の点は 1 つだけです。使うのは U 分割数だけです。テクスチャは真上から見た向きで貼られます。
+`GeometryShape` — 基本メッシュの形状・分割数・サイズ・ピボットを設定します。平面（Plane）は X と Y の向きに立っています。床にするには、X 軸まわりに 90 度回します。均等な球と均等な半球は、点が均等に並び、同じ位置の点は 1 つだけです。使うのは U 分割数だけです。テクスチャは真上から見た向きで貼られます。角の丸い箱では、U 分割数が面の平らな部分、V 分割数が丸い辺の半分ずつの分割です。「管の半径」は角の半径で、いちばん短い辺に対する割合です（0.5 でいちばん丸くなります）。
 
 - **入力:** なし
 - **出力:** ジオメトリ `value`: `Geometry`
@@ -4953,6 +5076,7 @@ title: 標準ノード図鑑
   - 値のアニメーションを許可 `animated` (`bool`): `false`
   - 厚み `thickness` (`float`): `0.05`
   - 内外の配分 `offset` (`float`): `0`
+  - なめらかにする角度（度）（ふちの曲がりがこの角度までなら側面をなめらかにし、それより大きければ角を立てます。0 なら、すべての角が立ちます。） `smoothBelow` (`int`): `30`
   - モディファイヤーの中心を指定 `customPivot` (`bool`): `false`
   - 中心 X `centerX` (`float`): `0`
   - 中心 Y `centerY` (`float`): `0`
@@ -5292,9 +5416,9 @@ title: 標準ノード図鑑
 <span id="node-imagecurve"></span>
 #### カーブ
 
-`ImageCurve` — 描いたカーブに各チャンネルを通します。入力は 0 から 1 です。
+`ImageCurve` — 描いたカーブに各チャンネルを通します。入力は 0 から 1 です。0 より小さい値と 1 より大きい値の結果は「0〜1 の外」で決めます。その端の値のままか、カーブの繰り返しです。
 
-- **入力:** 入力 A `a`: `FloatX4`
+- **入力:** 入力（0〜1。外の値は「0〜1 の外」で決まる） `a`: `FloatX4`
 - **出力:** 値 `value`: `FloatX4`
 - **使える場所:** Procedural Texture、Procedural Material
 - **設定と既定値:**
@@ -6118,12 +6242,13 @@ title: 標準ノード図鑑
 <span id="node-topologychain"></span>
 #### チェーン
 
-`TopologyChain` — 生きているパーティクルを生まれた順につなぎます（数珠のように）。「これより離れたら切る」より隣が遠いところで線を分けます（0 なら分けない）。ソースには CPU パーティクルシステムか、覚える Field を使います（Field では捕まった順につなぎます）。Point Set では、すべてのストリップと Point Source を通る 1 本の線になります。分けて描くには「点の順」を使います。
+`TopologyChain` — 生きているパーティクルを生まれた順につなぎます（数珠のように）。「1本の線の点の数」を決めると、同じ長さの線がたくさんできます。「これより離れたら切る」より隣が遠いところで線を分けます（0 なら分けない）。ソースには CPU パーティクルシステムか、覚える Field を使います（Field では捕まった順につなぎます）。Point Set では、すべてのストリップと Point Source を通る 1 本の線になります。分けて描くには「点の順」を使います。
 
 - **入力:** 点 `points`: `Topology`
 - **出力:** 定義上の既定ピン: `Topology`
 - **使える場所:** Topology
 - **設定と既定値:**
+  - 1本の線の点の数（0 で1本につなぐ） `pointsPerLine` (`int`): `0`
   - これより離れたら切る（0 で切らない） `maxSegment` (`float`): `0`
   - 尾の幅 `tailWidth` (`float`): `1`
   - 尾の不透明度 `tailAlpha` (`float`): `1`
@@ -6206,6 +6331,9 @@ title: 標準ノード図鑑
 - **設定と既定値:**
   - 近傍の半径 `radius` (`float`): `100`
   - 1 粒あたりの近傍数（1〜64） `maxNeighbors` (`int`): `4`
+  - 最小距離（0 で無効） `minDistance` (`float`): `0`
+  - グループ `group` (`string`): `""`
+  - つなぐ相手 `joinGroup` (`string`): `"other"`
   - 近傍のまとめ方 `aggregate` (`TopologyAggregate`): 平均 (0) — 選択肢: 平均 / 最大 / 最小 / 合計
   - 回数（1〜4） `passes` (`int`): `1`
   - 混ぜる量（0〜1） `blendWeight` (`float`): `0.5`
@@ -6249,6 +6377,9 @@ title: 標準ノード図鑑
 - **設定と既定値:**
   - 近傍の半径 `radius` (`float`): `100`
   - 1 粒あたりの近傍数（1〜64） `maxNeighbors` (`int`): `4`
+  - 最小距離（0 で無効） `minDistance` (`float`): `0`
+  - グループ `group` (`string`): `""`
+  - つなぐ相手 `joinGroup` (`string`): `"other"`
   - 到達距離（0 で無制限） `maxDistance` (`float`): `0`
   - 距離の測り方 `metric` (`TopologyMetric`): 長さ (0) — 選択肢: 長さ / 段数
   - 距離で薄くする `falloff` (`TopologyFalloff`): なし (0) — 選択肢: なし / 直線 / 滑らか
@@ -6277,6 +6408,9 @@ title: 標準ノード図鑑
 - **設定と既定値:**
   - 近傍の半径 `radius` (`float`): `100`
   - 1 粒あたりの近傍数（1〜64） `maxNeighbors` (`int`): `4`
+  - 最小距離（0 で無効） `minDistance` (`float`): `0`
+  - グループ `group` (`string`): `""`
+  - つなぐ相手 `joinGroup` (`string`): `"other"`
   - 尾の幅 `tailWidth` (`float`): `1`
   - 尾の不透明度 `tailAlpha` (`float`): `1`
 
@@ -6427,10 +6561,10 @@ title: 標準ノード図鑑
 
 ワールド座標の向きを作ります。ターゲットには任意のワールド座標、または 現在のカメラ を 行列の軸 で分解した 移動量 を接続します。軸固定ではワールド上方向を維持します。
 
-- **入力:** Position、Target、ワールド上方向、Local Forward、Local Up、Scale、Pivot、Tolerance。Target は明示入力です（カメラ向きにはカメラ位置を入力）。エンジンの暗黙カメラ参照はありません。
+- **入力:** Position、Target、ワールド上方向、Local Forward、Local Up、Scale、Pivot。Target は明示入力です（カメラ向きにはカメラ位置を入力）。エンジンの暗黙カメラ参照はありません。
 - **出力:** World Matrix（Matrix）と Valid（有効な向きなら Scalar の 1、退化時は 0。無効行列はゼロ）。
 - **フェーズ:** 呼び出し側が実行する向き／描画変換準備
-- **単位:** Position と Target は呼び出し側のワールド座標単位、Pivot はメッシュローカル単位です。ワールド上方向 とローカル軸は無次元方向、Scale は無次元です。Tolerance は退化判定のしきい値です。World Matrix はメッシュローカル座標をワールドへ変換します。
+- **単位:** Position と Target は呼び出し側のワールド座標単位、Pivot はメッシュローカル単位です。ワールド上方向 とローカル軸は無次元方向、Scale は無次元です。World Matrix はメッシュローカル座標をワールドへ変換します。
 - **状態:** ステートレス。隠れたパーティクル状態、スケジューラー、乱数 seed はありません。
 - **バックエンド:** 汎用グラフ bytecode / ポータブル C++ Core。ホスト描画は別経路です。
 - **モード:** 球面ビルボード、軸固定、または指定点への注視を選びます。
@@ -6441,7 +6575,6 @@ title: 標準ノード図鑑
 - **メッシュ上方向軸:** メッシュローカル上方向です。Local Forward と直交させてください。既定値は +Z です。
 - **メッシュスケール:** メッシュローカルの非一様スケールです。負値は対応する向きを反転します。
 - **メッシュピボット:** ワールド位置 に配置するメッシュローカル上の点です。
-- **退化判定しきい値:** 正の最小距離／軸しきい値で、1e-12 以上に制限されます。向きが無効な場合はゼロ行列を返します。
 
 ### スフィアグローテクスチャ
 
@@ -6954,3 +7087,35 @@ Render Graph のモジュールです。アルファが下がって、また戻�
 - **新しい氷:** いま育っているふちの明るさです。
 - **結晶の数:** 「雪の結晶」の「結晶の数」と同じ数です。
 - **小さな点にする大きさ:** 画面でこのピクセル数より小さい結晶は、細い腕がちらつくので、やわらかい点として描きます。0 にすると、点にしません。
+
+### トゥーンの塗り分け
+
+光と影をはっきりした段に塗り分け、縁をきれいに切り抜きます。トゥーン調の煙に使います。スプライトでも流体でも同じノードです。煙の濃さを「濃さ」に、「色」を結果につなぎます。
+
+- **入力:** 濃さ、明るさ
+- **出力:** 色。光の段（0～1）は、自分のカラーランプにつなげます
+- **フェーズ:** ピクセルごと
+- **単位:** UV 0～1
+- **状態:** ステートレス。隠れたパーティクル状態、スケジューラー、乱数 seed はありません。
+- **バックエンド:** 汎用グラフ bytecode / ポータブル C++ Core。ホスト描画は別経路です。
+- **濃さ:** その場所の煙の濃さです。絵か、流体の FieldOutput の青（チャンネル 2）をつなぎます。つながないと、どこも濃さ 1 です。
+- **明るさ:** 起伏のない場所に当たる光の強さです。0 が影、1 が光です。モデルでは、面の向きと光の方向の内積をつなぎます。
+- **光の角度:** 絵の中で光が来る方向です。単位は度で、0 が右、90 が上、180 が左です。
+- **光までの距離:** 光のほうへどれだけ離れた場所の濃さと比べるかを、絵の大きさに対する割合で決めます。大きいほど影が広くなります。
+- **起伏:** 濃さの違いを、どれだけ強く光と影にするかです。0 で平らになります。
+- **段数:** 影から光までの色の数です。
+- **縁のやわらかさ:** 段の境目と、切り抜いた縁のやわらかさです。0 でくっきりします。
+- **切り抜く濃さ:** 濃さがこれより低い場所は描きません。
+- **影の色:** いちばん暗い色です。アルファは不透明度です。
+- **光の色:** いちばん明るい色です。アルファは不透明度です。
+
+### 水面に浮かべる
+
+パーティクルを水に浮かべます。Fluid 3D の水と一緒に流れ、水面より上なら下へ、下なら上へ動きます。パーティクルの Position で水を読む World Field の Velocity と Density をつなぎます。出てきた Velocity × ステップを Position に足します。
+
+- **入力:** Water Velocity、Density、Hold Speed。
+- **出力:** 速度（Vector3）。
+- **フェーズ:** 更新ステップ（呼び出し側が実行）
+- **単位:** 速度は m/s。Density は 0〜1（1 ですべて水、0.5 が水面）。Hold Speed は水面へ向かう速さ。
+- **状態:** ステートレス。隠れたパーティクル状態、スケジューラー、乱数 seed はありません。
+- **バックエンド:** 汎用グラフ bytecode / ポータブル C++ Core。ホスト描画は別経路です。

@@ -25,9 +25,10 @@ public static class NodeAvailability
     private const string NodePathKey = "LiberaFx.NodePath";
 
     /// <summary>A compile error that points at a node: <see cref="TryGetNode"/> reads the node id and its graph path back.</summary>
-    public static InvalidDataException NodeError(string message, Guid nodeId, IReadOnlyList<Guid> path)
+    /// <param name="first">The error that this one says again at another place. It knows which node failed (<see cref="Marked"/>).</param>
+    public static InvalidDataException NodeError(string message, Guid nodeId, IReadOnlyList<Guid> path, Exception? first = null)
     {
-        var error = new InvalidDataException(message);
+        var error = new InvalidDataException(message, first);
         error.Data[NodeIdKey] = nodeId;
         error.Data[NodePathKey] = path.ToArray();
         return error;
@@ -212,9 +213,9 @@ public static class NodeAvailability
     /// boundaries are checked with the value type their wires give them.
     /// </summary>
     public static IEnumerable<NodeAvailabilityProblem> Problems(GraphSnapshot scope, NodePlace place,
-        IReadOnlyList<Guid> path, bool recursive = true)
+        IReadOnlyList<Guid> path, bool recursive = true, IReadOnlyDictionary<Guid, GraphNodeDefinition>? resolved = null)
     {
-        IReadOnlyDictionary<Guid, GraphNodeDefinition>? effective = null;
+        var effective = resolved;
         foreach (var node in scope.Nodes)
         {
             if (GraphNodeDefinition.Find(node.Kind) is { } definition && !UnknownNodes.IsUnknown(definition))

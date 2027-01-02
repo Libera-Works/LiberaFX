@@ -65,6 +65,7 @@ struct FLiberaGpuFlowStep
     // A GPU Metaball Renderer step ("builtin:metaball"): extracts a fused Marching Cubes mesh
     // from position, radius (RenderRightSlot), weight (RenderUpSlot) and color (RenderColorSlot).
     bool bMetaball = false;
+    int32 RenderShapeSlot = 0; // #489: where the floats of a shape start in a row; 0: all are balls
     float MetaballIsoLevel = 0.5f;
     float MetaballVoxelSize = 0.1f;
     int32 MetaballMaxGridResolution = 48;
@@ -85,29 +86,23 @@ struct FLiberaGpuFlowStep
 LIBERAGPURUNTIME_API FGuid LiberaGpuGuid(const liberafx::gpu_payload::Id& id);
 
 // A GPU particle program of a package with what its draws take from it. Core reads and checks the program
-// (liberafx/engine/Gpu/LbGpuPayload.h), and everything that runs it reads Core's Program in place. Keeps the textures alive.
+// (liberafx/engine/Gpu/LbGpuPayload.h), and everything that runs it reads Core's Program in place.
 class LIBERAGPURUNTIME_API FLiberaGpuEffect
 {
 public:
     using FProgram = std::shared_ptr<const liberafx::gpu_payload::Program>;
 
-    // A texture's package identity to its UTexture2D; null when it is missing or not a Texture2D. builtin:white and
-    // builtin:sceneDepth never reach it.
-    using FTextureResolver = TFunctionRef<UTexture2D*(const FString& identity)>;
-    // Null with the reason in error unless the program and all its textures are there.
-    static TSharedPtr<const FLiberaGpuEffect> Create(FProgram program, FTextureResolver resolve, FString& error);
+    // Null with the reason in error when this engine cannot run the program.
+    static TSharedPtr<const FLiberaGpuEffect> Create(FProgram program, FString& error);
     ~FLiberaGpuEffect();
 
     int32 GetCapacity() const { return int32(Program->capacity); }
     const FProgram& GetProgram() const { return Program; } // never null
     const TArray<FLiberaGpuFlowStep>& GetFlow() const { return Flow; }
-    // By the index of Program::resources; null for a builtin or a generated one.
-    const TArray<TStrongObjectPtr<UTexture2D>>& GetTextures() const { return Textures; }
 
 private:
     FLiberaGpuEffect();
 
     FProgram Program;
     TArray<FLiberaGpuFlowStep> Flow;
-    TArray<TStrongObjectPtr<UTexture2D>> Textures;
 };

@@ -9,6 +9,7 @@
 #include "LiberaFxGodotRender.h"
 #include "LiberaFxGodotGpu.h"
 #include "LiberaFxGodotHostInputs.h"
+#include "../Fields/LiberaFxGodotSceneLight.h"
 
 #include <godot_cpp/classes/camera3d.hpp>
 #include <godot_cpp/classes/viewport.hpp>
@@ -40,12 +41,13 @@ using godot::PackedByteArray;
 using godot::PackedFloat64Array;
 using godot::String;
 
-// The Game camera only, without cut detection (debug playback).
-inline Result publishLiberaCurrentCamera(SpawnableHost& host, godot::Camera3D* camera)
+// The Game camera only, without cut detection, and the light of the scene (debug playback).
+inline Result publishLiberaCurrentCamera(SpawnableHost& host, godot::Node& player, godot::Viewport* viewport)
 {
     auto inputs = host::FrameInputs{};
     inputs.settings.cameraCutDistance = 0;
-    inputs.setCamera(host::kLbGameViewId, cameraSample(camera));
+    inputs.setCamera(host::kLbGameViewId, cameraSample(viewport ? viewport->get_camera_3d() : nullptr));
+    if (viewport && host::FrameInputs::needsLight(host)) inputs.setLight(fluid3d::sceneLight(player, *viewport));
     return inputs.publish(host);
 }
 
@@ -716,8 +718,7 @@ private:
 
     auto updateCurrentCamera() -> Result
     {
-        auto* viewport = get_viewport();
-        return publishLiberaCurrentCamera(playback_->package->runtime(), viewport ? viewport->get_camera_3d() : nullptr);
+        return publishLiberaCurrentCamera(playback_->package->runtime(), *this, get_viewport());
     }
 
     auto packageBoundary(bool allowFailed = false) const noexcept -> Result

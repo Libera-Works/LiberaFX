@@ -46,16 +46,6 @@ namespace LiberaFx.Unity
         internal void TellError(in NativePlayerEvent told, string message) =>
             InvokeError(told.result, told.play == PlayState.play && !string.IsNullOrEmpty(LastError) ? LastError : message);
 
-        // Local Field: a live scope by template (null = the root) and instance id.
-        private LiberaFxRenderScope FindLiveScope(string container, ulong instance)
-        {
-            if (container == null) return rootRenderScope;
-            var template = new LiberaFxTemplateKey(Guid.Parse(container));
-            foreach (var scope in instanceScopes)
-                if (scope != null && scope.InstanceId == instance && new LiberaFxTemplateKey(scope.ContainerIdBytes).Equals(template)) return scope;
-            return null;
-        }
-
         private int InstanceScopeCount
         {
             get
@@ -76,7 +66,7 @@ namespace LiberaFx.Unity
             {
                 if (slot < instanceScopes.Count) ReleaseScope(slot);
                 if (change.began == 0) return;
-                var scope = MakeScope(current, NativeInstance.NativeSpawnableHostBase.MakeEvent(change.@event), late);
+                var scope = MakeScope(current, change.@event, late);
                 if (scope == null) return;
                 if (host != current)
                 {
@@ -92,15 +82,15 @@ namespace LiberaFx.Unity
             }
         }
 
-        private LiberaFxRenderScope MakeScope(NativeSpawnableHost current, SpawnableHostEvent item, bool late)
+        private unsafe LiberaFxRenderScope MakeScope(NativeSpawnableHost current, NativeSpawnableHostEvent item, bool late)
         {
-            var templateId = new LiberaFxTemplateKey(item.ContainerId);
-            if (!templateDefinitions.TryGetValue(templateId, out var definition))
+            var templateId = new LiberaFxTemplateKey(new ReadOnlySpan<byte>(item.containerId, 16));
+            if (!prepared.templates.TryGetValue(templateId, out var definition))
                 throw new InvalidOperationException("Spawn event references unknown template " + templateId + ".");
-            if (late && current.ReadScopeEmissionEnd(item.ContainerId, item.InstanceId, out _) == NativeResult.InvalidHandle) return null; // gone since
-            var scope = LiberaFxRenderScope.CreatePending(transform, definition, false,
-                item.ContainerId, item.InstanceId, item.Time, item.Seed, suppressPreviewDebugDraw,
-                renderStatistics, current.CoordinateBasis, item.ParentInstanceId, FindLiveScope, current, gpuFrames, playedPackage);
+            if (late && current.ReadScopeEmissionEnd(definition.containerId, item.instanceId, out _) == NativeResult.InvalidHandle) return null; // gone since
+            var scope = PlayAgain(definition, item.instanceId, item.time, current) ?? LiberaFxRenderScope.CreatePending(transform, definition, false,
+                definition.containerId, item.instanceId, item.time, item.seed, suppressPreviewDebugDraw,
+                renderStatistics, current.CoordinateBasis, current, gpuFrames, playedPackage);
             if (scope == null) return null;
             try
             {
@@ -134,7 +124,7 @@ namespace LiberaFx.Unity
         private unsafe void UpdateRenderScopes(NativeSpawnableHost current, double time)
         {
             var frames = gpuFrames; // the game can stop or restart the effect meanwhile
-            if (frames == null) return;
+            if (frames == null || rootRenderScope == null) return;
             var frame = frames.Take(current);
             try
             {
@@ -154,6 +144,7 @@ namespace LiberaFx.Unity
                 }
             }
             finally { frames.Give(frame); }
+            LiberaFxProjectRenderer.CallWaiting(); // #302: after every scope, as it may end this effect or another
         }
 
         // The play cannot begin or go on. The Error event comes with the frame, and then the end.
@@ -167,6 +158,7 @@ namespace LiberaFx.Unity
             LastError = message ?? NativePlayer.LastError(player);
             waitingForLibraries = false;
             DropPlayback();
+            DropRestingScopes(); // what failed is made again
             if (candidate != null && !candidate.IsLent) candidate.Dispose();
             Debug.LogError("LIBERA FX " + name + " does not play: " + LastError, this);
             return result;
@@ -188,21 +180,78 @@ namespace LiberaFx.Unity
         // #439: what Core described and copied for this play is native memory. The scopes that read it are gone.
         private void ReleaseDefinitions()
         {
-            rootDefinition?.procedural?.Dispose();
-            foreach (var template in templateDefinitions.Values) template.procedural?.Dispose();
-            rootDefinition = null;
-            templateDefinitions.Clear();
+            prepared?.Dispose();
+            prepared = null;
         }
 
-        private LiberaGpuFrames gpuFrames; // while there are scopes
+        private LiberaGpuFrames gpuFrames; // while there are scopes; without a GPU system it stays for the next play
+
+        // #388: the scopes that have ended and can play again (LiberaFxRenderScope.Rest), by what they were made of: an object that plays one
+        // effect after the other makes them once. They go with the object, or when it plays other draws.
+        private readonly Dictionary<LiberaFxPreparedScope, Stack<LiberaFxRenderScope>> restingScopes = new Dictionary<LiberaFxPreparedScope, Stack<LiberaFxRenderScope>>();
+        private LiberaFxPreparedDraws restingOf;
+
+        internal int RestingScopesForTest
+        {
+            get
+            {
+                var count = 0;
+                foreach (var scopes in restingScopes.Values) count += scopes.Count;
+                return count;
+            }
+        }
+
+        private void EndScope(LiberaFxRenderScope scope)
+        {
+            if (scope == null) return;
+            if (!inGame || prepared == null || !scope.Rest())
+            {
+                scope.Dispose();
+                return;
+            }
+            restingOf ??= prepared.Lease();
+            if (!restingScopes.TryGetValue(scope.Definition, out var scopes)) restingScopes.Add(scope.Definition, scopes = new Stack<LiberaFxRenderScope>());
+            scopes.Push(scope);
+        }
+
+        // Null: there is none.
+        private LiberaFxRenderScope PlayAgain(LiberaFxPreparedScope definition, ulong instance, double time, NativeSpawnableHost current)
+        {
+            if (!restingScopes.TryGetValue(definition, out var scopes)) return null;
+            while (scopes.Count != 0)
+            {
+                var scope = scopes.Pop();
+                try
+                {
+                    if (scope.PlayAgain(instance, time, current)) return scope;
+                }
+                catch
+                {
+                    scope.Dispose();
+                    throw;
+                }
+                scope.Dispose();
+            }
+            return null;
+        }
+
+        private void DropRestingScopes()
+        {
+            foreach (var scopes in restingScopes.Values)
+                foreach (var scope in scopes) scope.Dispose();
+            restingScopes.Clear();
+            restingOf?.Dispose();
+            restingOf = null;
+        }
 
         private void ReleaseAllScopes()
         {
             var root = rootRenderScope;
             rootRenderScope = null;
-            root?.Dispose();
+            EndScope(root);
             for (var slot = 0; slot < instanceScopes.Count; ++slot) ReleaseScope(slot);
-            gpuFrames?.Dispose();
+            if (gpuFrames == null || gpuFrames.Unused) return;
+            gpuFrames.Dispose();
             gpuFrames = null;
         }
 
@@ -210,7 +259,7 @@ namespace LiberaFx.Unity
         {
             var scope = instanceScopes[slot];
             instanceScopes[slot] = null;
-            scope?.Dispose();
+            EndScope(scope);
         }
 
         // A call was refused, and the effect goes on.

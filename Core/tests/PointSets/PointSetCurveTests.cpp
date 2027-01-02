@@ -107,6 +107,25 @@ void strips()
     auto location = Location{};
     LIBERAFX_CHECK(all.curveLocation(0, .5, location, 4) == Result::Ok && location.index == all.count(Domain::Primitive)); // no such strip
 
+    // The handles of smoothHandles make the same curves as Bezier; an open curve keeps the outer handles of its ends.
+    auto handles = knots;
+    handles[5].arrive[0] = handles[7].leave[0] = 3;
+    LIBERAFX_CHECK(smoothHandles(handles.data(), 5, true) == Result::Ok && smoothHandles(&handles[5], 3, false) == Result::Ok &&
+        smoothHandles(&handles[8], 4, true) == Result::Ok);
+    LIBERAFX_CHECK(handles[5].arrive[0] == 3 && handles[7].leave[0] == 3 && handles[6].arrive[0] != 0 && handles[0].arrive[0] != 0);
+    auto bezier = PointSet{};
+    LIBERAFX_CHECK(bezier.configureCurves(handles.data(), counts, closed, 4, CurveType::Bezier) == Result::Ok);
+    for (auto segment = 0u; segment < all.count(Domain::Primitive); ++segment)
+        for (const auto u : {0.0f, .2f, .5f, .9f}) {
+            auto x = CurveFrame{}, y = CurveFrame{};
+            LIBERAFX_CHECK(all.curveFrame(Location{0, Domain::Primitive, segment, u, 0}, x) == Result::Ok &&
+                bezier.curveFrame(Location{0, Domain::Primitive, segment, u, 0}, y) == Result::Ok);
+            for (auto lane = 0; lane < 3; ++lane) LIBERAFX_CHECK(near(x.position[lane], y.position[lane], 1e-5) && near(x.tangent[lane], y.tangent[lane], 1e-5));
+        }
+    LIBERAFX_CHECK(smoothHandles(handles.data(), 1, false) == Result::InvalidArgument && smoothHandles(nullptr, 2, false) == Result::InvalidArgument);
+    handles[2].position[1] = std::numeric_limits<float>::quiet_NaN();
+    LIBERAFX_CHECK(smoothHandles(handles.data(), 5, true) == Result::NonFinite);
+
     // The table lies behind the knots, and only a set with strips has it.
     const PointSet* sets[] = {&all};
     auto words = std::vector<std::uint32_t>{};
@@ -165,9 +184,8 @@ int main() {
     LIBERAFX_CHECK(set.read(location, static_cast<std::uint32_t>(CurveAttribute::Binormal), value) == Result::Ok && near(value[2], 1));
     LIBERAFX_CHECK(set.read(location, static_cast<std::uint32_t>(CurveAttribute::Scale), value) == Result::Ok && value[0] == 1 && value[2] == 1);
     LIBERAFX_CHECK(set.read(Location{0, Domain::Point, 1, 0, 0}, static_cast<std::uint32_t>(CurveAttribute::Binormal), value) == Result::Ok && near(value[2], 1));
-    // Column 8 (CurveAttribute::End) is the first user column since #107; the bone columns follow them (#101) and
-    // past those is invalid.
-    LIBERAFX_CHECK(set.read(location, liberafx::point_set::kLbBoneWeightsAttribute + 1, value) == Result::InvalidArgument);
+    // 8 and 9 are the bones of a skin (#101), then the user columns (#107); past the numbers of those is invalid.
+    LIBERAFX_CHECK(set.read(location, liberafx::point_set::kLbUserColumnBase + liberafx::point_set::kLbMaxUserColumns, value) == Result::InvalidArgument);
     LIBERAFX_CHECK(!set.curveClosed());
     // Knots read as points; an open curve clamps u, sampling picks u along the segment.
     LIBERAFX_CHECK(set.read(Location{0, Domain::Point, 1, 0, 0}, 0, value) == Result::Ok && value[0] == 10);

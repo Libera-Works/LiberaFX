@@ -1,6 +1,7 @@
 using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Text.RegularExpressions;
+using LiberaFx.Services.Native;
 using LiberaFx.Services.Preview;
 
 namespace LiberaFx.Tests;
@@ -14,6 +15,7 @@ internal static class CSharpDeclarationsTests
 
     public static void Run()
     {
+        RenderParticlesAreTyped();
         var text = File.ReadAllText(Path.Combine(GodotPackagePreviewTests.FindRepositoryRoot(), "Core", "tests", "Interop", "CSharpDeclarationsTests.generated.cpp"));
         var records = Records(text);
         foreach (var (type, name, member, expected) in records)
@@ -42,6 +44,31 @@ internal static class CSharpDeclarationsTests
         Require(records.Count > 1000 && functions.Count > 700, $"only {records.Count} numbers and {functions.Count} functions were read");
         Require(LiberaNative.libera_abi_version() > 0, "the library answers");
         Console.WriteLine($"PASS C# declarations: {records.Count} sizes and offsets, {functions.Count} functions.");
+    }
+
+    /// <summary>Who hands Core a particle hands it the generated record, so that no test writes its size: one of 160 bytes went on for months after the record had grown to 192, and Core read behind it.</summary>
+    private static unsafe void RenderParticlesAreTyped()
+    {
+        Require(CoreLibrary.RenderParticleDoubles * sizeof(double) == sizeof(NativeRenderParticle), $"CoreLibrary.RenderParticleDoubles is not the {sizeof(NativeRenderParticle)} bytes of a LiberaRenderParticle");
+        static bool Typed(MethodInfo method) => method.GetParameters().Any(parameter => parameter.ParameterType == typeof(NativeRenderParticle[]) || parameter.ParameterType == typeof(NativeRenderParticle*));
+        var names = Owner.GetMethods(BindingFlags.Static | BindingFlags.NonPublic).Where(Typed).Select(method => method.Name).ToHashSet();
+        Require(names.Count >= 3, $"only {names.Count} functions take a particle");
+        var types = typeof(CSharpDeclarationsTests).Assembly.GetTypes();
+        foreach (var method in types.Where(type => type != Owner).SelectMany(type => type.GetMethods(BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly)))
+            if (method.GetCustomAttribute<DllImportAttribute>() is { } import && names.Contains(import.EntryPoint ?? method.Name))
+                Require(Typed(method), $"{method.DeclaringType!.Name}.{method.Name} takes a particle that is no {nameof(NativeRenderParticle)}[]");
+        var used = 0;
+        foreach (var path in Directory.EnumerateFiles(Path.Combine(GodotPackagePreviewTests.FindRepositoryRoot(), "Tests"), "*.cs"))
+            foreach (Match match in Regex.Matches(File.ReadAllText(path), @"(?:<([\w.]+)>\s*\(\s*)?""(libera_\w+)"""))
+            {
+                if (!names.Contains(match.Groups[2].Value)) continue;
+                var name = match.Groups[1].Value.Split('.')[^1];
+                var found = types.Where(type => type.Name == name && type.IsSubclassOf(typeof(Delegate))).ToArray();
+                Require(found.Length > 0 && found.All(type => Typed(type.GetMethod("Invoke")!)),
+                    $"{Path.GetFileName(path)} calls {match.Groups[2].Value} with a particle that is no {nameof(NativeRenderParticle)}[]: take {nameof(GraphEvaluate)} and {nameof(RenderParticles)}");
+                used++;
+            }
+        Require(used > 10, $"only {used} calls with a particle were found");
     }
 
     private static List<(Type Type, string Name, string? Member, int Expected)> Records(string text)

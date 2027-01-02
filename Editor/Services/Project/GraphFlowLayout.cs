@@ -39,7 +39,7 @@ public static class GraphFlowLayout
             (node.IsPreviewSignal ? 40 : 0) + (node.RunsGameCode ? 40 : 0) +
             (node.IsDetailsExpanded ? (InputSize.Height + 4) * node.InlineParameters.Count + 16 : 0) +
             (node.IsInlineExpanded ? node.InlineHeight + 28 : 0);
-        return new Rect(node.X, node.Y, node.RenderedWidth, Math.Max(estimate, node.RenderedHeight));
+        return new Rect(node.X, node.Y, node.RenderedWidth, Math.Max(estimate, node.RenderedHeight) + node.PictureRoom);
     }
 
     internal static IReadOnlyList<GraphLayoutMove> Arrange(

@@ -21,8 +21,10 @@ BEGIN_SHADER_PARAMETER_STRUCT(FLiberaFluidParameters, )
     SHADER_PARAMETER(FVector4f, LiberaFluidReaction)
     SHADER_PARAMETER_ARRAY(FVector4f, LiberaFluidForceNodes, [25])
     SHADER_PARAMETER_ARRAY(FVector4f, LiberaFluidPlacement, [5])
+    SHADER_PARAMETER(FVector4f, LiberaFluidDrain)
     SHADER_PARAMETER(uint32, LiberaFluidWorldFieldWordCount)
-    SHADER_PARAMETER(uint32, Lfd962965LayoutKey) // no shader reads it: UnrealShaderModule.LayoutKey
+    SHADER_PARAMETER(float, LiberaFluidSourceRing)
+    SHADER_PARAMETER(uint32, Lba2022c7LayoutKey) // no shader reads it: UnrealShaderModule.LayoutKey
 END_SHADER_PARAMETER_STRUCT()
 
 LIBERA_GPU_STAGE_PASS(FLiberaFluidStage, FLiberaFluidParameters)
@@ -76,9 +78,11 @@ const FLiberaGpuModule& LiberaFluidModule()
             {STRUCT_OFFSET(FParameters, LiberaFluidReaction), 96, 16},
             {STRUCT_OFFSET(FParameters, LiberaFluidForceNodes), 112, 400},
             {STRUCT_OFFSET(FParameters, LiberaFluidPlacement), 512, 80},
-            {STRUCT_OFFSET(FParameters, LiberaFluidWorldFieldWordCount), 592, 4},
+            {STRUCT_OFFSET(FParameters, LiberaFluidDrain), 592, 16},
+            {STRUCT_OFFSET(FParameters, LiberaFluidWorldFieldWordCount), 608, 4},
+            {STRUCT_OFFSET(FParameters, LiberaFluidSourceRing), 612, 4},
         };
-        made.ConstantsSize = 608;
+        made.ConstantsSize = 624;
         made.Kernels = {
             {&FLiberaFluidClearWorkCS::GetStaticType(), TEXT("LiberaFluid.Clear")},
             {&FLiberaFluidAdvectVelocityWorkCS::GetStaticType(), TEXT("LiberaFluid.AdvectVelocity")},

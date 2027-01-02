@@ -127,7 +127,7 @@ void FLiberaEffectPlay::CollectStatistics(liberafx::SpawnableHost& host) const
         RenderState->GetDrawVisibility(built, skipped, skipping);
         visibilitySkips = uint64(FMath::Max<int64>(skipped, 0));
         spawnDrops = RenderState->GpuEventSpawnDrops();
-        RenderState->ReportFluidsLeftOut(host);
+        RenderState->ReportFluids(host);
     }
     host.reportEngineStatistics(engine);
     // The render state counts since playback began; the host keeps the sum, so add only what is new.

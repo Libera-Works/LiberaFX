@@ -131,13 +131,13 @@ public static partial class EffectReader
         private (GraphNodeDefinition? Definition, GraphNodeKind Kind) IdentifyCode(EffectLine line)
         {
             if (IsPicture(owner) && line.Form == LineForm.Call && EffectCalls.Find(line.Word) is var called && (called is null || !PictureTypes.Has(called.Kind) && CodeText.Refusal(called) is null))
-                throw LineParser.Error(line.WordColumn, CodePictures.NoCall(line.Word));
+                throw LineParser.Error(line.WordColumn, CodePictures.NoCall(line.Word, all.Content));
             if (line.Form == LineForm.Call && line.Word == EffectCalls.Unknown) throw LineParser.Error(line.WordColumn, $"There is no call '{line.Word}'.");
             (GraphNodeDefinition? Definition, GraphNodeKind Kind) found;
             try { found = IdentifyLine(line, owner, allowUnknown: false); }
             catch (LineSyntaxException error) when (line.Form == LineForm.Call && error.Message == $"There is no call '{line.Word}'.")
             {
-                throw LineParser.Error(error.Column, error.Message + NearNames.Hint(line.Word, EffectCalls.All.Where(call => !call.StartsWith("LiberaFx.", StringComparison.Ordinal) && CodeText.Refusal(EffectCalls.Find(call)!) is null)));
+                throw LineParser.Error(error.Column, error.Message + NearNames.Hint(line.Word, CodeText.Offered(all.Content)));
             }
             if (line.Form == LineForm.Call && CodeText.Refusal(found.Definition!) is { } refusal) throw LineParser.Error(line.WordColumn, refusal);
             return found;

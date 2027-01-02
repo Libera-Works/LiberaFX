@@ -1,5 +1,7 @@
 #pragma once
 
+#include "liberafx/engine/Math/LbSeeds.h"
+
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -13,7 +15,15 @@ struct Fluid2DForceNode {
     std::uint32_t seed = 0, octaves = 3;
     std::uint32_t inputA = 0, inputB = 0;
     float roughness = 0.5f, animationSpeed = 0;
+    std::uint32_t eachPlay = 0; // 1, for a noise: seed is added to the seed of the effect instance (docs/design/game-seed.md)
 };
+
+// What the noise of a force starts from. The shaders hold it in a float, so it has 24 bits.
+template <typename Node>
+constexpr auto fluidNoiseSeed(const Node& node, std::uint32_t instanceSeed) noexcept -> std::uint32_t
+{
+    return node.eachPlay == 0 ? node.seed : (node.seed + math::domainSeed(instanceSeed, math::kLbFluidDomain)) & 0xffffffu;
+}
 
 // The fluids of an effect have at most this many steps one after the other (stepOrder).
 inline constexpr std::uint32_t kLbFluidSteps = 256;
@@ -62,6 +72,11 @@ struct Fluid2DSettings {
     float exposureCompensation = 0;
     // How thick the fluid is for those who read it as a Field, across its plane in domain metres; 0: at any distance (#455).
     float fieldDepth = 0;
+    // The source pours on a ring with this radius (metres), sourceRadius to both sides of it; 0: in a circle.
+    float sourceRing = 0;
+    // The drain takes drainStrength of the fluid in its middle away in a second, and the flow runs there; 0: none.
+    float drainX = 0.5f, drainY = 0.5f, drainRadius = 0.1f, drainStrength = 0;
+    std::uint32_t instanceSeed = 0; // of the effect instance; the engine fills it in once, before the first step. For eachPlay.
 };
 
 enum class Fluid2DField : std::int32_t {
@@ -103,10 +118,12 @@ struct alignas(16) Fluid2DUniforms {
     // [0..2] domain metres to effect rows, [3..4] effect axes to domain axes rows. forceNodes[0][2] is the Field that
     // pushes the fluid, plus 1 (0: none).
     std::array<std::array<float, 4>, 5> placement{};
+    std::array<float, 4> drain{};
     std::uint32_t worldFieldWordCount = 0;
-    std::uint32_t padding[3]{};
+    float sourceRing = 0;
+    std::uint32_t padding[2]{};
 };
-static_assert(sizeof(Fluid2DUniforms) == 608, "Fluid uniforms: 32 float4 model slots, five placement float4 and the word count.");
+static_assert(sizeof(Fluid2DUniforms) == 624, "Fluid uniforms: 32 float4 model slots, five placement float4, the drain, the word count and the ring.");
 
 // Rows of the Fluid 2D domain (centred metres, z = 0) to effect space, from a column-major
 // 4x4 domain-to-effect matrix; the inverse linear rows map effect forces to domain axes.
@@ -145,7 +162,7 @@ inline auto validFluid2DSettings(const Fluid2DSettings& settings) noexcept -> bo
         const auto& node = settings.forces[index];
         if (node.kind > 11 || node.inputA > index || node.inputB > index || !range(node.x, -1000, 1000) || !range(node.y, -1000, 1000) ||
             !range(node.strength, 0, 100) || !range(node.frequency, .001f, 1000) || node.seed > 16777215 ||
-            node.octaves < 1 || node.octaves > 8 || !range(node.roughness, 0, 1) || !range(node.animationSpeed, -100, 100))
+            node.octaves < 1 || node.octaves > 8 || !range(node.roughness, 0, 1) || !range(node.animationSpeed, -100, 100) || node.eachPlay > 1)
         {
             return false;
         }
@@ -166,7 +183,9 @@ inline auto validFluid2DSettings(const Fluid2DSettings& settings) noexcept -> bo
         range(settings.sourceVelocityX, -1000, 1000) && range(settings.sourceVelocityY, -1000, 1000) &&
         range(settings.buoyancy, -100, 100) && range(settings.vorticity, 0, 100) && range(settings.colorR, 0, 1) &&
         range(settings.colorG, 0, 1) && range(settings.colorB, 0, 1) && range(settings.colorA, 0, 1) &&
-        range(settings.exposureCompensation, 0, 1) && range(settings.fieldDepth, 0, 10000);
+        range(settings.exposureCompensation, 0, 1) && range(settings.fieldDepth, 0, 10000) &&
+        range(settings.sourceRing, 0, 10000) && range(settings.drainX, 0, 1) && range(settings.drainY, 0, 1) &&
+        range(settings.drainRadius, 0.0001f, 10000) && range(settings.drainStrength, 0, 100);
 }
 
 inline auto makeFluid2DPlan(const Fluid2DSettings& settings, Fluid2DPlan& out) noexcept -> bool
@@ -296,6 +315,8 @@ inline auto makeFluid2DUniforms(const Fluid2DSettings& settings, float delta, do
     if (settings.model == 4) uniforms.reaction = {}; // its x turns the picture (Fluid2D.lsl)
     uniforms.forceNodes[0] = {static_cast<float>(settings.forceCount), static_cast<float>(std::fmod(time, 4096)),
         static_cast<float>(settings.pushedBy + 1), 0};
+    uniforms.drain = {settings.drainX, settings.drainY, settings.drainRadius, settings.drainStrength};
+    uniforms.sourceRing = settings.sourceRing;
     // Identity until the engine sets the domain placement (setFluid2DDomainToEffect).
     uniforms.placement[0] = {1, 0, 0, 0};
     uniforms.placement[1] = {0, 1, 0, 0};
@@ -306,7 +327,7 @@ inline auto makeFluid2DUniforms(const Fluid2DSettings& settings, float delta, do
     {
         const auto& node = settings.forces[index];
         uniforms.forceNodes[1 + index * 3] = {static_cast<float>(node.kind), node.x, node.y, node.strength};
-        uniforms.forceNodes[2 + index * 3] = {node.frequency, static_cast<float>(node.seed), static_cast<float>(node.octaves), node.roughness};
+        uniforms.forceNodes[2 + index * 3] = {node.frequency, static_cast<float>(fluidNoiseSeed(node, settings.instanceSeed)), static_cast<float>(node.octaves), node.roughness};
         auto output = node.kind < 3 || node.kind >= 7;
         for (auto other = 0u; other < settings.forceCount; ++other)
         {

@@ -156,6 +156,24 @@ sprite. Unreal can face each eye for GPU particles with
 `Libera.RenderViews.StereoFacing 1`. See
 [Engine differences](engine-differences.md) for the Godot layer rules.
 
+### Show an effect to chosen cameras {#chosen-cameras}
+
+Ink on one half of a split screen, or rain in one camera only: the game decides it for each play, and the effect file stays as it is.
+
+1. Give the camera a view name, for example `Left`, in one of the ways above.
+2. Before **Play**, set **Render View** of the effect to `Left`: `RenderView` on the Libera Effect component (Unreal) and on `LiberaFxEffect`
+   (Unity), `render_view` on the `LiberaFxEffect` node (Godot). You can also set it in the editor of the engine.
+
+Everything that the author drew into `Game` now draws into `Left`. What the author put into another view stays there. The effect simulates once, and
+its Render View node, its facing, Camera Wrap and Camera bounds follow the chosen camera, so rain falls around that camera only.
+
+- **Empty:** the effect draws as its author made it.
+- **All cameras but one:** give a name, for example `Others`, to all the other cameras, and set the effect to `Others`.
+- **A tagged camera** needs `Game` in its list too, or it does not show the other effects.
+- **During a play** the view does not change. The next Play takes the new one.
+- **Decals and lights of the engine** belong to the scene. In Unity and Unreal every camera shows them.
+  See [Engine differences](engine-differences.md).
+
 ## Camera Wrap (rain, snow, dust)
 
 **Camera Wrap** draws particles inside a box that travels with the camera.
@@ -214,6 +232,24 @@ triangle mesh. Colors from contributing particles blend smoothly onto the surfac
 as vertex colors. A color above 1 glows, and an alpha can go above 1 or below 0; a **Saturate** or **Clamp** in the Render Graph
 keeps them from 0 to 1. The vertex colors are linear light. Two cases take 0 to 1 only: Unreal's mobile renderer, and in Godot a material
 that does not call `LIBERA_METABALL_VERTEX` ([Engine materials](engine-integration.md#engine-materials)).
+
+<a id="metaball-shapes"></a>
+
+**Boxes, capsules and rings.** Set **Shape** on the card to change all particles, or connect the **Shape** output to choose for each particle. Then these outputs count too:
+
+| Output | Type | Space | Default |
+|---|---|---|---|
+| Shape | Float | — | the Shape of the card: 0 Sphere, 1 Box, 2 Capsule, 3 Ring |
+| Size | Vector3 | — | 0.5, 0.5, 0.5 |
+| Melt Width | Float | Length | 0.1 |
+| X Axis, Y Axis, Z Axis | Vector3 | Direction | 1, 0, 0 · 0, 1, 0 · 0, 0, 1 |
+
+* **Size** is the whole box around the shape, in metres. A capsule stands along Y: Y is its length, X its diameter. A ring lies flat: X is its outer
+  diameter, Y the thickness of its tube (at most a third of X).
+* The **axes** turn the shape, and their lengths scale Size. A new card connects them to the particle's Orientation.
+* **Melt Width** is how far from its face a shape reaches for others, at least one **Voxel Size**. Two shapes become one body when the gap between them is about
+  half a Melt Width.
+* A **Sphere** uses only Radius. As long as all particles are spheres, nothing of this is calculated.
 
 ## Decal contract
 

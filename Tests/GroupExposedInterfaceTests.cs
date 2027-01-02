@@ -99,10 +99,10 @@ internal static class GroupExposedInterfaceTests
                 throw new InvalidOperationException($"Apply did not configure the item ({configured.Name}, {configured.Category}, " +
                     $"{configured.Presentation}; dialog open: {window.OwnedWindows.Count > 0}).");
             // The inspector rebuilds its editors on the dispatcher; on a busy machine that can take a few frames.
-            for (var frame = 0; frame < 30 && !(pane.Parameters.Count == 1 && pane.Parameters[0].Name == "Motion / Power" &&
+            for (var frame = 0; frame < 30 && !(pane.Parameters.Count == 1 && pane.Parameters[0].Name == "Power" &&
                      view.GetVisualDescendants().OfType<Slider>().Any()); ++frame)
                 Pump(window);
-            if (pane.Parameters.Single().Name != "Motion / Power" || !view.GetVisualDescendants().OfType<Slider>().Any())
+            if (pane.Parameters.Single().Name != "Power" || !view.GetVisualDescendants().OfType<Slider>().Any())
                 throw new InvalidOperationException("Configuring the group inspector did not update its presentation.");
             if (!graph.History.Undo() || graph.GetNode(groupId).ChildGraph!.ExposedItems!.Single().Name != exposed.Name ||
                 !graph.History.Redo() || graph.GetNode(groupId).ChildGraph!.ExposedItems!.Single().Name != "Power")

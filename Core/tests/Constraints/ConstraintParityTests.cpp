@@ -30,6 +30,7 @@
 #include <cstring>
 #include <limits>
 #include <memory>
+#include <utility>
 #include <vector>
 
 // The HLSL subset GpuConstraint.lsl uses, in C++. LIBERA_* intrinsics read one global dispatch context.
@@ -109,7 +110,7 @@ inline uint liberaAtomicAdd(uint& word, uint value) { const auto old = word; wor
         float DeltaTime = 0, SubstepTime = 0, Compliance = 0, BendCompliance = 0, Damping = 0;              \
         float BreakStretch = 0, Relaxation = 0;                                                             \
         uint ShapeCount = 0, BreakEvents = 0, FirstNew = 0, Further = 0;                                    \
-        float CollideRadius = 0, CollideFriction = 0;                                                       \
+        float CollideRadius = 0, CollideFriction = 0, TetherLength = 1;                                     \
     };                                                                                                      \
     inline Context* g = nullptr;
 #define LIBERA_KERNELS
@@ -173,10 +174,13 @@ struct Particle {
 };
 
 // The topology's pairs among the live particles (strand kStrand): slots k and k+reach inside a strand (reach 1
-// stretch, 2 bend). Particle ids are k + 1.
-std::vector<std::array<std::uint32_t, 2>> pairs(const std::vector<bool>& alive, std::uint32_t reach)
+// stretch, 2 bend). Particle ids are k + 1. tethered: one long strand, and in the place of the bend links all others with its first.
+std::vector<std::array<std::uint32_t, 2>> pairs(const std::vector<bool>& alive, std::uint32_t reach, bool tethered = false)
 {
     auto result = std::vector<std::array<std::uint32_t, 2>>{};
+    for (auto k = 1u; tethered && k < kCapacity; ++k)
+        if (alive[k]) result.push_back({reach == 1 ? k - 1 : 0u, k});
+    if (tethered) return result;
     for (auto k = 0u; k + reach < kCapacity; ++k)
         if (k / kStrand == (k + reach) / kStrand && alive[k] && alive[k + reach]) result.push_back({k, k + reach});
     return result;
@@ -187,6 +191,8 @@ struct Cpu {
     ConstraintSolver solver;
     PointSetLibrary library;
     std::uint64_t nextId = 1;
+    bool tethered = false; // the bend source has tethers
+    double tetherLength = 1;
     // scaled: the particles have a RestScale channel (0, before the solver's own).
     explicit Cpu(bool scaled = false, std::size_t cards = 1)
     {
@@ -220,8 +226,12 @@ struct Cpu {
         card.stretchCount = counts % 256;
         card.bendCount = counts / 256;
         card.bendSource = card.bendCount == 0 ? ParticleConstraint::kNoSource : static_cast<std::uint32_t>(values[1]);
+        if (tethered) {
+            card.tetherSource = std::exchange(card.bendSource, ParticleConstraint::kNoSource);
+            card.tetherCount = std::exchange(card.bendCount, 0u);
+        }
         card.core.settings = {static_cast<std::uint32_t>(values[4]), static_cast<std::uint32_t>(values[5]), values[6], values[7],
-            values[8], values[9], values[12], values[13]};
+            values[8], values[9], values[12], values[13], tetherLength};
     }
     // The topologies of a step: their link lists (stretch source 0, bend source 1).
     void topology(const std::vector<bool>& alive)
@@ -229,7 +239,7 @@ struct Cpu {
         for (auto reach = 1u; reach <= 2; ++reach) {
             auto& links = library.sources[reach - 1]->topology->links;
             links.clear();
-            for (const auto& pair : pairs(alive, reach)) liberafx::ribbon_topology::addLink(*library.sources[reach - 1]->topology, pair[0] + 1, pair[1] + 1);
+            for (const auto& pair : pairs(alive, reach, tethered)) liberafx::ribbon_topology::addLink(*library.sources[reach - 1]->topology, pair[0] + 1, pair[1] + 1);
         }
     }
     // The link's state, or null when the solver holds none (never linked, or an end died).
@@ -255,6 +265,7 @@ struct Cpu {
 struct Gpu {
     lfx_lsl::Context context;
     std::vector<lfx_lsl::float4> shapes;
+    bool tethered = false; // as Cpu's
     Gpu()
     {
         context.Particles.resize(kCapacity);
@@ -327,7 +338,7 @@ struct Gpu {
         context.Pass = 0;
         dispatch(lfx_lsl::ResetMain);
         for (auto reach = from; reach <= 2; ++reach) {
-            const auto list = pairs(alive, reach);
+            const auto list = pairs(alive, reach, tethered);
             context.TopologyPoints.assign(std::max<std::size_t>(list.size() * 6, 3), lfx_lsl::float4(0, 0, 0, 0));
             context.TopologySegments.assign(std::max<std::size_t>(list.size(), 1), 0);
             context.TopologyCounters.assign(16, 0);
@@ -343,7 +354,7 @@ struct Gpu {
             context.TopologyCounters[1] = static_cast<std::uint32_t>(list.size());
             context.SegmentCapacity = static_cast<std::uint32_t>(context.TopologySegments.size());
             context.PointCapacity = static_cast<std::uint32_t>(context.TopologyPoints.size() / 3);
-            context.LinkClass = reach != from ? 1 : 0;
+            context.LinkClass = reach == from ? 0 : tethered ? 2 : 1;
             for (auto s = 0u; s < list.size(); ++s) lfx_lsl::GatherMain(lfx_lsl::uint3{s, 0, 0});
         }
         dispatch(lfx_lsl::LinkMain);
@@ -352,7 +363,7 @@ struct Gpu {
     int slot(std::uint32_t k, std::uint32_t partner)
     {
         for (auto link = 0u; link < 8; ++link)
-            if ((named(k, kLinkOffset + link) & 0x7fffffffu) == partner + 1) return static_cast<int>(link);
+            if ((named(k, kLinkOffset + link) & 0x3fffffffu) == partner + 1) return static_cast<int>(link);
         return -1;
     }
     void solve(double dt)
@@ -560,6 +571,47 @@ void laterPair()
     check(state && slot >= 0 && std::abs(state->rest - 0.3) < 1e-5 &&
         std::abs(lfx_lsl::asfloat(gpu.named(0, kRestOffset + static_cast<std::uint32_t>(slot))) - 0.3f) < 1e-5f,
         "a pair of older particles does not rest at the distance after Update", 5, 0);
+}
+
+// Tethers (#174): a rope as long as the capacity, in few iterations, goes no farther from its pinned first particle than it was
+// born, and that particle keeps its links although all others hang on it. A tether never breaks and gives no Tension.
+void tethers()
+{
+    constexpr auto kStep = 1.0 / 60, kGap = 0.1;
+    const auto reach = [&](bool tethered) {
+        auto cpu = Cpu{};
+        auto gpu = Gpu{};
+        cpu.tethered = gpu.tethered = true;
+        gpu.context.BreakStretch = 0;
+        gpu.context.TetherLength = tethered ? 1.0f : 1000.0f;
+        shapes(cpu, gpu, {});
+        auto alive = std::vector<bool>(kCapacity, true), driven = alive;
+        driven[0] = false;
+        for (auto k = 0u; k < kCapacity; ++k) {
+            auto particle = Particle{};
+            particle.position[0] = k * kGap;
+            particle.invMass = k == 0 ? 0 : 1;
+            cpu.spawn(k, particle);
+            gpu.spawn(k, particle);
+        }
+        const double settings[16] = {0, 1, 1 + 256, 0, kIterations, kSubsteps, 0, 0, kDamping, 0, 0, 0, 0, 0, 0, 0};
+        auto farthest = 0.0;
+        cpu.tetherLength = gpu.context.TetherLength;
+        for (auto index = 0; index < 120; ++index) {
+            step(cpu, gpu, settings, index + 100, kStep, driven, alive);
+            for (auto k = 1u; k < kCapacity; ++k) {
+                check(apart(cpu, gpu, k) < 5e-3, "CPU and GPU positions differ with tethers", index, k);
+                const double root[3] = {}, at[3] = {cpu.storage.position[0][k], cpu.storage.position[1][k], cpu.storage.position[2][k]};
+                if (index == 119) farthest = std::max(farthest, distance(root, at) / (k * kGap));
+            }
+        }
+        check(cpu.core().ignored == 0 && cpu.link(1, 2) && cpu.link(1, 2)->kind == liberafx::cpu_particle_detail::ConstraintLinkKind::Stretch && gpu.slot(0, 1) == 0 &&
+            gpu.slot(0, 2) < 0 && gpu.slot(5, 0) == 0, "the first particle of the rope lost its links to the tethers", 120, 0);
+        return farthest;
+    };
+    const auto with = reach(true), without = reach(false);
+    std::printf("tethered rope: %.3f of its length from the first particle, %.3f with tethers that are too long\n", with, without);
+    check(with < 1.03 && without > with + 0.02, "tethers do not hold the rope", 120, 0);
 }
 
 // A second Constraint below the first: pairs of its own (two apart), softer, with a floor of its own that is higher. Both sides
@@ -820,6 +872,7 @@ int main()
     sharedFormulaEdgeCases();
     restScales();
     laterPair();
+    tethers();
     twoConstraints();
     collideShapes();
     auto cpu = Cpu{};
@@ -963,7 +1016,7 @@ int main()
                         : state->broken ? gpuRest < -1.5 : std::abs(state->rest - gpuRest) < 1e-4;
                     check(same, "CPU and GPU link state differs", step, k);
                     if (slot >= 0) {
-                        const auto bend = (gpu.named(k, kLinkOffset + slot) >> 31) != 0;
+                        const auto bend = (gpu.named(k, kLinkOffset + slot) >> 30) == 1;
                         check(bend == (reach == 2), "the GPU link has the wrong class", step, k);
                     }
                 }

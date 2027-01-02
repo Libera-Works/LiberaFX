@@ -11,12 +11,13 @@ namespace LiberaFx.Unity
         private Vector4[] movingRows = Array.Empty<Vector4>(); // 4 per copy, as the GPU chain's instances: Unity world rows, colour
         private ComputeBuffer movingBuffer;
 
-        private void DrawMoving(int total, Matrix4x4 effectToWorld, Matrix4x4 meshToEffect)
+        private void DrawMoving(int total, Matrix4x4 effectToWorld, Matrix4x4 meshToEffect, LiberaModelVelocity moving, bool putElsewhere)
         {
             if (movingRows.Length < total * LiberaGpuLayout.InstanceRows)
                 movingRows = new Vector4[Mathf.NextPowerOfTwo(Math.Max(16, total)) * LiberaGpuLayout.InstanceRows];
             Vector3 low = Vector3.positiveInfinity, high = Vector3.negativeInfinity;
             var box = movement.bounds;
+            moving?.Begin(total);
             for (var rank = 0; rank < total; ++rank)
             {
                 var index = (int)drawOrder[rank];
@@ -25,6 +26,7 @@ namespace LiberaFx.Unity
                 var row = index * renderGraph.Stride;
                 var world = effectToWorld * LocalAt(row) * meshToEffect;
                 if (index == 0) (firstLocal, worldMatrix) = (LocalAt(row), world);
+                moving?.Set(rank, index, renderParticles[index].age, world);
                 Vector3 middle = world.MultiplyPoint3x4(box.center), reach = default;
                 for (var axis = 0; axis < 3; ++axis)
                 {
@@ -48,25 +50,21 @@ namespace LiberaFx.Unity
                 }
                 movingBuffer.SetData(movingRows, 0, 0, total * LiberaGpuLayout.InstanceRows);
             }
-            if (total > 0) expansion.Expand(movingBuffer, total, bounds, parameterRows.Buffer, parameterRows.Blocks, parameterRows.AnimationBlock);
-            else expansion.Expand(null, 0, bounds); // no particle was born yet, so there are no rows either
-            AcquireGpuSubmissions();
-            for (var slot = 0; slot < gpuSubmissions.Length; ++slot)
-            {
-                var submission = gpuSubmissions[slot];
-                submission.enabled = total > 0;
-                if (total == 0) continue;
-                gpuStates[slot].SetBuffer(LiberaFxMaterialParameters.BufferId, parameterRows.Buffer);
-                gpuStates[slot].SetVector(LiberaFxMaterialParameters.LayoutId, parameterRows.Layout(true));
-                if (pixelMaterial != null) gpuStates[slot].SetFragment(pixelMaterial);
-                SetDrivenInputs(gpuStates[slot], slot);
-                submission.layer = parent.gameObject.layer;
-                submission.SetMatrix(Matrix4x4.identity); // the copies are in Unity world; worldBounds = the Mesh box
-                submission.effectToWorld = effectToWorld;
-                submission.viewGroup = viewGroup;
-                liveSubmissions.Add(submission);
-            }
             ActiveParticles = total;
+            if (total == 0) // no particle was born yet, so there are no rows either
+            {
+                copies.Hide();
+                return;
+            }
+            copies.expansion.Expand(movingBuffer, total, bounds, parameterRows.Buffer, parameterRows.Blocks, parameterRows.AnimationBlock);
+            if (moving != null) // the model itself, moved by the shader as the expansion moves its copies
+            {
+                moving.End(total, putElsewhere);
+                moving.Submit(parent, definition.sort, mesh, materials, null, bounds, effectToWorld, parameterRows);
+                moving.ViewGroup = ViewGroup;
+            }
+            copies.Show(this, effectToWorld, movingBuffer, parameterRows, ViewGroup);
+            liveSubmissions.AddRange(copies.Submissions);
         }
     }
 }

@@ -3,6 +3,7 @@
 #include "LiberaFxGodotSharedMaterials.h"
 #include "LiberaFxGodotRenderTargetLayers.h"
 #include "LiberaFxGodotRenderViews.h"
+#include "liberafx/engine/Renderer/LbDecalBox.h"
 #include "liberafx/engine/Renderer/LbRenderViews.h"
 
 #include <godot_cpp/classes/geometry_instance3d.hpp>
@@ -24,26 +25,22 @@ namespace liberafx::godot_adapter::draw_order {
 
 namespace {
 ScopedViews* scopedViews = nullptr;
-auto named(const godot::String& view) -> godot::String
-{
-    return scopedViews && view == "Game" && !scopedViews->game.is_empty() ? scopedViews->game : view;
-}
 } // namespace
 
-ScopedViews::ScopedViews(const godot::String& view) : game(view) { scopedViews = this; }
+ScopedViews::ScopedViews(const godot::String& view) : game(view.utf8().get_data()) { scopedViews = this; }
 ScopedViews::~ScopedViews() { scopedViews = nullptr; }
 
 auto renderView(const std::string& name) -> godot::String
 {
-    if (name.empty()) return named("Game");
-    if (liberafx::render_views::validName(name)) return named(godot::String::utf8(name.c_str()));
+    const auto view = std::string(liberafx::render_views::ofPlay(name, scopedViews ? std::string_view(scopedViews->game) : std::string_view{}));
+    if (liberafx::render_views::validName(view)) return godot::String::utf8(view.c_str());
     static std::mutex lock;
     static std::set<std::string> reported;
     const auto guard = std::lock_guard(lock);
-    if (reported.insert(name).second)
-        godot::UtilityFunctions::push_warning("LiberaFX: Render View '", godot::String::utf8(name.c_str()),
+    if (reported.insert(view).second)
+        godot::UtilityFunctions::push_warning("LiberaFX: Render View '", godot::String::utf8(view.c_str()),
             "' is not a valid name; the scope draws into Game.");
-    return named("Game");
+    return "Game";
 }
 
 void inView(Key& key, const godot::String& view)
@@ -89,6 +86,17 @@ auto place(const godot::Transform3D& draw, const godot::Vector3& anchor) -> Plac
     return {godot::Transform3D(draw.basis, anchor), draw.basis.inverse().xform(draw.origin - anchor)};
 }
 
+void jumped(const godot::RID& instance)
+{
+    godot::RenderingServer::get_singleton()->instance_teleport(instance);
+}
+
+void moveInstance(const godot::RID& instance, const godot::Transform3D& from, const godot::Transform3D& to)
+{
+    godot::RenderingServer::get_singleton()->instance_set_transform(instance, to);
+    if (from != to) jumped(instance);
+}
+
 auto placeRelative(const godot::Transform3D& relative, const godot::Vector3& anchor) -> Placement
 {
     const auto determinant = relative.basis.determinant();
@@ -125,7 +133,9 @@ static auto layerMaskOf(const Key& key, std::uint64_t instanceKey, double unitsP
 void applyStackPlace(const godot::RID& instance, const Key& key, double unitsPerMetre)
 {
     if (auto* server = godot::RenderingServer::get_singleton(); server && instance.is_valid())
-        server->instance_set_pivot_data(instance, stackOffset(key.order, unitsPerMetre), false);
+        server->instance_set_pivot_data(instance, key.decal
+            ? decal::sortDistance(decal::sortOrder(key.priority, static_cast<std::uint32_t>(key.order)), unitsPerMetre)
+            : stackOffset(key.order, unitsPerMetre), false);
 }
 
 auto applyInstance(const godot::RID& instance, const Key& key, double unitsPerMetre, const godot::Vector3* anchor, int tier,

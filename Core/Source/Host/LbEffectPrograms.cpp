@@ -3,6 +3,7 @@
 #include "liberafx/engine/Host/LbEffectPrograms.h"
 #include "liberafx/engine/Fields/LbFluid3DLight.h"
 #include "liberafx/engine/Fields/LbFluidField.h"
+#include "liberafx/engine/Gpu/LbGpuParticleLayout.h"
 
 namespace liberafx::host
 {
@@ -17,6 +18,14 @@ void addParameters(EffectPrograms& out, const draw::MaterialParameters& paramete
     if (!parameters.empty()) out.add(Module::InstanceParameters, bit(parameters.world() ? 1 : 0));
 }
 
+// The steps of addMetaballs: balls have a ReduceBounds and a Splat, and shapes (#489) have others. An effect pays at its load for what it shows.
+void addMetaballs(EffectPrograms& out, bool shapes)
+{
+    enum : std::uint32_t { Clear, ReduceBounds, FinalizeBounds, ClearGrid, Splat, March, FinalizeDraw, ReduceShapeBounds, SplatShapes };
+    out.add(Module::Metaball, bit(Clear) | bit(FinalizeBounds) | bit(ClearGrid) | bit(March) | bit(FinalizeDraw) |
+        (shapes ? bit(ReduceShapeBounds) | bit(SplatShapes) : bit(ReduceBounds) | bit(Splat)));
+}
+
 void addPointSet(EffectPrograms& out, const gpu_payload::PointSetPublish& set)
 {
     out.add(set.topology == gpu_payload::kLbNoTopologyDraw ? Module::PointSetParticles : Module::PointSetTopology);
@@ -26,13 +35,18 @@ void addPointSet(EffectPrograms& out, const gpu_payload::PointSetPublish& set)
 void addTopology(EffectPrograms& out, const gpu_payload::TopologyDraw& draw, const EffectProgramOptions& options)
 {
     using gpu_payload::TopologyRule;
-    enum : std::uint32_t { Trail, Neighbors, Seed, Relax, Build, Args };
+    enum : std::uint32_t { Trail, Neighbors, Seed, Relax, Count, Build, Args }; // as GpuTopology.shader.json has them
     const auto rule = draw.rule;
     auto kernels = rule == TopologyRule::Trail ? bit(Trail) : 0u;
     if (rule == TopologyRule::Spatial || rule == TopologyRule::ShortestPath || rule == TopologyRule::Propagation) kernels |= bit(Neighbors);
     if (rule == TopologyRule::ShortestPath) kernels |= bit(Seed) | bit(Relax);
     if (rule == TopologyRule::Propagation) kernels |= bit(Relax);
-    if (rule != TopologyRule::Custom) kernels |= bit(Build);
+    if (rule != TopologyRule::Custom) kernels |= bit(Count) | bit(Build);
+    if (draw.joins()) // #524: these four come from the module for a Min Distance or a Join Group
+    {
+        out.add(Module::TopologyJoined, (kernels & bit(Neighbors) ? bit(0) : 0u) | (kernels & bit(Relax) ? bit(1) : 0u) | bit(2) | bit(3));
+        kernels &= ~(bit(Neighbors) | bit(Relax) | bit(Count) | bit(Build));
+    }
     if (draw.subdivisions <= 1) kernels |= bit(Args);
     out.add(Module::Topology, kernels);
     if (draw.custom) out.add(Module::TopologyCustom);
@@ -63,8 +77,8 @@ void addProgram(EffectPrograms& out, const gpu_payload::Program& program, bool f
         switch (renderer.kind)
         {
         case gpu_payload::RendererKind::Sprite: out.add(Module::SpriteInstances); out.add(Module::LiveInstances); break;
-        case gpu_payload::RendererKind::Model: out.add(Module::ModelInstances); out.add(Module::LiveInstances); break;
-        case gpu_payload::RendererKind::Metaball: out.add(Module::Metaball); break;
+        case gpu_payload::RendererKind::Model: out.add(Module::ModelInstances); out.add(Module::LiveInstances); out.add(Module::MirroredModels); break;
+        case gpu_payload::RendererKind::Metaball: addMetaballs(out, renderer.renderGraph.slots[4] > 0); break;
         case gpu_payload::RendererKind::Decal: break; // the engine reads its rows
         case gpu_payload::RendererKind::Light:
             if (renderer.light.type == draw::LightType::Fake) out.add(Module::FakeLightRows);
@@ -95,6 +109,7 @@ void addFluids(EffectPrograms& out, const gpu_payload::ScopePayload& scope)
         const auto add = [&](gpu::Fluid3DPass pass) { out.add(Module::Fluid3D, bit(static_cast<std::uint32_t>(pass))); };
         for (auto index = std::uint32_t{}; index < plan.count; ++index) add(plan.passes[index].pass);
         add(gpu::Fluid3DPass::Output);
+        if (fluid.settings.filledBy >= 0) add(gpu::Fluid3DPass::Fill);
         if (fluid.settings.model == 2) add(gpu::Fluid3DPass::InitializeWater);
         if (fluid.fieldSource) out.add(Module::Fluid3D, bit(10)); // Collect
         if (!fluid.field.tags.empty())
@@ -103,7 +118,9 @@ void addFluids(EffectPrograms& out, const gpu_payload::ScopePayload& scope)
             add(gpu::Fluid3DPass::FieldGridGpu);
         }
         out.add(Module::Fluid3DVolumeTexture);
-        if (gpu::fluid3DLit(fluid.settings)) out.add(Module::Fluid3DLight, bit(1) | (fluid.settings.model == 1 ? bit(0) : 0u)); // Embers: a fire
+        const auto light = bit(1) | (fluid.settings.model == 1 ? bit(0) : 0u); // Embers: a fire
+        if (gpu::fluid3DLit(fluid.settings)) out.add(Module::Fluid3DLight, light);
+        if (gpu::fluid3DWantsEffectLights(fluid.settings)) out.add(Module::Fluid3DLightPoints, light);
         for (const auto& spray : fluid.surfaceEvents)
         {
             out.add(Module::Fluid3DSurfaceEvents);
@@ -118,7 +135,12 @@ void addDraws(EffectPrograms& out, const draw::RenderDescription& description, c
         if (resource.kind == draw::ProceduralKind::Texture) out.add(Module::Procedural);
     for (const auto& draw : description.draws)
     {
-        if (options.cpuTopologies && draw.ribbon) out.add(Module::Topology);
+        if (options.cpuTopologies && draw.ribbon)
+        {
+            const auto& topology = draw.ribbon->topology;
+            out.add(Module::Topology);
+            if (ribbon_adapter::joinsPairs(topology.rule) && gpu::gpuTopologyJoins(topology.joinGroup, topology.minDistance)) out.add(Module::TopologyJoined);
+        }
         const auto model = draw.kind == draw::Kind::Model;
         if (!options.cpuDraws || (draw.kind != draw::Kind::Sprite && !model) || (model && draw.proceduralModel) || !draw.gpuRenderGraph ||
             !draw.gpuRenderGraph->program)
@@ -127,6 +149,7 @@ void addDraws(EffectPrograms& out, const draw::RenderDescription& description, c
         // A graph without a Position output draws alone.
         if (options.batches && !model && draw.gpuRenderGraph->program->slots[0] >= 0) out.add(Module::RenderGraphBatch);
         out.add(model ? Module::ModelInstances : Module::SpriteInstances);
+        if (model) out.add(Module::MirroredModels, bit(1)); // Split
         if (draw.sortMode != ParticleSortMode::None) out.add(Module::ParticleSort);
         addParameters(out, draw.materialParameters);
         out.add(Module::Reach, bit(0) | (draw.materialParameters.port(draw::kLbWorldOffsetChannel) >= 0 ? bit(1) : 0u));

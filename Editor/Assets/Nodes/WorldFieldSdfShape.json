@@ -87,7 +87,44 @@
         0.5,
         0.5
       ],
-      "displayNameKey": "Field.Param.SdfSize"
+      "displayNameKey": "Field.Param.SdfSize",
+      "enabledWhen": {
+        "parameter": "primitive",
+        "equals": [0, 1, 2, 3]
+      }
+    },
+    {
+      "id": "pointSet",
+      "name": "Point Set",
+      "type": "string",
+      "defaultValue": "",
+      "displayNameKey": "Field.Param.SdfPointSet",
+      "enabledWhen": {
+        "parameter": "primitive",
+        "equals": 5
+      }
+    },
+    {
+      "id": "cells",
+      "name": "Cells (0: automatic)",
+      "type": "int",
+      "defaultValue": 0,
+      "displayNameKey": "Field.Param.SdfCells",
+      "enabledWhen": {
+        "parameter": "primitive",
+        "equals": 5
+      }
+    },
+    {
+      "id": "thickness",
+      "name": "Thickness (m)",
+      "type": "float",
+      "defaultValue": 0.05,
+      "displayNameKey": "Field.Param.SdfThickness",
+      "enabledWhen": {
+        "parameter": "primitive",
+        "equals": 5
+      }
     }
   ]
 }

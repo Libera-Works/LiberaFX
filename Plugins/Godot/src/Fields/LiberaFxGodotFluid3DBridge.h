@@ -8,13 +8,14 @@
 #include "LiberaFxGodotRenderTaskQueue.h"
 #include "liberafx/engine/Host/LbSpawnableHost.h"
 #include "liberafx/engine/Fields/LbFluid3D.h"
-#include "liberafx/engine/Gpu/LbGpuWorkFluids.h"
+#include "liberafx/engine/Gpu/LbFluidBudget.h"
 #include <godot_cpp/classes/rendering_device.hpp>
 #include <godot_cpp/classes/rendering_server.hpp>
 #include <godot_cpp/variant/packed_byte_array.hpp>
 #include <godot_cpp/variant/rid.hpp>
 #include <godot_cpp/variant/string.hpp>
 #include <array>
+#include <atomic>
 #include <functional>
 #include <memory>
 #include <mutex>
@@ -25,6 +26,7 @@ namespace liberafx::godot_adapter::fluid3d {
 // What a fluid keeps between frames for its lists. Render thread.
 struct Simulation final {
     liberafx::gpu_work::Fluid3DWork work;
+    std::atomic<bool> heldBack{false}; // #622: it waited for room on the graphics card; the main thread takes it for Core
     liberafx::gpu_work::Builder builder;
     gpu_detail::GpuKeptBuffers kept;
     std::vector<godot::RID> given;
@@ -38,6 +40,7 @@ struct Resources final {
     std::shared_ptr<Simulation> simulation = std::make_shared<Simulation>();
     std::uint32_t worldFieldWords = 0; // main thread: of the newest frame
     std::uint64_t frame = 0;           // main thread: fluidGridFrame of the newest step
+    std::uint64_t picture = 0;         // main thread: fluidPicture of it
     // W6-3: its dense cells as points of a World Field. Null: it is no such source.
     std::shared_ptr<gpu_detail::HostSource> cells;
     std::shared_ptr<gpu_detail::FluidField> fluidField; // field-kinds.md §7.1; null: it has no tags

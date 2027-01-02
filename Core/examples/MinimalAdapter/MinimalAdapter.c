@@ -153,7 +153,6 @@ static void logProcedural(LiberaRenderDescriptionHandle description)
 static int logGpu(const uint8_t* gpu, uint64_t gpuBytes, const uint8_t* render, uint64_t renderBytes, uint32_t level)
 {
     static const char* renderers[] = {"sprite", "model", "metaball"};
-    static const char* resources[] = {"texture2d", "scene-depth"};
     LiberaGpuPayloadHandle payload = 0;
     LiberaGpuPayloadInfo info;
     char message[256] = {0};
@@ -183,15 +182,7 @@ static int logGpu(const uint8_t* gpu, uint64_t gpuBytes, const uint8_t* render, 
             libera_gpu_payload_renderer(payload, p, r, &renderer);
             printf(" %s", renderer.kind < 3 ? renderers[renderer.kind] : "unknown");
         }
-        printf(" resources");
-        for (r = 0; r < program.resourceCount; ++r) {
-            LiberaGpuResourceInfo resource;
-            memset(&resource, 0, sizeof(resource));
-            resource.structSize = sizeof(resource);
-            libera_gpu_payload_resource(payload, p, r, &resource);
-            printf(" %s", resource.kind < 2 ? resources[resource.kind] : "unknown");
-        }
-        printf(" topology=%u\n", program.topologyDrawCount);
+        printf(" scene-depth=%s topology=%u\n", program.sceneDepthStages ? "yes" : "no", program.topologyDrawCount);
     }
     libera_gpu_payload_destroy(payload);
     return 1;

@@ -96,13 +96,26 @@ public sealed partial class PreviewAssetStore(PreviewTelemetryStore telemetry)
         return asset;
     }
 
+    private const int MaximumThumbnailTries = 20;
+    private static readonly TimeSpan ThumbnailWait = TimeSpan.FromMilliseconds(250);
+
     public async Task<EngineAssetThumbnail> ThumbnailAsync(string path, int size = 128, Guid? clientId = null,
         CancellationToken cancellation = default)
     {
-        ValidateAssetPath(path);
         if (size is < 16 or > 256) throw new ArgumentException("Thumbnail size must be 16..256.");
-        var response = await RequestAsync("thumbnail", clientId, request =>
-            new { type = "asset_thumbnail", requestId = request, path, size }, cancellation);
+        var peer = SelectPeer(clientId);
+        // #481: an engine that supplies its own references (Unity) knows an asset by one of them too.
+        if (EngineTargets.Find(EngineOf(peer) ?? "") is { EngineSuppliesBinding: true } engine && !path.Contains('/')) ValidateOpaqueBinding(new(engine.BindingFormat, path));
+        else ValidateAssetPath(path);
+        JsonElement response;
+        // An engine makes some pictures in the background: it says "pending" until the picture is there.
+        for (var tries = 0; ; tries++)
+        {
+            response = await RequestAsync("thumbnail", peer, request => new { type = "asset_thumbnail", requestId = request, path, size }, cancellation);
+            if (!response.TryGetProperty("pending", out var pending) || pending.ValueKind != JsonValueKind.True) break;
+            if (tries == MaximumThumbnailTries) throw new TimeoutException("The engine did not finish the thumbnail of " + path + ".");
+            await Task.Delay(ThumbnailWait, cancellation);
+        }
         var width = response.GetProperty("width").GetInt32();
         var height = response.GetProperty("height").GetInt32();
         var mime = response.GetProperty("mime").GetString();
@@ -346,7 +359,7 @@ public sealed partial class PreviewAssetStore(PreviewTelemetryStore telemetry)
     {
         if (json.Length is 0 or > CompiledPreviewProtocol.MaxSceneBytes ||
             !Supports(peer) && !Supports(peer, "gpuParticles") && !Supports(peer, "resourceIdentity") &&
-            !Supports(peer, PicturesCapability)) return false;
+            !DrawsPictures(peer)) return false;
         try
         {
             _ = new System.Text.UTF8Encoding(false, true).GetString(json.Span);
@@ -388,7 +401,7 @@ public sealed partial class PreviewAssetStore(PreviewTelemetryStore telemetry)
             }
             else if (type is PicturesResult or PicturesPart)
             {
-                if (!Supports(peer, PicturesCapability)) return false;
+                if (!DrawsPictures(peer)) return false; // which of the two the request needs is asked below
             }
             else if (!Supports(peer)) return false;
             if (type == "render_status")

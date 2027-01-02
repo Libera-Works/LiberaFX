@@ -2,8 +2,8 @@
   "asset": "GpuPointSetBand",
   "load": {
     "problems": [],
-    "nodes": 305,
-    "connections": 314,
+    "nodes": 316,
+    "connections": 318,
     "historyEntries": 1,
     "gpuBirths": [
       {

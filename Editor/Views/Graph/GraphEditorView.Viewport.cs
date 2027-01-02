@@ -182,7 +182,7 @@ public partial class GraphEditorView : UserControl
     private void OnViewportPointerWheelChanged(object? sender, PointerWheelEventArgs e)
     {
         if (!OwnsInput(e.Source)) return;
-        if (e.Delta.Y != 0 && FindHitNode(e.Source)?.TryScrollComment(e) == true)
+        if (e.Delta.Y != 0 && HitCard(e.Source)?.TryScrollComment(e) == true)
         {
             e.Handled = true;
             return;
@@ -219,6 +219,7 @@ public partial class GraphEditorView : UserControl
             GraphScrollViewer.Offset.Y / _zoom,
             GraphScrollViewer.Viewport.Width / _zoom,
             GraphScrollViewer.Viewport.Height / _zoom);
+        NodeCards.Follow();
         _references.QueueShow();
     }
 
@@ -253,7 +254,7 @@ public partial class GraphEditorView : UserControl
     private void ZoomBy(double factor) =>
         SetZoom(_zoom * factor, new Point(GraphScrollViewer.Viewport.Width / 2, GraphScrollViewer.Viewport.Height / 2));
 
-    private void FrameSelection()
+    internal void FrameSelection()
     {
         if (DataContext is not GraphWorkspaceViewModel graph || graph.SelectionCount == 0) return;
         FrameNodes(graph.SelectedNodes);
@@ -270,13 +271,10 @@ public partial class GraphEditorView : UserControl
     {
         var selected = nodes.Where(node => !node.IsExpressionNode).ToHashSet();
         if (selected.Count == 0) return;
-        var views = GraphCanvas.GetVisualDescendants().OfType<GraphNodeView>()
-            .Where(view => view.DataContext is GraphNodeViewModel node && selected.Contains(node)).ToArray();
         var left = selected.Min(node => node.DisplayX);
         var top = selected.Min(node => node.DisplayY);
         var right = selected.Max(node => node.DisplayX + node.RenderedWidth);
-        var bottom = selected.Max(node => node.DisplayY +
-            (views.FirstOrDefault(view => ReferenceEquals(view.DataContext, node))?.Bounds.Height ?? Services.Project.GraphFlowLayout.Bounds(node).Height));
+        var bottom = selected.Max(node => node.DisplayY + (node.HasHeight ? node.RenderedHeight : Services.Project.GraphFlowLayout.Bounds(node).Height));
         var viewport = GraphScrollViewer.Viewport;
         if (viewport.Width <= 0 || viewport.Height <= 0) return;
         var zoom = Math.Min(Math.Max(1, viewport.Width - 80) / Math.Max(1, right - left),
@@ -297,11 +295,11 @@ public partial class GraphEditorView : UserControl
         {
             GraphScrollViewer.UpdateLayout();
             var viewport = VisibleViewport();
-            if (viewport.Width <= 0 || viewport.Height <= 0 || GraphCanvas.GetVisualDescendants().OfType<GraphNodeView>()
-                    .FirstOrDefault(card => ReferenceEquals(card.DataContext, node)) is not { } view) return;
+            if (viewport.Width <= 0 || viewport.Height <= 0) return;
+            var size = node.CardArea.Size;
             var old = GraphScrollViewer.Offset;
-            var offset = new Vector(Along(old.X, viewport.Width, (node.DisplayX + _graphOrigin.X) * _zoom, view.Bounds.Width * _zoom),
-                Along(old.Y, viewport.Height, (node.DisplayY + _graphOrigin.Y) * _zoom, view.Bounds.Height * _zoom));
+            var offset = new Vector(Along(old.X, viewport.Width, (node.DisplayX + _graphOrigin.X) * _zoom, size.Width * _zoom),
+                Along(old.Y, viewport.Height, (node.DisplayY + _graphOrigin.Y) * _zoom, size.Height * _zoom));
             if (offset == old) return;
             EnsureViewportExtent(offset);
             GraphScrollViewer.UpdateLayout();

@@ -569,14 +569,19 @@ internal static class ExpressionNodesTests
             "Undo of GroupSelection did not restore outer expression nodes.");
         owner = workspace.GetNode(owner.Id);
 
-        // Grouping refuses if the expression reads an external node that is not part of the selection.
+        // An expression that reads a card outside the selection keeps its text: the value comes in by a pin with the name of that card.
         workspace.RenameNode(workspace.GetNode(externalSource.Id), "Speed");
         workspace.SetExpression(owner, "a", "speed * 0.5");
         workspace.SelectNode(owner);
-        Require(!workspace.GroupSelection(),
-            "GroupSelection should refuse when an expression reads a node outside the selection.");
-        Require(workspace.Nodes.Count(n => n.IsExpressionNode) == 1,
-            "Refused GroupSelection modified expression nodes.");
+        var outside = workspace.CreateSnapshot();
+        Require(workspace.GroupSelection(), "GroupSelection failed when an expression reads a node outside the selection: " + workspace.ConnectionStatus);
+        groupNode = workspace.Nodes.Single(n => n.IsGraphGroup);
+        Require(groupNode.Definition.InputPorts!.Single().Name == "Speed" && groupNode.ChildGraph!.Nodes.Count(n => n.ExpressionOwner is not null) == 1 &&
+                workspace.Connections.Any(wire => wire.Source.Id == externalSource.Id && wire.Target.Id == groupNode.Id),
+            "The value that the expression reads does not come in by a pin with its name.");
+        workspace.History.Undo();
+        Require(GraphSnapshot.ContentEquals(workspace.CreateSnapshot(), outside), "Undo of GroupSelection did not restore the expression.");
+        owner = workspace.GetNode(owner.Id);
 
         // MoveNodesIntoGraph moves owner and marked expression nodes into a target group cleanly.
         var container = workspace.CreateNode(GraphNodeKind.GraphGroup, 500, 0);

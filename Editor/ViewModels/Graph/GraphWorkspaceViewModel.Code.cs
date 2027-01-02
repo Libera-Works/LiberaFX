@@ -21,6 +21,18 @@ public sealed partial class GraphWorkspaceViewModel
     /// <summary>Each value is a picture here: a text speaks the nodes of pictures (<see cref="CodePictures"/>).</summary>
     internal bool IsPictureGraph => CodePictures.IsPlace(CurrentPlace);
 
+    /// <summary>#464: the pins and wires of this graph have the colour of their type. Each of them asks, so the answer is kept for the graph that is open.</summary>
+    internal bool ShowsPictureTypes
+    {
+        get
+        {
+            if (_typesPath is null || !_typesPath.SequenceEqual(_graphPath)) (_typesPath, _showsTypes) = ([.. _graphPath], IsPictureGraph);
+            return _showsTypes;
+        }
+    }
+    private Guid[]? _typesPath;
+    private bool _showsTypes;
+
     public GraphNodeViewModel CreateCodeNode(double? x = null, double? y = null) => CreateCodeNode(NewCode, x, y);
 
     internal GraphNodeViewModel CreateCodeNode(string text, double? x = null, double? y = null, string? name = null) =>

@@ -20,6 +20,7 @@
 #include <algorithm>
 #include <iterator>
 #include <string>
+#include <type_traits>
 #include <vector>
 #endif
 
@@ -28,6 +29,7 @@ namespace liberafx::counting_allocator
 inline std::atomic<std::int64_t> gLiveBytes{0};
 inline std::atomic<std::uint64_t> gAllocations{0};
 inline thread_local int gFailIn = 0;      // n: the n-th allocation of this thread from now on throws bad_alloc, once. 0: none
+static_assert(std::is_trivially_destructible_v<decltype(gFailIn)>);
 inline std::size_t gTraceBytesAtLeast = 0; // 0 = no trace; owner-thread setting, read without locking
 inline std::size_t gLiveSitesAtLeast = 0;  // 0 = off; blocks of at least this size are remembered until freed
 

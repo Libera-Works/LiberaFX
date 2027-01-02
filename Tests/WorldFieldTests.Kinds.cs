@@ -15,7 +15,7 @@ internal static partial class WorldFieldTests
         foreach (var kind in new[] { "WorldFieldComposite", WorldFieldTable.CarryKind, "WorldFieldProcedural", "WorldFieldDerived", WorldFieldTable.LineVelocityKind, "WorldFieldSimulation" })
             Require(Definition(kind).Layers.SequenceEqual(kind == "WorldFieldSimulation" ? ["field"] : ["field", "localField"]) &&
                 Definition(kind).OutputPorts!.Single().PortType == "Field" &&
-                Definition(kind).Parameters.All(item => item.DisplayNameKey is not null), $"{kind} lives in the Field Graph with a Field output.");
+                Definition(kind).Parameters.All(item => item.DisplayNameKey is not null || Definition(kind).DynamicPins is { } more && more.Any(pins => pins.ParameterId == item.Id)), $"{kind} lives in the Field Graph with a Field output.");
         Require(Definition("WorldFieldPublishAttractor").OutputPorts!.Single().Id == "field", "Primitive Field has a Field output to wire.");
         Require(LiberaTag.Error("_libera.derived.d0") is not null && LiberaTag.Error("_liberaX") is null, "Authors cannot choose internal tags.");
 

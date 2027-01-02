@@ -37,6 +37,32 @@
   - A node of its own for the user, a section of the Sweep step in Core (*why:* rings, curves, pins, limits and the spline of the game are the same, so there is one implementation, and packages of today stay valid).
   - Three profiles: upright, flat, spline. The one curve is the radius, or for flat the height (*why:* a shock wave needs a crest, a vase needs an outline, and neither needs a new editor).
   - A place where the profile touches the axis is one point with one normal, unless it can move while playing (*why:* the index list never changes).
+- **Fill of a Procedural Model** (#651; decided by recommendation, 2027-01-02; `docs/design/fill.md`):
+  - Holes follow the direction of the lines by default, as in a font; *Every inner line* is the other choice, and a card says quietly when an inner line makes no hole (*why:* letters need the first, and nobody who draws two circles thinks of their direction).
+  - The card takes one Point Set; several lines come from **Join Lines** (*why:* one card joins lines for everything that reads lines, so no reader needs a second choice).
+  - Lines that the game moves are refused (*why:* the number of triangles could change).
+- **Letters as faces and solids** (#539; decided by recommendation, 2027-01-02; `docs/design/letters-as-shapes.md`):
+  - The chain is Text (Curves), Fill, Solidify; no node or setting of its own (*why:* one way to make letters).
+  - Neighbouring curves of a set can be a part with values for the whole part; a Fill fills each part alone and hands the values on (*why:* letters that overlap must not cut each other, and the next source with parts touches only its own card).
+  - UV0 is the place in the whole text, UV1 the place in the letter. Only attributes that something reads go into the package.
+- **Values from attributes on the pins of geometry cards** (#539; user, 2027-01-02; `docs/design/values-from-attributes.md`): a Read Point Attribute without a Location reads the vertex itself, so the
+  cards that exist can move each letter, and every other attribute works the same way. No *Move Parts* card, and no particle for each letter (*why:* the letter is already an attribute; a second card for it is one too many).
+  - The converter cuts the calculation where the attribute comes in. The cut part runs once for each different row of the attributes, not for each vertex; a model that reads none is as before.
+  - Cards that make new points refuse such a value with their name.
+- **Copy to Points gives `Copy` and `CopyCenter`** (#539; coordinator for the user, 2027-01-02; `docs/design/geometry-plan.md`): the number of the copy and the place of its point, as attributes of the scope, so pins of geometry
+  cards and particles that are born on the model read them alike. Written only when something reads them. *Why the point and not the middle of the box:* the copy is scaled and turned about its pivot, which is on the point; the author chose that place.
+- **Pairs, joined letters and vertical writing in a Text** (#540; decided by recommendation, 2027-01-02; `docs/design/text-layout.md`): laid out once in the editor with HarfBuzzSharp, which the editor already ships; the card keeps a place for each letter.
+  - *Pairs* is on for a new text and off for a saved one (*why:* no point of a saved text moves). *Vertical* is off. Joined scripts need no switch.
+  - One shape that a reader sees is one `Letter`, counted in reading order; letters that only touch stay one each, and ornamental ligatures are not used (*why:* a text is here to move letter by letter).
+  - In a vertical line Latin words and half-width numbers are turned, full-width ones stand. Nothing guesses which numbers should stand side by side.
+- **Lines that branch are a card of the Attribute Graph, and no node makes lightning or a tree** (#657; decided by recommendation, 2027-01-02; `docs/design/branches.md`): **Branches** puts lines on the lines of a spline or a text;
+  a Sweep takes Radius, Twist, Start and End from the attributes of each line. *Why:* lightning, cracks, roots, trees and veins share the lines and differ only in numbers and in what is drawn on them.
+  - Calculated in the converter, so all engines have the same lines. Shapes that differ from play to play are **Variants** in one set. New lines while the game runs: not decided, asked.
+- **Join Lines is a card of the Attribute Graph** (coordinator for the user, 2027-01-02; `docs/design/join-lines.md`): up to eight sources of lines, one Point Set, in the order of the inputs.
+  - Everything becomes Bezier. The rule that gives a smooth spline its handles stands once, in Core (`smoothHandles`); the converter asks for it (*why:* a second copy would drift, and lines would move by a hair when they are joined).
+  - Splines of the game are refused at first (*why:* a set that stands still and one that moves are built at different times).
+- **Points per line on Chain, and no Closed** (coordinator for the user, 2027-01-02; `docs/design/domains.md`): *Loop* of the Ribbon Renderer already closes each line.
+- **Solidify: Smooth below** (#651; coordinator, 2027-01-02): 30 degrees by default, for every mesh; the corners are chosen when the model is built (*why:* a round plate had a side of flat facets, and the index list must not change while playing).
 - **Twist has a Speed** (#192; user, 2026-12-20): degrees per second, 0 by default, a pin like the Speed of Wave. It adds the same turn at every place, so the twist travels along the axis and never gets tighter (*why:* a band whose edge-on places run along it, without turning the whole effect).
 - **Geometry graphs of a Procedural Model: the order** (#192; user, 2026-12-20; `docs/design/procedural-nodes.md` §8, P6): Merge and Copy to Points first, then Sweep, then Point Compute (*why:* the first two work with every shape of today, so they give the most new looks for the least work).
 - **A new Procedural Model starts as a box** of one metre, not as a flat square (user, 2026-12-23; *why:* a one-sided material shows nothing of a square from behind). The box has one segment and is
@@ -46,6 +72,13 @@
   graph. The dot has the wires because splitting one value to several nodes is what a reroute is for; the area around it is
   larger than it looks and shows on hover, so moving stays easy. Ctrl and a click on the dot selects. Wires of one output
   that are selected together share one reroute. A Signal still has one destination (*use Sequence*).
+- **The frames that a person draws divide a graph** (#358, 2027-01-02, by recommendation): *Divide by the frames* makes names
+  of the wires between comment frames and repeats the readers. No tool guesses the parts, and there is no dialog. One rule
+  for the editor, the plans and `libera_graph_divide`: `GraphDivision`. A sample of 25 to 39 nodes gets blocks when it has several
+  tasks; one task (a location module, one formula) stays whole.
+- **A grid of points is a source card** (*Point Grid*, #358, 2027-01-02, by recommendation), not arithmetic on the Particle ID, and not a
+  mode of the Procedural Model, which makes faces.
+- **A pull to the left from a reroute without an input** is a wire to its input (#358, 2027-01-02).
 - **A large sample graph is divided into blocks** (user, 2026-12-21, #358): a comment frame with a title and one line of what it
   does, in English and Japanese; a value that another block uses goes there by a Named Reroute, never by a long wire; nodes
   that only read the particle are repeated in each block. In code: `g.Block(title, text)`. The blocks stand in the order in which the effect shows them, from top to bottom (user). The arrangement does the rest, and
@@ -104,6 +137,7 @@
   - **Snow Crystal and Snow Crystal Look are plain groups of image nodes** (by recommendation, 2027-01-01). For them a picture may hold Graph Groups: their nodes take the place of the group before the export does anything else, and such a picture opens only as Nodes. A wire in a picture may join values of different widths.
   - **Near flakes below 32 pixels fade into a soft dot** (by recommendation, 2027-01-01; not seen by the user yet), through the node Pixel Size, until textures have smaller copies. The far layers of `WeatherSnow` keep their dots.
 - **Small pictures of what a card uses** (user, passed on by the coordinator, 2026-12-24, #363): on the card that makes a result and on the cards that use it. Procedural Texture, Material and Model are open at first, and one click folds all three kinds; a card that names a Point Set is open at first, a card with only wires is folded. Folding is a setting of the editor, not of the project. Pictures show time 0.
+- **The card of an engine's asset shows the engine's own picture** (#481, 2027-01-02, docs/design/engine-resources.md): asked for only when the card is in view, once for each connection, kept until the editor closes. The editor never draws such a picture itself.
 - **Attributes pass values, variables remember them** (user, 2026-12-21, #359): an attribute (Read / Write) is in the particle buffer and other stages, renderers and materials read it. A variable is read only in the stage and the graph it is placed in; it keeps its value between steps in storage the converter makes. Both have a name and a type on CPU and GPU; the numbered Custom 0-3 of the CPU go. A right click converts one into the other.
 - **A sample must read well when it is opened** (user, 2026-12-21, #358): look at the graph, not only at the film. Constants stand beside what uses them; named modules; a missing node is a finding to report, not something to imitate with arithmetic.
 - **Read Variable gives the value from the start of the step** (user, 2026-12-23, #359; `docs/design/variables.md`), on CPU and GPU. No Variable in Spawn. Two Set Variable of one variable in a GPU kernel are refused. Point Set wires stay out of GPU kernels.
@@ -156,7 +190,8 @@
 - **A level that one leaves is hidden, not taken apart** (`GraphCardLayer`). *Why:* 99% of the time of "back" was taking the cards out of the window, and putting them in again costs nearly as much as making them. A view keeps at most 1000 hidden cards; the oldest levels go first. Undo and every new snapshot make new nodes, and with them new cards.
 - **What walks through the cards of a view asks for `IsEffectivelyVisible`**: selection, wires, drops, pictures and agents see the open level only.
 - **What changes for the whole project and not by an edit goes through `RefreshOnEveryLevel`, not through `Nodes`** (language, precision, shared names, global Game I/O): a level that opens again is not made anew, so nothing else brings it up to date. It runs when the level opens, because the nodes of a level that is away have no connections. For the same reason a card is made with the layout and not when its node comes. `--graph-cards` compares such a level with a new window, text and picture. A new project-wide setting that a card shows gets a line there.
-- **Cards outside the window get no outline** while a level fills: nobody sees it, and it costs a layout and a picture.
+- **A graph of 40 cards or more is drawn without controls where nobody works** (`SmallCards`, 2027-01-02): every card below a zoom of 0.25 (a card is some 50 pixels wide), and above it those that are not in or near the window yet. *Why:* a card is about 55 controls; opening framed the whole graph, so a graph of 1000 cards made them all, for seconds and hundreds of MB, 11 pixels wide. From 0.24 down and from 0.26 up the look changes, so that a zoom on the limit does not go to and fro. Frame, header, name, pins and picture stand where the whole card has them; `GraphNodeViewModel.Reckon` gives the size.
+- **Code that needs every card of a level asks the nodes (`CardArea`), not the controls**: most nodes of a large graph have none. Select, move, open, the menu and the tooltip work on a small card; values and wires need a whole one.
 - **A changed width of a card only queues the size of the canvas** (`QueueCanvasExtent`): all cards of a level say it when its connections come, and each time every card would be asked for its width.
 - **Every card has its place (an empty `Decorator`) from the start.** A child that is added to a panel makes Avalonia go through all visuals of that panel again, so cards added one after another cost more and more. Fill places; do not add children bit by bit. The same holds for taking away.
 - **While a level fills, the wires are drawn at most every 0.2 s**: each card that comes moves ends of wires, and that draws every wire again.
@@ -165,6 +200,11 @@
 - Making cards beforehand in idle time gained nothing in a release build.
 - **A part of a card that is never shown stays outside the tree** (`LazyPart`, `LazyParts`; by recommendation, 2026-12-31): it is made when it is first shown and then stays.
 - Open: the longest pause of a first visit is about 0.1 s, and about half of it is the garbage collector. Only fewer controls in a card make that smaller; another size of its first generation did not in a short trial.
+
+- **The texts of the formulas are made once and kept over an edit** (`FormulaTexts`, #641, by recommendation, 2027-01-02): a value on a card that no formula reads makes none again, a new formula only its own lines. What a formula says of another card is its name and the names of its pins; who adds something to that adds it to `FormulaTexts.SaysTheSame`. `--formula-many` counts the work of an edit with 10 and with 60 formulas and compares every text with a new one after each kind of edit; `LIBERAFX_FORMULA_EDITS=1000,5000` prints the table of times.
+
+- **One place knows when an edit is over** (`GraphWorkspaceViewModel.AfterAnEdit`, #641, by recommendation, 2027-01-02): while a command runs, `RefreshTypeDiagnostics` only says that a look is due. Then the document is checked once and the open graph is looked through once, with the types of that check when it saw the same graph. A look that fails takes the edit back. An unchanged graph gives the same snapshot object. A view that reads much of the graph for each wire waits for `EditOver` while `IsInEdit`, as the Inspector does. `--formula-many` compares cards and problems with a new workspace after each step of long random rows of edits; give a new kind of edit a place in that row.
+- **Undo sets the place, name and values of a card back in the same card, and the Inspector stays with it** (#641): only what cannot be set there makes a new card. A list that a card shows is given again while its rows are the same (`KeptRows`), as a new one builds about a hundred controls.
 
 ## Graphs that no canvas shows (#604, by recommendation, 2026-12-31 and 2027-01-01)
 

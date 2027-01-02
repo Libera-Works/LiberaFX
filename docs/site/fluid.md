@@ -108,6 +108,19 @@ What a Texture node gives for each output:
 * A **Sprite Flipbook** node cannot read a fluid, and a texture takes either a Procedural Texture or one fluid. The export stops and names the material.
 * Some graphics chips cannot smooth between the cells of `FieldOutput`. The bend then goes in small steps. A finer grid hides them. The same is true of Engine Materials.
 
+### A fluid in toon style {#toon}
+
+Four nodes in a Procedural Material give smoke in flat tones, for example ground smoke.
+
+1. Add a **TextureSample**, a **Channel**, and [Toon Shading](procedural.md#toon-shading), and wire them in this order to the Image Result. Set **Channel** to 2 (blue): that is the density. It goes to **Density**.
+2. Set Blend of the material to **Masked**.
+3. In the fluid's **Display** settings, bind `FieldOutput` to that texture of the material.
+4. Draw the material on a sprite. For smoke on the ground, lay the sprite down with the group **Flat on Ground**.
+
+**Cut out below** decides how much of the thin smoke goes. A larger **Source amount** makes denser smoke; raise the cut until the thin smoke is gone. **Color** of the fluid has no effect here; the two colors of Toon Shading do.
+
+The sample `FluidToonGround` shows all of it: a ring of smoke that a drain draws inwards, flat on the ground. Ask AI Chat to add it.
+
 ## Exposure compensation {#exposure-compensation}
 
 In Unreal, and in Unity with URP, the fluid's own plane and volume get darker and brighter with the camera's exposure, like everything else in the scene. **Exposure compensation** takes that out again:
@@ -129,7 +142,7 @@ A Fluid 3D simulates a box of cells and draws it as a volume.
 
 Changing model loads its preset at the current grid; force nodes are kept. Set the grid (8 to 256 cells per side; 64³ by default) and the domain box in metres. Start with a small grid such as 64³; larger grids such as 128³ exceed the per-scope GPU memory limit. The source has a normalized position in the box, a radius in metres, an amount and a velocity. Without a Draw Matrix the box spans `[0, size]` on each axis from the world origin (Y up).
 
-Water is a grid simulation: it carries no drops smaller than a cell. For drops, right-click the fluid's card and choose **Add spray**; see [Spray of water](point-sets.md#spray-of-water). For top-down shallow water, a Fluid 2D is cheaper.
+Water is a grid simulation: it carries no drops smaller than a cell. For drops, right-click the fluid's card and choose **Add spray**; see [Spray of water](point-sets.md#spray-of-water). **Add foam** makes foam that lies on it; see [Foam of water](point-sets.md#foam-of-water). For top-down shallow water, a Fluid 2D is cheaper.
 
 The box is closed on all sides, and the amount of water only grows while the source pours. A source that never stops fills the box. Set **Source stops after** to keep the level where you want it.
 
@@ -147,8 +160,11 @@ These samples are not files in `Assets/Samples`: ask AI Chat or an [MCP client](
 | Fluid3DFire | Burning fuel with temperature emission |
 | Fluid3DWater | A jet that falls into a pool of grid water for 8 seconds, then the pool calms down |
 | Fluid3DSpray | A jet that throws [spray](point-sets.md#spray-of-water) while it falls into a pool, for 6 seconds |
+| Fluid3DSprayFoam | The same jet with spray and [foam](point-sets.md#foam-of-water): drops that fly, and patches that lie on the water |
+| Fluid3DRockingTank | A closed tank whose water a [wind](#push-the-fluid-with-world-fields-wind) pushes to and fro; foam where the waves break |
 | Fluid3DParticles | GPU particles carried by the volume velocity, glowing by density |
 | Fluid3DThickSmoke | A dense puff of smoke, lit by the scene's main light, that ends by itself |
+| Fluid3DCloud | A cloud [with the shape of a Field](#filled-by) that stands still, lit by the scene |
 | Fluid3DExplosion | A burst of fire that lights its own smoke from inside, and ends by itself |
 | Fluid3DWorldField | A Field pulls the smoke in; the smoke is published as `Libera.Smoke` and seeker particles follow it |
 
@@ -164,7 +180,9 @@ Smoke and fire can take the light of the scene: the side towards the light is br
 
 **Shadow colour** is what is left where no light arrives: black for the darkest shadow, a dark blue for a soft one. **Shadow strength** makes the smoke more or less transparent for light. The start values are meant to look right without changes; the rest is folded away under **More about the light**.
 
-The main light is the brightest directional light; Unity takes the **Sun Source** of its Lighting settings first. To use another one, name it on the player in the engine: **Fluid Light** (Unreal: Libera Effect component, Unity and Godot: LiberaFxEffect). Where the renderer does not tell its light, the smoke uses the values of its own light and the log says so once. Point lights do not light the smoke yet. Water keeps its own look.
+The main light is the brightest directional light; Unity takes the **Sun Source** of its Lighting settings first. To use another one, name it on the player in the engine: **Scene Light** (Unreal: Libera Effect component, Unity and Godot: LiberaFxEffect). Where the renderer does not tell its light, the smoke uses the values of its own light and the log says so once. Water keeps its own look.
+
+**Light Renderers light it too.** The lights of [Light Renderers](light-renderer.md) in the same scene, also those of other effects, light a fluid that is lit: the four that reach its box best. They cast no shadow in the smoke. A fire whose own light is on takes only the lights of other effects, as a Light Renderer in the same effect usually stands for the light of that fire. To light it with the Light Renderers of its own effect, set **Fire lights the smoke** to 0. To take no such lights, clear **Light Renderers light it too** under **More about the light**. Point lights that you place in the scene do not light the smoke.
 
 What the engines tell about their light differs:
 
@@ -210,13 +228,46 @@ A speed of 0 with **Sets the speed** on holds the flow still inside the source. 
 
 To push without setting a speed, turn **Sets the speed** off and add the force **Push at the source**. It is an acceleration (X, Y and, in 3D, Z times **Strength**, in m/s²) that acts only inside the source and only while the source is on. Set the speed for a calm foot or a jet; push for a ragged foot, as flames have it (the sample `FluidFire`).
 
+### Other shapes of the source
+
+These are for a Fluid 2D.
+
+* **A ring**: set **Source ring radius** to more than 0. The source then pours along a ring of this size, and **Source radius** is how far it reaches to both sides of the line. Use it for dust around a landing or smoke around a magic circle.
+* **The whole area**: make **Source radius** much larger than the domain and turn **Sets the speed** off. Every cell then gets almost the same amount.
+
+<a id="filled-by"></a>
+
+## The shape of a Field
+
+**Filled by** on the card of a Fluid 3D takes one Field, by a wire or by its name, as [Pushed by](#push-the-fluid-with-world-fields-wind) does. The smoke then has the shape of that Field: a cloud, a mist over the ground, or smoke that begins as a word. Only the model **Smoke / ink volume** takes a shape.
+
+1. Make an **SDF Field** with the shape you want. It is 1 inside the shape and falls to 0 over its **Radius**, which gives the smoke its soft edge.
+2. Wire it to **Filled by**.
+3. Set **Density inside the shape**. For a ragged edge, raise **Noise at the edge**; **Size of the noise** is in metres. The noise only takes smoke away, so the shape does not grow.
+
+The smoke starts with this shape and then moves like any other. Turn **Enable source** off if it must only dissolve.
+
+**Stands still** is for a cloud or a mist that does not move. Nothing is simulated: the smoke is made once, and again only when its shape or its place changes, so what is left is the cost of drawing it. The source, the forces and **Pushed by** do nothing then. If the shape comes from particles, it changes in every frame, and the smoke is made again in every frame.
+
+A fluid cannot fill another one. Particles and Fields cannot read a smoke that stands still; let them read the Field that fills it. It needs as much memory as a smoke that moves.
+
+<a id="drain"></a>
+
+## The drain
+
+A drain takes fluid away at one place of a Fluid 2D, and the flow runs there from all sides. Set **Drain strength** to more than 0; **Drain X**, **Drain Y** and **Drain radius** then say where it is and how large.
+
+A ring as the source with a drain in its middle draws smoke inwards. Add a little **Curl Noise** to the forces so that the smoke does not run in straight lines. In water the drain lowers the level, and the water around it flows in.
+
+The strength is per second: 1 takes the amount in the middle of the drain once in a second. The flow towards it gets faster with the strength and with the radius.
+
 ## Forces
 
 ### Cell forces
 
 The cell-force editor supports up to eight ordered nodes, evaluated per cell: **Cell position**, **Simulation time**, **Noise** or **Curl Noise**, a **Density / water depth** or **Temperature** field, and math/mask nodes (Add, Multiply, Sine, Smoothstep). **Acceleration** pushes everywhere, **Push at the source** only inside [the source](#the-source); in a Fluid 3D both have X, Y and Z. Select **Input A** and **Input B** from earlier nodes. For noise they mean position and time; disconnected noise inputs use the cell position and simulation time.
 
-Example: Cell position + Simulation time → Curl Noise; Curl Noise × Density → force. Noise has frequency, seed, octaves, roughness and animation speed; Smoothstep uses X and Y as its lower and upper thresholds. Value nodes that nothing reads are added together as the force.
+Example: Cell position + Simulation time → Curl Noise; Curl Noise × Density → force. Noise has frequency, seed, octaves, roughness and animation speed. Its pattern is the same at every play; turn on **Another pattern at each play** to add the [seed of the effect](time-and-determinism.md#seeds) to its seed. Smoothstep uses X and Y as its lower and upper thresholds. Value nodes that nothing reads are added together as the force.
 
 <a id="push-the-fluid-with-world-fields-wind"></a>
 
@@ -282,7 +333,7 @@ While Write to World Field is off, or no Field collects the fluid, this costs no
 
 A fluid can become a sheet of pictures that an ordinary sprite plays. The sprite costs almost nothing, and always shows the same motion.
 
-1. Connect the **Godot** editor (Forward+ or Mobile). Unity and Unreal cannot draw the pictures yet.
+1. Connect the editor of your engine. It draws the pictures, in a scene of its own.
 2. Right-click the fluid's card and choose **Write pictures…**
 3. Press **Write…** and choose the folder. You are asked each time. By itself you get 2 seconds as 64 pictures of 256 × 256 pixels, on one sheet of 2048 × 2048.
 4. Press **Open in the sprite editor** to play the sheet on a sprite and to change its timing. See [Write a texture as pictures](procedural-resources.md#write-pictures): the steps are the same.
@@ -299,6 +350,8 @@ The engine draws this fluid alone, from the start of the effect. The files are P
 Each playing fluid owns its grids, about 144 bytes per cell: 9 MiB for a 256 × 256 Fluid 2D, 36 MiB for a 64³ Fluid 3D. To avoid a hitch the first time a large fluid plays, the game can create the grids while loading and reuse them; see [Preallocate fluid grids](engine-integration.md#preallocate-fluid-grids). The platform profile's `fluidMemoryMiB` caps fluid grid memory; a fluid that does not fit does not start, and the rest of the effect keeps playing.
 
 **Maximum step** and **substeps** limit the work per frame. If a frame takes too long, the extra time is dropped (and reported) instead of piling up. Water takes longer steps first, so it keeps its speed at 30 frames per second with the settings of the presets. **Pressure iterations** affect smoke, water and fire. **Vorticity** adds swirl; 0 turns it off.
+
+All fluids of the game together also have a limit, so that a slow graphics card always answers in time: otherwise the system would reset the card, and the game would end. When many large fluids play at once, or the game moves an effect on by many steps at once, some fluids wait for a picture and then run slower than the effect. The log says it once for each effect. Use smaller grids, fewer **Pressure iterations** or fewer **Maximum substeps** then.
 
 ## Solver steps (advanced)
 

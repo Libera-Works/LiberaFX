@@ -1,8 +1,10 @@
 // #574 the GPU work lists through the C ABI (liberafx/GpuWork.h).
 #include "LbInteropFluidSettings.h"
+#include "LbInteropGpuWorkPlaces.h"
 #include "LbInteropGpuWorkSettings.h"
 #include "LbInteropMaterialParameters.h"
 #include "liberafx/LiberaFX.h"
+#include "liberafx/engine/Gpu/LbFluidBudget.h"
 #include "liberafx/engine/Gpu/LbGpuLayout.generated.h"
 #include "liberafx/engine/Gpu/LbGpuParticleLayout.h"
 #include "liberafx/engine/Gpu/LbGpuWork.h"
@@ -47,14 +49,14 @@ static_assert(sizeof(LiberaGpuWorkLinks) == sizeof(work::ConstraintGather) &&
     LIBERA_SAME_FIELD(LiberaGpuWorkLinks, work::ConstraintGather, points) && LIBERA_SAME_FIELD(LiberaGpuWorkLinks, work::ConstraintGather, segments) &&
     LIBERA_SAME_FIELD(LiberaGpuWorkLinks, work::ConstraintGather, counters) &&
     LIBERA_SAME_FIELD(LiberaGpuWorkLinks, work::ConstraintGather, segmentCapacity) &&
-    LIBERA_SAME_FIELD(LiberaGpuWorkLinks, work::ConstraintGather, pointCapacity) && LIBERA_SAME_FIELD(LiberaGpuWorkLinks, work::ConstraintGather, bend));
+    LIBERA_SAME_FIELD(LiberaGpuWorkLinks, work::ConstraintGather, pointCapacity) && LIBERA_SAME_FIELD(LiberaGpuWorkLinks, work::ConstraintGather, kind));
 static_assert(sizeof(LiberaGpuWorkStepBuffers) == sizeof(work::ParticleStepBuffers) &&
     LIBERA_SAME_FIELD(LiberaGpuWorkStepBuffers, work::ParticleStepBuffers, particles) &&
     LIBERA_SAME_FIELD(LiberaGpuWorkStepBuffers, work::ParticleStepBuffers, registers) &&
     LIBERA_SAME_FIELD(LiberaGpuWorkStepBuffers, work::ParticleStepBuffers, worldFields) &&
     LIBERA_SAME_FIELD(LiberaGpuWorkStepBuffers, work::ParticleStepBuffers, spawnProgram) &&
     LIBERA_SAME_FIELD(LiberaGpuWorkStepBuffers, work::ParticleStepBuffers, updateProgram) &&
-    LIBERA_SAME_FIELD(LiberaGpuWorkStepBuffers, work::ParticleStepBuffers, textures) &&
+    LIBERA_SAME_FIELD(LiberaGpuWorkStepBuffers, work::ParticleStepBuffers, sceneDepth) &&
     LIBERA_SAME_FIELD(LiberaGpuWorkStepBuffers, work::ParticleStepBuffers, events) &&
     LIBERA_SAME_FIELD(LiberaGpuWorkStepBuffers, work::ParticleStepBuffers, spawnState) &&
     LIBERA_SAME_FIELD(LiberaGpuWorkStepBuffers, work::ParticleStepBuffers, fieldMappings));
@@ -96,25 +98,34 @@ static_assert(sizeof(LiberaGpuWorkFluid3DState) == sizeof(work::Fluid3DWork) &&
     LIBERA_SAME_FIELD(LiberaGpuWorkFluid3DState, work::Fluid3DWork, started) &&
     LIBERA_SAME_FIELD(LiberaGpuWorkFluid3DState, work::Fluid3DWork, steppedFrames) &&
     LIBERA_SAME_FIELD(LiberaGpuWorkFluid3DState, work::Fluid3DWork, sprayed) &&
+    LIBERA_SAME_FIELD(LiberaGpuWorkFluid3DState, work::Fluid3DWork, filled) &&
     LIBERA_SAME_FIELD(LiberaGpuWorkFluid3DState, work::Fluid3DWork, time) &&
-    LIBERA_SAME_FIELD(LiberaGpuWorkFluid3DState, work::Fluid3DWork, discarded));
+    LIBERA_SAME_FIELD(LiberaGpuWorkFluid3DState, work::Fluid3DWork, discarded) &&
+    LIBERA_SAME_FIELD(LiberaGpuWorkFluid3DState, work::Fluid3DWork, owed) &&
+    LIBERA_SAME_FIELD(LiberaGpuWorkFluid3DState, work::Fluid3DWork, ticket));
 static_assert(sizeof(LiberaGpuWorkFluid3DSpray) == sizeof(work::Fluid3DSpray) &&
     offsetof(LiberaGpuWorkFluid3DSpray, set) == offsetof(work::Fluid3DSpray, events) + offsetof(liberafx::gpu::Fluid3DEvents, set) &&
     offsetof(LiberaGpuWorkFluid3DSpray, amount) == offsetof(work::Fluid3DSpray, events) + offsetof(liberafx::gpu::Fluid3DEvents, amount) &&
     offsetof(LiberaGpuWorkFluid3DSpray, fromSpeed) == offsetof(work::Fluid3DSpray, events) + offsetof(liberafx::gpu::Fluid3DEvents, fromSpeed) &&
+    offsetof(LiberaGpuWorkFluid3DSpray, foam) == offsetof(work::Fluid3DSpray, events) + offsetof(liberafx::gpu::Fluid3DEvents, foam) &&
     LIBERA_SAME_FIELD(LiberaGpuWorkFluid3DSpray, work::Fluid3DSpray, records));
 static_assert(sizeof(LiberaGpuWorkFluid2DState) == sizeof(work::Fluid2DWork) &&
     LIBERA_SAME_FIELD(LiberaGpuWorkFluid2DState, work::Fluid2DWork, started) &&
     LIBERA_SAME_FIELD(LiberaGpuWorkFluid2DState, work::Fluid2DWork, served) &&
     LIBERA_SAME_FIELD(LiberaGpuWorkFluid2DState, work::Fluid2DWork, time) &&
-    LIBERA_SAME_FIELD(LiberaGpuWorkFluid2DState, work::Fluid2DWork, discarded));
+    LIBERA_SAME_FIELD(LiberaGpuWorkFluid2DState, work::Fluid2DWork, discarded) &&
+    LIBERA_SAME_FIELD(LiberaGpuWorkFluid2DState, work::Fluid2DWork, owed) &&
+    LIBERA_SAME_FIELD(LiberaGpuWorkFluid2DState, work::Fluid2DWork, ticket) &&
+    LIBERA_SAME_FIELD(LiberaGpuWorkFluid2DState, work::Fluid2DWork, partly) &&
+    LIBERA_SAME_FIELD(LiberaGpuWorkFluid2DState, work::Fluid2DWork, waited));
 #undef LIBERA_SAME_FIELD
 static_assert(LIBERA_GPU_WORK_MODULE_FLUID3D == static_cast<int>(work::Module::Fluid3D) &&
     LIBERA_GPU_WORK_MODULE_FLUID3D_SURFACE_EVENTS == static_cast<int>(work::Module::Fluid3DSurfaceEvents) &&
     LIBERA_GPU_WORK_MODULE_FLUID3D_VOLUME_TEXTURE == static_cast<int>(work::Module::Fluid3DVolumeTexture) &&
     LIBERA_GPU_WORK_MODULE_FLUID2D == static_cast<int>(work::Module::Fluid2D) &&
     LIBERA_GPU_WORK_MODULE_FLUID3D_LIGHT == static_cast<int>(work::Module::Fluid3DLight) &&
-    LIBERA_GPU_WORK_MODULE_PROCEDURAL == static_cast<int>(work::Module::Procedural));
+    LIBERA_GPU_WORK_MODULE_PROCEDURAL == static_cast<int>(work::Module::Procedural) &&
+    LIBERA_GPU_WORK_MODULE_FLUID3D_LIGHT_POINTS == static_cast<int>(work::Module::Fluid3DLightPoints));
 static_assert(LIBERA_GPU_WORK_UNBOUND == work::kLbUnbound);
 static_assert(LIBERA_GPU_WORK_MODULE_PARTICLE_SORT == static_cast<int>(work::Module::ParticleSort) &&
     LIBERA_GPU_WORK_MODULE_INSTANCE_PARAMETERS == static_cast<int>(work::Module::InstanceParameters) &&
@@ -130,6 +141,7 @@ static_assert(LIBERA_GPU_WORK_MODULE_PARTICLE_SORT == static_cast<int>(work::Mod
     LIBERA_GPU_WORK_MODULE_FIELD_GATHER == static_cast<int>(work::Module::FieldGather) &&
     LIBERA_GPU_WORK_MODULE_TOPOLOGY == static_cast<int>(work::Module::Topology) &&
     LIBERA_GPU_WORK_MODULE_TOPOLOGY_CUSTOM == static_cast<int>(work::Module::TopologyCustom) &&
+    LIBERA_GPU_WORK_MODULE_TOPOLOGY_JOINED == static_cast<int>(work::Module::TopologyJoined) &&
     LIBERA_GPU_WORK_MODULE_TOPOLOGY_INTERPOLATE == static_cast<int>(work::Module::TopologyInterpolate) &&
     LIBERA_GPU_WORK_MODULE_TOPOLOGY_RENDER == static_cast<int>(work::Module::TopologyRender) &&
     LIBERA_GPU_WORK_MODULE_TOPOLOGY_SURFACE == static_cast<int>(work::Module::TopologySurface) &&
@@ -138,6 +150,7 @@ static_assert(LIBERA_GPU_WORK_MODULE_PARTICLE_SORT == static_cast<int>(work::Mod
     LIBERA_GPU_WORK_MODULE_METABALL == static_cast<int>(work::Module::Metaball) &&
     LIBERA_GPU_WORK_MODULE_PARTICLE_BLEND == static_cast<int>(work::Module::ParticleBlend) &&
     LIBERA_GPU_WORK_MODULE_REACH == static_cast<int>(work::Module::Reach) &&
+    LIBERA_GPU_WORK_MODULE_MIRRORED_MODELS == static_cast<int>(work::Module::MirroredModels) &&
     LIBERA_GPU_WORK_MODULE_PARTICLES == static_cast<int>(work::Module::Particles) &&
     LIBERA_GPU_WORK_MODULE_FAKE_LIGHT_ROWS == static_cast<int>(work::Module::FakeLightRows) &&
     LIBERA_GPU_WORK_LIGHT_COUNT_WORDS == work::kLbLightCountWords);
@@ -151,6 +164,7 @@ std::mutex& makersMutex()
 struct Maker {
     work::Builder builder;
     work::PooledSteps pooled;
+    std::vector<work::LightRowsCard> lightCards; // of one item of the lights; keeps its memory from frame to frame
 };
 
 std::unordered_map<LiberaGpuWorkHandle, std::unique_ptr<Maker>>& makers()
@@ -292,6 +306,7 @@ void addMetaballs(work::Builder& builder, const LiberaGpuWorkInputs& inputs, Lib
     input.rightSlot = item.right;
     input.upSlot = item.up;
     input.colorSlot = item.color;
+    input.shapeSlot = item.shape;
     input.maxGridResolution = item.maxGridResolution;
     input.maxVertices = item.maxVertices;
     input.isoLevel = item.isoLevel;
@@ -323,6 +338,17 @@ void addBox(work::Builder& builder, LiberaGpuWorkBox& item)
     std::copy_n(item.meshExtent, 3, input.meshExtent);
     std::memcpy(input.toBox, item.toBox, sizeof input.toBox);
     item.words = work::addDrawBox(builder, input, item.instances);
+}
+
+void addMirrored(work::Builder& builder, LiberaGpuWorkMirrored& item)
+{
+    auto input = work::MirroredModelsInput{};
+    input.instances = item.count;
+    input.split = item.mirrored != LIBERA_GPU_WORK_UNBOUND ? 1u : 0u;
+    input.firstRow = item.firstRow;
+    input.turn = item.turn;
+    builder.owner = item.owner;
+    item.seen = work::addMirroredModels(builder, input, item.instances, item.mirrored);
 }
 
 void addReach(work::Builder& builder, const LiberaGpuWorkInputs& inputs, LiberaGpuWorkReach& item)
@@ -569,8 +595,7 @@ bool sized(const Item* items, std::uint32_t count)
 // The buffers that a step cannot do without are there.
 bool stepBuffersReadable(const LiberaGpuWorkStepBuffers& buffers)
 {
-    for (const auto buffer : {buffers.particles, buffers.worldFields, buffers.spawnProgram, buffers.updateProgram, buffers.textures[0],
-             buffers.textures[1], buffers.textures[2], buffers.textures[3]})
+    for (const auto buffer : {buffers.particles, buffers.worldFields, buffers.spawnProgram, buffers.updateProgram, buffers.sceneDepth})
         if (buffer == LIBERA_GPU_WORK_UNBOUND) return false;
     return true;
 }
@@ -822,9 +847,8 @@ bool lightsReadable(const LiberaGpuWorkInputs& inputs)
     return true;
 }
 
-void addLights(work::Builder& builder, const LiberaGpuWorkLights& item)
+void addLights(work::Builder& builder, std::vector<work::LightRowsCard>& cards, const LiberaGpuWorkLights& item)
 {
-    static thread_local auto cards = std::vector<work::LightRowsCard>{}; // keeps its memory
     cards.clear();
     for (auto index = 0u; index < item.cardCount; ++index)
     {
@@ -861,8 +885,11 @@ void addFluid3DLight(work::Builder& builder, const LiberaGpuWorkFluid3DLight& it
     auto plan = liberafx::gpu::Fluid3DLightPlan{};
     std::copy(item.plan->cells, item.plan->cells + 3, plan.cells);
     plan.embers = item.plan->embers;
+    plan.lights = item.plan->lights;
     static_assert(sizeof plan.grid == sizeof item.plan->grid);
     std::memcpy(plan.grid.data(), item.plan->grid, sizeof plan.grid);
+    static_assert(sizeof plan.points == sizeof item.plan->points);
+    std::memcpy(plan.points.data(), item.plan->points, sizeof plan.points);
     auto textures = work::Fluid3DLightTextures{};
     textures.fields = item.fields;
     textures.heat = item.heat;
@@ -914,6 +941,63 @@ LiberaResult LIBERA_INTEROP_CALL libera_gpu_work_fluid2d_needs_step(const Libera
     return LIBERA_OK;
 }
 
+LiberaResult LIBERA_INTEROP_CALL libera_gpu_work_fluid2d_waits(const LiberaFluid2DSettings* settings, LiberaGpuWorkFluid2DState* state,
+    uint32_t readers, uint32_t whole, uint32_t* outWaits)
+{
+    auto known = liberafx::gpu::Fluid2DSettings{};
+    if (!state || !outWaits || whole > 1 || !interop_fluid_detail::read(settings, known)) return LIBERA_INVALID_ARGUMENT;
+    auto memory = work::Fluid2DWork{};
+    std::memcpy(&memory, state, sizeof memory);
+    *outWaits = work::fluid2DWaitsForMap(memory, known, readers, whole != 0) ? 1 : 0;
+    std::memcpy(state, &memory, sizeof memory);
+    return LIBERA_OK;
+}
+
+namespace gpu_work_interop_detail
+{
+template <typename Work, typename Settings, typename From, typename State>
+LiberaResult pace(const From* settings, State* state, std::uint64_t picture, double* delta, std::uint32_t* outHeld)
+{
+    auto known = Settings{};
+    if (!state || !delta || !outHeld || !interop_fluid_detail::read(settings, known)) return LIBERA_INVALID_ARGUMENT;
+    auto memory = Work{};
+    std::memcpy(&memory, state, sizeof memory);
+    const auto paced = work::paceFluid(memory, known, *delta, picture);
+    std::memcpy(state, &memory, sizeof memory);
+    *delta = paced.delta;
+    *outHeld = paced.held ? 1 : 0;
+    return LIBERA_OK;
+}
+} // namespace gpu_work_interop_detail
+
+LiberaResult LIBERA_INTEROP_CALL libera_fluid2d_pace(const LiberaFluid2DSettings* settings, LiberaGpuWorkFluid2DState* state, uint64_t picture,
+    double* inOutDelta, uint32_t* outHeld)
+{
+    return gpu_work_interop_detail::pace<work::Fluid2DWork, liberafx::gpu::Fluid2DSettings>(settings, state, picture, inOutDelta, outHeld);
+}
+
+LiberaResult LIBERA_INTEROP_CALL libera_fluid3d_pace(const LiberaFluid3DSettings* settings, LiberaGpuWorkFluid3DState* state, uint64_t picture,
+    double* inOutDelta, uint32_t* outHeld)
+{
+    return gpu_work_interop_detail::pace<work::Fluid3DWork, liberafx::gpu::Fluid3DSettings>(settings, state, picture, inOutDelta, outHeld);
+}
+
+void LIBERA_INTEROP_CALL libera_fluids_finished(void)
+{
+    liberafx::gpu::FluidBudget::shared().finished();
+}
+
+LiberaResult LIBERA_INTEROP_CALL libera_gpu_work_fluid3d_needs_step(const LiberaFluid3DSettings* settings, const uint32_t* words, uint32_t wordCount,
+    const float* domainToEffect, uint64_t* shape, uint32_t* outNeeds)
+{
+    auto known = liberafx::gpu::Fluid3DSettings{};
+    if (!domainToEffect || !shape || !outNeeds || (wordCount != 0 && !words) || !interop_fluid_detail::read(settings, known)) return LIBERA_INVALID_ARGUMENT;
+    float rows[16];
+    std::copy(domainToEffect, domainToEffect + 16, rows);
+    *outNeeds = work::fluid3DNeedsStep(*shape, known, words, wordCount, rows) ? 1 : 0;
+    return LIBERA_OK;
+}
+
 LiberaResult LIBERA_INTEROP_CALL libera_gpu_work_create(LiberaGpuWorkHandle* outWork)
 {
     if (!outWork) return LIBERA_INVALID_ARGUMENT;
@@ -944,10 +1028,13 @@ LiberaResult LIBERA_INTEROP_CALL libera_gpu_work_make(LiberaGpuWorkHandle handle
     if (!inputs || inputs->structSize != sizeof(LiberaGpuWorkInputs)) return LIBERA_INVALID_ARGUMENT;
     if (!sized(inputs->sorts, inputs->sortCount) || !sized(inputs->graphs, inputs->graphCount) || !sized(inputs->blends, inputs->blendCount) ||
         !sized(inputs->metaballs, inputs->metaballsCount) || !sized(inputs->boxes, inputs->boxCount) || !sized(inputs->reaches, inputs->reachCount) ||
+        !sized(inputs->mirrored, inputs->mirroredCount) ||
         !stepReadable(*inputs) || !fluidsReadable(*inputs) || !lightsReadable(*inputs) || !picturesReadable(*inputs))
         return LIBERA_INVALID_ARGUMENT;
-    if (!readable(*inputs, inputs->instances, inputs->instancesCount) || !readable(*inputs, inputs->parameters, inputs->parametersCount))
-        return LIBERA_INVALID_ARGUMENT;
+    if (!readable(*inputs, inputs->instances, inputs->instancesCount) || !readable(*inputs, inputs->parameters, inputs->parametersCount) ||
+        !readable(*inputs, inputs->modelPlaces, inputs->modelPlacesCount)) return LIBERA_INVALID_ARGUMENT;
+    for (auto index = 0u; index < inputs->modelPlacesCount; ++index)
+        if (!inputs->modelPlaces[index].state) return LIBERA_INVALID_ARGUMENT;
     for (auto index = 0u; index < inputs->graphCount; ++index)
     {
         const auto& graph = inputs->graphs[index];
@@ -972,13 +1059,16 @@ LiberaResult LIBERA_INTEROP_CALL libera_gpu_work_make(LiberaGpuWorkHandle handle
         if (!rowsKnown(*inputs, true)) return LIBERA_INVALID_ARGUMENT;
         for (auto index = 0u; index < inputs->sortCount; ++index) addSort(*builder, *inputs, inputs->sorts[index]);
         for (auto index = 0u; index < inputs->instancesCount; ++index) addInstances(*builder, *inputs, inputs->instances[index]);
+        for (auto index = 0u; index < inputs->modelPlacesCount; ++index)
+            addModelPlaces(*builder, inputs->modelPlaces[index], orderOf(*inputs, inputs->modelPlaces[index].sort));
         for (auto index = 0u; index < inputs->parametersCount; ++index)
             if (!addParameters(*builder, *inputs, inputs->parameters[index])) return LIBERA_INVALID_ARGUMENT;
         for (auto index = 0u; index < inputs->metaballsCount; ++index) addMetaballs(*builder, *inputs, inputs->metaballs[index]);
         for (auto index = 0u; index < inputs->topologySurfaceCount; ++index) addTopologySurface(*builder, inputs->topologySurfaces[index]);
         for (auto index = 0u; index < inputs->boxCount; ++index) addBox(*builder, inputs->boxes[index]);
         for (auto index = 0u; index < inputs->reachCount; ++index) addReach(*builder, *inputs, inputs->reaches[index]);
-        for (auto index = 0u; index < inputs->lightsCount; ++index) addLights(*builder, inputs->lights[index]);
+        for (auto index = 0u; index < inputs->mirroredCount; ++index) addMirrored(*builder, inputs->mirrored[index]);
+        for (auto index = 0u; index < inputs->lightsCount; ++index) addLights(*builder, maker->lightCards, inputs->lights[index]);
         for (auto index = 0u; index < inputs->fluid3DLightCount; ++index) addFluid3DLight(*builder, inputs->fluid3DLights[index]);
         for (auto index = 0u; index < inputs->proceduralCount; ++index) addProcedural(*builder, inputs->procedurals[index]);
     }

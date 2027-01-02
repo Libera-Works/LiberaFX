@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "PrimitiveComponentId.h"
+#include "liberafx/engine/Renderer/LbDecalBox.h"
 #include "liberafx/engine/Renderer/LbDrawPlacement.h"
 #include "liberafx/engine/Renderer/LbDrawDescription.h"
 
@@ -93,6 +94,7 @@ struct FLiberaDrawPlacement
 
     float SortDistanceOffset() const { return bSorted ? -static_cast<float>(Order) * Epsilon : 0.f; }
     int32 SortPriority() const { return FMath::Clamp(Priority, int32(MIN_int16), int32(MAX_int16)); }
+    int32 DecalOrder() const { return liberafx::decal::sortOrder(Priority, static_cast<std::uint32_t>(Order)); } // #647
     // Whether the scene bounds differ from the measured ones.
     bool ChangesBounds() const { return bSorted || BoundsMode != ELiberaBoundsMode::Legacy; }
     // The scene bounds of a draw of owner (a ULiberaEffectComponent) whose geometry measured `measured` (host world).
@@ -108,8 +110,9 @@ struct FLiberaDrawPlacement
 namespace LiberaDrawPlacement
 {
 // #127/#128: the Render View a scope draws into (Core's renderView; an invalid name is logged once and draws into
-// Game). Views draw it when their camera carries the name (LiberaRenderViewSubsystem.h).
-FName RenderView(const FString& name);
+// Game). Views draw it when their camera carries the name (LiberaRenderViewTokens.h). playView (#580): what the game chose
+// for the play in place of Game (empty: nothing).
+FName RenderView(const FString& name, const FString& playView);
 // A renderer's placement from Core's draw description (#139): Framebuffer targets sort by their order with their
 // Sort Group's Global Order as priority; Render Texture targets draw into their slot (blend override or -1).
 void FromDescription(const liberafx::draw::Target& target, const liberafx::draw::Bounds& bounds,
@@ -118,6 +121,8 @@ void FromDescription(const liberafx::draw::Target& target, const liberafx::draw:
 int8 SlotBlendIndex(liberafx::draw::SlotBlend blend);
 // The anchor (scope owner's position, host world) and the effect space -> host world matrix of an effect component.
 bool OwnerFrame(const UObject* owner, FVector& anchor, FMatrix& effectToWorld);
+// The owner's own transform for Core, without the effect's axes. False without an owner.
+bool OwnerToWorld(const UObject* owner, liberafx::host::HostTransform& out);
 // #262: OwnerFrame with the anchor of instance (when set) in place of the owner's position.
 bool AnchorFrame(const UObject* owner, const FLiberaInstanceAnchor* instance, FVector& anchor, FMatrix& effectToWorld);
 // The smallest box centred on anchor that contains box.

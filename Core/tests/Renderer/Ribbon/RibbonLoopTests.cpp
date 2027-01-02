@@ -461,12 +461,116 @@ void gpuCutStripsStayOpen()
         c.Counters.assign(16, 0);
         c.Drawn = c.Particles;
         g = &c;
-        for (auto thread = 0u; thread < c.Capacity; ++thread) BuildMain(uint3{thread, 0, 0});
+        countAndBuild();
         g = nullptr;
         LIBERAFX_CHECK(c.Counters[0] == expected.points && c.Counters[1] == expected.segments);
         for (auto point = 0u; point < expected.points; ++point)
             LIBERAFX_CHECK((asuint(c.Points[point * 3 + 2].z) >> 31 != 0) == expected.closed);
-        LIBERAFX_CHECK(std::count(c.Segments.begin(), c.Segments.begin() + expected.segments, 0xffffffffu) == static_cast<std::ptrdiff_t>(expected.dropped));
+        LIBERAFX_CHECK(std::count_if(c.Segments.begin(), c.Segments.begin() + expected.segments, [](auto first) { return first >= 0x80000000u; }) == static_cast<std::ptrdiff_t>(expected.dropped));
+    }
+}
+
+// Lines of trailPoints births: where each strip begins, how long it is, and whether Loop closes it.
+struct Lines final { std::vector<std::vector<int>> strips; std::vector<bool> open; };
+
+auto operator==(const Lines& a, const Lines& b) -> bool { return a.strips == b.strips && a.open == b.open; }
+
+// births: the alive ones, from 0, in any order.
+auto cpuLines(std::uint32_t line, const std::vector<int>& births, float maxSegment = 0) -> Lines
+{
+    auto desc = LiberaRibbonTopologyDesc{LIBERA_RIBBON_TOPOLOGY_CHAIN, line, 0, maxSegment, 64, 1, 1, 0, 1};
+    auto* topology = static_cast<LiberaRibbonTopologyHandle>(nullptr);
+    LIBERAFX_CHECK(libera_ribbon_topology_create(&desc, &topology) == LIBERA_OK);
+    auto particles = std::vector<LiberaCpuParticleSnapshot>(births.size());
+    for (auto index = std::size_t{}; index < births.size(); ++index)
+    {
+        auto& p = particles[index];
+        p.id = static_cast<std::uint64_t>(births[index]) + 1;
+        p.position[0] = births[index];
+        p.size[0] = p.size[1] = p.color[0] = p.color[1] = p.color[2] = p.color[3] = 1;
+    }
+    LIBERAFX_CHECK(libera_ribbon_topology_update(topology, 0, particles.data(), static_cast<std::uint32_t>(particles.size())) == LIBERA_OK);
+    // The same on compute is left to the CPU: the slots there do not count births.
+    const LiberaTopologyComputeFrame* frame = nullptr;
+    auto fallback = 0u;
+    LIBERAFX_CHECK(libera_ribbon_topology_compute_prepare(topology, 0, particles.data(), static_cast<std::uint32_t>(particles.size()),
+        &frame, &fallback) == LIBERA_OK);
+    LIBERAFX_CHECK((fallback == LIBERA_TOPOLOGY_FALLBACK_RULE_NOT_ON_COMPUTE) == (line != 0));
+    auto lines = Lines{};
+    for (auto strip = std::size_t{}; strip < topology->starts.size(); ++strip)
+    {
+        const auto end = strip + 1 < topology->starts.size() ? topology->starts[strip + 1] : topology->points.size();
+        auto& out = lines.strips.emplace_back();
+        for (auto point = static_cast<std::size_t>(topology->starts[strip]); point < end; ++point) out.push_back(static_cast<int>(topology->points[point].x));
+        lines.open.push_back(out.size() < 3 || (liberafx::ribbon_topology::stripFlags(*topology, strip) & LIBERA_RIBBON_STRIP_TORN) != 0); // two points are no ring
+    }
+    libera_ribbon_topology_destroy(topology);
+    return lines;
+}
+
+// The same particles in the ring of a GPU emitter of 12: birth n in slot n mod 12.
+auto gpuLines(std::uint32_t line, const std::vector<int>& births) -> Lines
+{
+    using namespace lfx_topology_lsl;
+    auto c = Context{};
+    c.Capacity = 12;
+    c.Rule = 0;
+    c.TrailPoints = std::max(line, 1u);
+    c.PointCapacity = c.SegmentCapacity = 64;
+    c.Planes = 1u | 256u;
+    c.Tint = float4(1, 1, 1, 1);
+    c.Particles.assign(c.Capacity, LiberaParticle{});
+    for (const auto birth : births)
+    {
+        auto& p = c.Particles[static_cast<std::size_t>(birth) % 12];
+        LiberaParticleSetPosition(p, float3(static_cast<float>(birth), 0, 0));
+        LiberaParticleSetAge(p, 100.0f - birth);
+        LiberaParticleSetSize(p, float2(1, 1));
+        LiberaParticleSetColor(p, float4(1, 1, 1, 1));
+        LiberaParticleSetAlive(p, true);
+    }
+    c.PointRows = {float4(1, 0, 0, 0), float4(0, 1, 0, 0), float4(0, 0, 1, 0)};
+    c.Points.assign(c.PointCapacity * 3, float4{});
+    c.Segments.assign(c.SegmentCapacity, 0);
+    c.Counters.assign(16, 0);
+    c.Drawn = c.Particles;
+    g = &c;
+    countAndBuild();
+    g = nullptr;
+    auto lines = Lines{};
+    for (auto point = 0u; point < c.Counters[0];)
+    {
+        const auto last = asuint(c.Points[point * 3 + 2].w);
+        const auto closed = asuint(c.Points[point * 3 + 2].z) >> 31 != 0;
+        auto& out = lines.strips.emplace_back();
+        for (; point <= last; ++point) out.push_back(static_cast<int>(c.Points[point * 3].x));
+        if (closed) out.pop_back(); // the seam
+        lines.open.push_back(!closed);
+    }
+    return lines;
+}
+
+void linesOfPoints()
+{
+    // One line, as before. Lines of four: full ones, one that still grows, one that lost a particle in its middle.
+    LIBERAFX_CHECK((cpuLines(0, {0, 1, 2, 3, 4}) == Lines{{{0, 1, 2, 3, 4}}, {false}}));
+    LIBERAFX_CHECK((cpuLines(4, {9, 8, 7, 6, 5, 4, 3, 2, 1, 0}) == Lines{{{0, 1, 2, 3}, {4, 5, 6, 7}, {8, 9}}, {false, false, true}}));
+    LIBERAFX_CHECK((cpuLines(4, {0, 1, 3, 4, 5, 6, 7}) == Lines{{{0, 1, 3}, {4, 5, 6, 7}}, {true, false}}));
+    // Whole lines may be gone, and a line is cut by Break longer than too, without opening the next one.
+    LIBERAFX_CHECK((cpuLines(4, {8, 9, 10, 11}) == Lines{{{8, 9, 10, 11}}, {false}}));
+    LIBERAFX_CHECK((cpuLines(5, {0, 1, 3, 4, 5, 6, 7, 8, 9}, 1.5f) == Lines{{{0, 1}, {3, 4}, {5, 6, 7, 8, 9}}, {true, true, false}}));
+    // The GPU joins the same; in its ring line 3 (births 12 to 15) has taken the slots of line 0.
+    for (const auto& births : {std::vector<int>{0, 1, 2, 3, 4, 5, 6, 7, 8, 9}, {0, 1, 3, 4, 5, 6, 7}, {4, 5, 6, 7, 8, 9, 10, 11}})
+        for (const auto line : {2u, 3u, 4u, 6u, 12u}) LIBERAFX_CHECK(cpuLines(line, births) == gpuLines(line, births));
+    LIBERAFX_CHECK((gpuLines(4, {4, 5, 6, 7, 8, 9, 10, 11, 12, 13}) == Lines{{{12, 13}, {4, 5, 6, 7}, {8, 9, 10, 11}}, {true, false, false}}));
+    LIBERAFX_CHECK((gpuLines(12, {2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13}) == Lines{{{12, 13}, {2, 3, 4, 5, 6, 7, 8, 9, 10, 11}}, {true, true}}));
+    // 1 is no line, and the other rules have none.
+    for (const auto& [rule, line] : {std::pair{LIBERA_RIBBON_TOPOLOGY_CHAIN, 1u}, {LIBERA_RIBBON_TOPOLOGY_CHAIN, 65537u},
+             {LIBERA_RIBBON_TOPOLOGY_SEQUENTIAL, 4u}, {LIBERA_RIBBON_TOPOLOGY_POINT_ORDER, 4u}})
+    {
+        auto desc = LiberaRibbonTopologyDesc{static_cast<std::uint32_t>(rule), line, 0, 0, 64, 1, 1, 0, 1};
+        auto* topology = static_cast<LiberaRibbonTopologyHandle>(nullptr);
+        LIBERAFX_CHECK(libera_ribbon_topology_create(&desc, &topology) == LIBERA_INVALID_ARGUMENT);
     }
 }
 
@@ -515,7 +619,7 @@ void gpuBuildParity()
             c.Counters.assign(16, 0);
             c.Drawn = c.Particles; // #277: no step between
             g = &c;
-            for (auto thread = 0u; thread < c.Capacity; ++thread) BuildMain(uint3{thread, 0, 0});
+            countAndBuild();
             g = nullptr;
             const auto stored = loop ? count + 1 : count;
             LIBERAFX_CHECK(c.Counters[0] == stored && c.Counters[1] == stored - 1);
@@ -550,6 +654,13 @@ void gpuParticleValues()
         c.Drawn = c.Particles; // #277: no step between
         g = &c;
         for (auto thread = 0u; thread < c.Capacity; ++thread) kernel(uint3{thread, 0, 0});
+        g = nullptr;
+    };
+    const auto build = [](Context& c)
+    {
+        c.Drawn = c.Particles;
+        g = &c;
+        countAndBuild();
         g = nullptr;
     };
     const auto same = [](float4 a, float4 b) { return near(a.x, b.x) && near(a.y, b.y) && near(a.z, b.z) && near(a.w, b.w); };
@@ -599,7 +710,7 @@ void gpuParticleValues()
         place(c, 1, float3(1, 0, 0), 3, 2);
         place(c, 2, float3(1, 1, 0), 2, 3);
         clear(c, 3); // room for three rows, to see that fewer stay inside theirs
-        run(c, BuildMain);
+        build(c);
         LIBERAFX_CHECK(c.Counters[0] == 4 && c.Counters[1] == 3);
         for (auto point = 0u; point < 4; ++point)
         {
@@ -632,7 +743,7 @@ void gpuParticleValues()
     place(c, 5, float3(2.25f, 0, 0), 3, 30);
     run(c, TrailMain);
     clear(c, 2);
-    run(c, BuildMain);
+    build(c);
     LIBERAFX_CHECK(c.Counters[0] == 4);
     const auto base = c.PointCapacity * 3;
     const auto seed = random(105);
@@ -662,6 +773,7 @@ int main()
     ribbon_loop_tests::brokenLinks();
     ribbon_loop_tests::cutStripsStayOpen();
     ribbon_loop_tests::gpuCutStripsStayOpen();
+    ribbon_loop_tests::linesOfPoints();
     ribbon_loop_tests::gpuBuildParity();
     ribbon_loop_tests::gpuParticleValues();
     return 0;

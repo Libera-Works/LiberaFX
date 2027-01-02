@@ -3,6 +3,7 @@
 #include "liberafx/engine/Renderer/LbDrawDescription.h"
 #include "liberafx/engine/Particles/LbParticleSort.h"
 #include "liberafx/engine/Renderer/LbCpuSpriteGpu.h"
+#include "liberafx/engine/Renderer/LbMetaballMesher.h"
 #include "liberafx/engine/Renderer/LbRenderTargetSlots.h"
 #include "LbDrawBlockReader.h"
 #include "../Gpu/LbGpuNamedRows.h"
@@ -85,7 +86,16 @@ auto Reader::renderGraph(std::string_view where, Kind kind, Draw& draw) -> bool
             return fail(path, std::string("the output ") + slots[slot].id + " of a radial blur has the wrong space");
         draw.renderSlots[slot] = static_cast<std::int32_t>(output->offset);
     }
-    return true;
+    if (kind != Kind::Metaball) return true;
+    const auto problem = metaball::FindShape([&](const char* id, std::uint32_t& offset, std::uint32_t& width) {
+        const auto found = draw.renderGraph->find(id);
+        const auto* output = found < 0 ? nullptr : draw.renderGraph->output(static_cast<std::size_t>(found));
+        if (!output) return false;
+        offset = static_cast<std::uint32_t>(output->offset);
+        width = output->width;
+        return true;
+    }, draw.renderSlots[4]);
+    return problem ? fail(path, problem) : true;
 }
 
 // What is wrong with the bits for this draw, or null. sorts: it sorts by the view depth or the distance.

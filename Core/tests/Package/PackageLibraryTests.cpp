@@ -4,6 +4,7 @@
 // refused.
 #include "PackageBlockText.h"
 #include "../../Source/Package/LbPackageLibraries.h"
+#include "liberafx/engine/Host/LbEffectPlan.h"
 #include "liberafx/engine/Host/LbSpawnableHost.h"
 #include "liberafx/engine/Package/LbLibraries.h"
 #include "liberafx/engine/Renderer/LbDrawDescription.h"
@@ -12,6 +13,7 @@
 #include "liberafx/engine/Procedural/LbVertexAnimation.h"
 #include "../TestCheck.h"
 
+#include <algorithm>
 #include <array>
 #include <cstdint>
 #include <cstring>
@@ -171,7 +173,7 @@ int main(int argc, char** argv)
     file.insert(file.end(), {2, 0, 0, 0});
     for (auto i = 0; i < 8; ++i) file.push_back(i == 0 ? 3 : 0);
     // Columns: Position (Float3), Size (Float).
-    file.insert(file.end(), {2, 3, 8});
+    file.insert(file.end(), {2, 0, 3, 8});
     for (const auto c : std::string("Position")) file.push_back(static_cast<std::uint8_t>(c));
     file.insert(file.end(), {1, 4});
     for (const auto c : std::string("Size")) file.push_back(static_cast<std::uint8_t>(c));
@@ -238,7 +240,7 @@ int main(int argc, char** argv)
     };
     slotText("Rocks");
     slotText("Surface");
-    slotBytes.insert(slotBytes.end(), {1, 1, 4});
+    slotBytes.insert(slotBytes.end(), {1, 0, 1, 4}); // one column (#356: two bytes for the number): its width and the length of its name
     for (const auto c : std::string("Size")) slotBytes.push_back(static_cast<std::uint8_t>(c));
     auto readBack = liberafx::SpawnablePackageLibrarySlot{};
     require(libs::readSlot(slotBytes.data(), slotBytes.size(), readBack) && readBack.name == "Rocks" && readBack.output == "Surface" &&
@@ -344,6 +346,44 @@ int main(int argc, char** argv)
             // The library can still be bound afterwards.
             auto again = std::vector<std::uint8_t>{};
             require(libs::bind(bound.data(), bound.size(), 0, small.data(), small.size(), again, fit) == liberafx::Result::Ok);
+        }
+        // #589: a start binds to the plan that its asset holds: read once for the same libraries, and the same package as above.
+        {
+            auto& plans = liberafx::host::processEffectPlans();
+            auto own = std::shared_ptr<const liberafx::host::EffectPlan>{}, first = own, second = own, other = own;
+            require(plans.getImported(softFixture.data(), softFixture.size(), own) == liberafx::Result::Ok);
+            auto slot = std::size_t{9};
+            auto library = liberafx::BoundLibrary{small.data(), small.size(), smallKey};
+            require(plans.bind(own, &library, 1, first, &slot) == liberafx::Result::NotReady && !first && slot == 0);
+            require(libs::registerContainer(small.data(), small.size(), smallKey));
+            const auto readings = liberafx::packageReadings();
+            require(plans.bind(own, &library, 1, first) == liberafx::Result::Ok && plans.bind(own, &library, 1, second) == liberafx::Result::Ok);
+            require(first && first == second && first != own && liberafx::packageReadings() == readings + 1);
+            require(libs::bind(softFixture.data(), softFixture.size(), 0, small.data(), small.size(), bound, fit) == liberafx::Result::Ok &&
+                    plans.bytes(*first) == bound && liberafx::missingLibraries(first->package()) == 0);
+            const auto none = liberafx::BoundLibrary{};
+            require(plans.bind(own, &none, 1, other) == liberafx::Result::Ok && other != first &&
+                    other->package().softLibraries[0].key == libs::emptyKey(0));
+            library.bytes = ring.data();
+            library.size = ring.size();
+            // The key of one that fits does not make another file fit.
+            require(plans.bind(own, &library, 1, other, &slot) == liberafx::Result::InvalidArgument && !other && slot == 0);
+            require(plans.bind(own, &none, 0, other) == liberafx::Result::InvalidArgument && plans.bind(nullptr, &none, 1, other) == liberafx::Result::InvalidArgument);
+            // Nobody holds it: it goes, and comes again.
+            first.reset();
+            second.reset();
+            library = {small.data(), small.size(), smallKey};
+            const auto before = liberafx::packageReadings();
+            require(plans.bind(own, &library, 1, first) == liberafx::Result::Ok && liberafx::packageReadings() == before + 1);
+            require(libs::unregisterKey(smallKey));
+        }
+        // Two slots that change places keep one key each.
+        {
+            const auto a = libs::emptyKey(7), b = libs::emptyKey(8);
+            auto both = std::vector<std::uint8_t>(a.begin(), a.end());
+            both.insert(both.end(), b.begin(), b.end());
+            const auto changed = libs::withKeys(both.data(), both.size(), {a, b}, {b, a});
+            require(std::equal(b.begin(), b.end(), changed.begin()) && std::equal(a.begin(), a.end(), changed.begin() + 16));
         }
         require(libs::emptyKey(0) != libs::emptyKey(1));
         require(libs::bind(softFixture.data(), softFixture.size(), 1, nullptr, 0, bound, fit) == liberafx::Result::InvalidArgument);

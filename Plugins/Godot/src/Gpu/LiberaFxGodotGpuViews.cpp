@@ -2,8 +2,8 @@
 // hook, so each group of cameras past the first gets a node of its own (shown to that group's camera layers only) with
 // its own MultiMesh and instance resources. Two kinds of groups:
 //   - a draw that reads the camera has one per camera that draws it; present runs its Render Graph, sort and instance
-//     pass once more with that camera's view. Group 0 is the emitter's own node; its Render Graph runs again last, so its
-//     outputs are what later passes (publish) read.
+//     pass once more with that camera's view. Group 0 is the emitter's own node; its passes run after those of the others, so its
+//     outputs are what later passes (publish, the lights) read.
 //   - a draw whose material reads LOD Fade (quality-lod.md §8.2.9) has one per value its cameras see, while they differ:
 //     only the instance pass runs again, and each node's material gets its group's value.
 #include "../Renderer/LiberaFxGodotLodFadeMaterial.h"
@@ -33,6 +33,7 @@ void swapPresentation(EmitterResources& resources, GpuViewVariant& variant)
     swap(resources.spriteChannelTexture, variant.spriteChannelTexture);
     swap(resources.parameters, variant.parameters);
     swap(resources.parameterPass, variant.parameterPass);
+    swap(resources.mirror, variant.mirror);
 }
 
 void hideNode(std::uint64_t visualId)
@@ -110,6 +111,7 @@ void freeDevice(godot::RenderingDevice& device, GpuViewVariant& variant)
     // The uniform sets reference the buffers (and the MultiMesh buffer): free them first.
     releaseParameterPass(device, variant.parameterPass);
     variant.instanceWork.release(device);
+    variant.mirror.work.release(device);
     for (auto* set : {&variant.spriteChannelUniforms})
     {
         if (set->is_valid() && device.uniform_set_is_valid(*set)) device.free_rid(*set);
@@ -259,7 +261,11 @@ void PackageGpuRenderer::Impl::updateViewVariants(Emitter& emitter, godot::Geome
         if (auto* copy = godot::Object::cast_to<godot::GeometryInstance3D>(
                 godot::ObjectDB::get_instance(resources.viewVariants[index].visualId)))
         {
-            copy->set_global_transform(node->get_global_transform());
+            if (const auto placed = node->get_global_transform(); copy->get_global_transform() != placed)
+            {
+                copy->set_global_transform(placed);
+                draw_order::jumped(copy->get_instance());
+            }
             copy->set_visible(node->is_visible());
             applyFade(*copy, index + 1);
             copy->set_layer_mask(index + 1 < masks.size() ? masks[index + 1] : 0u);
@@ -268,6 +274,20 @@ void PackageGpuRenderer::Impl::updateViewVariants(Emitter& emitter, godot::Geome
                 instance->get_multimesh()->get_custom_aabb() != resources.multiMesh->get_custom_aabb())
                 instance->get_multimesh()->set_custom_aabb(resources.multiMesh->get_custom_aabb());
         }
+    if (!emitter.model || !node) return;
+    // #631: last, when each node is as this frame draws it.
+    const auto follow = [&](GpuMirror& mirror, const godot::Ref<godot::MultiMesh>& multiMesh, std::uint64_t visualId,
+        const std::shared_ptr<material_parameters::Values>& parameters, std::size_t group) {
+        if (auto* drawn = godot::Object::cast_to<godot::GeometryInstance3D>(godot::ObjectDB::get_instance(visualId)))
+            updateMirror(resources.live, mirror, multiMesh, *drawn, parameters.get(),
+                emitter.materialReadsLodFade && group < emitter.lodFadeGroups.size() ? &emitter.lodFadeGroups[group] : nullptr);
+    };
+    follow(resources.mirror, resources.multiMesh, resources.visualId, resources.parameters, 0);
+    for (auto index = std::size_t{}; index < resources.viewVariants.size(); ++index)
+    {
+        auto& variant = resources.viewVariants[index];
+        follow(variant.mirror, variant.multiMesh, variant.visualId, variant.parameters, index + 1);
+    }
 }
 
 auto PackageGpuRenderer::Impl::recordViewVariants(godot::RenderingDevice& device, Emitter& emitter) -> bool
@@ -301,13 +321,12 @@ auto PackageGpuRenderer::Impl::recordViewVariants(godot::RenderingDevice& device
         // #285 a per-camera group sorts for its own camera (the sort reads the view rows).
         ok = (!perCamera || recordRenderGraph(device, graphPrograms, emitter) &&
                 recordParticleSort(device, sortPrograms, emitter)) &&
-            recordModelInstances(device, modelPrograms, emitter) &&
+            recordModelInstances(device, modelPrograms, emitter) && recordMirror(device, mirrorPrograms, emitter) &&
             recordSpriteInstances(device, spritePrograms, channelShader, channelPipeline, emitter);
         swapPresentation(resources, variant);
     }
-    // Group 0 again: the outputs later passes read are the emitter's own.
     if (!emitter.viewGroupRows.empty()) useView(emitter, emitter.viewGroupRows.front());
-    return ok && (!perCamera || recordRenderGraph(device, graphPrograms, emitter));
+    return ok;
 }
 
 void PackageGpuRenderer::Impl::releaseViewVariants(EmitterResources& resources)

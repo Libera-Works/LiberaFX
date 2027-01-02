@@ -114,6 +114,8 @@ public:
 
     // Main thread: room for count particles (grown by powers of two on the render thread, which this waits for).
     auto reserve(std::uint32_t count, godot::String& error) -> Result;
+    // #617: Godot had no room for the chain's uniform sets in an earlier frame: the draw belongs on the CPU path.
+    auto refused() const -> bool;
     // Main thread: queues the frame's chain on the render thread into multiMesh (allocated for count x parts
     // instances); never waits. A model draw also gets its mirrored MultiMesh (allocated for as many instances).
     void submit(const godot::RID& multiMesh, std::shared_ptr<const CpuSpriteGpuFrame> frame,

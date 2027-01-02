@@ -99,7 +99,7 @@ internal static class RenderBlockFixtures
             Row(0, [operation, 1, sample ? 0 : none, sample ? -1 : none]);
             Row(1, [none, none, 0, 0]);
         }
-        Row(steps * 2, colour);
+        Row(steps * 2, operation == 1038 ? [colour[0], 0, 0, 0] : colour); // of a sample: its slot, and how the picture is read (#423)
         return bytes;
     }
 }

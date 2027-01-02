@@ -1,0 +1,89 @@
+{
+  "schemaVersion": 1,
+  "typeId": "a17e0000-82d7-4b6a-9f15-6e2d0a7b5c73",
+  "namespace": "LiberaFx",
+  "kind": "PointSetGrid",
+  "name": "Point Grid",
+  "displayNameKey": "PointSet.Node.Grid",
+  "descriptionKey": "PointSet.Help.Grid",
+  "group": "Point Sets",
+  "order": 294,
+  "groupNameKey": "PointSet.Group",
+  "keywords": [
+    "rows",
+    "columns",
+    "array",
+    "lattice",
+    "格子",
+    "グリッド",
+    "整列",
+    "列",
+    "行"
+  ],
+  "portType": "Model",
+  "portCategory": "Parameter",
+  "places": {
+    "attribute": "usable"
+  },
+  "outputPorts": [
+    {
+      "id": "points",
+      "name": "Points",
+      "portType": "Model",
+      "category": "Parameter",
+      "displayNameKey": "PointSet.Points"
+    }
+  ],
+  "parameters": [
+    {
+      "id": "columns",
+      "name": "Columns",
+      "displayNameKey": "Grid.Columns",
+      "type": "int",
+      "defaultValue": 10
+    },
+    {
+      "id": "rows",
+      "name": "Rows",
+      "displayNameKey": "Grid.Rows",
+      "type": "int",
+      "defaultValue": 10
+    },
+    {
+      "id": "layers",
+      "name": "Layers",
+      "displayNameKey": "Grid.Layers",
+      "type": "int",
+      "defaultValue": 1
+    },
+    {
+      "id": "spacing",
+      "name": "Spacing",
+      "displayNameKey": "Grid.Spacing",
+      "type": "float",
+      "defaultValue": 0.2
+    },
+    {
+      "id": "stands",
+      "name": "Lies on",
+      "displayNameKey": "Grid.Stands",
+      "type": "string",
+      "defaultValue": "floor",
+      "editor": {
+        "kind": "choices",
+        "choices": [
+          {
+            "value": "floor",
+            "name": "Floor",
+            "displayNameKey": "Grid.Stands.Floor"
+          },
+          {
+            "value": "wall",
+            "name": "Wall",
+            "displayNameKey": "Grid.Stands.Wall"
+          }
+        ]
+      }
+    }
+  ]
+}

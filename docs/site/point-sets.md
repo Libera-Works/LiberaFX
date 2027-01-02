@@ -30,6 +30,7 @@ The points come from the node wired into the Point Set Output's **Source**:
 | **Procedural Spline** | A curve made in the editor; see [Use a curve](#use-a-curve). |
 | **Point File** | The points of an OBJ, PLY, glTF or FBX file: a model or a scanned cloud; see [Use the points of a file](#point-files). |
 | **Text** | The letters of a text; see [Particles form words](#text). |
+| **Point Grid** | Points in columns, rows and layers, without triangles; see [Points in rows and columns](#point-grid). |
 | **Engine Mesh** / **Skeletal Mesh** | A static or skinned mesh of the game engine; see [Use engine meshes](#use-engine-meshes). |
 | **Engine Spline** | Splines of the game engine, by slot; see [Curves from the engine](#curves-from-the-engine). |
 | **External Points** | Any list of points the game sends, by slot (enemies, hits, waypoints), without triangles; see [Points from the game](#points-from-the-game). |
@@ -66,7 +67,7 @@ Right-click in the Attribute Graph and choose **Add Node ▸ Shape**: Sphere, Bo
 [![Four shape cards: a sphere, a circle, a moving horn with two modifiers and a leaf](images/editor/point-set-shape-cards-en.png)](images/editor/point-set-shape-cards-en.png)
 
 * **Name:** what particles, fields and topologies read. Two Point Sets cannot have the same name. Clear the name when the shape is only a source for the cards wired to it.
-* **Shape, segments and size:** a sphere and a circle have a **Radius**; other shapes have a size on each axis. A sphere starts with 32 × 16 segments. The points of a sphere crowd at its poles; **Even Sphere** and **Even Hemisphere** (under **More**) spread them evenly and use only the U segments: 10 × U² + 2 points for the ball. No two points are at the same place, and a texture lies on them as seen from above. A circle also has a **facing**: **Up** lies on the ground, **Forward** stands upright (X and Y).
+* **Shape, segments and size:** a sphere and a circle have a **Radius**; other shapes have a size on each axis. A sphere starts with 32 × 16 segments. The points of a sphere crowd at its poles; **Even Sphere** and **Even Hemisphere** (under **More**) spread them evenly and use only the U segments: 10 × U² + 2 points for the ball. No two points are at the same place, and a texture lies on them as seen from above. A **Rounded Box** has its U segments on the flat part of each side and its V segments on each half of a rounded edge; **Corner radius** is a share of its shortest side. A circle also has a **facing**: **Up** lies on the ground, **Forward** stands upright (X and Y).
 * **+ Modifier:** adds a modifier such as Twist or Bend. Press a modifier to turn it off, delete it or change its values.
 * **Open as graph:** all settings of the shape. It is the same Procedural Model graph as before.
 * **The mark** says what the shape can do: **Solid** (closed, it has an inside), **Surface** (faces only), **Lines** or **Points**. The wires say the same: thick, thin, dashed or dotted.
@@ -105,7 +106,7 @@ Play the preview: the particles leave the sphere's surface. Set **Pick** to **Ve
 * **Offset** moves the place in the shape's own space. **Follow emitter** moves and turns the place with the effect.
 * **Location** is for **Read Point Attributes** (UV0, Color) and **Read Point Attribute** (your own attributes). A place inside a shape, or on the edge of a circle, has none.
 * **Normal** points outwards. For **Inside** it is the direction from the middle, for every solid. For the normal of the skin use **Surface**.
-* **Inside** fills every solid evenly by volume, also after a Twist, Taper or small Bend. It needs a middle that sees the whole skin: a torus, or a shape that is bent far, cannot be filled. A shape that changes while it plays, and one with a **Point Set Weight**, cannot be filled either.
+* **Inside** picks a place by chance, and every part of the solid gets its share by volume, also after a Twist, Taper or small Bend. It needs a middle that sees the whole skin: a torus, or a shape that is bent far, cannot be filled. A shape that changes while it plays, and one with a **Point Set Weight**, cannot be filled either. Places by chance leave small holes and clumps; for a body without holes see [Fill a space or a shape](draw.md#metaball-fill).
 * A circle with two different sizes is a stretched circle: **Edge** gives more places where it is narrow.
 
 What a shape cannot do stays in the list, grey, with the reason:
@@ -115,6 +116,16 @@ What a shape cannot do stays in the list, grey, with the reason:
 If you change a shape so that the pick in use no longer fits, the export stops with the same sentence.
 
 A **Particle** card on the GPU has the same choice at its Spawn step: see [Point Sets and Spawn shapes](gpu-particles.md#choose-the-initial-spawn-shape).
+
+### Turn a flat shape to the camera {#face-the-camera}
+
+A heart or a star of sparks is flat: from the side it is only a line. Turn it when the particles are born:
+
+1. In the Effect Graph, wire **Camera Matrix** of a **Current Camera** into the **Emitter Matrix** of the **Particle** card.
+2. In **Spawn**, put **Transform Direction** behind the place on the shape, with the **Emitter Matrix** of an **Emitter Input** as its Matrix.
+3. Add the centre: the place of the event, or a **Particle Input Vector3**. The camera's own place is not used, because a direction has none.
+
+The shape must stand upright in the Attribute Graph, in X and Y. Without a camera it stays as it is. The particles keep the direction that the camera had at their birth. The sample `CpuPointSetFireworks` does it.
 
 ### Emit from part of the shape
 
@@ -163,14 +174,46 @@ Where two sides of a box meet, each side has its own point: a box has 24 points 
 
 Inside a Point Attributes graph, **Point Set Point** gives the point's **Position**, **Normal**, **Color**, **U** and **V** (UV0), **Index**, the point **Count** and **Fraction** (Index ÷ (Count − 1)); the ordinary math nodes work as everywhere. A Point Set has at most one Point Attributes card, before or after its Point Set Weight; the weight always reads the new colours. On a Skeletal Mesh the colours come from the reference pose; on Particle Points and Topology Points of CPU particles they are computed again every frame.
 
+### Send the particles another way {#write-the-normal}
+
+Particles often fly along the **Normal** of the point on which they are born. **Point Attributes** can write another Normal, so that they fly another way while the shape stays the same. Open `Assets/Samples/CpuPointNormals.lfxproj`: two spheres of the same shape, and only the right one has Point Attributes.
+
+1. Click **Edit Graph** on its card. **CrossVector3** takes the up axis (0, 1, 0) and the **Position** of **Point Set Point**, and its result goes into **Normal** of Render Output. The sparks fly round the axis.
+2. Wire (0, 1, 0) into **Normal** instead: all sparks fly straight up.
+
+- The length does not matter: the Normal is stored at length 1.
+- With nothing connected the points keep their own Normal. So does a point whose result is zero, for example at the two poles of this sphere.
+- On a triangle the Normals of its three corners are blended.
+- Only those who read the points get it: particles, a Point Set Weight, shapes that are copied to the points. A model that you draw keeps its Normals, and so does its light. **Tangent** and **Binormal** stay those of the shape.
+- On a Skeletal Mesh you write the Normal of the reference pose, and the bones turn it. Morphs do not change a written Normal.
+- The Normal of a spline comes from its curve and cannot be written. Turn its knots with **Roll**, or carry a direction in an attribute of your own.
+
 ### Your own attributes
 
 Colour is one value a point can carry; you can add your own. On the Point Attributes card, click **Edit Graph**, select **Render Output** and type in **Point attributes**, for example `Glow:Float, Drift:Float3`. Each name becomes a new input on Render Output; wire what each point should carry into it (Point Noise into Glow, say).
 
 To read it on a particle, add **Read Point Attribute** after Point Set Sample (or after a stored Location), type the same name in **Attribute** and pick its **Type**. On a triangle the value is blended from the corners, like the built-in attributes. GPU particles read it the same way (Read Point Attributes lists your attributes after the built-in ones).
 
-- Names start with a letter or `_` and may not be a built-in name (Position, Normal, Tangent, UV0, UV1, Color, Binormal, Scale). Up to 16 a card.
+- Names start with a letter or `_` and may not be a built-in name (Position, Normal, Tangent, UV0, UV1, Color, Binormal, Scale).
+- A card has as many as you want. Each one takes 16 bytes a point, whatever its type: 10 attributes on 10,000 points are 1.6 MB, and the same again on the graphics card when a GPU particle reads the Point Set.
 - The same name means the same attribute in every Point Set of the effect, so give it the same type everywhere. A Point Set whose card does not declare it reads 0, so one particle graph can read several sets.
+
+### A shape that changes with the time {#shape-in-time}
+
+**Twist**, **Wave** and **Noise** of a Procedural Model have a **Speed** and move by themselves. But the numbers of a model in the Attribute Graph take no wire: a twist cannot grow there, or follow a number of the game. Move the places instead, where the particles read them. This [Code](code-node.md) node in **Update** twists any shape around Y, more and more:
+
+```text
+Place : input Vector3 = (0, 0, 0)
+`Turns per metre` : input Scalar = 0.25
+at    = breakVector3(Place)
+own   = particle.read()
+angle = at.y * `Turns per metre` * own.age * 6.283185
+c     = cos(angle)
+s     = sin(angle)
+output Twisted = vector3(at.x * c + at.z * s, at.y, at.z * c - at.x * s)
+```
+
+Wire the **Position** of the point into **Place**, and **Twisted** into the Position of the particle. In place of `own.age`, use the **Effect Time** of an **Emitter Input** when all particles must twist together, or an input pin for a number of the game.
 
 ### Read a texture {#read-a-texture}
 
@@ -245,7 +288,7 @@ Point Order then draws one line per strip. Sort Points is CPU work done once whe
 
 **Event Points** (Attribute Graph) is like Particle Points, but it holds only the particles of a CPU or GPU system that **had an event in the last frame**. Use it to start a burst where a rocket dies or a splash where a drop hits the ground.
 
-* **Events**: **Deaths** (Life ran out, or the graph set Life to 0) or **Emit Event** (the **Emit Event** node in the system's Spawn or Update graph records the particle as it is at that moment), or both. **Broken links** holds the links a Constraint broke instead ([below](#broken-links)), and **Spray of water** the drops that the water of a Fluid 3D throws ([below](#spray-of-water)).
+* **Events**: **Deaths** (Life ran out, or the graph set Life to 0) or **Emit Event** (the **Emit Event** node in the system's Spawn or Update graph records the particle as it is at that moment), or both. **Broken links** holds the links a Constraint broke instead ([below](#broken-links)), and **Spray of water** the drops that the water of a Fluid 3D throws ([below](#spray-of-water)), and **Foam of water** the places where it is churned ([below](#foam-of-water)).
 * Each event is one point with the same attributes as Particle Points (Position, Normal = direction of travel, Color, UV0, UV1), taken at the moment of the event.
 * To take over the speed, not only the direction, read **Velocity** with **Read Point Attribute** (Attribute `Velocity`, Type **Float3**), for example `Velocity × 0.5 + a random direction`. Particle Points and Event Points of particles have it, on the CPU and the GPU. It costs nothing when nothing reads it.
 * **Event name** tells the events of one system apart. Write a name (for example `Glitter`) into **Event name** of an **Emit Event**, and pick it in **Event name** of the Event Points. **(any)** holds the events of all names. A system has at most 8 names (`event-names` in [Limits and costs](limits-and-costs.md)), an Emit Event without a name counts as one. When a particle fires several Emit Events in one step it makes one point, which is in the set of each of its names and once in a set of any name.
@@ -279,9 +322,25 @@ Samples:
 
 ![Two shells: a star and a willow](images/firework-samples.png)
 
-* `CpuPointSetFireworks.lfxproj`: each rocket that dies becomes 140 sparks where it died (Deaths). The remainder of Spawn Index ÷ 140 is the spark's number in its group and gives it its own direction. The rockets' tail and the sparks' glitter start from Emit Event. The burst opens round from its centre and turns into the shape of a Point Set. Spark n of 140 reads the outline of a star at n ÷ 140 (Point Set **Sample Curve**) and keeps that place as its **Target**. All sparks leave equally fast, and a **Spring** pulls each one to its Target ([Goals](particle-goals.md)).
+* `CpuPointSetFireworks.lfxproj`: each rocket that dies becomes 140 sparks where it died (Deaths). The remainder of Spawn Index ÷ 140 is the spark's number in its group and gives it its own direction. The rockets' tail and the sparks' glitter start from Emit Event. The burst opens round from its centre and turns into the shape of a Point Set. Spark n of 140 reads the outline of a star at n ÷ 140 (Point Set **Sample Curve**) and keeps that place as its **Target**. The star faces the camera ([Turn a flat shape to the camera](#face-the-camera)). All sparks leave equally fast, and a **Spring** pulls each one to its Target ([Goals](particle-goals.md)).
 * `CpuCollideRain.lfxproj`: in Update, the Hit of the ground's Collide Plane goes through Compare → **Emit Event** → Set Life 0, and each hit becomes 5 splash droplets.
 * `GpuFireworks.lfxproj`: a willow, all on the GPU: each GPU rocket that dies becomes 96 GPU stars that fall on long trails, with no CPU in between ([below](#gpu-event-points)).
+
+### Now and then, at random {#now-and-then}
+
+A spark that glints now and then needs an event that comes by chance, a few times a second. A [Code](code-node.md) node in **Update** does it:
+
+```text
+`Times per second` : input Scalar = 6
+own  = particle.read()
+step = floor(own.age / max(own.stepDelta, 0.0001) + 0.5)
+output Now = randomScalar(sampleIndex: step) < `Times per second` * own.stepDelta ? 1 : 0
+```
+
+1. Wire **Now** into a **Compare** with Operation **>**, B 0.5 and Mode **True Each Update**.
+2. Wire its **Event** into **Emit Event**.
+
+The longer a step is, the larger is the chance in it. So the events come equally often at 30 and at 144 steps a second. Each step takes a random number of its own, because **Sample Index** is the number of the step. Without that, a **Random Scalar** gives a particle the same number all its life. **Times per second** stays below the number of steps a second; one step makes one event at most.
 
 ### Broken links {#broken-links}
 
@@ -330,6 +389,19 @@ This is **experimental, a first stage**.
 * Each block of 4 × 4 × 4 cells of the fluid's grid gives at most one point a frame, so a grid of 64 × 64 × 64 gives at most 4096.
 * It works in Unreal, Unity and Godot (Forward+ and Mobile), like every GPU particle.
 * The same seed gives the same first drops everywhere, and the same drops on each play with the same engine, graphics card and frame rate. Between engines or cards the drops part after a moment: tiny rounding differences grow in wild water. The amount and the look stay alike.
+
+### Foam of water {#foam-of-water}
+
+With Events **Foam of water**, the points are the places where the surface of a [Fluid 3D](fluid.md) with water is churned: the water beside them has another speed on many sides, as around the place where a jet falls into a pool. Spray looks for the hardest hit on one side, and foam for the mean of all sides. Water that flows as one, and calm water, have no foam.
+
+The quick way: right-click the card of the Fluid 3D and choose **Add foam**. You get the Event Points here and a GPU Particle, **Foam patches**, in the Effect Graph: patches that lie flat on the water and go with it. They are white and dense at birth, and round holes open in them with their age. One water can have spray and foam.
+
+**Amount**, **From speed** and the attributes are those of [spray](#spray-of-water), with two differences:
+
+* **Normal × UV1.x** is the velocity of the water at the point, so foam starts with the water and is not thrown up.
+* The mean of all sides is lower than the hardest hit, so foam needs a lower **From speed**. Add foam sets 0.3 m/s, and 3000 for Amount.
+
+**Keep the foam on the surface** with the standard module **Stay on Water** in Update: wire the **Velocity** and the **Density** of the World Field that reads the water at the patch's Position, and move the patch by the module's Velocity × the time of the step. Foam that leaves the box of the fluid has no water under it: wire **Inside** of the same node × Life into Life to end it there, as Add foam does.
 
 ### GPU particles as the source {#gpu-event-points}
 
@@ -439,6 +511,16 @@ Every edit is written to the node's Knots. A selected knot shows its frame: norm
 
 [![The Point Set viewer on a Procedural Spline: the curve with its knots, the frame at the selected knot, and the knot table](images/editor/point-set-curve-viewer-en.png)](images/editor/point-set-curve-viewer-en.png)
 
+### Several lines in one Point Set {#join-lines}
+
+A Procedural Spline is one line. **Join Lines** puts the lines of up to eight cards into one Point Set: Procedural Splines, a [Text](#text) with curves, [Branches](branches.md), or another Join Lines. Wire a line in, and the next input appears.
+
+* The lines are not connected to each other. Each one stays open or closed, and keeps its corners or its smooth bends.
+* They come in the order of the inputs. **Curve number** counts them from 0 in Sample Curve and Follow Curve.
+* They keep their attributes, such as `Letter` or `Width`. A line without them has 0, and 1 for `Width` and `Span`.
+
+Use it for a ring and its hole in a [Fill](procedural-resources.md#fill), for a sign drawn with a few strokes and one [Sweep](procedural-resources.md#sweep), or to let branches grow on several lines at once. An Engine Spline, which the game can move, cannot be joined.
+
 ### A Field along a curve
 
 A **Derived Field** with **From** set to **Curve** reads a curve Point Set as a Field: particles within its **Radius** are pulled toward the line (**Strength**), pushed along it (**Flow**) and turned around it (**Swirl**). Add its **Force** to the particles' Velocity, like any Field, to make a wind tunnel along a path. See [Fields](fields.md).
@@ -451,6 +533,21 @@ A **Derived Field** with **From** set to **Curve** reads a curve Point Set as a 
 * In Unreal, Unity, and Godot, assign spline components/containers (`Spline Slots` or `Path3D`) on the effect object or via game code (see [SDK and runtime reference](engine-integration.md)).
 * The engine sends a spline again whenever it changes, so splines that move or are edited while playing work. Until a spline arrives its Point Set is empty and nothing is emitted from it.
 * When the points of a Point Set, or the lines between them, come out at a place that is no number or too far away to calculate with, the effect plays on with the ones of the step before, and the log says so once.
+
+## Points in rows and columns {#point-grid}
+
+**Point Grid** is for a cloth, a floor of lights, a wall of dots or a block of particles. No arithmetic is needed.
+
+1. In the **Attribute Graph**, choose **Add Node → Point Grid** and wire it into a **Point Set Output**.
+2. Set **Columns**, **Rows**, **Layers** and the **Spacing** in metres. The grid is centred on the origin.
+3. **Stands** chooses a **Floor** or a **Wall**. On a floor the rows go away from you (+Z) and the layers go up. On a wall the first point is at the top left.
+4. For one particle for each point, use **Point Set Count**, as in [One particle per point](#one-particle-per-point).
+
+The points go along a row, then to the next row, then to the next layer. Each point knows its place: **Read Point Attribute** gives `Column`, `Row` and `Layer`, counted from 0. So Row = 0 is the edge of a cloth to pin. UV0 goes from 0 to 1 over the grid.
+
+A grid has at most 65,536 points. If you need faces, use the **Plane** of a **Procedural Model**.
+
+The samples **CpuConstraintCloth**, **CpuConstraintClothOnBall** and **GpuDecalLights** start from a Point Grid.
 
 ## Use the points of a file {#point-files}
 
@@ -474,8 +571,8 @@ Try the sample `Assets/Samples/CpuPointFile.lfxproj` first: 2,400 particles rise
 | **Mirror left and right** | For a file from a left-handed tool. Turn it on when writing on the model reads backwards. |
 | **Origin** | Where the zero lies: as in the file, in the middle, or in the middle of the underside. A scan with map coordinates lies far from its zero: choose one of the last two. |
 | **Most points (cloud)** | A cloud with more points is thinned evenly to this number (100,000 at first). A model keeps all its points. |
-| **Points** | **Vertices of the file**, or **Spread over the surface**: a number of points that you choose, spread evenly over the faces of a model (below). |
-| **Count (spread)**, **Seed (spread)** | How many points are spread (10,000 at first, up to 1,000,000), and a number that spreads them another way. |
+| **Points** | **Vertices of the file**, or a number of points that you choose: **Spread over the surface** puts them evenly on the faces of a model, **Spread through the inside** fills a closed model evenly (both below). |
+| **Count (spread)**, **Seed (spread)** | How many points are spread (10,000 at first, up to 1,000,000, or 100,000 inside), and a number that spreads them another way. |
 | **Read when it is saved** | Reads the file again each time a tool saves it, while the Attribute Graph is open. Each time is one step of undo. Off at first. |
 
 What comes along:
@@ -499,6 +596,17 @@ The vertices of a model lie where the tool put them: many in the face, few on th
 * The Point Set has points only. Use **Vertex** in Point Set Sample, or **Points** in Emit from Shape. To emit anywhere on the faces, stay with **Vertices of the file** and use **Surface**: that needs no count and makes the project no larger.
 * A file without faces cannot be spread; the message says so and the card stays as it is.
 
+### Fill a model with points {#point-files-fill}
+
+**Points: Spread through the inside** puts a **Count** of points into the body of a model. Use it for a body of [metaballs](draw.md#metaball-fill), such as a figure of water, or for particles that hold a shape from within.
+
+* The points keep a distance from each other and from the faces. So there are no clumps and no holes, and no point stands on the skin.
+* **The first points alone fill the model too**, only farther apart. A system with fewer particles than points still has a whole body.
+* Each point has the normal, colour, UV and chosen values of the nearest place on the faces.
+* The same file, count and seed always give the same points. They have no faces: use **Vertex** in Point Set Sample, or **Points** in Emit from Shape.
+* The model must be closed, like one for 3D printing. A hollow in it stays empty. Where two parts of a model overlap counts as outside, as for an SDF Field: join the parts in the tool that wrote the file.
+* A model without an inside is refused with the reason, and the card stays as it is.
+
 ### Values of a file as attributes
 
 A PLY or a glTF can give each point more numbers: how bright the scanner saw it, how sure it was, a speed. Node Properties lists them under **Values as attributes**.
@@ -510,7 +618,7 @@ A PLY or a glTF can give each point more numbers: how bright the scanner saw it,
 * Numbers that belong together are one value: `flow_x`, `flow_y` and `flow_z` are `flow` with the type Float3; `vx`, `vy` and `vz` are `v`.
 * Values are taken as they are. Three names are different, as for [points from the game](#shared-points): **Velocity** (Float3), **Rotation** (Float4, a quaternion in the order x, y, z, w) and **Radius** (Float) turn with the axes and scale with the unit of the file.
 * A value that is not a number becomes 0. Whole numbers above 16,777,216 are rounded.
-* At most 16 values can be chosen. A chosen value makes the project larger. The exported effect holds only those that something reads.
+* You can choose as many values as you want. A chosen value makes the project larger. The exported effect holds only those that something reads, and each of them takes 16 bytes a point in the game.
 * When you choose another file, the values that it has too stay chosen.
 
 **The points are stored in the project.** The exported effect, another PC and the game do not need the file. When the file changes, the status line says so and the effect stays as it is until you press **Read Again**, unless **Read when it is saved** is on. Changing a setting reads the file again, so the file must be there for that. Undo brings the setting and its points back together.
@@ -528,6 +636,10 @@ At most 256 MB of file, 8,000,000 points of a cloud, 1,000,000 points and 2,000,
 
 [![The Text dialog: the font list, the text, the letters and what the font says about its licence](images/editor/text-dialog-en.png)](images/editor/text-dialog-en.png)
 
+- **Pairs** lets letters that fit into each other, such as A and V, stand closer, as the font says. It is on for a new text.
+- **Vertical** makes lines that go down, and from right to left. Commas, brackets, small kana and the long sign take the form that the font has for vertical lines. Latin words and half-width numbers are turned; type full-width ones (`１２`) to let them stand. **Align** then goes along the line: Left is the top.
+- Scripts whose letters join, such as Arabic, and scripts from right to left need no switch.
+
 The card keeps the letters as curves. So the project opens on a PC without the font, and the exported effect holds only points. A new letter needs the font again.
 
 **The licence of the font is yours to check.** The dialog shows the maker and the licence text that the font file carries. Check that your licence allows use in games.
@@ -544,7 +656,7 @@ Each point also carries attributes for **Read Point Attribute**:
 
 | Attribute | Type | What it is |
 | --- | --- | --- |
-| `Letter` | Float | The number of the letter, from 0. Spaces are not counted |
+| `Letter` | Float | The number of the letter, from 0, in the order in which one reads. Spaces are not counted. Two letters that the script joins into one shape count as one |
 | `Line` | Float | The number of the line, from 0 |
 | `LetterPlace` | Float2 | The place inside the letter, 0 to 1 from left to right and from bottom to top |
 | `LetterCenter` | Float3 | The middle of the letter |
@@ -585,11 +697,11 @@ The **Normal** looks at the reader and the **Binormal** lies in the plane of the
 
 ![The word LIBERA as pink neon: one glowing tube along every outline, with sharp corners](images/neon-letters.png)
 
+**Branches on the letters, or on any line:** see [Lines that branch](branches.md).
+
 **A rim and light in a texture:** a picture can have the outlines too, see [A word or a logo with a rim](procedural-resources.md#lines-from-point-set).
 
 The text is fixed in the effect: a game cannot change it while it plays.
-
-Not possible yet: letters as filled faces or solid shapes, pairs of letters that move closer together (such as AV), scripts whose letters join (such as Arabic), and vertical writing.
 
 ## Points from the game
 
@@ -644,7 +756,7 @@ How each engine finds the skeleton and the names: [SDK and runtime reference](en
 Set **From** to **Shared name** to read points that many publishers give under one **shared name** instead of a slot of this effect. Use it when the same points come from many objects: the candles of every chandelier in a castle can be lit by one effect.
 
 * **Names belong to an asset.** A shared name starts with the asset that owns the points: `SM_Chandelier_A/Candles`, `SM_Hemisphere/Bottom`. Two assets can both have `Candles` without clashing. To read several, register a **group** (for example `Castle/Candles`) that lists them.
-* **Register names in the project.** The project keeps the list of shared names with their attributes (Float to Float4, at most 15). The card stores the name's id, so renaming a name in the list keeps every reader. Manage the list in **Settings → Project → Shared Names**, or ask the assistant (`libera_shared_point_names`); a name that is still read is only removed after you confirm. On the card, choose the name from the list. A group and its names have the same attributes: change them on the group, and they change on all its names, in Settings and through the assistant. The list is saved in the project's Project settings file, with the [render target slots](render-targets.md#render-target-slots-project-settings): point everyone at the same file (a team share or a file in your repository), and everyone reads the same names. Until you set one, the list is in a local default file that nobody else sees.
+* **Register names in the project.** The project keeps the list of shared names with their attributes (Float to Float4). The card stores the name's id, so renaming a name in the list keeps every reader. Manage the list in **Settings → Project → Shared Names**, or ask the assistant (`libera_shared_point_names`); a name that is still read is only removed after you confirm. On the card, choose the name from the list. A group and its names have the same attributes: change them on the group, and they change on all its names, in Settings and through the assistant. The list is saved in the project's Project settings file, with the [render target slots](render-targets.md#render-target-slots-project-settings): point everyone at the same file (a team share or a file in your repository), and everyone reads the same names. Until you set one, the list is in a local default file that nobody else sees.
 * **What the effect gets.** The points of every publisher, relative to the effect, with the name's attributes and **Alive** as Point Attributes (read them with Read Point Attribute). Alive is 1 while a point is published. When a publisher removes a point or goes away, its point stays where it was with Alive 0 for 120 frames, then its slot is reused: candles that go out can fade instead of vanishing.
 * **When nothing publishes.** The Point Set is empty and the effect keeps running. A publisher whose attributes differ from the registered ones is not merged and is counted in the runtime statistics.
 * **Checks.** A card that reads a name the project does not register shows a problem, and the compile stops because the attributes are unknown. The dependency graph lists which effects read each name.
@@ -675,6 +787,7 @@ Per-point attributes follow the same order. A socket, bone, transform or node in
 ## Use engine meshes
 
 * **Engine Mesh** names a static mesh in the engine, bound like any other engine asset. When the effect plays, the engine sends the mesh. In the editor the Point Set viewer shows it while an engine is connected through the engine connection.
+* **When a mesh is missing:** the effect plays all the same. The Point Set is empty, and the log of the engine names the Point Set and the mesh once. As soon as the mesh is there (bound, or for a Skeletal Mesh on the effect's object), the points come, within about half a second. A mesh that cannot be read counts as missing: one without triangles, or one without CPU access and without a bake. A missing **Engine texture** of Point Attributes leaves the points as they are and reads 0.
 * **Skeletal Mesh** names a skinned mesh and follows its pose and morph targets / blend shapes on the effect's object. Sampling by area and weights use the reference pose. For built games without CPU mesh access, see [SDK and runtime reference](engine-integration.md).
 * **Axes, units and placement:** each engine sends vertices, normals, tangents, bone poses and morph deltas in its own coordinate system (Unreal: Z-up centimetres left-handed; Unity: Y-up metres left-handed; Godot: Y-up metres right-handed), and LIBERA FX converts them into effect space (metres, X right, Y up, Z forward). Points stay in **mesh local space → effect space**: the world position, rotation and scale of an actor in the level are not baked into the Point Set (attach the effect to that actor, or wire an **Owner Matrix** node).
 * **Pivot and height weights:** points are measured from the mesh's own origin (its pivot), which varies by asset (base, centre, etc.). To emit from the top or tip of an asset, use **Point Set Weight** with **Position** and **Y / G / V**: the height in metres in effect space after conversion, from the pivot. Low and High are heights, not fractions: for a 2 m tree with its pivot at the base, Low = High = 1.8 keeps the top 20 cm; with its pivot at the centre, use 0.8. Pick the points with **Vertex** in Point Set Sample for a sharp tip: picking by surface also uses every triangle that touches the tip, down to its other corners.
@@ -708,7 +821,7 @@ A Point Set whose points are expensive to build (a detailed Procedural Model, Po
 
 * **"Connect a Procedural Model or an Engine Mesh…" in the status bar when you double-click:** the Point Set Output has no Procedural Model, Engine Mesh or Skeletal Mesh wired into **Source** (Particle Points and Topology Points have no viewer).
 * **"…names both a Field and a Point Set":** a Topology Source looks names up in both; rename one of them.
-* **No particles from an Engine Mesh:** check that the asset is bound in the engine and, for a Skeletal Mesh, that a skinned mesh with that asset is where the engine looks for it (see above).
+* **No particles from an Engine Mesh:** the log of the engine names the Point Set and the mesh that is missing. Check that the asset is bound in the engine and, for a Skeletal Mesh, that a skinned mesh with that asset is where the engine looks for it (see above).
 * **Topology Points errors:** Topology Points read a topology of CPU or GPU particles, a remembering Field or a mesh Point Set. They cannot read a Ribbon Point List / Point History topology, a topology with a Merge, or a topology built from another Topology Points set.
 * **"…comes from GPU particles: Point Set Weight runs on the CPU…" (or Point Attributes):** remove the card from a GPU source; see [GPU particles as a source](#gpu-particles-as-a-source).
 * **"…Merge Distance runs on the CPU…" or "…a spline has only its knots":** set [Merge Distance](#merge-distance) of that Point Set Output to 0.

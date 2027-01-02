@@ -258,6 +258,27 @@ liberafx::draw_batches::Member Describe(const FLiberaCpuSpriteBatchMember& membe
     return out;
 }
 
+// #573: the members' slots lie one after the other in the tables of the primitive.
+void GivePlaces(FLiberaGpuCpuSpriteFrame& frame, TConstArrayView<TSharedPtr<FLiberaCpuSpriteBatchMember>> members, FLiberaNativeInstancedMeshPrimitive& primitive)
+{
+    frame.PlaceMembers.Reset();
+    auto rows = 0u;
+    for (const auto& member : members)
+    {
+        if (member->Frame->Places.Num() != member->Frame->Count) return;
+        rows += member->Frame->PlaceRows;
+    }
+    const auto tables = rows > 0 ? primitive.ReservePlaces(rows) : 0u;
+    if (tables == 0) return;
+    auto first = 0u;
+    for (const auto& member : members)
+    {
+        liberafx::addPlaceEntries(member->Places, tables, GFrameCounter, first, nullptr, 0, nullptr, member->Frame->bPutElsewhere);
+        frame.PlaceMembers.Add(member->Places);
+        first += member->Frame->PlaceRows;
+    }
+}
+
 void Release(FDrawBatch& batch)
 {
     batch.Primitive.Reset();
@@ -631,6 +652,7 @@ void Flush(UWorld* world)
         primitive.SetVisible(true);
         primitive.LiveInstanceCount = first.Sprites->InstanceCount(frame->Count);
         if (members.ContainsByPredicate([](const auto& member) { return member->bMirrored; })) primitive.ExpectMirrored();
+        GivePlaces(*frame, members, primitive);
         primitive.WriteShares([&](auto& part, const auto& share)
             { first.Sprites->Write(part.GetScene(), part.GetSceneDesc(), batch.Capacity, frame, share); });
         for (const auto& member : members) member->DrawnBy = &primitive;

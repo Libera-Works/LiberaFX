@@ -6,6 +6,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <initializer_list>
+#include <limits>
 #include <utility>
 #include <vector>
 
@@ -69,7 +70,7 @@ int main()
     require(liberafx::loadSpawnablePackage(seeded.data(), seeded.size(), package) == liberafx::Result::InvalidBinary);
     seeded[seeded.size() - 4] = 9;
     require(liberafx::loadSpawnablePackage(seeded.data(), seeded.size(), package) == liberafx::Result::Ok && package.seed == 9);
-    // The systems with a setting of their own: sorted, known sources, and the flag for a truly random one says the truth.
+    // The systems with a setting of their own: sorted, known sources, and a truly random one has the flag that makes the engine draw.
     const auto withSystems = [&](std::uint32_t flags, std::initializer_list<std::pair<std::uint8_t, std::uint8_t>> systems)
     {
         auto changed = withFlags(liberafx::kLbPackageHeaderSystemSeeds | flags);
@@ -86,18 +87,31 @@ int main()
         put(changed.data() + 8, changed.size(), 8);
         return changed;
     };
-    const auto random = liberafx::kLbPackageHeaderSystemTrulyRandom;
+    const auto random = liberafx::kLbPackageHeaderTakesTrulyRandom;
     const auto systems = withSystems(random, {{1, 1}, {2, 2}});
     require(liberafx::loadSpawnablePackage(systems.data(), systems.size(), package) == liberafx::Result::Ok &&
         package.systemSeeds.size() == 2 && package.systemSeeds[1].source == liberafx::math::SystemSeedSource::TrulyRandom &&
         package.seedSource.takesTrulyRandom && package.seedSource.source == liberafx::SeedSource::Fixed);
-    for (const auto& wrong : {withSystems(0, {{1, 1}, {2, 2}}), withSystems(random, {{1, 1}}), withSystems(0, {{2, 1}, {1, 1}}),
-        withSystems(0, {{1, 0}}), withSystems(0, {{1, 3}}), withSystems(0, {}), withFlags(random)})
+    // Alone it says that a group or a Random node asks.
+    const auto asks = withFlags(random);
+    require(liberafx::loadSpawnablePackage(asks.data(), asks.size(), package) == liberafx::Result::Ok && package.seedSource.takesTrulyRandom);
+    for (const auto& wrong : {withSystems(0, {{1, 1}, {2, 2}}), withSystems(0, {{2, 1}, {1, 1}}),
+        withSystems(0, {{1, 0}}), withSystems(0, {{1, 3}}), withSystems(0, {})})
         require(liberafx::loadSpawnablePackage(wrong.data(), wrong.size(), package) == liberafx::Result::InvalidBinary);
     // #391: the flag of the Feature Levels has no data; the next bit is still unknown.
     const auto featureLevels = withFlags(liberafx::kLbPackageHeaderFeatureLevels);
     require(liberafx::loadSpawnablePackage(featureLevels.data(), featureLevels.size(), package) == liberafx::Result::Ok);
-    const auto unknown = withFlags(liberafx::kLbPackageHeaderFeatureLevels << 1);
+    // #515: groups that can be paused, without the rows that name them, and in a package that has no group.
+    auto pauses = withFlags(liberafx::kLbPackageHeaderPauses);
+    require(liberafx::loadSpawnablePackage(pauses.data(), pauses.size(), package) == liberafx::Result::InvalidBinary);
+    pauses.resize(pauses.size() + 4 + 21);
+    put(pauses.data() + 8, pauses.size(), 8);
+    for (const auto count : {0u, 1u})
+    {
+        put(pauses.data() + pauses.size() - 25, count, 4);
+        require(liberafx::loadSpawnablePackage(pauses.data(), pauses.size(), package) == liberafx::Result::InvalidBinary);
+    }
+    const auto unknown = withFlags(liberafx::kLbPackageHeaderRootTrail << 1);
     require(liberafx::loadSpawnablePackage(unknown.data(), unknown.size(), package) != liberafx::Result::Ok);
     auto otherPackage = bytes;
     put(otherPackage.data() + 16, 2, 4);
@@ -244,6 +258,24 @@ int main()
     rootLife[rootLife.size() - 16] = 9;
     require(liberafx::loadSpawnablePackage(rootLife.data(), rootLife.size(), package) == liberafx::Result::Ok &&
         package.rootLifeNodeId && (*package.rootLifeNodeId)[0] == 9);
+    // #654: header flag 8388608 and the template bit 16: how long the longest Trail is, more than 0 seconds.
+    const auto seconds = [&](std::vector<std::uint8_t> value, double length) {
+        const auto at = value.size();
+        value.resize(at + sizeof length);
+        std::memcpy(value.data() + at, &length, sizeof length);
+        put(value.data() + 8, value.size(), 8);
+        return value;
+    };
+    auto trailOnly = bytes;
+    put(trailOnly.data() + 20, liberafx::kLbPackageHeaderRootTrail, 4);
+    require(liberafx::loadSpawnablePackage(trailOnly.data(), trailOnly.size(), package) == liberafx::Result::InvalidBinary);
+    for (auto length : {0.0, -1.0, std::numeric_limits<double>::infinity()})
+    {
+        const auto wrong = seconds(trailOnly, length);
+        require(liberafx::loadSpawnablePackage(wrong.data(), wrong.size(), package) == liberafx::Result::InvalidBinary);
+    }
+    const auto trail = seconds(trailOnly, 0.5);
+    require(liberafx::loadSpawnablePackage(trail.data(), trail.size(), package) == liberafx::Result::Ok && package.rootTrailSeconds == 0.5);
     // #376: header flag 16384 needs a group with a name; this package has no groups.
     auto namesOnly = bytes;
     put(namesOnly.data() + 20, liberafx::kLbPackageHeaderGroupNames, 4);

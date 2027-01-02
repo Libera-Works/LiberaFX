@@ -34,8 +34,7 @@ nonuniform scaled parent can produce unsupported renderer shear.
 
 ## Invalid inputs and rendering
 
-Tolerance defaults to 1e-6 and is clamped to at least 1e-12. Direction and Up
-lengths must exceed it; normalized Up/Forward cross length must also exceed it.
+Direction and Up lengths must be more than 1e-6; the normalized Up/Forward cross length must be, too.
 Coincident targets, near-zero directions, zero/parallel Up and invalid local
 axes return **Valid=0 and the finite zero Matrix**. No alternative axis or prior
 orientation is retained. Nonfinite numeric parameters are rejected by the

@@ -280,6 +280,20 @@ def check_unreal_descriptor(text: bytes) -> None:
         raise PackagingFailed(f'The .uplugin must give a game the modules {sorted(RUNTIME_MODULES)}, not {sorted(map(str, in_game))}: the others are of the type Editor or UncookedOnly.')
 
 
+# The samples inside a plugin (#287): everybody who takes the plugin gets them, also into their project's repository. Large assets
+# of an engine belong in the editor's samples or in the guide. Bytes unpacked, for one plugin.
+SAMPLES_LIMIT = 8 << 20
+SAMPLES = {'Unity': 'Samples~', 'Godot': 'samples', 'Unreal': 'Content/Samples'}
+
+
+def check_sample_size(sizes: dict[str, int], folder: str, engine: str) -> None:
+    """sizes: bytes by path with /; folder: the plugin's own."""
+    here = {name: size for name, size in sizes.items() if name.startswith(f'{folder}/{SAMPLES[engine]}/')}
+    if (total := sum(here.values())) > SAMPLES_LIMIT:
+        largest = max(here, key=here.get)
+        raise PackagingFailed(f'The samples in the {engine} plugin have {total:,} bytes, more than {SAMPLES_LIMIT:,}; the largest is {largest} ({here[largest]:,})')
+
+
 def check_artifact(artifact: Path, engine: str) -> str:
     """A whole artifact as build.yml uploads it; says what was verified."""
     artifact = Path(files.long_path(artifact))

@@ -4,6 +4,7 @@
 /* LIBERA FX C interface: Fields: world fields, external shapes, field queries, particle fields and fluids. */
 
 #include "liberafx/Base.h"
+#include "liberafx/GameIo.h"
 #include "liberafx/Math.h"
 #include "liberafx/Particles.h"
 #include "liberafx/Gpu.h"
@@ -183,6 +184,7 @@ typedef struct LiberaFluid2DForceNode {
     uint32_t seed, octaves;
     uint32_t inputA, inputB; /* 1-based earlier node, 0 = none */
     float roughness, animationSpeed;
+    uint32_t eachPlay; /* 1, for a noise: seed is added to instanceSeed of the settings */
 } LiberaFluid2DForceNode;
 
 typedef struct LiberaFluid2DSettings {
@@ -209,6 +211,9 @@ typedef struct LiberaFluid2DSettings {
     float colorR, colorG, colorB, colorA;
     float exposureCompensation; /* 0..1: how much of the camera's exposure is taken out again when it is drawn (0 follows it) */
     float fieldDepth; /* as a Field: how thick across its plane, in domain metres (0: any distance) */
+    float sourceRing; /* the source pours on a ring with this radius, in domain metres, sourceRadius to both sides of it (0: in a circle) */
+    float drainX, drainY, drainRadius, drainStrength; /* the drain: so much of the fluid in its middle goes away in a second (0: none) */
+    uint32_t instanceSeed; /* of the effect instance (libera_spawnable_host_instance_seed, or the seed of the Spawn event), for eachPlay. Keep it for the whole play */
 } LiberaFluid2DSettings;
 
 /* INVALID_ARGUMENT when a setting is out of range. */
@@ -222,6 +227,7 @@ typedef struct LiberaFluid3DForceNode {
     uint32_t seed, octaves;
     uint32_t inputA, inputB;
     float roughness, animationSpeed;
+    uint32_t eachPlay; /* as LiberaFluid2DForceNode's */
 } LiberaFluid3DForceNode;
 
 typedef struct LiberaFluid3DSettings {
@@ -253,6 +259,10 @@ typedef struct LiberaFluid3DSettings {
     uint32_t inLoop;    /* 1: it pushes itself, also through others, and reads the fluids of the frame before */
     LiberaFluid3DLight light; /* Gpu.h */
     float sourceSeconds; /* the source stops after this time of the simulation; 0: never */
+    int32_t filledBy;    /* the Field that gives a smoke its shape: Field table index, -1 for none */
+    float fillAmount, fillErosion, fillErosionSize; /* the density where that Field is 1; how much noise eats from the edge (0..1); its size in metres */
+    uint32_t still;      /* 1: only that shape. Nothing moves, and it is made again only when the shape changes */
+    uint32_t instanceSeed; /* as LiberaFluid2DSettings'; read by libera_fluid3d_nodes */
 } LiberaFluid3DSettings;
 
 /* The Fluid 3D force node buffer: four float4 per node (8). */
@@ -266,27 +276,41 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_fluid3d_validate(cons
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_fluid3d_nodes(const LiberaFluid3DSettings* settings,
     LiberaFluid3DNodes* outNodes);
 
-/* The light of the engine's scene for one fluid. Colours are linear: what a white matte surface that faces the light shows. */
-typedef struct LiberaFluid3DSceneLight {
-    uint32_t known;   /* 1 towards and sun, 2 ambient, 3 both; what is not known comes from the fluid's own light */
-    float towards[3]; /* to the light, along the world's axes (any length) */
-    float sun[3];     /* 0 0 0: the scene has no directional light */
-    float ambient[3]; /* the light from all around */
-} LiberaFluid3DSceneLight;
-/* What a lit fluid needs for a frame: the light grid (an RGBA16F 3D texture, shader module fluid-3d-light) and the constants. */
+/* The lights of Light Renderers that reach a box best, for what you light yourself: a Fluid 3D whose light has effectLights
+   (libera_fluid3d_light). Nobody pays for it before the first update: only then do the cards of that world keep their lights for it. */
+typedef struct LiberaBoxLightsState* LiberaBoxLightsHandle;
+typedef struct LiberaBoxLights {
+    uint32_t count;      /* 0..4; what lies behind them is 0 */
+    float places[4][4];  /* along the axes of the box, in its metres (0 .. size): xyz, w the radius */
+    float colors[4][4];  /* linear, at one metre of the box; w 0 */
+} LiberaBoxLights;
+/* Keep one with each box: a light keeps its place until another is clearly stronger, and a change fades. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_box_lights_create(LiberaBoxLightsHandle* outLights);
+LIBERA_INTEROP_API void LIBERA_INTEROP_CALL libera_box_lights_destroy(LiberaBoxLightsHandle lights);
+/* Once per frame, one thread at a time. world: that of the cards; 0 gives none. boxToWorld: 4 x 4, row-major, column vectors, your world.
+   without: the play (LiberaLightCardInput) whose lights are left out, 0: none; give that of a fluid whose plan has embers, as its fire
+   lights it already. size: of the box in its metres. time: seconds; the same time twice changes no choice. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_box_lights_update(LiberaBoxLightsHandle lights, uint64_t world, uint64_t without,
+    const double boxToWorld[16], const float size[3], double time, LiberaBoxLights* outLights);
+
+/* What a lit fluid needs for a frame: the light grid (an RGBA16F 3D texture, shader module fluid-3d-light, or
+   fluid-3d-light-points when lights is not 0) and the constants. */
 typedef struct LiberaFluid3DLightPlan {
     uint32_t structSize;
     uint32_t version;  /* of the grid: dispatch Light when it is not the number that the grid was made from, or after a step */
     uint32_t cells[3]; /* texels of the light grid; all 0: this fluid is not lit */
     uint32_t embers;   /* 1: a second texture of this size; dispatch Embers into it before Light. 0: bind a stand-in */
+    uint32_t lights;   /* of Light Renderers, 0..4 */
     float grid[7][4];  /* Grid, Domain, LightCells, LightDirection, Look, FireColor, Glow */
+    float points[8][4]; /* behind them in fluid-3d-light-points: Place0..3, Color0..3 */
     float draw[5][4];  /* fluid-3d-volume-lit: SunDirection, Sun, Ambient, ShadowColor, SmokeColor */
 } LiberaFluid3DLightPlan;
 /* The light of one fluid in this frame. Keep the plan with the fluid: a call reads what the last one answered. Before the first
    call all of it is 0 but structSize. boxToWorld: 4 x 4, row-major, column vectors. A fluid that is not lit (light off, or water)
-   gives a plan of zeros; after LIBERA_INVALID_ARGUMENT (a value that is no number, a flat box) the plan is as before. */
+   gives a plan of zeros. lights: of libera_box_lights_update for this box, or NULL: none; a fluid whose effectLights is 0 does not
+   read them. After LIBERA_INVALID_ARGUMENT (a value that is no number, a flat box) the plan is as before. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_fluid3d_light(const LiberaFluid3DSettings* settings,
-    const LiberaFluid3DSceneLight* scene, const double boxToWorld[16], LiberaFluid3DLightPlan* inOutPlan);
+    const LiberaSceneLight* scene, const LiberaBoxLights* lights, const double boxToWorld[16], LiberaFluid3DLightPlan* inOutPlan);
 
 /* The draw of a Fluid 3D for one camera (LbFluid3DDraw.h). Host positions may be relative to any point, the same one for the box and the eye. */
 typedef struct LIBERA_INTEROP_ALIGN(8) LiberaFluid3DDrawView {

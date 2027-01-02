@@ -9,7 +9,11 @@ internal static class ProceduralModelPlayback
     public static float[][] Vertices(byte[] package, byte[] render, int index) => Vertices(package, render, index, "", []);
 
     /// <summary>The same for a model that follows a spline of the game: the last one of <paramref name="splines"/>, after it played with the others. The last frame is at <paramref name="end"/> seconds.</summary>
-    public static float[][] Vertices(byte[] package, byte[] render, int index, string slot, float[][] splines, double? end = null)
+    public static float[][] Vertices(byte[] package, byte[] render, int index, string slot, float[][] splines, double? end = null) =>
+        [.. Mesh(package, render, index, slot, splines, end).Vertices.Select(vertex => vertex[..3])];
+
+    /// <summary>The whole mesh: 18 numbers a vertex as Core has them (place, normal, ...), and three vertices a triangle.</summary>
+    public static (float[][] Vertices, int[] Indices) Mesh(byte[] package, byte[] render, int index, string slot, float[][] splines, double? end = null)
     {
         var library = NativeLibrary.Load(PreviewNativeLibrary.ResolveLibraryPath());
         var view = Marshal.AllocHGlobal(88);
@@ -26,7 +30,7 @@ internal static class ProceduralModelPlayback
             {
                 if (step < splines.Length)
                     Check(Export<SetCurve>("libera_spawnable_host_set_point_set_curve")(host, slot, 0, 0, 0, splines[step], (uint)splines[step].Length / 16));
-                var time = step == splines.Length - 1 && end is { } last ? last : step / 50.0;
+                var time = step == Math.Max(splines.Length, 1) - 1 && end is { } last ? last : step / 50.0;
                 Check(Export<Advance>("libera_spawnable_host_advance")(host, time, step == 0 ? 0 : time - (step - 1) / 50.0));
                 Check(Export<Update>("libera_procedural_adapter_update")(adapter, host, 0, time, out _));
             }
@@ -34,10 +38,12 @@ internal static class ProceduralModelPlayback
             var floats = new float[Marshal.ReadInt32(view, 16) * 18];
             if (floats.Length == 0) throw new InvalidOperationException("The model has no vertices.");
             Marshal.Copy(Marshal.ReadIntPtr(view), floats, 0, floats.Length);
+            var indices = new int[Marshal.ReadInt32(view, 20)];
+            Marshal.Copy(Marshal.ReadIntPtr(view, 8), indices, 0, indices.Length);
             Export<Destroy>("libera_procedural_adapter_destroy")(adapter);
             Export<Destroy>("libera_render_description_destroy")(description);
             Check(Export<Release>("libera_spawnable_host_release")(host));
-            return [.. floats.Chunk(18).Select(vertex => vertex[..3])];
+            return ([.. floats.Chunk(18)], indices);
         }
         finally
         {

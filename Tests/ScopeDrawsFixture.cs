@@ -198,7 +198,6 @@ internal static class ScopeDrawsFixture
         var program = state.Program with
         {
             Capacity = 8, InitialBurst = (uint)count, SpawnRate = 0,
-            Flow = [.. state.Program.Flow.Select(step => step.Id == flow.Id && !sprite ? step with { Resource = null } : step)],
             Kernels =
             [
                 GpuDsl.Compile(string.Create(CultureInfo.InvariantCulture, $"""
@@ -211,7 +210,7 @@ internal static class ScopeDrawsFixture
                 GpuDsl.Compile("@Velocity = float3(0, 0, 0);", "update", KernelStage.Update)
             ]
         };
-        state = state with { Program = program, ResourceAssetPaths = program.Resources.ToDictionary(item => item.Id, _ => "builtin:white") };
+        state = state with { Program = program };
         if (!sprite) state.RendererSettings[flow.Id] = new GpuRendererSettings(Renderer: renderer);
         var node = FinishFixtures.Node("GpuParticle",
             new NodeParameterSnapshot(GpuParticleEditorService.ParameterId, "gpuState", JsonSerializer.SerializeToElement(state, GpuParticleEditorService.Json)));

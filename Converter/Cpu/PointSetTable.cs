@@ -71,9 +71,12 @@ public sealed record PointSetDefinition(string Name, byte[] ProceduralModel, str
 }
 
 /// <summary>#399 the points that a water's surface throws (docs/design/fluid-spray.md): points a second from a square metre
-/// at full strength, and the speed (m/s) it starts at. The numbers' limits are Core's (LbFluid3DEvents.h).</summary>
-public sealed record PointSetSpray(double Amount, double FromSpeed)
+/// at full strength, and the speed (m/s) it starts at. Foam: where the water is churned, in place of the drops it throws. The numbers' limits
+/// are Core's (LbFluid3DEvents.h).</summary>
+public sealed record PointSetSpray(double Amount, double FromSpeed, bool Foam = false)
 {
+    /// <summary>In a message: the spray or the foam.</summary>
+    public string What => Foam ? "foam" : "spray";
     public const double MaximumAmount = 1_000_000, MinimumSpeed = 0.01, MaximumSpeed = 1000;
 }
 
@@ -184,6 +187,17 @@ public sealed record PointSetTable(IReadOnlyList<PointSetDefinition> Sets)
     public static (GraphNodeSnapshot Source, PointSetWeighting? Weighting)? Source(GraphSnapshot graph, Guid outputId) =>
         Chain(graph, outputId) is { } chain ? (chain.Source, chain.Weighting) : null;
 
+    /// <summary>A source card that can be read without its graph: one that takes another card (<see cref="IBakedPointSource.TakesSource"/>) has those in its child graph.</summary>
+    public static GraphNodeSnapshot Alone(GraphSnapshot graph, GraphNodeSnapshot card, int depth = 0)
+    {
+        if (BakedPointSources.Find(card.Kind.Value) is not { TakesSource: true }) return card;
+        if (depth == 64) throw new InvalidDataException($"'{card.Name}' takes its own lines. Connect something else.");
+        // In the order of its inputs; a card on two of them counts once.
+        var given = graph.Connections.Where(item => item.TargetNodeId == card.Id).OrderBy(item => item.TargetPortId, StringComparer.Ordinal)
+            .Select(edge => graph.Nodes.FirstOrDefault(item => item.Id == edge.SourceNodeId)).OfType<GraphNodeSnapshot>().DistinctBy(item => item.Id);
+        return card with { ChildGraph = new([.. given.Select(item => Alone(graph, item, depth + 1))], []) };
+    }
+
     // #110: the frozen LFBK of a Point Set Output with Use Frozen on, or null when it is off.
     public static byte[]? FrozenData(GraphNodeSnapshot output)
     {
@@ -281,7 +295,7 @@ public sealed record PointSetTable(IReadOnlyList<PointSetDefinition> Sets)
             {
                 // #193: read by Constrain() and ConstraintShapeCards(); it changes positions only, after everything else.
             }
-            else return (node, weighting, attributes, sort);
+            else return (Alone(graph, node), weighting, attributes, sort);
             edge = graph.Connections.FirstOrDefault(item => item.TargetNodeId == node.Id && item.TargetPortId == "value");
             if (edge is null) throw new InvalidDataException($"'{node.Name}' has no source: connect a Procedural Model, Point File, Engine Mesh, Particle Points or Topology Points.");
         }
@@ -396,9 +410,10 @@ public sealed record PointSetTable(IReadOnlyList<PointSetDefinition> Sets)
         var derived = WorldFieldTable.DerivedTopologies(root, derivedNumbers);
         // #193: the ◆ topologies Constraint Solvers link with are built by hidden Topology Points sets too.
         var constraints = CpuParticleCompilation.ConstraintTopologies(root);
+        var copies = GeometryCopyAttributes.Read(root);
         if (GraphLayers.Find(root, GraphLayer.Attribute)?.ChildGraph is not { } graph)
         {
-            if (derived.Count == 0 && constraints.Count == 0 && WorldFieldTable.DerivedCurves(root, derivedNumbers).Count == 0) return Empty;
+            if (copies.Count == 0 && derived.Count == 0 && constraints.Count == 0 && WorldFieldTable.DerivedCurves(root, derivedNumbers).Count == 0) return Empty;
             graph = new GraphSnapshot([], []);
         }
         graph = ShapeCards.Expand(graph); // #192: a shape card is a source and its output in one
@@ -415,7 +430,7 @@ public sealed record PointSetTable(IReadOnlyList<PointSetDefinition> Sets)
             sets.Add(new PointSetDefinition(hiddenName, []) { Topology = hiddenTopology, TopologyBranch = branch });
         var ruleStarts = new List<(int Start, GraphNodeSnapshot? Rule, PointSetSortOrder? Sort, float Merge)>();
         // #107: the user columns every Point Attributes card declares, numbered once for the scope.
-        var columns = new List<PointAttributeColumns.Column>();
+        var columns = new List<PointAttributeColumns.Column>(copies);
         var reads = new Lazy<IReadOnlySet<string>>(() => Services.PointSets.PointSetLibraryColumns.Reads(root));
         foreach (var output in graph.Nodes.Where(node => node.Kind.Value == OutputKind))
         {
@@ -459,6 +474,7 @@ public sealed record PointSetTable(IReadOnlyList<PointSetDefinition> Sets)
             {
                 if (bakedSource.Curve(model, name) is { } lines)
                 {
+                    Declare(lines.Parts?.Attributes ?? []);
                     sets.Add(new PointSetDefinition(name, []) { Tags = tags, Curve = lines, Weighting = weighting });
                     continue;
                 }
@@ -539,14 +555,15 @@ public sealed record PointSetTable(IReadOnlyList<PointSetDefinition> Sets)
                 var events = model.Kind.Value == EventsKind ? EventKinds(model, name) : (byte)0;
                 if (events == SprayEvents)
                 {
-                    if (system.Length == 0) throw new InvalidDataException($"Point Set '{name}': choose the Fluid 3D whose spray its Event Points holds.");
+                    var foam = EffectiveValue(model, "events").GetString() == FoamEventsValue;
+                    if (system.Length == 0) throw new InvalidDataException($"Point Set '{name}': choose the Fluid 3D whose {(foam ? "foam" : "spray")} its Event Points holds.");
                     double Number(string id, double least, double most) => Effective(model, id) is { ValueKind: System.Text.Json.JsonValueKind.Number } number &&
                         number.GetDouble() is var value && value >= least && value <= most ? value
                         : throw new InvalidDataException($"Point Set '{name}': {(id == "amount" ? "Amount" : "From speed")} of its Event Points must be from {least} to {most}.");
                     sets.Add(new PointSetDefinition(name, [], system)
                     {
                         Tags = tags, Weighting = weighting, Events = events, Spray = new(Number("amount", 0, PointSetSpray.MaximumAmount),
-                            Number("fromSpeed", PointSetSpray.MinimumSpeed, PointSetSpray.MaximumSpeed))
+                            Number("fromSpeed", PointSetSpray.MinimumSpeed, PointSetSpray.MaximumSpeed), foam)
                     });
                     continue;
                 }
@@ -588,6 +605,7 @@ public sealed record PointSetTable(IReadOnlyList<PointSetDefinition> Sets)
             if (incoming[model.Id].Any())
                 throw new InvalidDataException($"Point Set '{name}': connected Procedural Model parameters are not supported yet; set them in its Flow.");
             if (GeometryPointSetBinding.ReadsPointSets(model)) reading.Add((sets.Count, model));
+            model = GeometryCopyAttributes.Bind(model, copies.Count == 0 ? [] : columns);
             var recipe = ProceduralResourceSchema.ReadEffective(model);
             sets.Add(new PointSetDefinition(name, ProceduralDefinitionWriter.EncodeModel(recipe, model, incoming))
             {
@@ -615,6 +633,11 @@ public sealed record PointSetTable(IReadOnlyList<PointSetDefinition> Sets)
                     sets[index] = sets[index] with { MergeDistance = ruleStarts[range].Merge };
                 }
             if (ruleStarts[range].Rule is not { } owner) continue;
+            // #491: a spline makes the Normal from its frame at every place, so a value at its knots would be read by nobody.
+            if (PointAttributeCompilation.WritesNormal(owner))
+                for (var index = ruleStarts[range].Start; index < end; index++)
+                    if (sets[index].Curve is not null || sets[index].CurveSlot is not null)
+                        throw new InvalidDataException($"Point Set '{sets[index].Name}': the Normal of a spline comes from its curve, so Point Attributes cannot write it. Turn the knots with their Roll, or declare an attribute of your own, for example 'Direction:Float3', and read that.");
             var rule = PointAttributeCompilation.Compile(owner, columns);
             for (var index = ruleStarts[range].Start; index < end; index++) sets[index] = sets[index] with { AttributeRule = rule };
         }
@@ -692,7 +715,7 @@ public sealed record PointSetTable(IReadOnlyList<PointSetDefinition> Sets)
         {
             sets[index] = sets[index] with { CpuRead = LiberaFx.Services.Gpu.GpuPointSetSources.CpuReads(root, sets, index) };
             if (sets[index] is { Spray: not null, CpuRead: true } spray)
-                throw new InvalidDataException($"Point Set '{spray.Name}' holds the spray of '{spray.ParticleSystem}': only GPU particles can read it. A CPU particle, a World Field tag, a topology or a CPU Emission reads it now.");
+                throw new InvalidDataException($"Point Set '{spray.Name}' holds the {spray.Spray.What} of '{spray.ParticleSystem}': only GPU particles can read it. A CPU particle, a World Field tag, a topology or a CPU Emission reads it now.");
         }
         return new PointSetTable(sets) { Columns = columns };
 
@@ -833,7 +856,9 @@ public sealed record PointSetTable(IReadOnlyList<PointSetDefinition> Sets)
     public const byte BrokenEvents = 4;
     // #399 the water of a Fluid 3D is the source, not particles.
     public const byte SprayEvents = 8;
-    public const string SprayEventsValue = "spray";
+    public const string SprayEventsValue = "spray", FoamEventsValue = "foam";
+    /// <summary>Whether the value of Events names what a water makes: its spray or its foam.</summary>
+    public static bool OfWater(string? events) => events is SprayEventsValue or FoamEventsValue;
     public const string BrokenEventsValue = "broken", PointAColumn = "PointA", PointBColumn = "PointB";
 
     /// <summary>Whether the runtime needs to know where this effect's Point Sets stand: a tagged one is a source of Fields,
@@ -896,9 +921,9 @@ public sealed record PointSetTable(IReadOnlyList<PointSetDefinition> Sets)
     private static string? EventName(GraphNodeSnapshot node, byte events) => (events & 2) != 0 &&
         EffectiveValue(node, EventNames.Parameter) is { ValueKind: System.Text.Json.JsonValueKind.String } name && name.GetString()!.Trim() is { Length: > 0 } text ? text : null;
 
-    /// <summary>#347: Particle Points, and Event Points of particles: their points have the particles' Velocity. Broken links have none, and spray has its speed in UV1.</summary>
+    /// <summary>#347: Particle Points, and Event Points of particles: their points have the particles' Velocity. Broken links have none, and spray and foam have their speed in UV1.</summary>
     public static bool HasVelocity(GraphNodeSnapshot node) => node.Kind.Value == ParticlesKind ||
-        node.Kind.Value == EventsKind && EffectiveValue(node, "events").GetString() is not (BrokenEventsValue or SprayEventsValue);
+        node.Kind.Value == EventsKind && EffectiveValue(node, "events").GetString() is not (BrokenEventsValue or SprayEventsValue or FoamEventsValue);
 
     // #152 Event Points: the Events choice as the runtime's kind mask (1 deaths, 2 Emit Event; 4 broken links).
     public static byte EventKinds(GraphNodeSnapshot node, string name) => (EffectiveValue(node, "events").GetString() ?? "death") switch
@@ -907,7 +932,7 @@ public sealed record PointSetTable(IReadOnlyList<PointSetDefinition> Sets)
         "emitted" => 2,
         "all" => 3,
         BrokenEventsValue => BrokenEvents,
-        SprayEventsValue => SprayEvents,
+        SprayEventsValue or FoamEventsValue => SprayEvents,
         var other => throw new InvalidDataException($"Point Set '{name}': unknown Events '{other}'.")
     };
 }

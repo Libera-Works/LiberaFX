@@ -1,6 +1,7 @@
 using Avalonia.Media;
 using Avalonia.Threading;
 using LiberaFx.Models.Graph;
+using LiberaFx.Services.Assets;
 using LiberaFx.Services.CardPictures;
 using LiberaFx.Services.PointSets;
 using LiberaFx.Services.Preview;
@@ -19,7 +20,7 @@ internal sealed class ReferencePictures : IDisposable
     /// <summary>So many pictures are kept for cards that are out of view.</summary>
     internal const int MaximumKept = 128;
 
-    /// <summary>A picture, or why there is none; both empty for an asset of the engine, which shows its name and icon.</summary>
+    /// <summary>A picture, or why there is none; both empty for an asset that the engine sent no picture of, which shows its name and icon.</summary>
     public sealed record Shown(IImage? Picture, string Problem = "");
 
     private sealed class Entry
@@ -37,7 +38,11 @@ internal sealed class ReferencePictures : IDisposable
     private (ReferencedResource Resource, CancellationTokenSource Stop)? _drawing;
     private long _use;
 
-    public ReferencePictures() => PointSetCardStats.Changed += PointsChanged;
+    public ReferencePictures()
+    {
+        PointSetCardStats.Changed += PointsChanged;
+        EngineThumbnails.Shared.Changed += PointsChanged;
+    }
 
     /// <summary>A picture came or changed; on the UI thread.</summary>
     public event Action? Changed;
@@ -63,8 +68,8 @@ internal sealed class ReferencePictures : IDisposable
                 return stats is null ? new(null, LocalizationService.Shared.Get(LiberaFx.Converter.Cpu.GeometryPointSetBinding.ReadsPointSets(source)
                     ? "Procedural.PointSetPreview" : "PictureNodes.Reference.NoPoints")) : new(Points(id, stats), stats.Error ?? "");
             case ReferencedKind.Engine:
-                // An Engine Mesh whose points the connected engine has sent, else the name.
-                return new(PointSetCardStats.Get(source) is { } sent ? Points(source.Id, sent) : null);
+                // An Engine Mesh whose points the connected engine has sent, else the engine's own picture of the asset (#481), else the name.
+                return new(PointSetCardStats.Get(source) is { } sent ? Points(source.Id, sent) : resource.Asset is { } asset ? EngineThumbnails.Shared.Get(asset) : null);
             case ReferencedKind.Procedural:
                 if (!_entries.TryGetValue(source.Id, out var entry)) return null;
                 entry.Used = ++_use;
@@ -74,10 +79,13 @@ internal sealed class ReferencePictures : IDisposable
         }
     }
 
-    /// <summary>The resources of the cards in view. Those that have no picture yet, or an old one, are drawn, and no others.</summary>
+    /// <summary>The resources of the cards in view. Those that have no picture yet, or an old one, are drawn or asked of the engine, and no others.</summary>
     public void Ask(IEnumerable<ReferencedResource> visible)
     {
-        _wanted = [.. visible.Where(resource => resource is { Kind: ReferencedKind.Procedural, Source: not null }).DistinctBy(resource => resource.Source!.Id)];
+        ReferencedResource[] shown = [.. visible];
+        if (!_closed.IsCancellationRequested)
+            EngineThumbnails.Shared.Ask(this, shown.Where(resource => resource is { Asset: not null, Source: { } source } && PointSetCardStats.Get(source) is null).Select(resource => resource.Asset!));
+        _wanted = [.. shown.Where(resource => resource is { Kind: ReferencedKind.Procedural, Source: not null }).DistinctBy(resource => resource.Source!.Id)];
         // What is drawn now is of no use when its card was edited.
         if (_drawing is { } drawing && _wanted.FirstOrDefault(resource => resource.Source!.Id == drawing.Resource.Source!.Id) is { } newer && !drawing.Resource.IsDrawnFromSame(newer))
             drawing.Stop.Cancel();
@@ -152,6 +160,8 @@ internal sealed class ReferencePictures : IDisposable
     {
         if (_closed.IsCancellationRequested) return;
         PointSetCardStats.Changed -= PointsChanged;
+        EngineThumbnails.Shared.Changed -= PointsChanged;
+        EngineThumbnails.Shared.Ask(this, []);
         _closed.Cancel();
         _wanted = [];
         _entries.Clear();

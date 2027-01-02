@@ -1,8 +1,10 @@
 #include "../Interop/LbInteropInternal.h"
+#include "LbPointSetNodes.h"
 #include "liberafx/engine/Procedural/LbParticleMaterial.h"
 #include "liberafx/engine/PointSets/LbPointSet.h"
 #include <algorithm>
 #include <cstring>
+#include <new>
 #include <string>
 #include <vector>
 
@@ -46,6 +48,19 @@ LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_world_field_sample(
     });
 }
 
+// The points and primitives of a set into the buffers of a caller, or only how many there are.
+static auto giveSet(const std::vector<float>& values, const std::vector<std::uint32_t>& corners, float* points, std::uint64_t pointCapacity,
+                    std::uint64_t* pointFloats, std::uint32_t* indices, std::uint64_t indexCapacity, std::uint64_t* indexCount) -> LiberaResult
+{
+    *pointFloats = values.size();
+    *indexCount = corners.size();
+    if (!points || pointCapacity < values.size() || (!corners.empty() && (!indices || indexCapacity < corners.size())))
+        return LIBERA_INSUFFICIENT_WORK;
+    std::copy(values.begin(), values.end(), points);
+    std::copy(corners.begin(), corners.end(), indices);
+    return LIBERA_OK;
+}
+
 LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_point_set_freeze(
     LiberaSpawnableHostHandle host, uint32_t index, float* points, uint64_t pointCapacity, uint64_t* pointFloats,
     uint32_t* indices, uint64_t indexCapacity, uint64_t* indexCount, uint32_t* primitive)
@@ -58,15 +73,28 @@ LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_point_set_freeze(
         auto kind = std::uint8_t{};
         if (const auto status = findSpawnableHost(host)->freezePointSet(index, values, corners, kind); status != liberafx::Result::Ok)
             return toLiberaResult(status);
-        *pointFloats = values.size();
-        *indexCount = corners.size();
         *primitive = kind;
-        if (!points || pointCapacity < values.size() || (!corners.empty() && (!indices || indexCapacity < corners.size())))
-            return LIBERA_INSUFFICIENT_WORK;
-        std::copy(values.begin(), values.end(), points);
-        std::copy(corners.begin(), corners.end(), indices);
-        return LIBERA_OK;
+        return giveSet(values, corners, points, pointCapacity, pointFloats, indices, indexCapacity, indexCount);
     });
+}
+
+LiberaResult LIBERA_INTEROP_CALL libera_point_set_table_read(
+    const uint8_t* table, uint64_t tableBytes, uint32_t index, float* points, uint64_t pointCapacity, uint64_t* pointFloats,
+    uint32_t* indices, uint64_t indexCapacity, uint64_t* indexCount, uint32_t* primitive)
+{
+    if (!table || tableBytes == 0 || !pointFloats || !indexCount || !primitive) return LIBERA_INVALID_ARGUMENT;
+    try
+    {
+        auto values = std::vector<float>{};
+        auto corners = std::vector<std::uint32_t>{};
+        auto kind = std::uint8_t{};
+        if (const auto status = liberafx::cpu_particle_detail::readPointSetTable({table, table + tableBytes}, index, values, corners, kind);
+            status != liberafx::Result::Ok)
+            return toLiberaResult(status);
+        *primitive = kind;
+        return giveSet(values, corners, points, pointCapacity, pointFloats, indices, indexCapacity, indexCount);
+    }
+    catch (const std::bad_alloc&) { return LIBERA_INSUFFICIENT_WORK; }
 }
 
 LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_world_field_grid(
@@ -389,6 +417,16 @@ LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_point_set_message(
         *bytes = static_cast<uint32_t>(text.size());
         if (text.size() > capacity) return LIBERA_INSUFFICIENT_WORK;
         std::memcpy(buffer, text.data(), text.size());
+        return LIBERA_OK;
+    });
+}
+LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_take_point_set_assets_turn(LiberaSpawnableHostHandle host, uint32_t* now)
+{
+    if (!now) return LIBERA_INVALID_ARGUMENT;
+    *now = 0;
+    return guardedSpawnable(host, [&]() -> LiberaResult
+    {
+        *now = findSpawnableHost(host)->takePointSetAssetsTurn() ? 1u : 0u;
         return LIBERA_OK;
     });
 }

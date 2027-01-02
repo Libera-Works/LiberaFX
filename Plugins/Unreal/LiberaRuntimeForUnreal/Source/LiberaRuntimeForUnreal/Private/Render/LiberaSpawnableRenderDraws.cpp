@@ -2,6 +2,7 @@
 // (liberafx::draw::describeRender); this file turns the descriptions into engine draws.
 #include "LiberaSpawnableRenderStateImpl.h"
 #include "LiberaSpriteMaterials.h"
+#include "MaterialDomain.h"
 
 UTexture2D* FLiberaSpawnableRenderState::FImpl::MakeWhiteTexture()
 {
@@ -65,6 +66,7 @@ FMaterialParameterInfo DescribedTextureParameter(const liberafx::draw::Texture& 
 bool FLiberaSpawnableRenderState::FImpl::ReadDraws(const liberafx::host::EffectPlan& plan, std::size_t scope, FDefinition& definition)
 {
     namespace draw = liberafx::draw;
+    if (scope == 0) Owner.PlayView = LiberaDrawPlacement::RenderView(FString{}, Owner.Effect().RenderView);
     const auto& package = plan.package();
     if ((scope ? package.templates[scope - 1].renderConfiguration : package.rootRenderConfiguration).empty()) return true;
     auto shared = std::shared_ptr<const draw::RenderDescription>{}; // #394: read once for all plays of the effect
@@ -82,7 +84,7 @@ bool FLiberaSpawnableRenderState::FImpl::ReadDraws(const liberafx::host::EffectP
             [this](const FString& path) { return Resolve<UTexture>(path, ELiberaPackageResourceKind::Texture); }, missing))
         return Fail(TEXT("Missing Texture binding: ") + missing);
     definition.SortGroups = TArray<int32>(description.sortGroups.data(), static_cast<int32>(description.sortGroups.size()));
-    definition.RenderView = LiberaDrawPlacement::RenderView(Text(description.renderView));
+    definition.RenderView = LiberaDrawPlacement::RenderView(Text(description.renderView), Owner.Effect().RenderView);
     definition.RenderViewToken = LiberaRenderViews::Token(definition.RenderView);
     definition.Lod = LiberaLodViews::Register(&Owner.Effect(), Owner.EffectCoordinateBasis().unitsPerMetre, description.levels);
     auto gpu = std::shared_ptr<const liberafx::gpu_payload::ScopePayload>{}; // what is wrong with it, ReadGpu says
@@ -94,13 +96,6 @@ bool FLiberaSpawnableRenderState::FImpl::ReadDraws(const liberafx::host::EffectP
         if (item.kind == draw::Kind::DebugText || item.kind == draw::Kind::DebugModel)
         {
             definition.DebugDraws.push_back(item);
-            continue;
-        }
-        // #302 a project's own renderer: nothing registers one in Unreal yet, so its draw is left out, counted and named.
-        if (item.kind == draw::Kind::Project && item.project)
-        {
-            MissingRenderers.AddUnique(Text(item.project->name));
-            ++definition.MissingRenderers;
             continue;
         }
         if (item.kind == draw::Kind::RadialBlur) continue; // #556: SpawnableHost::radialBlurPoints gives its places
@@ -151,6 +146,7 @@ bool FLiberaSpawnableRenderState::FImpl::ReadDraws(const liberafx::host::EffectP
         const auto ok = item.kind == draw::Kind::Metaball ? ReadCpuMetaball(item, definition, particles)
             : item.kind == draw::Kind::Decal ? ReadCpuDecal(item, particles)
             : item.kind == draw::Kind::Light ? ReadCpuLight(item, particles)
+            : item.kind == draw::Kind::Project && item.project ? ReadCpuProject(item, particles)
             : item.kind == draw::Kind::Model ? ReadCpuModel(item, definition, particles)
             : item.kind == draw::Kind::Sprite ? ReadCpuSprite(item, definition, particles)
             : Fail(FString::Printf(TEXT("Unknown renderer kind %u."), static_cast<uint32>(item.kind))); // #302: never another kind
@@ -197,8 +193,14 @@ bool FLiberaSpawnableRenderState::FImpl::ReadModelMaterials(const liberafx::draw
         draw.Materials[material.slot].Reset(Resolve<UMaterialInterface>(identity, EKind::Material));
         if (!draw.Materials[material.slot].IsValid()) return Fail(TEXT("Missing Material binding: ") + identity);
     }
+    for (auto slot = 0; draw.Mesh.IsValid() && slot < draw.Materials.Num(); ++slot)
+    {
+        if (draw.Materials[slot].IsValid()) continue;
+        draw.Materials[slot].Reset(UMaterial::GetDefaultMaterial(MD_Surface)); // #647: never a reason to refuse the effect
+        PlainSlots.Emplace(model.assetPath, uint32(slot));
+    }
     for (const auto& material : draw.Materials)
-        if (!material.IsValid()) return Fail(TEXT("A mesh material slot is unavailable."));
+        if (!material.IsValid()) return Fail(TEXT("A Procedural Model has no material in its slot."));
     auto inputIds = TSet<FString>{};
     for (const auto& source : model.inputs)
     {

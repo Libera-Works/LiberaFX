@@ -1,0 +1,63 @@
+{
+  // #524: the kernels of gpu-topology that ask which particles may be neighbours, for a topology with a Min Distance or a Join Group:
+  // the same source, resources and constants, with GpuTopologyJoins.lsl for GpuTopologyNear.lsl. Core chooses (gpu::gpuTopologyJoins).
+  "schemaVersion": 1,
+  "id": "gpu-topology-joined",
+  "version": 1,
+  "prefix": "LiberaGpuTopologyJoined",
+  "source": "GpuTopology.lsl",
+  "imports": [ "../GpuShared/GpuLayout.generated.lsl", "../GpuShared/Random.lsl", "../GpuShared/LinkRandom.lsl", "../GpuShared/RibbonMaterialValues.lsl", "../GpuShared/RibbonParticleRows.lsl", "../GpuShared/RibbonPointValues.lsl", "../GpuShared/GpuRibbonUv.lsl", "../GpuTopologyStrip/GpuTopologyStrip.lsl", "../GpuShared/GpuRibbonSpare.lsl", "../GpuShared/GpuStripPlaces.lsl", "GpuTopologyJoins.lsl" ],
+  // What each of them is stands in GpuTopology.shader.json: a work list binds the same for both.
+  "resources": [
+    { "name": "Particles", "kind": "buffer", "type": "LiberaParticle", "rows": true, "layout": "ParticleLayout" },
+    { "name": "History", "kind": "rwBuffer", "type": "float4" },
+    { "name": "Meta", "kind": "rwBuffer", "type": "uint4" },
+    { "name": "Points", "kind": "rwBuffer", "type": "float4" },
+    { "name": "Segments", "kind": "rwBuffer", "type": "uint" },
+    { "name": "Counters", "kind": "rwBuffer", "type": "uint" },
+    { "name": "PointRows", "kind": "buffer", "type": "float4" },
+    { "name": "Drawn", "kind": "buffer", "type": "LiberaParticle", "rows": true, "layout": "ParticleLayout" },
+    { "name": "PointValues", "kind": "buffer", "type": "uint" },
+    { "name": "Places", "kind": "rwBuffer", "type": "uint" }
+  ],
+  "constants": [
+    { "name": "Capacity", "type": "uint" },
+    { "name": "Rule", "type": "uint" },
+    { "name": "TrailPoints", "type": "uint" },
+    { "name": "PointCapacity", "type": "uint" },
+    { "name": "SegmentCapacity", "type": "uint" },
+    { "name": "Planes", "type": "uint" },
+    { "name": "UvMode", "type": "uint" },
+    { "name": "Reset", "type": "uint" },
+    { "name": "Time", "type": "float" },
+    { "name": "MaxAge", "type": "float" },
+    { "name": "MinDistance", "type": "float" },
+    { "name": "MaxSegment", "type": "float" },
+    { "name": "TailWidth", "type": "float" },
+    { "name": "TailAlpha", "type": "float" },
+    { "name": "WidthScale", "type": "float" },
+    { "name": "ParticleLayout", "type": "uint" },
+    { "name": "Uv", "type": "float4" },
+    { "name": "Tint", "type": "float4" },
+    { "name": "Center", "type": "float4" },
+    { "name": "Neighbors", "type": "float4" }
+  ],
+  "kernels": [
+    { "name": "Neighbors", "threads": [64, 1, 1] },
+    { "name": "Relax", "threads": [64, 1, 1] },
+    { "name": "Count", "threads": [64, 1, 1] },
+    { "name": "Build", "threads": [64, 1, 1] }
+  ],
+  "profiles": {
+    "compute": {
+      "outputs": {
+        "unreal": { "path": "Shaders/Private/LiberaGpuTopologyJoined.usf",
+          "modulePath": "Source/LiberaGpuRuntime/Private/Modules/LiberaGpuTopologyJoinedModule.generated.cpp" },
+        "unity": { "path": "Runtime/Resources/LiberaGpuTopologyJoined.compute",
+          "modulePath": "Runtime/Gpu/Modules/LiberaGpuTopologyJoinedModule.generated.cs" },
+        "godot": { "path": "src/Gpu/Shaders/LiberaGpuTopologyJoined.h",
+          "modulePath": "src/Gpu/Modules/LiberaGpuTopologyJoinedModule.generated.cpp", "cppNamespace": "liberafx::gpu::shaders", "cppSymbol": "gpuTopologyJoined" }
+      }
+    }
+  }
+}

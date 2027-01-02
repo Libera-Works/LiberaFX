@@ -44,14 +44,6 @@ auto SpawnableHost::Impl::readGameTags(const blocks::Block &draws, std::vector<s
     return Result::Ok;
 }
 
-void SpawnableHost::Impl::resetGameState() noexcept
-{
-    gameTags.resize(packageGameTags.size()); // the package's tags come first and are never changed
-    gameHidden = false;
-    gameFrozen = false;
-    stopSignalSent = {};
-}
-
 auto SpawnableHost::setGameTags(const char *const *tags, std::size_t count) noexcept -> Result
 {
     auto &host = *impl_;
@@ -104,7 +96,7 @@ auto SpawnableHost::setHidden(bool hidden) noexcept -> Result
     return Result::Ok;
 }
 auto SpawnableHost::hidden() const noexcept -> bool { return impl_->gameHidden; }
-auto SpawnableHost::displayHidden() const noexcept -> bool { return impl_->gameHidden || budgetHidden(); }
+auto SpawnableHost::displayHidden() const noexcept -> bool { return impl_->gameHidden || budgetHidden() || impl_->warmupHides; }
 
 auto SpawnableHost::setFrozen(bool frozen) noexcept -> Result
 {

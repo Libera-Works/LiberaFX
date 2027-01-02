@@ -25,6 +25,7 @@ struct SpawnablePackage;
 class CpuParticleWorld;
 namespace world_field { class Frame; struct EffectId; }
 struct CpuSpriteUpload;
+struct CpuParticlePlace;
 
 // #144 stage 4: particle values are float (binary32), as the simulation stores them.
 struct CpuParticleSnapshot final {
@@ -32,7 +33,7 @@ struct CpuParticleSnapshot final {
     float position[3]{};
     float color[4]{1, 1, 1, 1};
     float size[2]{1, 1};
-    float reserved = 0;
+    float random = 0; // #416: as RenderParticle::random
 };
 static_assert(sizeof(CpuParticleSnapshot) == 48);
 struct CpuParticleTiming final { double age = 0, life = 0; };
@@ -60,6 +61,14 @@ struct PointSetCurveSlot final {
     std::string name;
     std::uint32_t count = 1;
     NameId id; // the shared name of the slot (#593)
+};
+
+// What a Point Set takes from the engine: a mesh that it is made of, or a texture that its Point Attributes read.
+struct PointSetAsset final {
+    enum class Kind : std::uint8_t { Mesh, SkinnedMesh, Texture };
+    Kind kind = Kind::Mesh;
+    std::string identity;
+    std::string set; // the name of the Point Set
 };
 
 // The CPU particles of a scope as its package has them: what the author set, the programs of each system and their plans. Read
@@ -164,17 +173,16 @@ public:
     void tellsValuesTo(const SpawnablePackage& package, PointSetMessages* messages, const std::uint8_t* group) noexcept;
     void usePointSetMeshes(const std::shared_ptr<const PointSetMeshes>* slot, PointSetMessages* messages = nullptr) noexcept;
     // #437: where the host says that the owner jumped, so this step's births are not spread along its way (must outlive this world).
-    // rested: that it jumped while the effect stood still. Then the Spawn of this step has no Emitter Delta; its Update has the whole.
+    // wayShare: the time of this step by the time in which the owner went its way (#632): 1, less when time was dropped, more after a jump, 0 in
+    // a jump and when it went while the effect stood still. The Emitter Delta of Spawn is the way of the step's own time; Update has the whole.
     // step: the number of the host's step that runs; the births of a system's first one are not spread over it (#624).
-    void useEmitterJump(const bool* jumped, const bool* rested, const std::uint64_t* step) noexcept;
+    void useEmitterJump(const bool* jumped, const double* wayShare, const std::uint64_t* step) noexcept;
+    // #515: this world alone stood still and its emitters are elsewhere now: a jump with a wayShare of 0, for the next advance.
+    void noteEmitterRest() noexcept;
     // #579 (SpawnableHostOptions::rehearsal): each system has kLbRehearsalBirths at least in its first step, whatever its emission says.
     void rehearse(bool on) noexcept;
-    // Asset identities of this world's Engine Mesh Point Sets, in table order.
-    std::vector<std::string> pointSetMeshIdentities() const;
-    // #102 the Engine Texture identities the Point Sets' Point Attributes read.
-    std::vector<std::string> pointSetTextureIdentities() const;
-    // The Skeletal Mesh ones among them (#103 phase 5).
-    std::vector<std::string> pointSetSkinnedMeshIdentities() const;
+    // The meshes and textures of the engine that this world's Point Sets need, in table order.
+    std::vector<PointSetAsset> pointSetAssets() const;
     // #105: Engine Spline slots (name, most splines) and External Points slots, in table order.
     std::vector<PointSetCurveSlot> pointSetCurveSlots() const;
     std::vector<std::string> pointSetPointSlots() const;
@@ -257,6 +265,9 @@ public:
     // (liberafx/engine/Renderer/LbCpuSpriteGpu.h).
     Result readSprites(const std::uint8_t systemId[16], std::size_t first, std::size_t count, const CpuSpriteUpload& upload,
         std::size_t& written, double blend = 1) const noexcept;
+    // #573: which particles count of them from first on are (same order; liberafx/engine/Renderer/LbDrawnPlaces.h).
+    Result readPlaces(const std::uint8_t systemId[16], std::size_t first, std::size_t count, CpuParticlePlace* places,
+        std::size_t& written) const noexcept;
     // Caller owns capacity * slotCount floats, in active-particle-major order.
     Result readMaterialCustom(const std::uint8_t systemId[16], std::size_t first,
         const std::uint32_t* slots, std::size_t slotCount, float* values,
@@ -303,8 +314,9 @@ public:
     Result resetForPoolReuse() noexcept;
     // #213: this instance's seed (docs/design/shared-random.md): every system's Seed becomes
     // instanceSystemSeed(its Seed setting, seed). A new world has instance seed 0. Set it before particles are born.
-    // A system whose id is in `systems` receives another seed (math::receivedSeed, with the play's truly random number).
-    void setInstanceSeed(std::uint32_t seed, const std::vector<SystemSeed>& systems = {}, std::uint32_t trulyRandom = 0) noexcept;
+    // A system whose id is in `systems` receives another seed (math::receivedSeed, with the numbers drawn for the play).
+    void setInstanceSeed(std::uint32_t seed, const std::vector<SystemSeed>& systems = {},
+        const math::DrawnSeeds& drawn = {}) noexcept;
 private:
     static Result make(std::shared_ptr<const CpuParticleProgram> program, const CpuParticleWorld* group, std::unique_ptr<CpuParticleWorld>& out) noexcept;
     friend struct SpawnableHostTestAccess;

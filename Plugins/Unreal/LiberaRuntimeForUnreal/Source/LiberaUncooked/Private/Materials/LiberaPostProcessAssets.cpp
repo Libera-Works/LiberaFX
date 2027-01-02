@@ -23,7 +23,7 @@ struct FShipped { Module Number; const TCHAR* Name; const TCHAR* Code; };
 // Light: what a 1 in the picture stands for in the light after exposure. Before tone mapping the picture is the scene's own light.
 #define LIBERA_POST_LIGHT TEXT("\n#if POST_PROCESS_MATERIAL_BEFORE_TONEMAP && !POST_PROCESS_DISABLE_PRE_EXPOSURE_SCALE\nfloat light = View.PreExposure;\n#else\nfloat light = 1;\n#endif\n")
 static const FShipped List[] = {
-    {Module::Distortion, TEXT("Distortion"), TEXT("return LiberaPostDistortion(GetViewportUV(Parameters), Texture2DSampleLevel(LiberaDistortion, LiberaDistortionSampler, GetViewportUV(Parameters), 0).rg * LiberaDistortionStrength);")},
+    {Module::Distortion, TEXT("Distortion"), TEXT("float4 here = Texture2DSampleLevel(LiberaDistortion, LiberaDistortionSampler, GetViewportUV(Parameters), 0);\nfloat2 from = LiberaPostDistortionFrom(GetViewportUV(Parameters), here.rg * LiberaDistortionStrength);\nreturn LiberaPostDistortion(GetViewportUV(Parameters), from, here.b, Texture2DSampleLevel(LiberaDistortion, LiberaDistortionSampler, from, 0).b);")},
     {Module::RadialBlur, TEXT("RadialBlur"), TEXT("return LiberaPostRadialBlurAlong(GetViewportUV(Parameters), GetViewportUV(Parameters) * View.ViewSizeAndInvSize.xy, Texture2DSampleLevel(LiberaRadialBlur, LiberaRadialBlurSampler, GetViewportUV(Parameters), 0), LiberaRadialBlurLook.x, LiberaRadialBlurLook.y, float3(0.01, 0, 1));")},
     {Module::ChromaticAberration, TEXT("ChromaticAberration"), TEXT("return LiberaPostChromaticAberration(GetViewportUV(Parameters), LiberaChromaticAberrationStrength);")},
     {Module::Negative, TEXT("Negative"), LIBERA_POST_LIGHT TEXT("return LiberaPostNegative(GetViewportUV(Parameters), LiberaNegativeStrength, light);")},

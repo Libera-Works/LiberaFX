@@ -56,16 +56,7 @@ bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
 bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
 bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 #endif
-// The light grid of a Fluid 3D volume (docs/design/fluid-3d-light.md, #349): a coarse grid over the domain box that says,
-// for each of its cells, how much smoke lies between the cell and the scene's light and how much light of the fire
-// arrives there. The volume draw reads it once per step (Fluid3DLighting.lsl). It does not depend on the camera.
-// Core's liberafx_fluid3d_light_tests runs it as C++.
-//
-// Fields, Heat: the volume textures of the draw (fluid-3d.md, 5.1). EmbersOut (read as Embers) and LightGrid: LightCells texels, rgba16f.
-// Constants: Grid xyz fine cells; Domain xyz metres, w absorption per metre and density; LightCells xyz coarse cells,
-// w largest number of shadow steps; LightDirection xyz towards the light in domain axes, w 1 = there is a light;
-// Look the draw's (x model, y temperature of full emission, z emission); FireColor rgb; Glow x reach in metres,
-// y strength (1 = the light that the fire shows), z steps in each direction (0 = no fire light), w reserved.
+// Fills the light grid of a lit Fluid 3D (Fluid3DLightGrid.lsl, docs/design/fluid-3d-light.md, #349).
 layout(set=0,binding=0) uniform sampler3D _Fields;
 layout(set=0,binding=1) uniform sampler3D _Heat;
 layout(set=0,binding=2) uniform sampler3D _Embers;
@@ -286,8 +277,7 @@ float LiberaMathTan(float x)
     return (uint(reduced.y) & 1u) != 0u ? -c / s : s / c;
 }
 vec2 LiberaMathSin2(vec2 x) { return vec2(LiberaMathSin(x.x), LiberaMathSin(x.y)); }
-)LFX"
-R"LFX(vec2 LiberaMathCos2(vec2 x) { return vec2(LiberaMathCos(x.x), LiberaMathCos(x.y)); }
+vec2 LiberaMathCos2(vec2 x) { return vec2(LiberaMathCos(x.x), LiberaMathCos(x.y)); }
 vec3 LiberaMathSin3(vec3 x) { return vec3(LiberaMathSin(x.x), LiberaMathSin(x.y), LiberaMathSin(x.z)); }
 vec3 LiberaMathCos3(vec3 x) { return vec3(LiberaMathCos(x.x), LiberaMathCos(x.y), LiberaMathCos(x.z)); }
 float LiberaMathExpKernel(float x)
@@ -306,7 +296,8 @@ float LiberaMathExp(float x)
     return LiberaMathExpKernel(x);
 }
 float LiberaMathExp2(float x) { return LiberaMathExp(x * 0.693147181); }
-// y * log(x) for a finite x > 0, with the exponent term kept apart so large y keep their accuracy.
+)LFX"
+R"LFX(// y * log(x) for a finite x > 0, with the exponent term kept apart so large y keep their accuracy.
 float LiberaMathLogPrecise(float x, float y)
 {
     vec2 split = LiberaMathSplit(x);
@@ -409,6 +400,19 @@ vec3 LiberaFluid3DVolumeFire(float t)
 }
 #endif
 
+#ifndef LIBERA_IMPORT_FLUID3DLIGHTGRID
+#define LIBERA_IMPORT_FLUID3DLIGHTGRID
+// The light grid of a Fluid 3D volume (docs/design/fluid-3d-light.md, #349): a coarse grid over the domain box that says,
+// for each of its cells, how much smoke lies between the cell and the scene's light and how much light of the fire
+// arrives there. The volume draw reads it once per step (Fluid3DLighting.lsl). It does not depend on the camera.
+// Core's liberafx_fluid3d_light_tests runs it as C++.
+//
+// Fields, Heat: the volume textures of the draw (fluid-3d.md, 5.1). EmbersOut (read as Embers) and LightGrid: LightCells texels, rgba16f.
+// Constants: Grid xyz fine cells; Domain xyz metres, w absorption per metre and density; LightCells xyz coarse cells,
+// w largest number of shadow steps; LightDirection xyz towards the light in domain axes, w 1 = there is a light;
+// Look the draw's (x model, y temperature of full emission, z emission); FireColor rgb; Glow x reach in metres,
+// y strength (1 = the light that the fire shows), z steps in each direction (0 = no fire light), w reserved.
+// The kernels are in Fluid3DLight.lsl and, with the lights of Light Renderers, in Fluid3DLightPoints.lsl.
 
 // Smoke of a fine position, in absorption per metre.
 float LiberaFluid3DLightSigma(vec3 position)
@@ -491,11 +495,8 @@ vec3 LiberaFluid3DLightFromFire(vec3 position)
 
 // Embers: the mean over a coarse cell of the light the fire gives off per metre (rgb) and of the absorption (w).
 // Only for combustion with fire light. Reads one fine cell at a time, so no thin flame is missed.
-void EmbersMain(uvec3 id)
+vec4 LiberaFluid3DLightEmbersAt(ivec3 c)
 {
-    ivec3 count = ivec3(pc.LightCells.xyz);
-    ivec3 c = ivec3(id);
-    if (c.x >= count.x || c.y >= count.y || c.z >= count.z) return;
     vec3 grid = pc.Grid.xyz;
     vec3 ratio = grid / pc.LightCells.xyz;
     vec3 fine = pc.Domain.xyz / grid;
@@ -513,18 +514,39 @@ void EmbersMain(uvec3 id)
                 total += vec4(LiberaFluid3DVolumeFire(glow) * pc.FireColor.xyz * (each * glow),
                     max(heat.y, 0.0) * pc.Domain.w);
             }
-    imageStore(_EmbersOut,ivec3(id),total / float(taps.x * taps.y * taps.z));
+    return total / float(taps.x * taps.y * taps.z);
 }
 
-// LightGrid: rgb light of the fire, w optical depth towards the light.
-void LightMain(uvec3 id)
+// The middle of a cell, in metres along the axes of the box.
+vec3 LiberaFluid3DLightMiddle(ivec3 c)
+{
+    return (vec3(float(c.x), float(c.y), float(c.z)) + vec3(0.5, 0.5, 0.5)) / pc.LightCells.xyz * pc.Domain.xyz;
+}
+
+// The light grid at a position: rgb light of the fire, w optical depth towards the light.
+vec4 LiberaFluid3DLightCell(vec3 position)
+{
+    float depth = pc.LightDirection.w > 0.5 ? LiberaFluid3DLightDepth(position, pc.LightDirection.xyz) : 0.0;
+    return vec4(LiberaFluid3DLightFromFire(position), min(depth, 1000.0));
+}
+
+bool LiberaFluid3DLightInside(ivec3 c)
 {
     ivec3 count = ivec3(pc.LightCells.xyz);
-    ivec3 c = ivec3(id);
-    if (c.x >= count.x || c.y >= count.y || c.z >= count.z) return;
-    vec3 position = (vec3(float(c.x), float(c.y), float(c.z)) + vec3(0.5, 0.5, 0.5)) / pc.LightCells.xyz * pc.Domain.xyz;
-    float depth = pc.LightDirection.w > 0.5 ? LiberaFluid3DLightDepth(position, pc.LightDirection.xyz) : 0.0;
-    imageStore(_LightGrid,ivec3(id),vec4(LiberaFluid3DLightFromFire(position), min(depth, 1000.0)));
+    return c.x < count.x && c.y < count.y && c.z < count.z;
+}
+#endif
+
+
+// Only for combustion with fire light.
+void EmbersMain(uvec3 id)
+{
+    if (LiberaFluid3DLightInside(ivec3(id))) imageStore(_EmbersOut,ivec3(id),LiberaFluid3DLightEmbersAt(ivec3(id)));
+}
+
+void LightMain(uvec3 id)
+{
+    if (LiberaFluid3DLightInside(ivec3(id))) imageStore(_LightGrid,ivec3(id),LiberaFluid3DLightCell(LiberaFluid3DLightMiddle(ivec3(id))));
 }
 void main()
 {
@@ -587,16 +609,7 @@ bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
 bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
 bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 #endif
-// The light grid of a Fluid 3D volume (docs/design/fluid-3d-light.md, #349): a coarse grid over the domain box that says,
-// for each of its cells, how much smoke lies between the cell and the scene's light and how much light of the fire
-// arrives there. The volume draw reads it once per step (Fluid3DLighting.lsl). It does not depend on the camera.
-// Core's liberafx_fluid3d_light_tests runs it as C++.
-//
-// Fields, Heat: the volume textures of the draw (fluid-3d.md, 5.1). EmbersOut (read as Embers) and LightGrid: LightCells texels, rgba16f.
-// Constants: Grid xyz fine cells; Domain xyz metres, w absorption per metre and density; LightCells xyz coarse cells,
-// w largest number of shadow steps; LightDirection xyz towards the light in domain axes, w 1 = there is a light;
-// Look the draw's (x model, y temperature of full emission, z emission); FireColor rgb; Glow x reach in metres,
-// y strength (1 = the light that the fire shows), z steps in each direction (0 = no fire light), w reserved.
+// Fills the light grid of a lit Fluid 3D (Fluid3DLightGrid.lsl, docs/design/fluid-3d-light.md, #349).
 layout(set=0,binding=0) uniform sampler3D _Fields;
 layout(set=0,binding=1) uniform sampler3D _Heat;
 layout(set=0,binding=2) uniform sampler3D _Embers;
@@ -817,8 +830,7 @@ float LiberaMathTan(float x)
     return (uint(reduced.y) & 1u) != 0u ? -c / s : s / c;
 }
 vec2 LiberaMathSin2(vec2 x) { return vec2(LiberaMathSin(x.x), LiberaMathSin(x.y)); }
-)LFX"
-R"LFX(vec2 LiberaMathCos2(vec2 x) { return vec2(LiberaMathCos(x.x), LiberaMathCos(x.y)); }
+vec2 LiberaMathCos2(vec2 x) { return vec2(LiberaMathCos(x.x), LiberaMathCos(x.y)); }
 vec3 LiberaMathSin3(vec3 x) { return vec3(LiberaMathSin(x.x), LiberaMathSin(x.y), LiberaMathSin(x.z)); }
 vec3 LiberaMathCos3(vec3 x) { return vec3(LiberaMathCos(x.x), LiberaMathCos(x.y), LiberaMathCos(x.z)); }
 float LiberaMathExpKernel(float x)
@@ -837,7 +849,8 @@ float LiberaMathExp(float x)
     return LiberaMathExpKernel(x);
 }
 float LiberaMathExp2(float x) { return LiberaMathExp(x * 0.693147181); }
-// y * log(x) for a finite x > 0, with the exponent term kept apart so large y keep their accuracy.
+)LFX"
+R"LFX(// y * log(x) for a finite x > 0, with the exponent term kept apart so large y keep their accuracy.
 float LiberaMathLogPrecise(float x, float y)
 {
     vec2 split = LiberaMathSplit(x);
@@ -940,6 +953,19 @@ vec3 LiberaFluid3DVolumeFire(float t)
 }
 #endif
 
+#ifndef LIBERA_IMPORT_FLUID3DLIGHTGRID
+#define LIBERA_IMPORT_FLUID3DLIGHTGRID
+// The light grid of a Fluid 3D volume (docs/design/fluid-3d-light.md, #349): a coarse grid over the domain box that says,
+// for each of its cells, how much smoke lies between the cell and the scene's light and how much light of the fire
+// arrives there. The volume draw reads it once per step (Fluid3DLighting.lsl). It does not depend on the camera.
+// Core's liberafx_fluid3d_light_tests runs it as C++.
+//
+// Fields, Heat: the volume textures of the draw (fluid-3d.md, 5.1). EmbersOut (read as Embers) and LightGrid: LightCells texels, rgba16f.
+// Constants: Grid xyz fine cells; Domain xyz metres, w absorption per metre and density; LightCells xyz coarse cells,
+// w largest number of shadow steps; LightDirection xyz towards the light in domain axes, w 1 = there is a light;
+// Look the draw's (x model, y temperature of full emission, z emission); FireColor rgb; Glow x reach in metres,
+// y strength (1 = the light that the fire shows), z steps in each direction (0 = no fire light), w reserved.
+// The kernels are in Fluid3DLight.lsl and, with the lights of Light Renderers, in Fluid3DLightPoints.lsl.
 
 // Smoke of a fine position, in absorption per metre.
 float LiberaFluid3DLightSigma(vec3 position)
@@ -1022,11 +1048,8 @@ vec3 LiberaFluid3DLightFromFire(vec3 position)
 
 // Embers: the mean over a coarse cell of the light the fire gives off per metre (rgb) and of the absorption (w).
 // Only for combustion with fire light. Reads one fine cell at a time, so no thin flame is missed.
-void EmbersMain(uvec3 id)
+vec4 LiberaFluid3DLightEmbersAt(ivec3 c)
 {
-    ivec3 count = ivec3(pc.LightCells.xyz);
-    ivec3 c = ivec3(id);
-    if (c.x >= count.x || c.y >= count.y || c.z >= count.z) return;
     vec3 grid = pc.Grid.xyz;
     vec3 ratio = grid / pc.LightCells.xyz;
     vec3 fine = pc.Domain.xyz / grid;
@@ -1044,18 +1067,39 @@ void EmbersMain(uvec3 id)
                 total += vec4(LiberaFluid3DVolumeFire(glow) * pc.FireColor.xyz * (each * glow),
                     max(heat.y, 0.0) * pc.Domain.w);
             }
-    imageStore(_EmbersOut,ivec3(id),total / float(taps.x * taps.y * taps.z));
+    return total / float(taps.x * taps.y * taps.z);
 }
 
-// LightGrid: rgb light of the fire, w optical depth towards the light.
-void LightMain(uvec3 id)
+// The middle of a cell, in metres along the axes of the box.
+vec3 LiberaFluid3DLightMiddle(ivec3 c)
+{
+    return (vec3(float(c.x), float(c.y), float(c.z)) + vec3(0.5, 0.5, 0.5)) / pc.LightCells.xyz * pc.Domain.xyz;
+}
+
+// The light grid at a position: rgb light of the fire, w optical depth towards the light.
+vec4 LiberaFluid3DLightCell(vec3 position)
+{
+    float depth = pc.LightDirection.w > 0.5 ? LiberaFluid3DLightDepth(position, pc.LightDirection.xyz) : 0.0;
+    return vec4(LiberaFluid3DLightFromFire(position), min(depth, 1000.0));
+}
+
+bool LiberaFluid3DLightInside(ivec3 c)
 {
     ivec3 count = ivec3(pc.LightCells.xyz);
-    ivec3 c = ivec3(id);
-    if (c.x >= count.x || c.y >= count.y || c.z >= count.z) return;
-    vec3 position = (vec3(float(c.x), float(c.y), float(c.z)) + vec3(0.5, 0.5, 0.5)) / pc.LightCells.xyz * pc.Domain.xyz;
-    float depth = pc.LightDirection.w > 0.5 ? LiberaFluid3DLightDepth(position, pc.LightDirection.xyz) : 0.0;
-    imageStore(_LightGrid,ivec3(id),vec4(LiberaFluid3DLightFromFire(position), min(depth, 1000.0)));
+    return c.x < count.x && c.y < count.y && c.z < count.z;
+}
+#endif
+
+
+// Only for combustion with fire light.
+void EmbersMain(uvec3 id)
+{
+    if (LiberaFluid3DLightInside(ivec3(id))) imageStore(_EmbersOut,ivec3(id),LiberaFluid3DLightEmbersAt(ivec3(id)));
+}
+
+void LightMain(uvec3 id)
+{
+    if (LiberaFluid3DLightInside(ivec3(id))) imageStore(_LightGrid,ivec3(id),LiberaFluid3DLightCell(LiberaFluid3DLightMiddle(ivec3(id))));
 }
 void main()
 {

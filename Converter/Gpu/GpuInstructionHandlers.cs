@@ -15,17 +15,12 @@ internal interface IGpuInstructionHandler
 }
 
 /// <summary>The tables of the kernel that is being encoded, by name.</summary>
-internal sealed class GpuEncoding(IReadOnlyList<ResourceDeclaration> resources, IReadOnlyList<string> worldFields, IReadOnlyList<string> pointSets,
+internal sealed class GpuEncoding(IReadOnlyList<string> worldFields, IReadOnlyList<string> pointSets,
     IReadOnlyList<string> eventNames)
 {
-    private readonly Dictionary<string, uint> _resources = resources.Select((resource, index) => (resource.Id, Index: (uint)index))
-        .ToDictionary(x => x.Id, x => x.Index, StringComparer.Ordinal);
-
     /// <summary>#270: the F-Curve tables of the kernel; the packet encoder places their words in the constant pool.</summary>
     public List<GpuCurveTable> CurveTables { get; } = [];
 
-    public uint ResourceSlot(string id) => _resources[id];
-    public ResourceDeclaration Resource(uint slot) => resources[(int)slot];
     public uint WorldField(string name) => (uint)GpuWorldFields.Index(worldFields, name);
     public uint PointSet(string name) => (uint)GpuPointSets.Index(pointSets, name);
 
@@ -79,11 +74,11 @@ internal static class GpuInstructionHandlers
                     !float.IsFinite(curveTable.TimeMin) || !float.IsFinite(curveTable.StepsPerSecond) || !float.IsFinite(curveTable.Unit) || !float.IsFinite(curveTable.Bias))
                     check.Error(n, "Curve", "Invalid F-Curve table.", "curve");
             }
-            else if (n.Curve is null || n.Curve.Keys is not { Count: >= 1 and <= 64 } ||
+            else if (n.Curve is null || n.Curve.Keys is not { Count: >= 1 } ||
                      n.Curve.Keys.Any(key => key is null || !double.IsFinite(key.Time) || !double.IsFinite(key.Value) ||
                          !double.IsFinite(key.InTangent) || !double.IsFinite(key.OutTangent) ||
                          Math.Abs(key.Time) > 1e6 || Math.Abs(key.Value) > 1e6))
-                check.Error(n, "Curve", "F-Curve requires 1-64 finite keys.", "curve");
+                check.Error(n, "Curve", "F-Curve requires at least one key, and finite keys.", "curve");
         }
     }
 
@@ -128,7 +123,7 @@ internal static class GpuInstructionHandlers
     private sealed class SceneDepth : IGpuInstructionHandler, IGpuOperatorChecks
     {
         public GpuInstructionWords Encode(GpuNode node, GpuEncoding encoding) =>
-            new(encoding.ResourceSlot(GpuSceneDepth.SlotId), (uint)node.ComponentIndex!.Value,
+            new(0, (uint)node.ComponentIndex!.Value,
                 new((float)(node.Value.Count == 1 ? node.Value[0] : GpuSceneDepth.DefaultThickness), 0, 0, 0));
 
         public GpuNodePayload Payload(GpuOp op) => new(Values: 1, Resource: true, Component: true, SizeRadius: op == GpuOp.SceneCollide);
@@ -163,9 +158,7 @@ internal static class GpuInstructionHandlers
             // An unbound user attribute (#107) gets a column no set has, so it reads zeros.
             var column = node.ComponentIndex is { } component ? (uint)component : 0xffffu;
             if (node.Op == GpuOp.PointSetRead)
-                // #101: the built-in Bone Indices / Bone Weights reads are runtime columns 24 / 25 (after the user columns).
-                return new(Integer: node.Resource is null && node.ComponentIndex is { } bone && GpuPointSets.IsBoneAttribute(bone)
-                    ? (uint)GpuPointSets.RuntimeColumn(bone) : column);
+                return new(Integer: column);
             var value = node.Op == GpuOp.PointSetSample && node.Value.Count > 0 ? (float)node.Value[0] : 0f;
             return new(encoding.PointSet(node.Resource!), column, new(value, 0, 0, 0));
         }
@@ -178,7 +171,7 @@ internal static class GpuInstructionHandlers
             var selector = n.ComponentIndex ?? -1;
             if (GpuPointSets.IsUserRead(n))
             {
-                // #107: a user attribute by name, bound to runtime attribute 8 + k per scope (unbound: none yet).
+                // #107: a user attribute by name, bound to runtime attribute FirstUserColumn + k per scope (unbound: none yet).
                 if (string.IsNullOrWhiteSpace(n.Resource))
                     check.Error(n, "PointSetAttribute", "Read Point Attribute needs an attribute name.", "resource");
                 else if (!GpuPointSets.IsUserType(n.Type))

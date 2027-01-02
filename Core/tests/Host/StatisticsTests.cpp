@@ -93,6 +93,18 @@ void hostStatistics()
     host->fluidLeftOut({gpu::FluidGridKind::Fluid2D, 256, 256, 1}, 16ull << 20);
     LIBERAFX_CHECK(host->nextPointSetMessage(said) && said.rfind("A Fluid 3D of 64 x 64 x 32 cells does not run: it needs 18 MiB, and all fluids of the game together may have 16 MiB", 0) == 0);
     LIBERAFX_CHECK(!host->nextPointSetMessage(said));
+    host->modelWithoutMaterial("/Game/FX/Rock", 1); // #647
+    LIBERAFX_CHECK(host->nextPointSetMessage(said) && said.rfind("The model '/Game/FX/Rock' has no material in slot 1, so this part of it has a plain look.", 0) == 0);
+    LIBERAFX_CHECK(!host->nextPointSetMessage(said));
+    host->decalsLeftOut("Floor", 8); // #546
+    host->decalsLeftOut("Wall", 8);
+    LIBERAFX_CHECK(host->nextPointSetMessage(said) && said.rfind("The mesh 'Floor' has more than 8 decals, and this renderer draws at most 8 on one mesh", 0) == 0);
+    LIBERAFX_CHECK(!host->nextPointSetMessage(said));
+    // #622: one that waits for the graphics card is said once, too, and is no fluid that was left out.
+    host->fluidHeldBack({gpu::FluidGridKind::Fluid3D, 64, 64, 32});
+    host->fluidHeldBack({gpu::FluidGridKind::Fluid2D, 256, 256, 1});
+    LIBERAFX_CHECK(host->nextPointSetMessage(said) && said.rfind("A Fluid 3D of 64 x 64 x 32 cells runs slower than the effect", 0) == 0);
+    LIBERAFX_CHECK(!host->nextPointSetMessage(said));
     LIBERAFX_CHECK(host->addEngineCount(StatisticsCounter::VisibilitySkips, 5) == Result::Ok);
     LIBERAFX_CHECK(host->addEngineCount(StatisticsCounter::VisibilitySkips, 1) == Result::Ok);
     LIBERAFX_CHECK(host->addEngineCount(StatisticsCounter::RendererMissing, 1) == Result::Ok);

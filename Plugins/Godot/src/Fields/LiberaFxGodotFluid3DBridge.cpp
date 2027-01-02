@@ -146,7 +146,10 @@ void Bridge::step(const Resources& resources, const liberafx::gpu::Fluid3DSettin
 {
     auto self = shared_from_this();
     enqueue([self, resources, settings, delta, seed, worldFields, domainToEffect]() mutable {
-        if (self->device_ && !self->stepOnRenderThread(resources, settings, delta, seed, worldFields, domainToEffect))
+        if (!self->device_) return;
+        const auto paced = gpu_work::paceFluid(resources.simulation->work, settings, delta, resources.picture);
+        if (paced.held) resources.simulation->heldBack = true;
+        if (!self->stepOnRenderThread(resources, settings, paced.delta, seed, worldFields, domainToEffect))
             self->recordError("Godot could not record the step of a Fluid 3D");
     });
 }

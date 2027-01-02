@@ -67,9 +67,9 @@ Bytes worldBytes(double breakStretch, bool events = false, std::uint32_t brokenO
     {
         table.push_back(1);
         text("Lamp/Chain");
-        table.push_back(1);
+        table.insert(table.end(), {1, 0}); // #356: two bytes for the number of attributes and for a column
         text("InvMass");
-        table.push_back(0);
+        table.insert(table.end(), {0, 0, 0}); // column 0, as it was published
     }
     else text("Chain");
     const auto plainSuffix = [&] {
@@ -82,12 +82,13 @@ Bytes worldBytes(double breakStretch, bool events = false, std::uint32_t brokenO
     if (shapes.constrained)
     {
         table.push_back(1); // constrained: links, iterations, substeps, then the settings
-        u32(table, 1); u32(table, 1); u32(table, 0xffffffffu); u32(table, 0);
+        u32(table, 1); u32(table, 1); u32(table, 0xffffffffu); u32(table, 0); u32(table, 0xffffffffu); u32(table, 0); // no Bend, no Tethers (#174)
         u32(table, shapes.iterations); u32(table, shapes.substeps);
         for (const auto value : {0.0, 0.0, 0.01, breakStretch}) raw(table, value);
         for (const auto value : {0.0, -9.81, 0.0}) raw(table, value);
         raw(table, shapes.radius);
         raw(table, shapes.friction);
+        raw(table, 1.0); // Tether Length
         u32(table, static_cast<std::uint32_t>(shapes.list.size()));
         for (const auto& shape : shapes.list)
         {
@@ -110,6 +111,7 @@ Bytes worldBytes(double breakStretch, bool events = false, std::uint32_t brokenO
     raw(table, shapes.spatialRadius);
     u32(table, shapes.spatialRadius > 0 ? 4u : 0u); raw(table, 0.0f); u32(table, 0); u32(table, 0); u32(table, 0); u32(table, 0); raw(table, 0.0f);
     u32(table, 0); raw(table, 0.0f); u32(table, 0);
+    if (shapes.rule == LIBERA_RIBBON_TOPOLOGY_SPATIAL) u32(table, 0); // no Join Group (#524)
     u32(table, 0); // no custom rule
     plainSuffix();
     table.push_back(0);
@@ -117,8 +119,8 @@ Bytes worldBytes(double breakStretch, bool events = false, std::uint32_t brokenO
     {
         table.push_back(14);
         u32(table, brokenOf);
-        table.push_back(3);
-        table.push_back(2);
+        table.insert(table.end(), {3, 0}); // PointA and PointB, two bytes each (#356)
+        table.insert(table.end(), {2, 0});
         plainSuffix();
         table.push_back(0);
     }
@@ -533,7 +535,7 @@ void runFriction()
                     core.end[1][point] = -0.01;
                 }
             }
-            core.setLinks(&link, 1, false);
+            core.setLinks(&link, 1, liberafx::cpu_particle_detail::ConstraintLinkKind::Stretch);
             core.step(step == 0 ? 0 : 1.0 / 60);
         }
         return core.read[0][0];
@@ -559,7 +561,7 @@ auto moveShape(ConstraintShape shape, const world_field::Matrix& to, const std::
     core.shapes = {shape};
     LIBERAFX_CHECK(core.resize(2));
     const auto link = std::array<std::uint64_t, 2>{1, 2};
-    core.setLinks(&link, 1, false);
+    core.setLinks(&link, 1, liberafx::cpu_particle_detail::ConstraintLinkKind::Stretch);
     for (auto point = 0u; point < 2; ++point)
     {
         core.ids[point] = {point + 1, point};
@@ -740,7 +742,7 @@ void runBreakList(std::uint32_t pairs)
                 for (auto axis = 0u; axis < 3; ++axis) core.start[axis][point] = core.end[axis][point] = at[axis];
             }
             const auto link = std::array<std::uint64_t, 2>{b, a};
-            core.setLinks(&link, 1, false);
+            core.setLinks(&link, 1, liberafx::cpu_particle_detail::ConstraintLinkKind::Stretch);
         }
         core.step(dt);
     };

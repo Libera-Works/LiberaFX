@@ -36,6 +36,13 @@ LIBERA_RUNTIME_CORE_API bool validName(std::string_view name) noexcept;
 // The Render View a scope draws into: empty reads Game.
 inline std::string_view effective(std::string_view scopeView) noexcept { return scopeView.empty() ? kLbGame : scopeView; }
 
+// #580: the Render View of a scope in one play of its effect. The view that the game chose for the play (empty: none) takes the
+// place of Game; a scope whose author named another view keeps it. An engine checks the name that comes out (validName).
+inline std::string_view ofPlay(std::string_view scopeView, std::string_view playView) noexcept
+{
+    return effective(scopeView) == kLbGame ? effective(playView) : scopeView;
+}
+
 // Whether a camera whose view list is cameraViews draws a scope that names scopeView (empty = Game). cameraViews holds
 // names separated by ',', ';' or white space; an empty list (or one with no valid name) means Game only. Invalid
 // tokens are ignored. Names compare case-sensitively.

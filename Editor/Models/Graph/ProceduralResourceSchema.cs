@@ -14,6 +14,8 @@ public sealed record ProceduralModifier
     public uint Flags { get; init; } = 1;
     public uint Count { get; init; } = 1;
     public uint Seed { get; init; } = 1;
+    /// <summary>Solidify: side faces share their normal where the border turns by up to so many degrees.</summary>
+    public uint SmoothBelow { get; init; }
     /// <summary>One bit for each value that is a pin of the Model node ("Expose as pin").</summary>
     [JsonIgnore] public uint Exposed { get; init; }
     public float[] Values { get; init; } = new float[16];
@@ -164,7 +166,7 @@ public static class ProceduralResourceSchema
     };
     public static readonly string[] ShapeNames = ["Ribbon", "Slash", "Spiral", "Wave", "Ring", "Arc", "Disk", "Torus",
         "Cylinder", "Cone", "Flare", "Sphere", "Hemisphere", "Capsule", "Plane", "Box", "Cross", "Spike", "Leaf",
-        "Swirl", "FlameRing", "DoubleHelix", "Coil", "Knot", "EvenSphere", "EvenHemisphere"];
+        "Swirl", "FlameRing", "DoubleHelix", "Coil", "Knot", "EvenSphere", "EvenHemisphere", "RoundedBox"];
     public static readonly string[] ModifierNames = ["Twist", "Bend", "Taper", "Wave", "Swirl", "Noise", "Round",
         "Inflate", "Transform", "Mirror", "Array", "Subdivide", "Solidify"];
     /// <summary>What a node of a picture is called where a message names it: the name that its author gave it, or else that of its kind.</summary>
@@ -511,7 +513,7 @@ public static class ProceduralResourceSchema
             throw new InvalidDataException($"The resolution of a Procedural Texture is a power of two from {MinimumResolution} to {MaximumResolution}; it is {r.Resolution}." +
                 LimitRegistry.Cite("procedural-texture-size"));
         if (r.Version != 1 || r.Modifiers is null || r.Operations is null || !Finite(r.Size, 3) ||
-            !Finite(r.Pivot, 3) || r.Modifiers.Length >= ProceduralGeometryGraph.MaximumNodes ||
+            !Finite(r.Pivot, 3) ||
             r.Shape < 0 || r.Shape >= ShapeNames.Length || r.SegmentsU is < 1 or > 256 || r.SegmentsV is < 1 or > 128 ||
             r.Size.Any(x => x < 0 || x > 10000) || !float.IsFinite(r.InnerRadius) || r.InnerRadius is < 0 or > 1 ||
             !float.IsFinite(r.SweepDegrees) || r.SweepDegrees is <= 0 or > 360 ||
@@ -528,7 +530,7 @@ public static class ProceduralResourceSchema
                 (m.Flags & ~31u) != 0 || !Finite(m.Values, 16) || m.Count is < 1 or > 64 ||
                 m.Count > (m.Kind == 10 ? 64u : m.Kind == 11 ? 3u : m.Kind == 5 ? 8u : 1u) ||
                 m.Values[15] != 0 || m.Kind == 6 && (m.Values[0] is < 0 or > 1 || m.Values[1] < 0) ||
-                m.Kind == 12 && (m.Values[0] < 0 || m.Values[1] is < -1 or > 1) ||
+                m.SmoothBelow > (m.Kind == 12 ? 180u : 0u) || m.Kind == 12 && (m.Values[0] < 0 || m.Values[1] is < -1 or > 1) ||
                 m.Kind == 5 && (m.Values[1] < 0 || m.Values[4] is < 0 or > 1))
             {
                 throw new InvalidDataException("Invalid procedural model modifier.");
@@ -780,6 +782,13 @@ public static class ProceduralResourceSchema
             var label = string.IsNullOrWhiteSpace(modifier.Name) ? ModelStageNames[modifier.Kind] : modifier.Name.Trim();
             Add(modifier.Id, modifier.Values, $"{index + 1}. {label}",
                 j => ModelParameterName(modifier.Kind, j), (modifier.Flags & 2) != 0 ? 4 : 3, j => IsOuterPin(modifier, j));
+        }
+        // Only the converter gives a model these.
+        for (var block = 0; block < (LiberaFx.Converter.Cpu.GeometryRules.Of(parameters)?.OuterBlocks ?? 0); block++)
+        {
+            var port = LiberaFx.Converter.Cpu.GeometryRules.OuterPort(block);
+            ports.Add(new(port, port, "FloatX4"));
+            values.Add(new NodeParameterDefinition(port, port, "vector4", JsonSerializer.SerializeToElement(new float[4])) { Hidden = true });
         }
         foreach (var (op, index) in recipe.Operations.Select((op, i) => (op, i)))
         {

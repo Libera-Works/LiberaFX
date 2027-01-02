@@ -8,6 +8,7 @@ extends SceneTree
 #     another world, a hidden window, or
 #     its camera looking away as well: the draw is skipped as with one viewport. (A GPU ribbon
 #     card is never skipped, the particles behind it are.)
+# A GPU draw that reads the camera evaluates its Render Graph once for each camera that draws it, not more (#303).
 # A Camera box holds the place of every view's camera (#571).
 const PACKAGES := ["draw-order", "engine-fountain-sim-1k", "direct-model", "gpu-procedural-model", "per-view-gpu-ribbon"]
 const AT := Vector3(0, 1, 10)
@@ -63,6 +64,7 @@ func run() -> void:
 	for name: String in PACKAGES:
 		await package(name, world)
 	await camera_box()
+	await graphs_of_cameras()
 	if failures == 0:
 		print("PASS: Godot builds what any drawing viewport of its world sees: ", ", ".join(PACKAGES))
 	quit(1 if failures else 0)
@@ -80,6 +82,25 @@ func camera_box() -> void:
 	check(lit > 4, "a Camera box: the second view shows what is near it (%d)" % lit)
 	end(player)
 	await process_frame
+
+
+# #303: the further cameras run before the draw's own, whose rows stay; so its Render Graph does not run again for them.
+func graphs_of_cameras() -> void:
+	for name: String in ["per-view-gpu", "per-view-gpu-model"]:
+		look(0, true)
+		look(1, true)
+		for cameras in [1, 2]:
+			views[1].render_target_update_mode = SubViewport.UPDATE_ALWAYS if cameras == 2 else SubViewport.UPDATE_DISABLED
+			var player: Variant = play(name)
+			await frames(player, 40)
+			player.call("_test_gpu_dispatch_counts")
+			await frames(player, 10)
+			var graphs := int(player.call("_test_gpu_dispatch_counts").graphs)
+			print("OBS: ", name, ", ", cameras, " camera(s): ", graphs, " Render Graphs in 10 frames")
+			check(graphs == 10 * cameras, "%s, %d camera(s): one Render Graph for each, not %d in 10 frames" % [name, cameras, graphs])
+			end(player)
+			await process_frame
+	views[1].render_target_update_mode = SubViewport.UPDATE_ALWAYS
 
 
 func lit_pixels(viewport: SubViewport) -> int:

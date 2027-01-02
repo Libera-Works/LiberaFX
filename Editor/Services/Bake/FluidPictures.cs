@@ -183,20 +183,23 @@ public static class FluidPictures
     private static byte[] Compile(GraphSnapshot effect, Guid fluid, PreviewAssetStore engine, Guid peer)
     {
         var alone = Isolate(effect, fluid);
-        var resources = PreviewResourceBindings.HasMappings(alone) && engine.EngineOf(peer) is { } name
+        var name = engine.EngineOf(peer);
+        var resources = name is not null && PreviewResourceBindings.HasMappings(alone)
             ? EnginePackageExport.PreviewContext(alone, name, engine.CachedProject(peer)?.Project) : null;
         try
         {
             var package = SpawnableGroupPackage.Compile(alone, resourceContext: resources,
                 options: new VfxCompileOptions { HiddenPreviewNodeIds = HiddenDraws(alone, fluid) }) with { AutoDestroyWhenIdle = false };
-            return SpawnableGroupPackageBinary.Serialize(package);
+            var bytes = SpawnableGroupPackageBinary.Serialize(package);
+            return EngineTargets.Find(name)?.Preview?.Framing == EnginePreview.PackageWithBindings
+                ? PackagePreviewSender.WithBindings(bytes, resources) : bytes;
         }
         catch (GpuValidationException ex) { throw new InvalidDataException("The effect does not compile: " + ex.Message, ex); }
     }
 
-    // A Field stands where it is, so a fluid that one pushes moves another way at the origin.
-    private static bool Pushed(GraphSnapshot graph, Guid fluid) => graph.Nodes.Any(node => node.Id == fluid && FluidPushes.IsPushed(node) ||
-        node.ChildGraph is { } child && Pushed(child, fluid)) || graph.Connections.Any(edge => edge.TargetNodeId == fluid && edge.TargetPortId == FluidPushes.Pin);
+    // A Field stands where it is, so a fluid that one pushes or fills looks another way at the origin.
+    private static bool Pushed(GraphSnapshot graph, Guid fluid) => graph.Nodes.Any(node => node.Id == fluid && FluidPushes.ReadsField(node) ||
+        node.ChildGraph is { } child && Pushed(child, fluid)) || graph.Connections.Any(edge => edge.TargetNodeId == fluid && edge.TargetPortId is FluidPushes.Pin or FluidPushes.FillPin);
 
     // The owner stands at the origin while the pictures are drawn, so an Owner Matrix alone moves nothing.
     private static bool HasMatrix(GraphSnapshot graph, Guid fluid) =>

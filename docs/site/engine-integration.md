@@ -31,7 +31,13 @@ For Unreal, whose Core is compiled with the game and whose `.uplugin` lists no p
 
 Download the matching SDK from the latest [Preview release](https://github.com/Libera-Works/LiberaFX/releases).
 Use the editor, converter and SDK from the same release. Production playback and Live Preview use the compiled `.lfxp` package format. Preserve the editable `.lfxproj` and re-export it with the matching converter when updating an effect; renaming a file does not convert its contents. Unity import validation also requires the matching native plugin.
-Close the engine before installing. Extract the archive and copy only the
+
+**From the editor:** close the project in its engine, choose **File → Install into an Engine Project…** and the folder of your project, then press **Download**.
+The editor gets the plugin of its own version and lists the files that it will write. **Install** or **Update** writes them. A file that you changed is marked, and is replaced only
+when you agree; the old one stays in a backup folder in the project. At the end the window says what to do in the engine. Without internet, download the file from the table below
+on another computer and choose **Use a downloaded file…**. An editor that you built from source uses its own sources: Unreal gets a link to them, Unity and Godot a copy.
+
+**By hand:** close the engine before installing. Extract the archive and copy only the
 top-level install folder shown below. Each folder includes `VERSION.json`.
 
 | SDK download | Install folder in your project | Included runtime |
@@ -497,9 +503,12 @@ drawn far to near; particles with a Sort Mode are sorted together. Today this co
 
 | Engine | Prepare during loading | Configure before preparation |
 | --- | --- | --- |
-| Unity | Assigned scene effects prepare in `Awake`; call `Prewarm()` for dynamically assigned assets. It also reads the effect, so that the first `Play()` does not wait for that. Compile the shaders in your loading screen with `LiberaFxPrewarm.Start` ([how](#first-show)). | `usePreparedHosts`, `preparedHostCapacity`, `preparationWorkers` on the `LiberaFxEffect` component. |
-| Unreal | Call `Prewarm` on the Libera Effect component while the game loads. Without it, the effect is read and its playback memory is created when it plays for the first time. It does not prepare shaders ([more](#first-show)). | **Use Prepared Hosts**, **Prepared Host Capacity** and **Preparation Workers** under `Libera Runtime\|Performance`. |
+| Unity | Assigned scene effects prepare in `Awake`; call `Prewarm()` for dynamically assigned assets. Compile the shaders in your loading screen with `LiberaFxPrewarm.Start` ([how](#first-show)). | `usePreparedHosts`, `preparedHostCapacity`, `preparationWorkers` on the `LiberaFxEffect` component. |
+| Unreal | Call `Prewarm` on the Libera Effect component while the game loads. Without it, its playback memory is created when it plays for the first time. It does not prepare shaders ([more](#first-show)). | **Use Prepared Hosts**, **Prepared Host Capacity** and **Preparation Workers** under `Libera Runtime\|Performance`. |
 | Godot | Assign **Package** and call `prewarm(capacity, workers)` on a `LiberaFxEffect` in the scene tree. | Reserve the needed concurrent playback count before `play()`. Normal processing shares simulation. `prewarm` also makes the compute shaders of GPU particles and of CPU sprites and models, which every effect then shares; without it the first `play()` makes them and the game waits. On Direct3D 12 call it for your GPU effects while the game loads ([why](#godot-first-gpu-play)). |
+
+You do not need to prepare the reading of an effect: in a game, a thread reads it as soon as the engine has loaded the asset.
+In the editor it is read at the first play.
 
 Capacity means simultaneous effect playbacks, not the number of particles.
 
@@ -516,11 +525,18 @@ or reads one with another tag.
   takes about 10–30 µs per host). Prepare the count you expect at loading time
   to avoid this.
 - **Maximum:** a pool grows to at most **1024 playbacks** (the platform
-  profile's `preparedHostPool` changes it), and all pools of a world together
+  profile's `preparedHostPool` changes it), and all pools of the game together
   stay within the profile's `preparedPoolMemoryMiB` ([Scalability](scalability.md)).
-- **Kinds of effect:** one world holds at most **64 pools**, one for each effect with the same settings. The 65th is
-  not prepared: it plays on an ordinary host, and a warning says so once. Prepare the effects that start often. In
-  Unity and Godot the pools stay for the whole game, also after a change of the scene; in Unreal they go with the world.
+- **Kinds of effect:** there is one pool for each effect with the same settings, and no limit for their number, only the
+  memory budget. An effect that the budget has no room for plays on an ordinary host, and a warning says so once.
+- **Lifetime:** the pools belong to the loaded effect asset (`ULiberaSpawnableAsset`, `LiberaFxEffectAsset`, the package
+  resource in Godot). They stay after a change of the level or scene while something refers to the asset, and go when the
+  engine unloads it or when it gets another package. To keep an effect prepared for the whole game, keep a reference to
+  its asset. An effect that is playing keeps its playback until it ends. When Play ends in the editor, all pools go, so the
+  next Play starts without any. What was built from the effect (its models, pictures and materials) stays with the
+  loaded asset and makes that Play start faster, so measure the first use of an effect in a packaged game.
+- **Several worlds:** the worlds of one process (a server and its clients in one editor) share the pools. The statistics
+  count all of them, and a trim in one world frees idle playbacks only, never one that plays in another.
 - **Exhaustion:** at the maximum or the budget the pool counts the play as
   `exhausted` and prepares nothing. The component then plays on an ordinary
   (unprepared) host, as if nothing had been prepared.
@@ -653,7 +669,10 @@ scrolling texture, for example): each keeps its own time (#300). In Godot and Un
 other effect to batch with draws on its own (a batch of one costs more than the
 plain draw); a new effect draws on its own for its first frame and joins a batch
 from the next. With only one effect in the world, batching does no work at all.
-Other renderers (CPU path, models, ribbons,
+The models of CPU particles do the same in Unreal and Unity, when they have the
+same mesh and the same material in every slot. Blended models with a Sort stay
+on their own, and so do Procedural Models.
+Other renderers (CPU path, models in Godot, ribbons,
 decals, GPU particles) still submit per effect: Unreal one instanced mesh per
 draw batch per component, Unity one submission per renderer per component, Godot
 one MultiMesh per renderer per player. Godot's Compatibility renderer has no
@@ -816,8 +835,8 @@ to the renderer. Each particle gives its model one colour from the Render Graph
 - **Godot:** models are MultiMesh instances, and the four values are
   `INSTANCE_CUSTOM`. Any material works.
 
-Give every slot of a model a material. With an empty slot the effect does not play in Unity and Unreal, and the log says
-so; Godot draws the slot in its own plain grey, as it does for every mesh without a material.
+Give every slot of a model a material. A slot without one has a plain look: the default material of Unreal and Godot, and
+white in the particle's colour in Unity, which has none for a built game. The effect plays, and the log names the model and the slot, once.
 
 A material that ignores these values draws without that colour. The vertex
 colour is never written: it often carries packed data of your own. Statistics
@@ -939,6 +958,11 @@ shaders in `Core/Shared/Shaders/PostModules`. The place of the blur is already a
 These two functions give the radial blur of the Output Properties as one strength and one averaged centre, without the places of the Radial Blur renderer. `libera_spawnable_host_radial_blur_points` and
 `libera_radial_blur_merge_points` give every centre with its own values. Draw each into a small buffer with `Core/Shared/Shaders/RadialBlur`, then blur
 the picture once with `LiberaPostRadialBlurAlong`.
+
+A game can [show an effect to chosen cameras only](render-graph.md#chosen-cameras). When you read the Render View of a scope
+(`libera_render_description_render_view`), ask `libera_render_view_of_play(scopeView, scopeViewLength, playView, playViewLength, &ofPlay)` with the
+view that the game chose for this play: `ofPlay` is 1 when the scope draws into that view and not into its own.
+`libera_render_view_camera_draws` then says for each camera whether it draws the scope.
 
 What draws into a [render target slot](render-targets.md) needs a texture for each slot and view. The list of slots is in the
 project's `project.lfxsettings`. A `RenderTargets.json` or an array of slots works too. A game reads no JSON: convert the list when your tools

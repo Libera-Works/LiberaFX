@@ -25,7 +25,10 @@ public sealed partial class GraphWorkspaceViewModel
             return _rootSnapshot;
         }
 
-        var current = CreateCurrentSnapshot() with
+        var level = CreateCurrentSnapshot();
+        if (ReferenceEquals(_written.Root, _rootSnapshot) && ReferenceEquals(_written.Level, level) && _rootSnapshot.AssetId == AssetId && ReferenceEquals(_rootSnapshot.Lines, Lines))
+            return _rootSnapshot;
+        var current = level with
         {
             AutoDestroyWhenIdle = GetCurrentGraph().AutoDestroyWhenIdle
         };
@@ -46,8 +49,12 @@ public sealed partial class GraphWorkspaceViewModel
             AssetId = AssetId,
             Lines = Lines
         };
+        _written = (_rootSnapshot, level);
         return _rootSnapshot;
     }
+
+    private (GraphSnapshot? Root, GraphSnapshot? Level) _written; // the document that has the open graph as it was then
+    private GraphSnapshot? _level;
 
     /// <summary>The graph on the canvas as an effect of its own: with the containers that no canvas shows, and with the World and
     /// Attribute graphs of the document, which any scope can read.</summary>
@@ -62,34 +69,44 @@ public sealed partial class GraphWorkspaceViewModel
         };
     }
 
-    private static GraphNodeSnapshot SnapshotOf(GraphNodeViewModel node) => new(
-        node.Id,
-        node.BaseDefinition.Kind,
-        node.Name,
-        node.X,
-        node.Y,
-        node.BaseDefinition.PortType,
-        node.BaseDefinition.PortCategory,
-        node.Curve,
-        node.ChildGraph,
-        node.Parameters,
-        node.GroupAsset,
-        node.IsPolymorphic,
-        node.GroupOverrides) { SignalKeys = node.SignalKeys, ExpressionOwner = node.ExpressionOwner, ReadsParameter = node.ReadsParameter, ConstantKind = node.ConstantKind };
+    // A node that did not change gives the same object again: an edit asks for the whole graph several times, and what compares two states of it sees at once what is equal.
+    private static GraphNodeSnapshot SnapshotOf(GraphNodeViewModel node)
+    {
+        var definition = node.BaseDefinition;
+        if (node.LastSnapshot is { } last && last.X.Equals(node.X) && last.Y.Equals(node.Y) && ReferenceEquals(last.Parameters, node.Parameters) && last.Name == node.Name &&
+            ReferenceEquals(last.ChildGraph, node.ChildGraph) && ReferenceEquals(last.Curve, node.Curve) && ReferenceEquals(last.GroupAsset, node.GroupAsset) &&
+            ReferenceEquals(last.GroupOverrides, node.GroupOverrides) && ReferenceEquals(last.SignalKeys, node.SignalKeys) && last.ExpressionOwner == node.ExpressionOwner &&
+            last.ReadsParameter == node.ReadsParameter && last.ConstantKind == node.ConstantKind && last.IsPolymorphic == node.IsPolymorphic &&
+            last.Kind == definition.Kind && last.PortType == definition.PortType && last.PortCategory == definition.PortCategory) return last;
+        return node.LastSnapshot = new(
+            node.Id,
+            definition.Kind,
+            node.Name,
+            node.X,
+            node.Y,
+            definition.PortType,
+            definition.PortCategory,
+            node.Curve,
+            node.ChildGraph,
+            node.Parameters,
+            node.GroupAsset,
+            node.IsPolymorphic,
+            node.GroupOverrides) { SignalKeys = node.SignalKeys, ExpressionOwner = node.ExpressionOwner, ReadsParameter = node.ReadsParameter, ConstantKind = node.ConstantKind };
+    }
+
+    /// <summary>How often a whole graph was read, and how often one was looked through for its types and problems. Tests hold them, as times say little on a busy machine.</summary>
+    internal static int SnapshotsMade { get; private set; }
+    internal static int GraphsChecked { get; private set; }
 
     public GraphSnapshot CreateCurrentSnapshot()
     {
-        var nodes = Nodes.Select(SnapshotOf).ToArray();
-        var connections = Connections
-            .Select(connection => new GraphConnectionSnapshot(
-                connection.Source.Id,
-                connection.Target.Id,
-                connection.TargetPortId,
-                connection.SourcePortId))
-            .ToArray();
-
         var currentGraph = GetCurrentGraph();
-        return new GraphSnapshot(nodes, connections, currentGraph.ExposedItems)
+        // As long as nothing changed it is the same object, and who has worked on it sees that.
+        if (_level is { } last && IsShown(last) && With(last.Nodes, last.Connections) == last) return last;
+        SnapshotsMade++;
+        return _level = With(Nodes.Select(SnapshotOf).ToArray(), Connections.Select(connection => connection.Snapshot).ToArray());
+
+        GraphSnapshot With(IReadOnlyList<GraphNodeSnapshot> nodes, IReadOnlyList<GraphConnectionSnapshot> connections) => new(nodes, connections, currentGraph.ExposedItems)
         {
             WarmupTime = currentGraph.WarmupTime,
             WarmupFps = currentGraph.WarmupFps,
@@ -97,6 +114,14 @@ public sealed partial class GraphWorkspaceViewModel
             GroupPlaces = currentGraph.GroupPlaces,
             Code = currentGraph.Code
         };
+    }
+
+    private bool IsShown(GraphSnapshot level)
+    {
+        if (level.Nodes.Count != Nodes.Count || level.Connections.Count != Connections.Count) return false;
+        for (var index = 0; index < Nodes.Count; index++) if (!ReferenceEquals(SnapshotOf(Nodes[index]), level.Nodes[index])) return false;
+        for (var index = 0; index < Connections.Count; index++) if (!ReferenceEquals(Connections[index].Snapshot, level.Connections[index])) return false;
+        return true;
     }
 
     // The replacement comes from a canvas, and no canvas shows the hidden containers (Field / Topology layers, a particle's Connect): they stay.
@@ -138,7 +163,7 @@ public sealed partial class GraphWorkspaceViewModel
         {
             var valid = changed.ChildGraph!.Nodes.Where(node =>
                     SpawnableGroupSchema.IsInput(node.Kind) || SpawnableGroupSchema.IsSignalInput(node.Kind))
-                .Select(node => SpawnableGroupSchema.PortId(node.Id)).Append("spawn").ToHashSet(StringComparer.Ordinal);
+                .Select(node => SpawnableGroupSchema.PortId(node.Id)).Append("spawn").Append(SpawnableGroupSchema.PausedPortId).ToHashSet(StringComparer.Ordinal);
             // #262: the built-in Instance Matrix pin (absent on an Effect node's copy, which uses its Matrix pin).
             if (EffectNodeSchema.MatrixInput(changed.ChildGraph) is null) valid.Add(InstanceMatrixLowering.PortId);
             connections = root.Connections.Where(edge => edge.TargetNodeId != changed.Id ||
@@ -393,7 +418,7 @@ public sealed partial class GraphWorkspaceViewModel
     private void RestoreState(GraphSnapshot snapshot, bool fromHistory = false)
     {
         snapshot = Converter.Language.ExpressionNodes.DropInvalidMarks(ExpandForHistory(ParticleEmission.Complete(snapshot)));
-        ValidateSnapshot(snapshot);
+        CheckDocument(snapshot);
         _hierarchyCache.Clear();
         _rootSnapshot = snapshot;
         TellEffectSettings();
@@ -495,9 +520,9 @@ public sealed partial class GraphWorkspaceViewModel
     {
         RefreshAdvancedConnections();
         RefreshSelectedConnections();
-        RefreshSignalOrder();
         RefreshExpressionInputWires();
         RefreshTypeDiagnostics();
+        RaiseFormulaNames(); // the rows were made before their graph was open
     }
 
     private void TellEffectSettings()
@@ -534,6 +559,7 @@ public sealed partial class GraphWorkspaceViewModel
         var shown = Nodes.ToDictionary(node => node.Id);
         var same = GraphSharing.ById(GraphSharing.Share(new GraphSnapshot(snapshot.Nodes, []),
             new GraphSnapshot([.. snapshot.Nodes.Where(item => shown.ContainsKey(item.Id)).Select(item => SnapshotOf(shown[item.Id]))], [])));
+        var edited = new List<(GraphNodeViewModel Card, GraphNodeSnapshot Of)>();
         foreach (var specification in snapshot.Nodes)
         {
             var definition = GraphNodeDefinition.Find(specification.Kind)
@@ -541,6 +567,14 @@ public sealed partial class GraphWorkspaceViewModel
             if (ReferenceEquals(same.GetValueOrDefault(specification.Id), specification) && ReferenceEquals(shown[specification.Id].BaseDefinition, definition))
             {
                 nodesById.Add(specification.Id, shown[specification.Id]);
+                continue;
+            }
+            // Its card has another place, name or value: it is set there, as the edit itself did.
+            if (shown.TryGetValue(specification.Id, out var card) && ReferenceEquals(card.BaseDefinition, definition) && !card.IsComment && same.GetValueOrDefault(specification.Id) is { } before &&
+                before with { X = specification.X, Y = specification.Y, Name = specification.Name, Parameters = specification.Parameters } == specification)
+            {
+                edited.Add((card, specification));
+                nodesById.Add(specification.Id, card);
                 continue;
             }
             var node = new GraphNodeViewModel(
@@ -580,10 +614,24 @@ public sealed partial class GraphWorkspaceViewModel
         var fewChanges = nodes.Intersect(Nodes).Any() &&
             Nodes.Except(nodes).Count() + nodes.Except(Nodes).Count() + changedWires.Length <= 24;
 
+        // While the cards that are selected stay, the Inspector does too: it follows them as it follows a pinned one.
+        var keepsSelection = SelectedNode is not null && SelectedConnections.Count == 0 && SelectedNodes.All(node => ReferenceEquals(nodesById.GetValueOrDefault(node.Id), node));
+
         _restoringGraph = true;
         try
         {
-        SelectNode(null);
+        if (!keepsSelection) SelectNode(null);
+        _edits++; // all of it is one edit, and the look comes at its end
+        try
+        {
+            foreach (var (card, of) in edited)
+            {
+                card.SetPosition(of.X, of.Y);
+                card.SetNameValue(of.Name);
+                card.SetParametersValue(of.Parameters);
+            }
+        }
+        finally { _edits--; }
         if (fewChanges)
         {
             Connections.Become([.. Connections.Intersect(connections)]);
@@ -601,7 +649,8 @@ public sealed partial class GraphWorkspaceViewModel
             Connections.ReplaceAll(connections);
         }
 
-        SetSelection(selectedIds.Where(nodesById.ContainsKey).Select(id => nodesById[id]));
+        foreach (var (card, _) in edited) card.RefreshAdvancedPresentation(); // a wire can show a pin
+        if (!keepsSelection) SetSelection(selectedIds.Where(nodesById.ContainsKey).Select(id => nodesById[id]));
         ForgetPendingWire();
         }
         finally { _restoringGraph = false; }

@@ -398,6 +398,14 @@ public static class RibbonRendererCompiler
             joined["topology"]!["surface"] = surface;
             plane = joined;
         }
+        // #524: written only for a neighbour rule with a Group.
+        if (particles is { JoinGroup: not 0 })
+        {
+            var grouped = System.Text.Json.JsonSerializer.SerializeToNode(plane)!;
+            grouped["topology"]!["joinGroup"] = particles.JoinGroup;
+            grouped["topology"]!["joinSlot"] = particles.JoinSlot;
+            plane = grouped;
+        }
         // #193: written only for a topology whose Constraint can break links (the strips end there).
         if (particles is { Tear: not 0 })
         {
@@ -565,8 +573,9 @@ public static class RibbonRendererCompiler
             Surface = route.Surface,
             Radius = route.Radius, MaxNeighbors = route.MaxNeighbors, MaxDistance = route.MaxDistance, Metric = route.Metric,
             Falloff = route.Falloff, Aggregate = route.Aggregate,
-            Passes = route.Rule == "shortestPath" ? TopologyLayer.GpuShortestPathPasses : route.Passes,
+            Passes = route.Passes,
             BlendWeight = route.BlendWeight, IncludeSelf = route.IncludeSelf, FilterLength = route.FilterLength,
+            JoinGroup = route.JoinGroup, JoinAttribute = route.JoinAttribute,
             MaxLength = route.MaxLength, Curve = route.Curve,
             Custom = route.GpuProgram,
             Loop = Parameter(node, "loop", definition).GetBoolean(),

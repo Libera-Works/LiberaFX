@@ -1,6 +1,6 @@
 # Game seed: random numbers a game can control (#416)
 
-Status: design, 2026-12-23, every question answered by the user the same day. Requests 1 and 2 are built (§10), the others are not. The rule that turns a seed into random numbers stays as it is
+Status: design, 2026-12-23, every question answered by the user the same day. All requests are built (§10). The rule that turns a seed into random numbers stays as it is
 ([shared-random.md](shared-random.md)); this note says **where the seed of a play comes from** and **who may choose another one**.
 What is promised about time and replays is in [time-determinism.md](time-determinism.md).
 
@@ -242,23 +242,22 @@ The list is from the `places` of the node definitions.
 | Domain | Draws random numbers today? | From which seed | Above it | Own setting |
 | --- | --- | --- | --- | --- |
 | Effect Graph | Random nodes | typed Seed, mixed with the instance seed | the play | yes (§3) |
-| Spawnable Group, Effect node | Random nodes | typed Seed, mixed with the child's seed | parent's play | later (request 3) |
+| Spawnable Group, Effect node | Random nodes | typed Seed, mixed with the child's seed | parent's play | yes: as the system's (§3); no Shared |
 | Emission | Random nodes | typed Seed, mixed with the instance seed; **not** with the system's | its particle system | follows it (request 2) |
 | CPU Particle: Spawn, Update | Random nodes, emitter shapes, Point Set Sample | the particle's Seed (system Seed + birth order) | Effect Graph | yes (§3) |
 | GPU Particle: Spawn, Update | `random()`, the same shapes and samples | the same | Effect Graph | yes (§3) |
 | Render Graph (CPU, GPU) | Random nodes (CPU), Render Particle Seed | the particle's Seed | its particle system | follows it |
-| Custom Topology | Random nodes; the points carry the particle's value | typed Seed only, **no** instance seed | its particle system | later (request 5) |
+| Custom Topology | Random nodes; the points carry the particle's value | the particle's Seed, as in a Render Graph | its particle system | follows it |
 | Constraint | no draw; broken links carry a value made from two particle Seeds | the particles | its particle system | follows it |
-| World Field, Local Field | no draw; Noise has a Seed | typed | Effect Graph | later: one number in the constants |
-| Fluid 2D, Fluid 3D | force noise has a Seed; Spray uses the effect's seed in its design | typed | Effect Graph | later: one number in the constants |
+| World Field, Local Field | Random nodes that give a number of a card run in the Effect Graph; Noise has a Seed | typed, or a wire from a Random node | Effect Graph | on the Random node |
+| Fluid 2D, Fluid 3D | force noise has a Seed; Spray uses the effect's seed in its design | typed | Effect Graph | on each noise: **Another pattern at each play**, off in the first state |
 | Point Attributes | Random nodes, Point Noise | typed Seed only | Effect Graph | fixed number only (below) |
 | Procedural Model | Geometry Noise, Copy to Points | typed | — | fixed number only (below) |
 | Procedural Texture | Noise, Tiles, Curl Noise | typed | — | fixed number only (below) |
 | Procedural Material | the same, and Particle Seed | typed; the particle's value | its particle | as today: connect **Particle Seed** |
 
 **Noise is not a draw.** The Seed of Curl Noise, Gradient Noise, FBM and Turbulence picks a pattern, and it stays as typed. Who wants another pattern for
-each play connects a Random node or the new value **Effect Seed** (エフェクトのシード): the instance seed as a whole number below 2^24, a value like Time
-and Age, usable where Time is. So a domain needs no hidden mixing to *receive* a seed.
+each play connects a Random Int. A value Effect Seed was planned for this; a Random Int is the same number with a range, so there is no second node. So a domain needs no hidden mixing to *receive* a seed.
 
 ### Random nodes
 
@@ -274,9 +273,11 @@ from*, so one line is added, not a fourth number:
 
 - The line is under Details while it is in its first state, and on the card when it is not.
 - In a particle stage the particle's Seed stays in the mix, so every particle still has its own value. Fixed there needs the birth order instead of the particle's Seed, which carries the
-  system's: `particleSeed(instanceSystemSeed(typed Seed, 0), ID)`.
+  system's: a Random Int with the system's typed Seed and the ID as Sample Index gives the node its Seed (`RandomSeedLowering`).
 - **No cost in the first state**: the converter adds the mixing only to nodes that chose something else, and the VM reads the number as a value.
-- **GPU kernel text:** the value **Shared Seed** of the Effect Graph goes into a kernel input, and the kernel writes `random(seed ^ uint(shared), n)`. No new uniform and no new function.
+- **Shared and Truly Random in a particle stage:** a Random Int beside the card makes one number below 2^24, which goes into the stage by a pin. There a second Random Int mixes it into the particle's Seed. Ordinary nodes, the same on the CPU and the GPU: no new uniform, instruction or function.
+- **Shared in a Spawnable Group** gives the same number in every copy: it is mixed with no instance seed.
+- **Not in** a Render Graph, Custom Topology, Point Attributes or a group in them: the editor hides the line, and the converter names the node. An attribute carries the number there.
 
 ### Results that are made once
 
@@ -361,6 +362,10 @@ every machine".
 | 3 | Setting of Spawnable Groups and Effect nodes | alike or different copies |
 | 4 | The game's own generator in three engines | the engine's or game's generator |
 | 5 | Fields, Fluids and Custom Topology follow | seeds for the other domains |
+
+Built: 1 and 2 (2026-12-23 to 24), 2b, 3, 4 and 5 (2027-01-02). The engine writes the seed of the effect instance into the settings of a fluid once (`instanceSeed`), before its first step.
+Where Core makes the constants (`fluidNoiseSeed` in `LbFluid2D.h`), a force noise with the switch `eachPlay` adds it to its own Seed, through the domain `LiberaFX.Runtime/Domain.Fluid`.
+The sum keeps 24 bits, because the shaders hold it in a float. The switch is off in the first state, so no finished fluid changes its look.
 
 Request 1 can go in as Core and editor first and the engines after it; only both together serve a replay. Before request 2, a truly random effect was truly random
 as a whole.

@@ -106,6 +106,17 @@ LiberaResult LIBERA_INTEROP_CALL libera_frame_inputs_set_owner(
     return LIBERA_OK;
 }
 
+LiberaResult LIBERA_INTEROP_CALL libera_frame_inputs_set_light(LiberaFrameInputsHandle inputs, const LiberaSceneLight* light)
+{
+    if (!inputs) return LIBERA_INVALID_HANDLE;
+    if (!light) return LIBERA_INVALID_ARGUMENT;
+    auto value = liberafx::SceneLight{};
+    static_assert(sizeof(value) == sizeof(*light));
+    std::memcpy(&value, light, sizeof(value));
+    inputs->inputs.setLight(value);
+    return LIBERA_OK;
+}
+
 LiberaResult LIBERA_INTEROP_CALL libera_frame_inputs_report_discontinuity(LiberaFrameInputsHandle inputs, int32_t kind)
 {
     if (!inputs) return LIBERA_INVALID_HANDLE;
@@ -182,6 +193,18 @@ LiberaResult LIBERA_INTEROP_CALL libera_frame_inputs_needs_game_camera(LiberaSpa
     });
 }
 
+LiberaResult LIBERA_INTEROP_CALL libera_frame_inputs_needs_light(LiberaSpawnableHostHandle host, uint32_t* needed)
+{
+    if (!needed) return LIBERA_INVALID_ARGUMENT;
+    *needed = 0;
+    return guardedSpawnable(host, [&]() -> LiberaResult {
+        auto* native = findSpawnableHost(host);
+        if (!native) return LIBERA_INVALID_HANDLE;
+        *needed = liberafx::host::FrameInputs::needsLight(*native) ? 1u : 0u;
+        return LIBERA_OK;
+    });
+}
+
 LiberaResult LIBERA_INTEROP_CALL libera_frame_inputs_state(LiberaFrameInputsHandle inputs, const uint8_t* view,
     uint64_t viewLength, uint32_t* cut, uint32_t* discontinuity, int32_t* discontinuityKind)
 {
@@ -191,6 +214,14 @@ LiberaResult LIBERA_INTEROP_CALL libera_frame_inputs_state(LiberaFrameInputsHand
     if (cut) *cut = inputs->inputs.cut(liberafx::NameId{name}) ? 1u : 0u;
     if (discontinuity) *discontinuity = inputs->inputs.discontinuityPublished() ? 1u : 0u;
     if (discontinuityKind) *discontinuityKind = inputs->inputs.discontinuityKind();
+    return LIBERA_OK;
+}
+
+LiberaResult LIBERA_INTEROP_CALL libera_frame_inputs_put_elsewhere(LiberaFrameInputsHandle inputs, uint32_t* putElsewhere)
+{
+    if (!inputs) return LIBERA_INVALID_HANDLE;
+    if (!putElsewhere) return LIBERA_INVALID_ARGUMENT;
+    *putElsewhere = inputs->inputs.putElsewhere() ? 1u : 0u;
     return LIBERA_OK;
 }
 

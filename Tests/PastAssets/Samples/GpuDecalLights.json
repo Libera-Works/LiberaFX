@@ -2,8 +2,8 @@
   "asset": "GpuDecalLights",
   "load": {
     "problems": [],
-    "nodes": 63,
-    "connections": 67,
+    "nodes": 56,
+    "connections": 56,
     "historyEntries": 1,
     "gpuBirths": [
       {

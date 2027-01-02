@@ -21,7 +21,6 @@ internal static class ValueLogicTests
 
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] internal delegate int GraphCreate(byte[] bytes, ulong size, out IntPtr graph);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] internal delegate int GraphDestroy(IntPtr graph);
-    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] internal delegate int GraphEvaluate(IntPtr graph, byte[] particles, ulong count, IntPtr custom, ulong customStride, double[] output);
 
     public static void Run()
     {
@@ -111,8 +110,7 @@ internal static class ValueLogicTests
                     try
                     {
                         var values = new double[compiled.Stride];
-                        var particle = new byte[160];
-                        BitConverter.TryWriteBytes(particle.AsSpan(104), 1.0); // life
+                        var particle = RenderParticles.One();
                         Require(evaluate(graph, particle, 1, IntPtr.Zero, 0, values) == 0, label + " must run.");
                         var scale = values[compiled.Outputs.Single(item => item.Id == "scale").Offset];
                         Require(scale == expected, $"CPU {label} is {scale}, not {expected}.");

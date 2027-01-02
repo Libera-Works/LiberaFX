@@ -242,7 +242,7 @@ engine component of the effect shares it.
 
 - **Found by the bytes of the package.** `EffectPlans::get` compares all of them, so a package that was changed or loaded again with
   other bytes never gets the old plan.
-- **Any thread.** Packages load side by side. When two threads load the same one, both get the plan of the first. A text is read by
+- **Any thread.** Packages load side by side. A thread that asks for one that another is loading waits for it. A text is read by
   the first that asks for it, under the plan's lock.
 - **It goes with its last user.** The list of plans owns none of them. The asset of an effect holds the plan that it was
   played with, until its bytes change or it goes: the asset in Unreal and Unity (`libera_effect_plan_hold`), the package resource in
@@ -252,19 +252,34 @@ engine component of the effect shares it.
   the held plan, too; `packageReadings` counts the readings for the tests. The identity for the step debugger is made when one connects. Unity asks with the host and the scope (`libera_spawnable_host_render_description`, `libera_spawnable_host_gpu_payload`).
 - **`Prewarm` reads it all.** `EffectPlan::readAhead` (`libera_effect_plan_read_ahead`, any thread) reads what a start will ask for,
   and the asset holds it. Until 2026-12-27 `Prewarm` made the hosts only, so the first start after it read every text on the game thread.
+- **The asset reads it when it is loaded** (#589, 2027-01-02). In a game each engine calls `EffectPlans::readAtLoad` (`libera_effect_read_at_load`) where it loads
+  the asset of an effect: `PostLoad` in Unreal, `OnEnable` in Unity, in Godot the property `import_checked`, which comes last. One of the game's threads reads the
+  package, the Signals and properties, the CPU particles with the project's nodes, the draws and the GPU programs, and the asset holds them. So `Prewarm` is for hosts and for
+  what the engine makes, not for reading.
+  - Core holds the rule of the lifetime, so an engine never waits: the work has its own copy of the bytes (the one that the list of plans keeps) and knows its owner
+    weakly. An asset that goes before a thread came to it is not read.
+  - A start that comes while the package is read waits for the rest (`EffectPlans::get`). Before, both read it.
+  - Without a thread that takes the work it is done at the load. So also on a thread of Godot that loads resources: it is no thread that a game waits for.
+  - Unity's workers start for it before a game may have set `WorkerCount`. Until an effect plays, a new count starts them again.
+  - The editors do not read at load: they load every effect of a project, and few of them play.
+  - The first reading also makes the tables that Core has once in a process (its nodes, its GPU instructions), so no first play makes them.
+  - An effect with soft libraries has only its package read: what it plays is another package, known when they are bound.
+  - It takes memory for each effect that is loaded and does not play: the plan with a copy of the package's bytes. Not measured yet.
 - **A render configuration is parsed once** for its three readings (host, draws, GPU programs); the parsed tree goes when all three
   have had it. Before, a first start parsed it three to four times.
 - **Two readings of a package** (#652). A large package is mostly the data of its libraries, and most of its reading was the SHA-256 that
   compares each of them with its key. An engine's import makes that check once (`packageMayBeImported`), so the asset's own bytes are read
   without it: `EffectPlans::getImported`, `libera_effect_plan_hold_imported`. Everything else is checked as before. Bytes from
-  elsewhere, such as a live preview, a package bound to a library and a custom engine's file, take `EffectPlans::get` and
+  elsewhere, such as a live preview and a custom engine's file, take `EffectPlans::get` and
   `libera_effect_plan_hold`, which check everything; whoever does not choose gets those. Unity and Godot keep with the asset that its import
   has checked it (`importChecked`, `import_checked`; other bytes drop it); in Unreal `SetPackageBytes` checks every package.
-- **Next step, not built: effects with soft libraries** (#652). Their start still reads the package twice. The first reading gives the slots.
-  Binding then works on bytes: for each slot it makes the key of the library (a SHA-256 of its data, as the file has none) and writes the package
-  again with that key. The result is not the bytes that the import checked, so its plan is read with the hash of every library in it. The proposal:
-  bind a library to the plan that the asset holds, and keep the key with the library asset, made once at its import. The store then keeps the bound
-  plan under the package and the keys of its libraries, and a start writes no bytes and makes no hash.
+- **Effects with soft libraries** (#589). What they play is another package: that of the asset with the key of a library in each slot.
+  `EffectPlans::bind` (`libera_effect_plan_bind`) makes it from the plan that the asset holds, in one reading for all slots and without a hash: only the keys
+  of the slots are other bytes. The plan of the asset knows what was bound to it by the keys of the libraries, so the next start with the same
+  libraries reads, writes and hashes nothing. The asset holds both plans. Before, each start read the package twice for each slot, made the SHA-256 of each
+  library and of all that is embedded, and read the result once more.
+  - The key of a library is made when the library is registered, that is when the engine loads its asset. To keep it from the import is not built.
+  - The first start with a library still reads the bound package on the game thread, unless the game calls `Prewarm`.
 - A text that cannot be read is not kept: the next start says the same error again. When the project's own GPU operators change, the
   programs are read again.
 
@@ -567,6 +582,10 @@ compiled 6 compute shaders before and compiles none now. Unity (#272) used to cl
 editor each clone compiled on its own (#253). Now every procedural texture dispatches the one shipped ComputeShader and
 binds its buffer, output and inputs right before each dispatch; `Dispatch` takes them as they are at that moment.
 
+`force_sync` is a wait only in a project with `rendering/driver/threads/thread_model` = Separate, which Godot 4.8 calls experimental. With the
+default, Safe, there is no render thread: `call_on_render_thread` runs the task at once on the main thread. In a project with Separate an effect with GPU
+particles waits at its start, and again in every frame in which it steps (`PackageGpuRenderer::advance`).
+
 **Between starts of the game (#311, as built).** `sharedCompute` keeps the driver's binary of each program in
 `user://libera_fx/compute_shaders` (`src/Gpu/LiberaFxGodotComputeFiles.*`), because on Direct3D 12 the step from SPIR-V
 to that binary is most of the first GPU play. Godot has no call for this: `shader_create_from_spirv` translates each time,
@@ -588,7 +607,7 @@ same project translated everything again.
   before it is deleted. `shared_programs_smoke` ends one user of each kind while another goes on.
 - Not covered: the three programs with a vertex and a fragment stage (the drawn Fluid 3D volume, render target sprites, the
   layer composite and its depth), which `sharedCompute` does not make.
-`LiberaFxProceduralCacheVerification.RunSharedShader` checks that later textures make no ComputeShader object and keep
+`LiberaFxProceduralCacheVerification`, a part of `LiberaFxAssetKeepsVerification`, checks that later textures make no ComputeShader object and keep
 their own pixels, and the Slash, Shockwave and Beam captures are identical to before. Under the measuring lock, the frame
 in which 1000 ElementHits launchers take their first hit is 60 ms before and 59.5 ms after in the editor's play mode:
 unlike Godot, a Unity clone of a compiled ComputeShader cost little there. The gain is no per-texture shader object, and no

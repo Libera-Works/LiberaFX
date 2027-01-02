@@ -66,6 +66,18 @@ public sealed record Fluid2DSettings
     /// </summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public float FieldDepth { get; init; }
+    /// <summary>The source pours on a ring with this radius (metres), Source Radius to both sides of it; 0: in a circle.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public float SourceRing { get; init; }
+    /// <summary>The drain takes this part of the fluid in its middle away in a second, and the flow runs there; 0: no drain.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public float DrainStrength { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public float? DrainX { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public float? DrainY { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public float? DrainRadius { get; init; }
 }
 
 public enum Fluid2DField
@@ -132,7 +144,10 @@ public static class Fluid2DCompiler
             !Range(settings.SourceVelocityX, -1000, 1000) || !Range(settings.SourceVelocityY, -1000, 1000) ||
             !Range(settings.Buoyancy, -100, 100) || !Range(settings.Vorticity, 0, 100) || !Range(settings.ColorR, 0, 1) ||
             !Range(settings.ColorG, 0, 1) || !Range(settings.ColorB, 0, 1) || !Range(settings.ColorA, 0, 1) ||
-            !Range(settings.ExposureCompensation, 0, 1) || !Range(settings.FieldDepth, 0, 10000))
+            !Range(settings.ExposureCompensation, 0, 1) || !Range(settings.FieldDepth, 0, 10000) ||
+            !Range(settings.SourceRing, 0, 10000) || !Range(settings.DrainStrength, 0, 100) ||
+            !Range(settings.DrainX ?? .5f, 0, 1) || !Range(settings.DrainY ?? .5f, 0, 1) ||
+            !Range(settings.DrainRadius ?? .1f, 0.0001f, 10000))
         {
             throw new ArgumentException("Invalid or unsupported 2D fluid settings.", nameof(settings));
         }
@@ -376,14 +391,19 @@ public static class Fluid2DCompiler
         ];
         var forces = Fluid2DForceCompiler.Uniforms(settings.Forces, time);
         forces[2] = pushedBy + 1;
-        // Domain-to-effect rows 0..2 and effect-to-domain rows 3..4 start as identity.
-        var placement = new float[5 * 4 + 4];
+        // Domain-to-effect rows 0..2 and effect-to-domain rows 3..4 start as identity; then the drain, the word count and the ring.
+        var placement = new float[5 * 4 + 4 + 4];
         placement[0] = placement[5] = placement[10] = placement[12] = placement[17] = 1;
+        placement[20] = settings.DrainX ?? .5f;
+        placement[21] = settings.DrainY ?? .5f;
+        placement[22] = settings.DrainRadius ?? .1f;
+        placement[23] = settings.DrainStrength;
+        placement[25] = settings.SourceRing;
         return [.. values, .. forces, .. placement];
     }
 
-    /// <summary>The model and force constants (liberafx::gpu::Fluid2DUniforms): 32 float4, five placement float4 and the World Field word count.</summary>
-    public const int UniformBytes = 608;
+    /// <summary>The model and force constants (liberafx::gpu::Fluid2DUniforms): 32 float4, five placement float4, the drain, the World Field word count and the ring of the source.</summary>
+    public const int UniformBytes = 624;
 
     // The kernels are the fixed shader SDK module Core/Shared/Shaders/Fluid2D.
     public const string ShaderModuleId = "fluid-2d";

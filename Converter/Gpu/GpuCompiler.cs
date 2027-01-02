@@ -79,7 +79,6 @@ public static class GpuCompiler
     private static GpuProgram Canonical(GpuProgram p, bool preserveKernelOrder = false) => p with
     {
         Attributes = p.Attributes.OrderBy(x => x.Id, StringComparer.Ordinal).ToList(),
-        Resources = p.Resources.OrderBy(x => x.Id, StringComparer.Ordinal).ToList(),
         Kernels = (preserveKernelOrder ? p.Kernels.AsEnumerable() : p.Kernels.OrderBy(x => x.Id, StringComparer.Ordinal)).Select(k => k with
         {
             Nodes = k.Nodes.OrderBy(x => x.Id, StringComparer.Ordinal).ToList(),
@@ -131,8 +130,8 @@ public static class GpuCompiler
     {
         if (l.MaxJsonBytes < 1 || l.MaxJsonDepth is < 1 or > 64 || l.MaxPropertiesPerObject < 1 ||
             l.MaxKernels is < 1 or > 1024 || l.MaxNodesPerKernel is < 1 or > 65536 ||
-            l.MaxTextureSlots is < 1 or > 1024 || l.MaxFlowSteps is < 1 or > 4096 ||
-            l.MaxParticleBytes < GpuParticleLayout.FullBytes || l.MaxResourceTexels < 1)
+            l.MaxFlowSteps is < 1 or > 4096 ||
+            l.MaxParticleBytes < GpuParticleLayout.FullBytes)
             throw new ArgumentOutOfRangeException(nameof(l), "Invalid or unsafe compiler limits.");
     }
 
@@ -154,9 +153,9 @@ public static class GpuCompiler
         if (p.Capacity == 0 || (ulong)p.Capacity * GpuParticleLayout.FullBytes > limits.MaxParticleBytes ||
             (ulong)p.Capacity * GpuParticleLayout.FullBytes > uint.MaxValue)
             Add("Capacity", "Particle allocation is zero or exceeds byte/address limits.");
-        if (p.Attributes is null || p.Resources is null || p.Kernels is null || p.Flow is null)
+        if (p.Attributes is null || p.Kernels is null || p.Flow is null)
         { Add("NullCollection", "Program collections cannot be null."); return d.AsReadOnly(); }
-        if (p.Kernels.Count > limits.MaxKernels || p.Resources.Count > 1024 || p.Flow.Count > limits.MaxFlowSteps ||
+        if (p.Kernels.Count > limits.MaxKernels || p.Flow.Count > limits.MaxFlowSteps ||
             p.Attributes.Count > limits.MaxAttributes)
         { Add("Limit", "Program collection limit exceeded."); return d.AsReadOnly(); }
         var all = new HashSet<string>(StringComparer.Ordinal) { p.Id };
@@ -184,23 +183,6 @@ public static class GpuCompiler
         GpuConstraints.Validate(p, attributes, d);
         GpuOrientation.Validate(attributes, d);
         GpuBirthNumber.Validate(p, attributes, d);
-        var resources = new Dictionary<string, ResourceDeclaration>(StringComparer.Ordinal);
-        foreach (var r in p.Resources)
-        {
-            if (r is null) { Add("Resource", "Null resource."); continue; }
-            GlobalId(r.Id);
-            if (ValidId(r.Id)) resources.TryAdd(r.Id, r);
-            if (!Enum.IsDefined(r.Kind)) Add("ResourceKind", "Unknown resource kind.");
-            if (r.Kind != ResourceKind.Texture2D)
-                Add("UnsupportedResource", "Storage textures and buffers are reserved, not implemented.");
-            if ((r.Width == 0) != (r.Height == 0) || (ulong)r.Width * r.Height > limits.MaxResourceTexels)
-                Add("ResourceSize", "Texture dimensions must both be zero (external) or bounded positive values.");
-        }
-        // Limit gpu-texture-slots (Editor/Assets/Limits/Limits.json): the kernel binds 4 textures; the editor cites the limit by code.
-        if (p.Kernels.All(k => k?.Nodes is not null && k.Nodes.All(n => n is not null)) &&
-            p.Resources.All(r => r is not null) && GpuSceneDepth.Resources(p).Count is var slots && slots > limits.MaxTextureSlots)
-            Add("TextureSlots", $"A GPU Particle reads at most {limits.MaxTextureSlots} textures (its own and Scene Depth); this one needs {slots}. " +
-                "Use fewer textures in this GPU Particle or split it.");
         var kernels = new Dictionary<string, KernelGraph>(StringComparer.Ordinal);
         foreach (var k in p.Kernels)
         {
@@ -208,7 +190,7 @@ public static class GpuCompiler
             GlobalId(k.Id);
             if (ValidId(k.Id)) kernels.TryAdd(k.Id, k);
             if (!Enum.IsDefined(k.Stage) || k.Stage == KernelStage.Render) Add("Stage", k.Stage == KernelStage.Render ? "Render kernels are compiled from a renderer's Render Graph and are not stored in the program." : "Unsupported kernel stage.", k.Id);
-            ValidateKernel(k, attributes, resources, limits, d, p.WorldFields, p.PointSets);
+            ValidateKernel(k, attributes, limits, d, p.WorldFields, p.PointSets);
             GpuVariables.Validate(k, p, d);
             GpuGroupCards.Validate(k, d);
         }
@@ -244,7 +226,6 @@ public static class GpuCompiler
                 if (rendered || f.Kind == FlowKind.Spawn && updated)
                     Add("FlowOrder", "Spawn must precede Update, and all kernels must precede rendering.");
                 if (f.Kind == FlowKind.Update) updated = true;
-                if (f.Resource is not null) Add("FlowBinding", "Particle kernels do not accept a texture resource.");
                 if (f.Kernel is null || !kernels.TryGetValue(f.Kernel, out var kernel))
                     Add("UndefinedKernel", "Flow references an undefined kernel.");
                 else
@@ -258,9 +239,6 @@ public static class GpuCompiler
             {
                 rendered = true;
                 if (f.Kernel is not null) Add("FlowBinding", "Billboard rendering does not reference a compute kernel.");
-                // A render step's texture is optional: a Model step takes its textures from its materials only.
-                if (f.Resource is not null && (!resources.TryGetValue(f.Resource, out var r) || r.Kind != ResourceKind.Texture2D))
-                    Add("UndefinedResource", "A render step's texture must be a Texture2D resource.");
             }
         }
         if (p.Flow.Count == 0) Add("EmptyFlow", "At least one execution step is required.");
@@ -269,7 +247,7 @@ public static class GpuCompiler
 
     private static bool ValidId(string? id) => !string.IsNullOrWhiteSpace(id) && id.Length <= 128 && !id.Any(char.IsControl);
     private static void ValidateKernel(KernelGraph k, Dictionary<string, GpuType> attrs,
-        Dictionary<string, ResourceDeclaration> resources, GpuLimits limits, List<GpuDiagnostic> d, IReadOnlyList<string>? worldFields = null,
+        GpuLimits limits, List<GpuDiagnostic> d, IReadOnlyList<string>? worldFields = null,
         IReadOnlyList<string>? pointSets = null)
     {
         void Add(string c, string m, string? n = null, string? pin = null) => d.Add(new(c, m, k.Id, n, pin,
@@ -286,7 +264,7 @@ public static class GpuCompiler
             if (!local.Add(n.Id)) Add("DuplicateId", "Duplicate kernel-local ID.", n.Id);
             nodes.TryAdd(n.Id, n);
         }
-        var check = new GpuNodeCheck(k.Stage, resources, worldFields, pointSets, Add);
+        var check = new GpuNodeCheck(k.Stage, worldFields, pointSets, Add);
         foreach (var n in nodes.Values)
         {
             if (!Enum.IsDefined(n.Type) || n.Type == GpuType.Quaternion)

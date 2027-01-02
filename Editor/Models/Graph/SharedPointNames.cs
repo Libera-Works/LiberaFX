@@ -51,7 +51,6 @@ public static partial class SharedPointNames
     /// <summary>The reserved attribute every read may take: 1 while the point is published, 0 while it fades.</summary>
     public const string AliveAttribute = "Alive";
     public const int MaximumNames = 4096;
-    public const int MaximumAttributes = 15;
     public const int MaximumNameBytes = 512;
     /// <summary>The most names one read expands to (Core kLbMaxSharedReadNames).</summary>
     public const int MaximumReadNames = 64;
@@ -148,8 +147,6 @@ public static partial class SharedPointNames
     private static void ValidateAttributes(SharedPointName entry)
     {
         if (entry.Attributes is null) throw new InvalidDataException($"Shared name '{entry.Name}' needs an attribute list (it may be empty).");
-        if (entry.Attributes.Count > MaximumAttributes)
-            throw new InvalidDataException($"Shared name '{entry.Name}' carries at most {MaximumAttributes} attributes.");
         if (entry.Attributes.Count(item => item?.Name == SharedPointConversions.Normal) > 1)
             throw new InvalidDataException($"Shared name '{entry.Name}': Attribute '{SharedPointConversions.Normal}' is declared twice.");
         var text = string.Join(", ", entry.Attributes.Where(item => item?.Name != SharedPointConversions.Normal).Select(item => $"{item?.Name}:{item?.Type}"));

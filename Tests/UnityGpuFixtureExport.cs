@@ -46,7 +46,6 @@ internal static class UnityGpuFixtureExport
     internal static byte[] Payload(string name, GpuProgram program)
     {
         var state = new GpuEditorState { Program = program };
-        state = state with { ResourceAssetPaths = program.Resources.ToDictionary(r => r.Id, _ => "builtin:white") };
         var definition = GraphNodeDefinition.Find(new("GpuParticle"))!;
         var node = RenderGraphSchema.WithDefault(new(Guid.NewGuid(), definition.Kind, name, 0, 0, definition.PortType, definition.PortCategory,
             Parameters: [new(GpuParticleEditorService.ParameterId, "gpuState", JsonSerializer.SerializeToElement(state, GpuParticleEditorService.Json))]));

@@ -510,11 +510,12 @@ static auto readPackage(const std::uint8_t* bytes, std::size_t byteCount, Spawna
             auto any = package.seed != 0;
             for (auto& template_ : package.templates)
             {
-                auto typed = false;
-                auto seed = std::uint32_t{};
-                if (!reader.readBoolean(typed) || (typed && !reader.readU32(seed))) return Result::InvalidBinary;
-                if (typed) template_.seed = seed;
-                any = any || typed;
+                auto source = std::uint8_t{};
+                if (!reader.readU8(source) || source > 2) return Result::InvalidBinary;
+                template_.seed.source = static_cast<math::SystemSeedSource>(source);
+                if (template_.seed.source == math::SystemSeedSource::Fixed && !reader.readU32(template_.seed.number)) return Result::InvalidBinary;
+                if (template_.seed.source == math::SystemSeedSource::TrulyRandom && !package.seedSource.takesTrulyRandom) return Result::InvalidBinary;
+                any = any || source != 0;
             }
             if (!any) return Result::InvalidBinary;
         }
@@ -562,6 +563,9 @@ static auto readPackage(const std::uint8_t* bytes, std::size_t byteCount, Spawna
                 }) || package.globals.empty())
                 return Result::InvalidBinary;
         }
+        const auto readTrail = [&](double& seconds) { // #654
+            return reader.readF64(seconds) && std::isfinite(seconds) && seconds > 0;
+        };
         // #369: what the life of a template's instances needs, present only with its header flag.
         if (headerFlags & kLbPackageHeaderTemplateLife)
         {
@@ -589,6 +593,8 @@ static auto readPackage(const std::uint8_t* bytes, std::size_t byteCount, Spawna
                         return Result::InvalidBinary;
                     item.onDestroyNodeId = id;
                 }
+                if ((fields & kLbTemplateLifeTrail) && !readTrail(item.trailSeconds))
+                    return Result::InvalidBinary;
             }
             if (!any)
                 return Result::InvalidBinary;
@@ -600,6 +606,8 @@ static auto readPackage(const std::uint8_t* bytes, std::size_t byteCount, Spawna
                 return Result::InvalidBinary;
             package.rootLifeNodeId = id;
         }
+        if ((headerFlags & kLbPackageHeaderRootTrail) && !readTrail(package.rootTrailSeconds))
+            return Result::InvalidBinary;
         // #369: values that go from the instances up into their parent scope.
         if (headerFlags & kLbPackageHeaderValueRoutes)
         {
@@ -648,7 +656,6 @@ static auto readPackage(const std::uint8_t* bytes, std::size_t byteCount, Spawna
             auto count = std::uint32_t{};
             if (!reader.readU32(count) || count == 0 || count > reader.remaining() / 17) return Result::InvalidBinary;
             package.systemSeeds.resize(count);
-            auto random = false;
             for (auto index = std::size_t{}; index < count; ++index)
             {
                 auto& system = package.systemSeeds[index];
@@ -657,9 +664,24 @@ static auto readPackage(const std::uint8_t* bytes, std::size_t byteCount, Spawna
                     (index != 0 && !(package.systemSeeds[index - 1].id < system.id)))
                     return Result::InvalidBinary;
                 system.source = static_cast<math::SystemSeedSource>(source);
-                random = random || system.source == math::SystemSeedSource::TrulyRandom;
+                if (system.source == math::SystemSeedSource::TrulyRandom && !package.seedSource.takesTrulyRandom) return Result::InvalidBinary;
             }
-            if (random != ((headerFlags & kLbPackageHeaderSystemTrulyRandom) != 0)) return Result::InvalidBinary;
+        }
+        if (headerFlags & kLbPackageHeaderPauses) // #515
+        {
+            auto count = std::uint32_t{};
+            if (!reader.readU32(count) || count == 0 || count > package.templates.size()) return Result::InvalidBinary;
+            auto next = std::uint32_t{};
+            for (auto row = std::uint32_t{}; row < count; ++row)
+            {
+                auto index = std::uint32_t{};
+                auto pause = SpawnablePackageTemplate::Pause{};
+                if (!reader.readU32(index) || index < next || index >= package.templates.size() || !reader.readGuid(pause.nodeId) ||
+                    !reader.readU8(pause.component) || pause.component > 3 || pause.nodeId == std::array<std::uint8_t, 16>{})
+                    return Result::InvalidBinary;
+                package.templates[index].pausedBy = pause;
+                next = index + 1;
+            }
         }
         // #141: the saved asset's identity closes the package when the header flag says so (never all zero).
         if (headerFlags & kLbPackageHeaderAssetId)

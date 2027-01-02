@@ -1,7 +1,7 @@
 # Text as points (#116)
 
 Status: design, 2026-12-23, third version: the letters are curves that the author adds in a dialog (the user's idea), and no font but the
-editor's own is shipped. Stages 1 and 2 are built; 3 and 4 are not. Stages are in section 8, decisions in section 9.
+editor's own is shipped. Stages 1 and 2 are built; 3 is [letters as shapes](letters-as-shapes.md), 4 is [pairs, joined letters and vertical writing](text-layout.md). Stages are in section 8, decisions in section 9.
 Builds on [Point Sets](point-sets-attributes.md), [baked data](bake.md), [shapes](shape-attribute.md) and
 [Particle Goal](particle-goal.md).
 
@@ -43,7 +43,7 @@ Field and Topology from letters; ribbons along outlines; copies of a model on ea
 5. **OK** makes the card with the letters in it. **Cancel** adds nothing.
 6. The card shows the text, the font and the number of points. **Edit text...** opens the same dialog again.
 
-Adding, or a change in the dialog, is one undo step. A tool (MCP) sets `text`, `font`, `secondFont` and `weight` like any other setting, without the dialog; the letters follow in the same step.
+Adding, or a change in the dialog, is one undo step. A tool (MCP) sets `text`, `font`, `secondFont`, `weight`, `pairs` and `vertical` like any other setting, without the dialog; the letters follow in the same step.
 
 | In the dialog | Values | Start value |
 | --- | --- | --- |
@@ -155,11 +155,10 @@ same bits on every system. No engine and no plugin has any code for text.
 - *Outline and Fill:* the inner points keep 0.6 of the Spacing away from the outline, so that no two points clump.
 
 **Japanese.** No special case in the code: a letter is one user-perceived character (also with a combining mark), taken from the first font that
-has it. A kanji at size 1 with Spacing 0.03 gives a few hundred points. Vertical writing is a later stage: it needs the
-vertical forms of small letters and brackets, not only another direction.
+has it. A kanji at size 1 with Spacing 0.03 gives a few hundred points.
 
-**Pairs of letters** ("AV") are not moved together in the first stage. A later stage does it, with the shaping library that Avalonia
-also brings (HarfBuzzSharp, MIT); scripts whose letters join, such as Arabic, need the same step and are refused until then.
+**Pairs of letters** ("AV"), scripts whose letters join, and vertical lines: [the layout of a text](text-layout.md), with the shaping library that Avalonia
+also brings (HarfBuzzSharp, MIT).
 
 ## 5. Text that changes while the game runs
 
@@ -217,8 +216,8 @@ letters in a project file or in an effect no source above has a clear sentence**
   imported models need as well. What a text adds is the cutting of closed curves with holes into triangles, once, in the converter.
 - **Along the letters.** The line from outline points is there in stage 1 (primitives of the set, and `Outline` and `Along`). The curves themselves, for a Sweep, Sample
   Curve and a ribbon that is smooth at any size, need several curves in one set (stage 2). *Points: Curves* gives them: one closed curve for each outline, in
-  reading order. Up looks at the reader, so the Normal does too, and the Binormal lies in the plane of the text. The set then has no columns: what a
-  letter is has to come with the strips.
+  reading order. Up looks at the reader, so the Normal does too, and the Binormal lies in the plane of the text. The curves of a letter are a
+  part with `Letter`, `Line`, `LetterPlace` and `LetterCenter` ([letters as shapes](letters-as-shapes.md)).
 - **Emit from Shape:** Points always; Edge (anywhere along the line) for Outline and for Outline and Fill. Inside and Surface are grey until there are triangles, with
   the usual reason.
 - **Morph:** from letters to a model or another text with Point Set Count and Index, unchanged.

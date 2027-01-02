@@ -214,6 +214,66 @@ void reuseMatchesFresh(const std::string& path, const char* label,
     check(libera_spawnable_host_pool_release(pool));
 }
 
+// #581: a Point Set whose mesh the game does not have is empty. The effect plays and tells it once, the host says twice a second that the
+// engine may try again, and the particles start on the mesh once it is there.
+void missingMesh(const std::string& path)
+{
+    const auto bytes=readFile(path);
+    auto package=SpawnablePackage{};
+    require(loadSpawnablePackage(bytes.data(),bytes.size(),package)==Result::Ok && package.cpuPrograms.size()>24,"Invalid missing mesh fixture.");
+    auto id=std::array<std::uint8_t,16>{};
+    std::copy_n(package.cpuPrograms.data()+8,16,id.data());
+    LiberaSpawnableHostHandle host=0;
+    check(libera_spawnable_host_create(bytes.data(),bytes.size(),32,4*1024*1024,128,10000,&host));
+    const auto needed=[&] {
+        char names[512]{};
+        auto size=std::uint32_t{}, count=std::uint32_t{};
+        check(libera_spawnable_host_point_set_mesh_identities(host,names,sizeof(names),&size,&count));
+        return std::string(names);
+    };
+    const auto message=[&] {
+        char text[1024]{};
+        auto size=std::uint32_t{};
+        check(libera_spawnable_host_point_set_message(host,text,sizeof(text)-1,&size));
+        return std::string(text,size);
+    };
+    const auto turn=[&] { auto now=std::uint32_t{9}; check(libera_spawnable_host_take_point_set_assets_turn(host,&now)); return now; };
+    const auto onMesh=[&] {
+        auto count=std::uint32_t{}, found=0u;
+        check(libera_spawnable_host_cpu_particle_count(host,id.data(),&count));
+        for (auto index=0u;index<count;++index)
+        {
+            LiberaCpuParticleSnapshot one{};
+            check(libera_spawnable_host_cpu_particle_at(host,id.data(),index,&one));
+            found+=one.position[1]>=4.9f;
+        }
+        return found;
+    };
+    auto frame=0;
+    const auto play=[&](int frames) {
+        auto turns=0u;
+        for (const auto end=frame+frames;frame<end;++frame)
+        {
+            turns+=turn();
+            check(libera_spawnable_host_advance(host,frame/60.0,frame==0 ? 0.0 : 1.0/60));
+        }
+        return turns;
+    };
+    require(needed()=="/Game/FX/Rock" && message().empty() && play(1)==0,"The host does not ask for its mesh.");
+    const auto told=message();
+    require(told.find("Point Set '")!=std::string::npos && told.find("'/Game/FX/Rock'")!=std::string::npos && message().empty(),
+        "The host does not name the missing mesh once.");
+    const auto turns=play(120);
+    require(turns>=3 && turns<=4 && onMesh()==0 && message().empty(),"The host does not ask again twice a second while a mesh is missing.");
+    LiberaProceduralModelVertex vertices[3]{};
+    for (auto& vertex : vertices) { vertex.position[1]=5; vertex.normal[1]=1; vertex.color[0]=vertex.color[3]=1; }
+    vertices[1].position[0]=1; vertices[2].position[2]=1;
+    const std::uint32_t indices[3]={0,1,2};
+    check(libera_spawnable_host_set_point_set_mesh(host,"/Game/FX/Rock",vertices,3,indices,3));
+    require(needed().empty() && play(60)<=1 && play(60)==0 && onMesh()>=100 && message().empty(),"The Point Set does not fill when its mesh comes.");
+    check(libera_spawnable_host_release(host));
+}
+
 void reuseFixtures(const std::string& root)
 {
     const double ownerMatrix[16]={1,0,0,1.5, 0,1,0,-2, 0,0,1,0.75, 0,0,0,1};
@@ -269,6 +329,7 @@ void reuseFixtures(const std::string& root)
         const std::uint32_t indices[3]={0,1,2};
         check(libera_spawnable_host_set_point_set_mesh(host,names,vertices,3,indices,3));
     });
+    missingMesh(root+"/point-set/missing-mesh.lfxp");
     // #534: an Effect Graph that reads Point Sets before each step: a replay reads the sets of its own first step, not the last ones of the other user.
     reuseMatchesFresh(root+"/effect-node/host-point-sets.lfxp","Points of the game",[&](LiberaSpawnableHostHandle host) {
         LiberaProceduralModelVertex points[2]{};

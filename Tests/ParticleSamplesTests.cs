@@ -72,6 +72,7 @@ internal static class ParticleSamplesTests
     // #503: what does not end by itself stands where its owner stands, and goes with it.
     private static void RequireAtOwner(string name, GraphSnapshot graph)
     {
+        graph = RerouteLowering.Lower(graph);   // the matrix may come by name
         bool FromOwner(Guid id) => graph.Nodes.Any(node => node.Id == id && OwnerMatrixLowering.IsNode(node.Kind)) ||
             graph.Connections.Any(edge => edge.TargetNodeId == id && FromOwner(edge.SourceNodeId));
         foreach (var draw in graph.Nodes.Where(node => DirectDrawSchema.IsNode(node.Kind)))
@@ -181,7 +182,6 @@ internal static class ParticleSamplesTests
                 var state = GpuParticleEditorService.ReadState(consumer);
                 var update = state.Program.Kernels.Single(kernel => kernel.Stage == KernelStage.Update);
                 if (GpuParticleEditorService.ReadState(producer).Fluid2D is null ||
-                    state.GeneratedResources is { Count: > 0 } ||
                     !update.Nodes.Any(node => node.Op == GpuOp.WorldField && node.Resource == producer.Name && node.ComponentIndex == GpuWorldFields.Outputs["velocity"]) ||
                     !update.Nodes.Any(node => node.Op == GpuOp.WorldField && node.Resource == producer.Name && node.ComponentIndex == GpuWorldFields.Outputs["density"]) ||
                     !update.Writes.Any(write => write.Attribute == "Position"))
@@ -198,6 +198,15 @@ internal static class ParticleSamplesTests
                 if (fluids.GetArrayLength() != 1 || !fluids[0].TryGetProperty("pushedBy", out var index) ||
                     index.GetInt32() != table.Find("Air"))
                     throw new InvalidOperationException("FluidSmoke must be pushed by the Air Field.");
+            }
+            if (name == "FluidToonGround")
+            {
+                // #346: a ring with a drain in it, whose thickness a masked material turns into flat tones.
+                var fluid = LiberaFx.Tests.LocalFieldTestGraphs.LocalGraph(graph)!.Nodes.Single(node => node.Kind == GpuParticleEditorService.FluidKind);
+                var (settings, consumer) = (GpuParticleEditorService.ReadState(fluid).Fluid2D!, GpuParticleEditorService.ReadState(fluid).GeneratedConsumers!.Single());
+                var material = graph.Nodes.Single(node => node.Id == consumer.TargetNodeId);
+                if (settings.SourceRing <= 0 || settings.DrainStrength <= 0 || consumer.OutputId != "FieldOutput" || material.ChildGraph!.Nodes.All(node => node.GroupAsset?.Id != StandardModules.ToonShadingId))
+                    throw new InvalidOperationException("FluidToonGround must show a ring of smoke with a drain through the group Toon Shading.");
             }
             if (name is "Fluid3DThickSmoke" or "Fluid3DExplosion")
             {
@@ -219,6 +228,17 @@ internal static class ParticleSamplesTests
                 if (volumes.GetArrayLength() != 1 || volumes[0].GetProperty("nodeId").GetGuid() != producer.Id ||
                     GpuParticleEditorService.ReadState(producer).Fluid3D is null || GpuParticleEditorService.ReadState(producer).Fluid2D is not null)
                     throw new InvalidOperationException(name + " must deliver its Fluid 3D node as one fluid3DPrograms entry.");
+                var settings = GpuParticleEditorService.ReadState(producer).Fluid3D!;
+                // #399: what the patches of foam are born from, and the surface they stay on, are of the one water.
+                if (name is "Fluid3DSprayFoam" or "Fluid3DRockingTank" && (!graph.Nodes.Any(node => node.Name == "Foam patches") || settings.Model != Fluid3DModel.Water))
+                    throw new InvalidOperationException(name + " must have patches of foam on its water.");
+                // #498: a closed tank; only the wind Field, whose strength is a wire, moves the water.
+                if (name == "Fluid3DRockingTank" && (settings.SourceEnabled || !volumes[0].TryGetProperty("pushedBy", out _) ||
+                        !LiberaFx.Tests.LocalFieldTestGraphs.LocalGraph(graph)!.Connections.Any(wire => wire.TargetPortId == "strength")))
+                    throw new InvalidOperationException("Fluid3DRockingTank must be closed and pushed by a Field whose strength changes.");
+                // #528: a shape fills the smoke, and nothing is simulated.
+                if (name == "Fluid3DCloud" && (!settings.Still || settings.Light?.Source != Fluid3DLightSource.Scene || !volumes[0].TryGetProperty("filledBy", out _)))
+                    throw new InvalidOperationException("Fluid3DCloud must stand still, filled by a Field and lit by the scene.");
                 if (name == "Fluid3DParticles")
                 {
                     var consumer = LiberaFx.Converter.Cpu.RunsOnLowering.Lower(graph).Nodes.Single(node => node.Kind.Value == "GpuParticle");

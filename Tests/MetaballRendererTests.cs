@@ -42,7 +42,6 @@ public static class MetaballRendererTests
         var state = GpuParticleEditorService.ReadState(gpu);
         var program = state.Program;
         var flow = program.Flow.Single(item => item.Kind == FlowKind.RenderSprite);
-        program.Flow[program.Flow.IndexOf(flow)] = flow with { Resource = null };
         state.RendererSettings[flow.Id] = new GpuRendererSettings(Renderer: GpuSpriteRenderer.Metaball);
         var child = GpuRenderGraph.Synchronize(gpu.ChildGraph, state, gpu.Id);
         gpu = gpu with
@@ -64,6 +63,7 @@ public static class MetaballRendererTests
         }
         File.WriteAllBytes(Path.Combine(directory, "shared-metaball.lfxp"), EffectBinary.Compile(SharedSample()));
         File.WriteAllBytes(Path.Combine(directory, "gpu-metaball-engine.lfxp"), EffectBinary.Compile(GpuEngineMaterialSample()));
+        MetaballShapeTests.WriteFixtures(directory);
     }
 
     // #499: two CPU Metaball Renderers with the same values on one system: an engine builds and sends one surface for both.
@@ -103,6 +103,7 @@ public static class MetaballRendererTests
 
     public static void Run()
     {
+        MetaballShapeTests.Run();
         // 1. CPU Metaball Renderer
         var cpuGraph = CpuSample(out var system);
         var cpuDef = GraphNodeDefinition.All.Single(d => d.Namespace == "LiberaFx" && d.TypeName == "CpuParticleMetaballRenderer");

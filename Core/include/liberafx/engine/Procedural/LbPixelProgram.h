@@ -46,7 +46,7 @@ inline constexpr std::uint32_t kPixelMaximumResolution = 8192;
 inline constexpr std::uint32_t kPixelRowTextureWidth = 256;
 
 // What a step does is in LbPixelOperations.generated.h: SharedPixelOperation (below 1000: the GPU's instructions), FusedPixelOperation and PixelOperation.
-inline constexpr std::uint32_t kPixelMaximumLinePieces = 4096; // PixelOperation::Lines
+inline constexpr std::uint32_t kPixelMaximumLineParts = 16384; // PixelOperation::Lines: 4096 pieces, and the edges of tight corners beside them
 inline constexpr std::uint32_t kPixelMaximumLineCells = 64; // a side
 // Curve levels are the 16-bit samples of a #270 table (docs/design/vm-speed.md), four in a row. A sample that holds its
 // value up to the next one (a step) has 65536 added. Equal curves share their levels.

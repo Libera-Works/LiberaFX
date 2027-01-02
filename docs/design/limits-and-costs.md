@@ -30,7 +30,7 @@ the JSON. The `--limits` test checks that the native registry (C ABI) matches th
 | Slot | Id | Counted by |
 | --- | --- | --- |
 | 0-2 | cpuSpawns, cpuEvents, cpuSignals | CPU Particle worlds (#109 drops), kept for ended scopes |
-| 3 | fieldTruncations | `bindWorldFields` when a Field leaves sources out (Max Sources) |
+| 3 | fieldTruncations | `bindWorldFields` when a Field leaves sources out (Max Sources); for particles and lines the author is told once how many (#559) |
 | 4 | particleFieldTruncations | `bindWorldFields` for a Particle Field gather beyond 65536 points |
 | 5 | fluidDrops | engine glue: fluids the pool cap refused (`addEngineCount`) |
 | 6 | visibilitySkips | engine glue: render data builds skipped as not visible (#135) |
@@ -129,6 +129,63 @@ So small groups need about 1 KB, and the groups of the samples about 1.5 KB: tho
 slot itself (552 bytes), the other half are values, node states and event masks. Values share no memory: two of them in one place would
 make the debugger and the "unchanged" tests of #297 read the wrong one. 4 MiB hold 2,730 instances of the samples' median group.
 
+#### Where these bytes are, field by field (#384, 2027-01-02)
+
+Added up from the declarations (x64, MSVC); `GeneratorSlot` in `LbGeneratorPoolInternal.h`, `Instance` in `LbVfxRuntime.h`. The slot has 568 bytes
+today, 16 more than in the measurement above (two pointers of #581), and takes 576 in both cases, since each part starts on a cache line.
+
+| The slot | Bytes | |
+| --- | --- | --- |
+| Its place, number, owner, start, Life Time, Seed | 48 | |
+| Where its values and constants are | 16 | |
+| Its state: nine flags, two results, three times | 48 | with 7 + 6 bytes of padding |
+| Lists: Signals that wait at a Delay, the live inputs last applied | 48 | two vectors, empty in most instances |
+| Its pool, for the Signal observer | 8 | the same in the whole group |
+| The `Instance`, and whether there is one | 400 | next table |
+
+| The `Instance` | Bytes | |
+| --- | --- | --- |
+| Program, values, constants, notes, extras | 40 | program and notes are the same in the whole group |
+| Times of this update (age, effect, frame; the same in real time; offset) | 56 | |
+| The same times for the next update | 40 | so that an update that is refused changes nothing |
+| Current Phase, two times | 16 | |
+| Quality and Finish State | 40 | a copy of what the host has, written for each instance and step |
+| Point Set counts and library | 32 | pointers and sizes; only graphs that read a Point Set |
+| Signals that wait at a Delay | 32 | pointer, room, count, and the vector of the slot above |
+| The Signal queue: first, count | 16 | |
+| Serial numbers: generation, states, evaluations, updates | 40 | |
+| Flags, results, failed node, Seeds | 32 | with 4 bytes of padding |
+| Counters of the pool for forces and Delays | 16 | the same in the whole group |
+| Signal observer, note of a Select | 24 | the observer is the same in the whole group |
+| The owner's phase | 8 | particle stages only |
+
+| Beside the slot (`Program::load`), in this order | Bytes |
+| --- | --- |
+| Values | 4 a word |
+| State of each node | what its descriptor says |
+| Signal queue | 8 a place |
+| What a Signal carries, in groups with a Signal Capture only | **1,032 a place of the queue** |
+| Branch clocks | 24 a branch |
+| Event masks | 8 a Signal node |
+| Changed since the last update | 1 a node |
+| Constants of its own, in groups that do not share them | 8 a component |
+
+**What could leave.** Bytes come back in steps of 64 only, so one field alone gives nothing.
+
+| | Saves | What it costs |
+| --- | --- | --- |
+| What Signals carry, and the queue: one for each thread, as the working columns are | 1,040 a place of the queue in groups with a Signal Capture, 8 in the others | by the code the queue is empty between two steps, except after an error or while a debugger has paused the instance: that one needs its own |
+| What is the same in the group behind one pointer (notes, observer, pool, counters) | 40 | one more read for each Signal |
+| Quality and Finish State: a pointer to the host's | 32 | nothing in a step; the host must keep the snapshot until the next one |
+| The list at a Delay once, not as vector and as pointer, room and count | 24 | one more read for each Delay |
+| Point Set counts and library behind one pointer | 24 | one more read for each Point Set node |
+| Counts of 8 bytes that fit in 4 | about 20 | nothing |
+| The times for the next update | 40 | a refused update would have to put the old ones back |
+
+All but the first and the last together bring the slot from 576 to 448 bytes, and the samples' median group from 1,536 to 1,408. That does not
+reach 1 KB either: the other half are values and states, and those stay. Nothing of it is built: none of it is known to cost no time before it is
+measured. Recommended: the first row, because it is the only large one, and the rest only when somebody changes these structs anyway.
+
 **Not in the group's memory limit:** its CPU particles (next section). Their size follows the particles that live, so an
 effect would lose instances in the middle of playing, depending on how many particles there are; a slot has the same size
 from the start. Only the number of instances bounds them, and the statistics show their bytes.
@@ -211,6 +268,26 @@ Trail when a particle is born.
 
 The test is `liberafx_spawnable_host_pool_tests --steady <package>`: 240 frames after the first 600 may not allocate.
 
+### What waits for a drawn frame, in Unreal (#553)
+
+Unreal keeps a write of GPU instances in the scene until a view draws that scene, with all that the write holds: for a CPU sprite, the
+packed particles of the frame. A minimized window or a loading screen that switches world rendering off draws none. Measured with 8
+snow globes in a world that no view draws:
+
+| | Memory |
+| --- | --- |
+| They play on for 600 frames | 4.6 MB more in the first 10 frames, then nothing: a newer write of a primitive takes the place of the one before |
+| They end and start again | 4.6 MB more each time, without the rule below: the scene kept the last write of a removed primitive too |
+| The world is drawn again | all of it is free within 10 frames |
+
+The rule: a primitive takes its last write back when it is removed (`FLiberaNativeInstancedMeshPrimitive::Remove` puts an empty write
+in its place). A world that is drawn in every frame did not grow. The question to the engine is `removed_writes`.
+
+The scene also deletes the proxy of a removed primitive only then. The proxy of a GPU ribbon or a metaball owns its surface on the graphics
+card: 24 MB for each fireworks effect that ended (22.5 MB of vertices, 1.5 MB of indices). It lets the surface go as soon as the
+scene hears of the removal (`DestroyRenderThreadResources`), and a write that comes later does nothing. Decal proxies are deleted at once.
+The proxy of a CPU model keeps the transforms and values of its instances in main memory until the next drawn frame.
+
 ### What stays while an effect is loaded (#647)
 
 The plays of an effect share what has to be built for it. An explosion that comes, goes and comes again a second later must not
@@ -222,6 +299,15 @@ Godot) by a plain reference, and not to the plays. The rule is the same in the t
 | a Procedural Model, a Procedural Texture, the program of a Procedural Material: constant ones, which all plays share | one that changes with time or with a value: it is its play's own |
 | the model and the texture of a Vertex Animation | a texture of the project that shows a picture of the effect, and a material that reads one: it may be of somebody else |
 | in Unreal, a material with the values of a renderer | the material of a component that has its own assets: they may be of a level |
+| what is read about the draws (next section), and in Unity the quad of the sprites | the draws of a play that has its own assets or a transferred package |
+
+The pools of prepared playbacks (`host::PreparedPools`) belong to the asset in the same way, beside its `EffectPlan` (#135): no count and no time
+limit, only `preparedPoolMemoryMiB`. They outlive a level, and go when Play ends in the editor (Unreal: `EndPlayMapDelegate`, Unity: `Application.quitting`; in Godot the game is a
+process of its own). The worlds of a process share them: statistics count all, and a trim frees idle hosts only. The questions are `prepared_pool` and, for a level that goes, `Libera.Runtime.AssetKeepsWhatIsShared`.
+
+**What is loaded and never played** has its plan too, since an effect is read when it is loaded (#589). Not measured yet: the memory of a
+game with 500 effects loaded and 20 of them played. If it is much, the plan of an effect that has not played for long may go, and come back
+by the same path, a read on a thread (`EffectPlans::readAtLoad`).
 
 It goes with the asset, and when the asset gets another package. Unity does not tell an asset that it is imported again, deleted or
 unloaded with its bundle (`AssetBundle.Unload(true)`), so the plugin looks itself: at one asset in a frame, and at all when an effect is read.
@@ -230,19 +316,49 @@ them.) The asset keeps what was built for the axes and units of its last
 play. There is no time limit and no count: an effect has as many of them as its graph has cards. The lists through which effects find
 what another one built hold nothing themselves.
 
+**In Unity, an effect's drawers stay with its object (#388).** A component that plays again, and a Spawnable Group whose instances come and go, use the
+scopes that ended (`LiberaFxRenderScope.Rest` and `PlayAgain`), so a frame in which an instance begins allocates nothing once as many have
+lived at a time. They stay while the object plays the same draws, also while it is off (an object pool of the game), and go with it or with the next effect; in
+edit mode none is kept. Only what has nothing of its play left can stay: cards of CPU sprites, and resources that do not change. A scope with GPU particles,
+models, ribbons, metaballs, fluids, decals, lights, debug draws, a Render Texture slot, a changing procedural resource, or the copy of a project's material that
+instancing needs, is made anew. There is no count: they are as many as were alive at a time.
+A draw that several instances share (`draw-batching.md` §5a) is Core's and goes when nothing is drawn at all: a lone effect makes it anew in its next play.
+
 Core's `EffectPlan` is not the owner, though the asset holds that too: the last one to let a plan go can be a worker thread, and the
 objects of an engine must go on its game thread. The question to the engines is `asset_keeps` (`Tools/test-features.json`): play, take it
 away, play again (nothing is built), another package, an unloaded asset (nothing is left).
 
+### The draws of an effect are read once (#135)
+
+Core reads the render configuration and the GPU block of each scope once for an `EffectPlan` (#394). An engine turns them into its own
+draws, with the project's assets in them. That is read once too, and the loaded effect asset holds it beside the plan. The comparison
+below is of engine objects, so each engine has its own; the rules are these for all of them:
+
+- **Constant.** Nothing changes it after the reading. What belongs to one play (buffers, nodes, material copies with values) is made from it at each start.
+- **Read again** when a start finds another Feature Level, other render target slots, other shaders of the project, or another asset in the
+  effect's bindings. A game can change an asset in place, so the shader of a material and the surfaces of a mesh are compared as well. Only
+  object identities and counts are compared, not contents.
+- **A play reads its own**, and leaves what is held alone, when its component or node has assets of its own (they may be of a level) or when it plays a
+  transferred package.
+- **It goes** with the asset, with its package, and when Play ends in the editor. An effect that plays keeps what it started with.
+- **The editor** changes assets in place: there the draws are read at each start, or let go at each import.
+
+| Engine | What is held | Its own additions |
+| --- | --- | --- |
+| Unity | `LiberaFxPreparedDraws` of `LiberaFxEffectAsset`, compared by `LiberaFxDrawInputs` | read again for other axes or units; any import lets all of it go; a package with bound Point Set libraries has other bytes at each start and reads its own |
+| Godot | `PreparedDraws` of `LiberaFxHeldPlan` (the package resource), compared by `DrawInputs` | read again for another View Place, as the Render View is in the draws; the models and materials of GPU particles are looked up at each start, because their prepared copies follow the state of the project's material |
+| Unreal | nothing yet: `FLiberaSpawnableRenderState::Prepare` makes its `FDefinition`s at each start | |
+
+It belongs to the question `asset_keeps` (Godot: `draws_kept_smoke`).
+
 ## GPU
 
-The GpuParticle kernel binds 4 UAVs (Particles, Registers, Events, SpawnState) and 8 SRVs (Instructions, WorldFieldData,
-FieldMappings, Instances as read-only `buffer`s, plus FlowMap0-3). That is 8 of Unreal's 64 SRVs and 4 of
+The GpuParticle kernel binds 4 UAVs (Particles, Registers, Events, SpawnState) and 5 SRVs (Instructions, WorldFieldData,
+FieldMappings, Instances as read-only `buffer`s, plus SceneDepth). That is 5 of Unreal's 64 SRVs and 4 of
 Unity D3D11's 8 UAVs, so there is room for a counter buffer later; the live GPU count is not read back yet (guard
-`gpu-particle-counts`) and GPU capacity is the authored capacity. A GPU Particle reads at most 4 textures
-(`gpu-texture-slots`, compile error `TextureSlots`): today only Scene Depth
-takes one. Fields, fluids and Flow Maps are read from WorldFieldData. FieldMappings holds 4 rows per slot, then the Owner
-Discontinuity rows 16-21 (22 rows, 352 bytes). Fluid 3D draws from half4 3D textures copied from the simulation
+`gpu-particle-counts`) and GPU capacity is the authored capacity. Scene Depth is the only texture of a GPU Particle (#535: three
+slots for other textures went, because nothing could fill them). Fields, fluids and Flow Maps are read from WorldFieldData.
+FieldMappings holds the 4 rows of Scene Depth, then those of the Owner Discontinuity, the Emitter Delta and the births (28 rows, 448 bytes). Fluid 3D draws from half4 3D textures copied from the simulation
 (docs/design/fluid-3d.md section 5.1). GPU time per effect is not measured (guard
 `gpu-time-per-effect`); Unreal adds engine-wide `stat gpu` scopes (LiberaFX GPU Simulate, Render Graph, Fluid 3D).
 
@@ -270,6 +386,31 @@ textures) and with 12; the middle one of three rounds on a quiet machine (2026-1
 
 The rounds of one row differ by up to 0.003 ms. A material that reads more than 4 textures was not timed. In Unreal the compiler (Shader Model 5) needs 2 to 6 % more
 time for a material shader, and the shader has about 100 instructions more.
+
+### Descriptors in Godot with Direct3D 12 (#617)
+
+Godot 4.8 has one descriptor heap for everything that a shader reads: 65,536 places, the project setting
+`rendering/rendering_device/d3d12/max_resource_descriptors` (512 to 1,000,000, read at the start). A uniform set takes one place for each buffer,
+texture and image until it is freed, and a push constant takes none. Vulkan and Metal have no such number. A set that finds no room is not
+made, and what needs it is not drawn.
+
+Read from the source of Godot 4.8 and counted in ours, not measured. A CPU sprite that draws itself:
+
+| Uniform set | Places | When |
+| --- | --- | --- |
+| Render Graph | 5 | with its first frame |
+| instances | 8 | with its first frame |
+| channels | 4 | only when a material of its own reads them (models and shared materials do not, since #617) |
+| reach, for the bounds | 3 | unless the bounds are Fixed |
+| Godot's set of the material | 19 for a Procedural Material: its values, 12 pictures, 6 tables | only when the draw draws itself (since #617) |
+| Godot's set of the MultiMesh | 1 | when it is first visible |
+
+That is 40, so about 1,600 such effects at most, and fewer while sets of the last frames wait to be freed. None of them is made for each
+frame, and none for each view, except for a draw that is split per camera. A batch takes the same once for all of its members (6 in the place
+of 5 for the Render Graph, and 2 more for the particle values), and its members take the 1 of their MultiMesh at most.
+
+`raster::uniformSet` is the one place that makes uniform sets. The first one that Godot refuses is told with the project setting. A CPU
+sprite or model whose set was refused goes on with the CPU path, which needs only the material's set.
 
 ## Engines
 

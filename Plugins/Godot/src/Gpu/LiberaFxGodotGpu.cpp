@@ -271,6 +271,7 @@ auto PackageGpuRenderer::attach(godot::Node& owner, godot::String& error) -> Res
         return fail(error, "GPU playback requires an active scene owner on Godot's main thread",
             Result::NotReady);
     }
+    impl_->ownerId = owner.get_instance_id();
     if (impl_->device != nullptr) {
         auto* root = memnew(godot::Node3D);
         root->set_name("LiberaFxGpuRoot");
@@ -500,6 +501,16 @@ auto PackageGpuRenderer::bindProceduralMaterials(ProceduralPackageRenderer& proc
     }
     return Result::Ok;
 }
+
+// #515: ScopePause::picture of the emitter's scope.
+static auto pictureOf(const SpawnableHost& host, const gpu_detail::Emitter& emitter) -> std::uint64_t
+{
+    if (emitter.instanceId == 0) return 0;
+    auto scope = SpawnableScope{SpawnableScopeKind::Instance, {}, emitter.instanceId};
+    std::copy(emitter.containerId.begin(), emitter.containerId.end(), scope.containerId);
+    return host.scopePause(scope).picture;
+}
+
 auto PackageGpuRenderer::advance(SpawnableHost& host, double elapsed, double delta,
     godot::String& error, std::uint32_t round, int fixedStep) -> Result
 {
@@ -531,6 +542,8 @@ auto PackageGpuRenderer::advance(SpawnableHost& host, double elapsed, double del
             return fail(error, "Could not read a GPU model's material input source", inputs);
         }
     }
+    render_views::reachCameras((impl_->fluids ? impl_->fluids->drawnLayers() : 0u) | (impl_->volumes ? impl_->volumes->drawnLayers() : 0u),
+        Object::cast_to<Node>(ObjectDB::get_instance(impl_->ownerId)));
     // Each fluid after those that push it, whether they are flat or not.
     auto stepFluids = true;
     if (fixedStep >= 0)
@@ -543,8 +556,8 @@ auto PackageGpuRenderer::advance(SpawnableHost& host, double elapsed, double del
     const auto lastStep = std::max(impl_->fluids ? impl_->fluids->lastStep() : 0u, impl_->volumes ? impl_->volumes->lastStep() : 0u);
     for (auto step = 0u; stepFluids && step <= lastStep; ++step)
     {
-        auto result = impl_->fluids ? impl_->fluids->advance(host, elapsed, delta, step, error) : Result::Ok;
-        if (result == Result::Ok && impl_->volumes) result = impl_->volumes->advance(host, elapsed, delta, step, error);
+        auto result = impl_->fluids ? impl_->fluids->advance(host, elapsed, delta, step, fixedStep, error) : Result::Ok;
+        if (result == Result::Ok && impl_->volumes) result = impl_->volumes->advance(host, elapsed, delta, step, fixedStep, error);
         if (result != Result::Ok) return result;
     }
     if (impl_->emitters.empty()) {
@@ -557,6 +570,14 @@ auto PackageGpuRenderer::advance(SpawnableHost& host, double elapsed, double del
     // #250: the draws of the advance's last step are the ones shown; nothing is made for those of an earlier step.
     const auto drawnStep = fixedStep < 0 || static_cast<std::uint32_t>(fixedStep) + 1 == fixedInfo.stepsLastAdvance;
     if (drawnStep) impl_->decideVisibility(root, host.displayHidden()); // #135: which emitters build render data this frame; #233 Hidden builds none
+    for (auto& emitter : impl_->emitters) // #515
+    {
+        emitter.rests = false;
+        if (!drawnStep) continue;
+        const auto picture = pictureOf(host, emitter);
+        emitter.rests = picture != 0 && picture == emitter.picture;
+        emitter.picture = emitter.buildRender ? picture : 0;
+    }
     for (auto& emitter : impl_->emitters)
     {
         const auto presented = publishParticles(emitter, host, error);
@@ -575,6 +596,7 @@ auto PackageGpuRenderer::advance(SpawnableHost& host, double elapsed, double del
         {
             if (impl_->putOff[index] != putOff) continue;
             auto& emitter = impl_->emitters[index];
+            if (emitter.rests) continue; // #515
             // #250: what the draw-side kernels read: the last two steps mixed, or the last step.
             if (drawnStep && emitter.borrows == 0 && !recordRenderBlend(device, impl_->blendPrograms, emitter, emitter.blend))
                 return fail(error, "Could not mix the GPU particles between their last two steps", Result::NotReady);
@@ -596,6 +618,12 @@ auto PackageGpuRenderer::advance(SpawnableHost& host, double elapsed, double del
                     return fail(error, "Could not publish GPU particle presentation", Result::NotReady);
                 continue;
             }
+            if (!recordLiveOrder(device, impl_->livePrograms, emitter)) // #295
+                return fail(error, "Could not count the live GPU instances", Result::NotReady);
+            // #285, #303: the further cameras of a draw that reads the camera. They come first, so the rows and the order that stay are
+            // those of the draw's own camera, and its Render Graph runs once.
+            if (!emitter.viewCameras.empty() && !impl_->recordViewVariants(device, emitter))
+                return fail(error, "Could not write the GPU instances of a further camera", Result::NotReady);
             if (!recordRenderGraph(device, impl_->graphPrograms, emitter))
             {
                 return fail(error, "Could not evaluate the GPU Render Graph", Result::NotReady);
@@ -620,8 +648,6 @@ auto PackageGpuRenderer::advance(SpawnableHost& host, double elapsed, double del
             {
                 return fail(error, "Could not sort the GPU particles", Result::NotReady);
             }
-            if (!recordLiveOrder(device, impl_->livePrograms, emitter)) // #295
-                return fail(error, "Could not count the live GPU instances", Result::NotReady);
             if (!recordModelInstances(device, impl_->modelPrograms, emitter))
             {
                 return fail(error, "Could not write the GPU model instances", Result::NotReady);
@@ -632,9 +658,10 @@ auto PackageGpuRenderer::advance(SpawnableHost& host, double elapsed, double del
             }
             if (impl_->drawBoxes && drawnStep && !recordDrawBox(device, *impl_->drawBoxes, emitter, error)) // #413
                 return fail(error, "Could not measure the GPU instances", Result::NotReady);
-            // #285 the further cameras of a draw that reads the camera, or whose material sees other LOD Fades.
-            if (!impl_->recordViewVariants(device, emitter))
-                return fail(error, "Could not write the GPU instances of a further camera", Result::NotReady);
+            if (!recordMirror(device, impl_->mirrorPrograms, emitter)) // #631, after the box of all instances
+                return fail(error, "Could not move the mirrored GPU models", Result::NotReady);
+            if (emitter.viewCameras.empty() && !impl_->recordViewVariants(device, emitter)) // other LOD Fades: these read the rows above
+                return fail(error, "Could not write the GPU instances of another LOD Fade", Result::NotReady);
             if (emitter.live.readsState && !publishParticleTexture(device, impl_->publishPipeline, emitter))
             {
                 return fail(error, "Could not publish GPU particle presentation", Result::NotReady);
@@ -765,7 +792,7 @@ auto PackageGpuRenderer::advance(SpawnableHost& host, double elapsed, double del
         return dispatchResult;
     }
     for (auto& emitter : impl_->emitters)
-        if (emitter.decal) placeGpuDecals(emitter, *root); // #175: the newest rows that arrived
+        if (emitter.decal) placeGpuDecals(emitter, *root, host); // #175: the newest rows that arrived
     showLights(true);
     return Result::Ok;
 }
@@ -784,7 +811,7 @@ auto PackageGpuRenderer::finishAdvanceOnRenderThread(double elapsed, String& err
     for (auto& emitter : impl_->emitters)
     {
         if (emitter.qualityStopped) continue; // #231
-        if (!recordTopologies(device, impl_->topologyPipelines, emitter.capacity, static_cast<float>(elapsed),
+        if (!emitter.rests && !recordTopologies(device, impl_->topologyPipelines, emitter.capacity, static_cast<float>(elapsed),
                 topologyRenderFrame(emitter), emitter.topologyDraws, emitter.particleResources().topologies,
                 emitter.renderBlend ? TopologyStage::Step : TopologyStage::All)) // #277
         {

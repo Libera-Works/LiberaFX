@@ -34,7 +34,8 @@
   "parameters": [],
   "renderGraph": {
     "outputs": [
-      { "id": "color", "name": "Color", "displayNameKey": "PointSet.Attributes.Color", "portType": "Color", "space": "None", "default": { "particle": "color" } }
+      { "id": "color", "name": "Color", "displayNameKey": "PointSet.Attributes.Color", "portType": "Color", "space": "None", "default": { "particle": "color" } },
+      { "id": "normal", "name": "Normal", "displayNameKey": "PointSet.Attribute.Normal", "portType": "FloatX3", "space": "None", "optional": true, "default": { "value": [0, 0, 0] } }
     ]
   }
 }

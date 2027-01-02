@@ -1,34 +1,36 @@
 // GPU particles as Topology sources (#82 W6-2): the GPU twin of the rules in
 // Core/Source/Renderer/Ribbon/LbRibbonTopology.cpp. Trail keeps a short history per particle
-// slot; Build turns the live particles into strips of points (Trail, Chain or
-// Radial) and packs them with atomics; Args writes the indirect draw arguments.
+// slot; Count and Build turn the live particles into strips of points (Trail, Chain or
+// Radial), one behind the other in slot order (#634); Args writes the indirect draw arguments.
 // GpuTopologyDraw draws them. Portable Libera shader source: see docs/design/shader-sdk.md.
 //
 // Differences from the CPU rules, by design:
 // - Chain follows the particle slots, which the GPU emitter fills as a ring in
 //   birth order: a particle links to the next live slot (within 64 slots) when
-//   that one is younger, or the same age in a later slot.
+//   that one is younger, or the same age in a later slot. With TrailPoints n of 2 or more, each n slots are a line of
+//   their own: the capacity is a multiple of n, so a line keeps its slots when the ring starts again.
 // - A slot reused by a new particle starts a new trail (the old one is dropped).
 // - The tail taper is computed on the built points; GpuTopologyInterpolate (#409) mixes it for the points between them.
 // - Neighbour rules (topology-ops-restore T2) search every slot (the host limits
 //   the capacity), keep each particle's MaxNeighbors nearest within the radius
 //   (ties by slot) and use the symmetric union of those lists. Shortest Path
 //   seeds at the oldest live particle (ties: lowest slot) and relaxes the
-//   distances Passes times per step. The Filter drops segments as a sentinel the
+//   distances one link further a pass, until nothing changes (#650). The Filter drops segments with bit 31, which the
 //   draw skips.
 //
 // Rule packs the mode: bits 0-7 rule (0 chain, 1 trail, 2 radial, 3 spatial,
 // 4 shortest path, 5 propagation, 6 sequential, 9 surface edges), 8-9 metric, 10-11 falloff,
-// 12-13 aggregate, 14 include self, 15 identify, 16-23 passes, 24-31 this relax pass.
+// 12-13 aggregate, 14 include self, 15 identify, 16-31 this relax pass.
 // Identify (#88, a CPU particle topology on compute: docs/design/topology-backend.md): each point's
 // source slot goes into lane y of its third vector (otherwise the spare side direction, #301) for the readback, as a float
 // value (exact below 2^24): small slot bits would be denormals, which some compilers flush on the way to memory.
 // Neighbour rules: TrailPoints is MaxNeighbors; Neighbors is (radius, reach,
-// blend, filter length); History holds per slot 16 vectors of neighbour slots
+// blend, filter length); which of those within the radius may be neighbours says LiberaTopologyMayJoin
+// (GpuTopologyNear.lsl, or GpuTopologyJoins.lsl in gpu-topology-joined: #524); History holds per slot 16 vectors of neighbour slots
 // (4 per vector) and 2 colours; Meta the list's last key (distance bits, slot),
 // its length and alive; Counters 2 the oldest age bits, 3 the seed (~slot),
-// 8 the farthest reached distance bits and 16 + slot the reached distance
-// (~bits, 0 unreached).
+// 8 the farthest reached distance bits, 9 one more than the last relax pass that changed a distance, and from 16 on two
+// sets of the distance that each slot reached (~bits, 0 unreached): a pass reads one and writes the other.
 // Surface Edges (#479): behind its three rows, PointRows holds (n, and how many particles were born, high and low 16 bits), then
 // n + 1 starts and the higher corners each of the n corners is joined to (point_set::packSurface), four numbers a vector.
 LIBERA_DECLARATIONS
@@ -116,6 +118,8 @@ uint LiberaTopologyPreviousAlive(uint slot)
 bool LiberaTopologyFollows(uint a, uint b)
 {
     if (a == 0xffffffffu || b == 0xffffffffu || a == b) return false;
+    uint perLine = LIBERA_CONST(TrailPoints);
+    if (perLine > 1u && (b < a || a / perLine != b / perLine)) return false;
     LiberaParticle pa = LiberaTopologyLoad(a);
     LiberaParticle pb = LiberaTopologyLoad(b);
     return LiberaParticleGetAge(pb) < LiberaParticleGetAge(pa) || (LiberaParticleGetAge(pb) == LiberaParticleGetAge(pa) && b > a);
@@ -319,18 +323,7 @@ bool LiberaTopologyInList(uint slot, uint other, float d)
 
 bool LiberaTopologyEdge(uint a, uint b, float d)
 {
-    return LiberaTopologyInList(a, b, d) || LiberaTopologyInList(b, a, d);
-}
-
-void LiberaTopologyAtomicMax(uint index, uint value)
-{
-    uint current = LIBERA_LOAD(Counters, index);
-    LIBERA_LOOP for (uint guard = 0u; guard < 256u && current < value; ++guard)
-    {
-        uint previous = LIBERA_ATOMIC_COMPARE_EXCHANGE(Counters, index, current, value);
-        if (previous == current) return;
-        current = previous;
-    }
+    return LiberaTopologyMayJoin(a, b, d) && (LiberaTopologyInList(a, b, d) || LiberaTopologyInList(b, a, d));
 }
 
 uint LiberaTopologySeed()
@@ -339,18 +332,28 @@ uint LiberaTopologySeed()
     return stored == 0u ? 0xffffffffu : 0xffffffffu - stored;
 }
 
-// Reached distance of a slot (negative when unreached).
-float LiberaTopologyReach(uint slot)
+// The distance of a slot in set 0 or 1 (negative when unreached). The seed's is 0.
+float LiberaTopologyReachIn(uint set, uint slot)
 {
-    uint stored = LIBERA_LOAD(Counters, 16u + slot);
+    uint stored = slot == LiberaTopologySeed() ? 0xffffffffu : LIBERA_LOAD(Counters, 16u + set * LIBERA_CONST(Capacity) + slot);
     return stored == 0u ? -1.0 : asfloat(0xffffffffu - stored);
 }
 
-void LiberaTopologyOffer(uint slot, float reach)
+// The distance after the last pass: a pass never takes one away, so the nearer of the two sets is the newer.
+float LiberaTopologyReach(uint slot)
+{
+    float a = LiberaTopologyReachIn(0u, slot);
+    float b = LiberaTopologyReachIn(1u, slot);
+    return a < 0.0 || (b >= 0.0 && b < a) ? b : a;
+}
+
+// A way of length `reach` to the slot. known: its distance before this pass.
+void LiberaTopologyOffer(uint relaxPass, uint slot, float known, float reach)
 {
     float limit = LIBERA_CONST(Neighbors).y;
-    if (limit > 0.0 && reach > limit) return;
-    LiberaTopologyAtomicMax(16u + slot, 0xffffffffu - asuint(reach));
+    if ((limit > 0.0 && reach > limit) || (known >= 0.0 && known <= reach)) return;
+    LIBERA_ATOMIC_MAX(Counters, 16u + ((relaxPass + 1u) & 1u) * LIBERA_CONST(Capacity) + slot, 0xffffffffu - asuint(reach));
+    LIBERA_ATOMIC_MAX(Counters, 9u, relaxPass + 1u);
 }
 
 float LiberaTopologyInfluence(float reach)
@@ -376,15 +379,24 @@ void LiberaTopologyStoreLinkRandom(uint first)
     LIBERA_STORE(Points, index + rows, b);
 }
 
-// One two-point strip: the tail (a) at along 1, the head (b) at along 0.
-void LiberaTopologyEmitPair(LiberaTopologyPoint a, LiberaTopologyPoint b)
+// Whether the Filter keeps the pair.
+bool LiberaTopologyKept(LiberaTopologyPoint a, LiberaTopologyPoint b)
 {
-    float span = distance(a.position, b.position);
     float cut = LIBERA_CONST(Neighbors).w;
-    if (cut > 0.0 && span > cut) return;
-    uint first = LIBERA_ATOMIC_ADD(Counters, 0u, 2u);
-    if (first + 2u > LIBERA_CONST(PointCapacity)) return;
-    uint segment = LIBERA_ATOMIC_ADD(Counters, 1u, 1u);
+    return !(cut > 0.0 && distance(a.position, b.position) > cut);
+}
+
+// One two-point strip at the points `first` and `first + 1`: the tail (a) at along 1, the head (b) at along 0.
+void LiberaTopologyStorePair(uint first, uint segment, LiberaTopologyPoint a, LiberaTopologyPoint b, bool kept)
+{
+    if (first + 2u > LIBERA_CONST(PointCapacity))
+    {
+        // Only a surface with more edges than there is room for: the counters name what is built.
+        LIBERA_ATOMIC_ADD(Counters, 0u, 4294967294u);
+        LIBERA_ATOMIC_ADD(Counters, 1u, 4294967295u);
+        return;
+    }
+    float span = distance(a.position, b.position);
     LIBERA_UNROLL for (uint k = 0u; k < 2u; ++k)
     {
         LiberaTopologyPoint strand = b;
@@ -401,56 +413,116 @@ void LiberaTopologyEmitPair(LiberaTopologyPoint a, LiberaTopologyPoint b)
         LiberaTopologyStoreValues(first + k, strand.source, strand.recorded);
     }
     LiberaTopologyStoreLinkRandom(first);
-    if (segment < LIBERA_CONST(SegmentCapacity)) LIBERA_STORE(Segments, segment, first);
+    if (segment < LIBERA_CONST(SegmentCapacity)) LIBERA_STORE(Segments, segment, kept ? first : first | 2147483648u);
 }
 
-// The older particle is the tail (spatial and propagation draw each pair once, from the lower slot).
-void LiberaTopologyBuildPairs(uint slot, uint rule)
+// Shortest Path: the slot before this one on the shortest way, or 0xffffffff.
+uint LiberaTopologyBefore(uint slot)
 {
-    if (!LiberaTopologyAlive(slot)) return;
-    LiberaParticle self = LiberaTopologyLoad(slot);
-    uint capacity = LIBERA_CONST(Capacity);
+    float3 position = LiberaParticleGetPosition(LiberaTopologyLoad(slot));
+    uint metric = LiberaTopologyMode(8u, 3u);
+    uint best = 0xffffffffu;
+    float bestReach = 0.0;
+    LIBERA_LOOP for (uint other = 0u; other < LIBERA_CONST(Capacity); ++other)
+    {
+        if (other == slot || !LiberaTopologyAlive(other)) continue;
+        float before = LiberaTopologyReach(other);
+        if (before < 0.0) continue;
+        float d = distance(position, LiberaParticleGetPosition(LiberaTopologyLoad(other)));
+        if (!LiberaTopologyEdge(slot, other, d)) continue;
+        float candidate = before + (metric == 1u ? 1.0 : d);
+        if (best == 0xffffffffu || candidate < bestReach) { best = other; bestReach = candidate; }
+    }
+    return best;
+}
+
+// Whether the slot draws the pair with `other`, number q of its list: each pair once, by the lower slot when both list it.
+// By the lists' slots, not by distances, so that Count and Build never differ.
+bool LiberaTopologyOwns(uint slot, uint other)
+{
+    if (slot < other) return true;
+    uint count = LIBERA_LOAD(Meta, other).z;
+    LIBERA_LOOP for (uint q = 0u; q < count; ++q)
+        if (LiberaTopologyListed(other, q) == slot) return false;
+    return true;
+}
+
+uint LiberaTopologyCountPairs(uint slot, uint rule)
+{
+    if (!LiberaTopologyAlive(slot)) return 0u;
+    bool filtered = LIBERA_CONST(Neighbors).w > 0.0;
     if (rule == 4u)
     {
         float reach = LiberaTopologyReach(slot);
-        if (slot == LiberaTopologySeed() || reach < 0.0) return;
-        uint metric = LiberaTopologyMode(8u, 3u);
-        uint best = 0xffffffffu;
-        float bestReach = 0.0;
-        LIBERA_LOOP for (uint other = 0u; other < capacity; ++other)
-        {
-            if (other == slot || !LiberaTopologyAlive(other)) continue;
-            float d = distance(LiberaParticleGetPosition(self), LiberaParticleGetPosition(LiberaTopologyLoad(other)));
-            float before = LiberaTopologyReach(other);
-            if (before < 0.0 || !LiberaTopologyEdge(slot, other, d)) continue;
-            float candidate = before + (metric == 1u ? 1.0 : d);
-            if (best == 0xffffffffu || candidate < bestReach) { best = other; bestReach = candidate; }
-        }
-        if (best == 0xffffffffu) return;
-        LiberaTopologyPoint tail = LiberaTopologyParticlePoint(best);
-        LiberaTopologyPoint head = LiberaTopologyParticlePoint(slot);
-        tail.color.w *= LiberaTopologyInfluence(LiberaTopologyReach(best));
-        head.color.w *= LiberaTopologyInfluence(reach);
-        LiberaTopologyEmitPair(tail, head);
-        return;
+        if (reach < 0.0) return 0u;
+        LIBERA_ATOMIC_MAX(Counters, 8u, asuint(reach));
+        if (slot == LiberaTopologySeed()) return 0u;
+        if (!filtered) return 1u;
+        uint best = LiberaTopologyBefore(slot);
+        if (best == 0xffffffffu) return 0u;
+        return LiberaTopologyKept(LiberaTopologyParticlePoint(best), LiberaTopologyParticlePoint(slot)) ? 1u : 0u;
     }
-    uint colour = 16u + (LiberaTopologyMode(16u, 255u) & 1u);
-    LIBERA_LOOP for (uint other = slot + 1u; other < capacity; ++other)
+    uint listed = LIBERA_LOAD(Meta, slot).z;
+    uint pairs = 0u;
+    LIBERA_LOOP for (uint q = 0u; q < listed; ++q)
     {
-        if (!LiberaTopologyAlive(other)) continue;
-        LiberaParticle p = LiberaTopologyLoad(other);
-        float d = distance(LiberaParticleGetPosition(self), LiberaParticleGetPosition(p));
-        if (!LiberaTopologyEdge(slot, other, d)) continue;
-        LiberaTopologyPoint a = LiberaTopologyParticlePoint(slot);
-        LiberaTopologyPoint b = LiberaTopologyParticlePoint(other);
-        if (rule == 5u)
+        uint other = LiberaTopologyListed(slot, q);
+        if (!LiberaTopologyOwns(slot, other)) continue;
+        bool kept = true;
+        if (filtered) kept = LiberaTopologyKept(LiberaTopologyParticlePoint(slot), LiberaTopologyParticlePoint(other));
+        if (kept) pairs += 1u;
+    }
+    return pairs;
+}
+
+// The older particle is the tail. Builds as many pairs as Count has found: should the two kernels round a length at the
+// Filter's limit in two ways, a pair too many is left out and the place of a missing one holds a dropped pair without length.
+void LiberaTopologyBuildPairs(uint slot, uint rule, uint pairs, uint first, uint segment)
+{
+    LiberaTopologyPoint self = LiberaTopologyParticlePoint(slot);
+    float age = LiberaParticleGetAge(LiberaTopologyLoad(slot));
+    uint colour = 16u + (LiberaTopologyMode(16u, 65535u) & 1u);
+    uint listed = LIBERA_LOAD(Meta, slot).z;
+    uint q = 0u;
+    LIBERA_LOOP for (uint built = 0u; built < pairs; ++built)
+    {
+        LiberaTopologyPoint tail = self;
+        LiberaTopologyPoint head = self;
+        bool found = false;
+        if (rule == 4u)
         {
-            a.color = LIBERA_LOAD(History, LiberaTopologyHistoryBase(slot) + colour);
-            b.color = LIBERA_LOAD(History, LiberaTopologyHistoryBase(other) + colour);
+            uint best = LiberaTopologyBefore(slot);
+            if (best != 0xffffffffu)
+            {
+                tail = LiberaTopologyParticlePoint(best);
+                tail.color.w *= LiberaTopologyInfluence(LiberaTopologyReach(best));
+                head.color.w *= LiberaTopologyInfluence(LiberaTopologyReach(slot));
+                found = true;
+            }
         }
-        bool older = LiberaParticleGetAge(p) > LiberaParticleGetAge(self);
-        if (older) LiberaTopologyEmitPair(b, a);
-        else LiberaTopologyEmitPair(a, b);
+        else
+        {
+            LIBERA_LOOP for (uint guard = 0u; guard < 64u && q < listed && !found; ++guard)
+            {
+                uint other = LiberaTopologyListed(slot, q);
+                q += 1u;
+                if (!LiberaTopologyOwns(slot, other)) continue;
+                LiberaTopologyPoint mine = self;
+                LiberaTopologyPoint theirs = LiberaTopologyParticlePoint(other);
+                if (!LiberaTopologyKept(mine, theirs)) continue;
+                if (rule == 5u)
+                {
+                    mine.color = LIBERA_LOAD(History, LiberaTopologyHistoryBase(slot) + colour);
+                    theirs.color = LIBERA_LOAD(History, LiberaTopologyHistoryBase(other) + colour);
+                }
+                float otherAge = LiberaParticleGetAge(LiberaTopologyLoad(other));
+                bool older = otherAge > age || (otherAge == age && other < slot);
+                if (older) { tail = theirs; head = mine; }
+                else { tail = mine; head = theirs; }
+                found = true;
+            }
+        }
+        LiberaTopologyStorePair(first + built * 2u, segment + built, tail, head, found);
     }
 }
 
@@ -464,25 +536,37 @@ uint LiberaTopologySurface(uint index)
 
 // #479 Surface Edges: the particle number k (ParticleId counts from 0) is the corner k mod n of the surface, and every n are a round.
 // A slot holds the newest particle whose number is the slot modulo the capacity (as GpuConstraint takes it).
-void LiberaTopologyBuildSurface(uint slot)
+// Returns the number of its pairs; with `build` it writes up to `pairs` of them.
+uint LiberaTopologySurfacePairs(uint slot, bool build, uint pairs, uint first, uint segment)
 {
-    if (!LiberaTopologyAlive(slot)) return;
+    if (!LiberaTopologyAlive(slot)) return 0u;
     float4 head = LIBERA_LOAD(PointRows, 3u);
     uint corners = uint(head.x);
     uint born = uint(head.y) * 65536u + uint(head.z);
     uint capacity = LIBERA_CONST(Capacity);
-    if (corners == 0u || slot >= born) return;
+    if (corners == 0u || slot >= born) return 0u;
     uint number = born - 1u - (born - 1u - slot) % capacity;
     uint corner = number % corners;
     uint end = LiberaTopologySurface(corner + 1u);
-    LIBERA_LOOP for (uint row = LiberaTopologySurface(corner); row < end; ++row)
+    LiberaTopologyPoint self = LiberaTopologyParticlePoint(slot);
+    uint found = 0u;
+    LIBERA_LOOP for (uint edge = LiberaTopologySurface(corner); edge < end || (build && found < pairs); ++edge)
     {
-        uint other = number - corner + LiberaTopologySurface(corners + 1u + row);
-        if (other >= born || born - 1u - other >= capacity) continue; // not born yet, or its slot has a newer one
-        uint otherSlot = other % capacity;
-        if (LiberaTopologyAlive(otherSlot))
-            LiberaTopologyEmitPair(LiberaTopologyParticlePoint(slot), LiberaTopologyParticlePoint(otherSlot));
+        LiberaTopologyPoint a = self;
+        LiberaTopologyPoint b = self;
+        bool here = edge < end;
+        if (here)
+        {
+            uint other = number - corner + LiberaTopologySurface(corners + 1u + edge);
+            if (other >= born || born - 1u - other >= capacity) continue; // not born yet, or its slot has a newer one
+            if (!LiberaTopologyAlive(other % capacity)) continue;
+            b = LiberaTopologyParticlePoint(other % capacity);
+            if (!LiberaTopologyKept(a, b)) continue;
+        }
+        if (build && found < pairs) LiberaTopologyStorePair(first + found * 2u, segment + found, a, b, here); // as in BuildPairs
+        found += 1u;
     }
+    return found;
 }
 
 LIBERA_KERNELS
@@ -563,21 +647,9 @@ void TrailMain(uint3 id)
     LIBERA_STORE(Meta, slot, meta);
 }
 
-void BuildMain(uint3 id)
+// The points of the slot's strip and, in bit 31, whether it is a ring: before all strips have their places.
+uint LiberaTopologyCountStrip(uint slot, uint rule)
 {
-    uint slot = id.x;
-    if (slot >= LIBERA_CONST(Capacity)) return;
-    uint rule = LiberaTopologyRuleId();
-    if (LiberaTopologyNeighbourRule(rule))
-    {
-        LiberaTopologyBuildPairs(slot, rule);
-        return;
-    }
-    if (rule == 9u)
-    {
-        LiberaTopologyBuildSurface(slot);
-        return;
-    }
     uint4 meta = uint4(0u, 0u, 0u, 0u);
     uint count = 0u;
     bool torn = false; // #451: a strip that Max Segment or the Filter cut stays open with Loop
@@ -593,9 +665,9 @@ void BuildMain(uint3 id)
     else
     {
         // A chain starts where the previous live slot does not link to this one.
-        if (!LiberaTopologyAlive(slot)) return;
+        if (!LiberaTopologyAlive(slot)) return 0u;
         uint before = LiberaTopologyPreviousAlive(slot);
-        if (LiberaTopologyLinked(before, slot)) return;
+        if (LiberaTopologyLinked(before, slot)) return 0u;
         torn = LiberaTopologyFollows(before, slot);
         uint current = slot;
         count = 1u;
@@ -610,11 +682,87 @@ void BuildMain(uint3 id)
             current = next;
             count += 1u;
         }
+        // A line that is not full stays open.
+        if (LIBERA_CONST(TrailPoints) > 1u && count != LIBERA_CONST(TrailPoints)) torn = true;
     }
-    if (count < 2u) return;
+    if (count < 2u) return 0u;
     // #186 Loop (Planes bit 8): a strip of three or more points is a ring. It gets one more point, the seam (the first
     // point again, U at the loop length), so its last segment closes the loop; bit 31 of the strip's first index marks it.
     // The Filter (Neighbors.w) opens it (#451): a strip with a dropped link, the closing one too, is drawn as its open pieces.
+    if ((LIBERA_CONST(Planes) & 256u) == 0u || count < 3u || torn) return count;
+    if (LIBERA_CONST(Neighbors).w > 0.0)
+    {
+        LiberaTopologyPoint opening = LiberaTopologyStripPoint(slot, meta, 0u);
+        LiberaTopologyPoint previous = opening;
+        uint chainSlot = slot;
+        LIBERA_LOOP for (uint j = 1u; j < count; ++j)
+        {
+            LiberaTopologyPoint next;
+            if (rule == 0u || rule == 6u)
+            {
+                chainSlot = LiberaTopologyNextAlive(chainSlot);
+                next = LiberaTopologyParticlePoint(chainSlot);
+            }
+            else next = LiberaTopologyStripPoint(slot, meta, j);
+            if (!LiberaTopologyKept(previous, next)) return count;
+            previous = next;
+        }
+        if (!LiberaTopologyKept(previous, opening)) return count;
+    }
+    return (count + 1u) | 2147483648u;
+}
+
+// #634: how much each slot builds.
+void CountMain(uint3 id)
+{
+    uint slot = id.x;
+    if (slot >= LIBERA_CONST(Capacity)) return;
+    uint rule = LiberaTopologyRuleId();
+    uint points = 0u;
+    bool pairs = LiberaTopologyNeighbourRule(rule) || rule == 9u;
+    bool closed = false;
+    if (pairs)
+    {
+        if (rule == 9u) points = LiberaTopologySurfacePairs(slot, false, 0u, 0u, 0u) * 2u;
+        else points = LiberaTopologyCountPairs(slot, rule) * 2u;
+    }
+    else
+    {
+        uint strip = LiberaTopologyCountStrip(slot, rule);
+        closed = (strip & 2147483648u) != 0u;
+        points = strip & 2147483647u;
+    }
+    if (points == 0u) return;
+    LIBERA_ATOMIC_ADD(Counters, 0u, points);
+    LIBERA_ATOMIC_ADD(Counters, 1u, points - LiberaStripPlacesAdd(slot, points, pairs, closed));
+}
+
+void BuildMain(uint3 id)
+{
+    uint slot = id.x;
+    if (slot >= LIBERA_CONST(Capacity)) return;
+    uint rule = LiberaTopologyRuleId();
+    uint place = LIBERA_LOAD(Places, slot);
+    uint stored = place & 1073741823u;
+    if (stored == 0u) return;
+    uint2 before = LiberaStripPlacesBefore(slot);
+    uint first = before.x;
+    uint segments = before.x - before.y; // a strip has one segment less than points
+    if (rule == 9u)
+    {
+        LiberaTopologySurfacePairs(slot, true, stored / 2u, first, segments);
+        return;
+    }
+    if (LiberaTopologyNeighbourRule(rule))
+    {
+        LiberaTopologyBuildPairs(slot, rule, stored / 2u, first, segments);
+        return;
+    }
+    if (first + stored > LIBERA_CONST(PointCapacity)) return; // never: the capacity is the most that the rule makes
+    bool closed = (place & 2147483648u) != 0u;
+    uint count = closed ? stored - 1u : stored;
+    uint4 meta = uint4(0u, 0u, 0u, 0u);
+    if (rule == 1u) meta = LIBERA_LOAD(Meta, slot);
     float cut = LIBERA_CONST(Neighbors).w;
     // Pass 1: the strip's length (u and the taper run along it), with the closing segment on a ring.
     float total = 0.0;
@@ -630,20 +778,13 @@ void BuildMain(uint3 id)
             next = LiberaTopologyParticlePoint(chainSlot);
         }
         else next = LiberaTopologyStripPoint(slot, meta, j);
-        float link = distance(previous.position, next.position);
-        if (cut > 0.0 && link > cut) torn = true;
-        total += link;
+        total += distance(previous.position, next.position);
         previous = next;
     }
     // The taper runs along the open strip, as the CPU's topology applies it before the renderer's Loop.
     float openLength = total;
     float joining = distance(previous.position, opening.position);
-    bool closed = (LIBERA_CONST(Planes) & 256u) != 0u && count >= 3u && !torn && !(cut > 0.0 && joining > cut);
-    uint stored = closed ? count + 1u : count;
     if (closed) total += joining;
-    uint first = LIBERA_ATOMIC_ADD(Counters, 0u, stored);
-    if (first + stored > LIBERA_CONST(PointCapacity)) return;
-    uint segments = LIBERA_ATOMIC_ADD(Counters, 1u, stored - 1u);
     uint firstBits = closed ? (first | 2147483648u) : first;
     // Pass 2: the points, head (last) at along 0 and tail (first) at along 1.
     float travelled = 0.0;
@@ -679,9 +820,9 @@ void BuildMain(uint3 id)
             float stride = distance(strand.position, next.position);
             travelled += stride;
             strand = next;
-            // The segment that ends here; the Filter turns a long one into the sentinel the draw skips.
+            // The segment that ends here; bit 31 on a long one that the Filter drops: the draw skips it.
             if (segments + k - 1u < LIBERA_CONST(SegmentCapacity))
-                LIBERA_STORE(Segments, segments + k - 1u, cut > 0.0 && stride > cut ? 0xffffffffu : first + k - 1u);
+                LIBERA_STORE(Segments, segments + k - 1u, cut > 0.0 && stride > cut ? (first + k - 1u) | 2147483648u : first + k - 1u);
         }
         float along = LiberaRibbonTail(travelled, openLength, 1.0 - float(k) / float(count - 1u));
         float u = LiberaRibbonU(LIBERA_CONST(UvMode), LIBERA_CONST(Uv), origin + travelled, total, float(k) / float(stored - 1u));
@@ -704,7 +845,7 @@ void BuildMain(uint3 id)
     if (LiberaTopologyMode(15u, 1u) == 0u) LiberaRibbonStoreSpares(first, first + stored - 1u, closed, 1u);
 }
 
-// Neighbour rules: each live particle's MaxNeighbors nearest within the radius (ties by slot).
+// Neighbour rules: each live particle's MaxNeighbors nearest within the radius that may join it (ties by slot).
 void NeighborsMain(uint3 id)
 {
     uint slot = id.x;
@@ -721,7 +862,7 @@ void NeighborsMain(uint3 id)
     {
         if (other == slot || !LiberaTopologyAlive(other)) continue;
         float d = distance(LiberaParticleGetPosition(self), LiberaParticleGetPosition(LiberaTopologyLoad(other)));
-        if (d > radius) continue;
+        if (d > radius || !LiberaTopologyMayJoin(slot, other, d)) continue;
         if (count == wanted && (d > nearest[count - 1u] || (d == nearest[count - 1u] && other > slots[count - 1u]))) continue;
         uint at = count < wanted ? count : wanted - 1u;
         if (count < wanted) count += 1u;
@@ -750,7 +891,7 @@ void NeighborsMain(uint3 id)
     LIBERA_STORE(Meta, slot, uint4(asuint(last), lastSlot, count, alive ? 1u : 0u));
     LIBERA_STORE(History, base + 16u, LiberaParticleGetColor(self));
     LIBERA_STORE(History, base + 17u, LiberaParticleGetColor(self));
-    if (rule == 4u && alive) LiberaTopologyAtomicMax(2u, asuint(max(LiberaParticleGetAge(self), 0.0)));
+    if (rule == 4u && alive) LIBERA_ATOMIC_MAX(Counters, 2u, asuint(max(LiberaParticleGetAge(self), 0.0)));
 }
 
 // Shortest Path: the oldest live particle (lowest slot among equals) is the seed.
@@ -759,38 +900,38 @@ void SeedMain(uint3 id)
     uint slot = id.x;
     if (slot >= LIBERA_CONST(Capacity) || LiberaTopologyRuleId() != 4u || !LiberaTopologyAlive(slot)) return;
     if (asuint(max(LiberaParticleGetAge(LiberaTopologyLoad(slot)), 0.0)) == LIBERA_LOAD(Counters, 2u))
-        LiberaTopologyAtomicMax(3u, 0xffffffffu - slot);
+        LIBERA_ATOMIC_MAX(Counters, 3u, 0xffffffffu - slot);
 }
 
-// One relaxPass: Shortest Path relaxes along every listed pair (both ways); Neighbor Propagation
-// mixes each colour toward its neighbours' (ping-pong between the two colours).
+// One relaxPass: Shortest Path relaxes along every listed pair (both ways), so after n passes every way of up to n links is
+// known, whatever the order of the threads; Neighbor Propagation mixes each colour toward its neighbours' (ping-pong between the two colours).
 void RelaxMain(uint3 id)
 {
     uint slot = id.x;
     uint rule = LiberaTopologyRuleId();
     if (slot >= LIBERA_CONST(Capacity) || (rule != 4u && rule != 5u)) return;
-    uint relaxPass = LiberaTopologyMode(24u, 255u);
+    uint relaxPass = LiberaTopologyMode(16u, 65535u);
+    if (rule == 4u && relaxPass > 0u && LIBERA_LOAD(Counters, 9u) < relaxPass) return; // the pass before changed nothing
     uint base = LiberaTopologyHistoryBase(slot);
     bool alive = LiberaTopologyAlive(slot);
     LiberaParticle self = LiberaTopologyLoad(slot);
     if (rule == 4u)
     {
-        if (slot == LiberaTopologySeed()) LiberaTopologyAtomicMax(16u + slot, 0xffffffffu);
         if (!alive) return;
         uint metric = LiberaTopologyMode(8u, 3u);
         uint count = LIBERA_LOAD(Meta, slot).z;
+        float mine = LiberaTopologyReachIn(relaxPass & 1u, slot);
+        if (mine >= 0.0)
+            LIBERA_ATOMIC_MAX(Counters, 16u + ((relaxPass + 1u) & 1u) * LIBERA_CONST(Capacity) + slot, 0xffffffffu - asuint(mine));
         LIBERA_LOOP for (uint q = 0u; q < count; ++q)
         {
             uint other = LiberaTopologyListed(slot, q);
-            float d = distance(LiberaParticleGetPosition(self), LiberaParticleGetPosition(LiberaTopologyLoad(other)));
-            float hop = metric == 1u ? 1.0 : d;
-            float mine = LiberaTopologyReach(slot);
-            float theirs = LiberaTopologyReach(other);
-            if (mine >= 0.0) LiberaTopologyOffer(other, mine + hop);
-            if (theirs >= 0.0) LiberaTopologyOffer(slot, theirs + hop);
+            float theirs = LiberaTopologyReachIn(relaxPass & 1u, other);
+            if (mine < 0.0 && theirs < 0.0) continue;
+            float hop = metric == 1u ? 1.0 : distance(LiberaParticleGetPosition(self), LiberaParticleGetPosition(LiberaTopologyLoad(other)));
+            if (mine >= 0.0) LiberaTopologyOffer(relaxPass, other, theirs, mine + hop);
+            if (theirs >= 0.0) LiberaTopologyOffer(relaxPass, slot, mine, theirs + hop);
         }
-        float reached = LiberaTopologyReach(slot);
-        if (relaxPass + 1u == LiberaTopologyMode(16u, 255u) && reached >= 0.0) LiberaTopologyAtomicMax(8u, asuint(reached));
         return;
     }
     uint source = 16u + (relaxPass & 1u);

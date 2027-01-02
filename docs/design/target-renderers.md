@@ -34,7 +34,7 @@ without a connected engine, and a studio's engine needs no code for it.
     "features": {
       "cpuSprites":     { "is": "yes", "from": "run", "check": "godot:real_graphics_render_smoke" },
       "gpuParticles":   { "is": "no",  "from": "run", "check": "godot:compatibility_smoke", "then": "leftOut" },
-      "movingTextures": { "is": "no",  "from": "run", "then": "effectDoesNotStart" },
+      "movingTextures": { "is": "no",  "from": "run", "then": "leftOut" },
       "decals":         { "is": "unknown" }
     } } ]
 ```
@@ -42,7 +42,7 @@ without a connected engine, and a studio's engine needs no code for it.
 - `is`: `yes`, `limited`, `no`, `unknown`. **A feature that is not listed is `unknown`.** So a new feature, or an engine of one's own
   with a short file, never claims something that nobody looked at.
 - `from`: `run` (seen in the engine) or `code` (read in the plugin). `check` names the test, when there is one.
-- `then`, for `no`: `leftOut` (the rest plays) or `effectDoesNotStart`. The second is far worse, and the text says so.
+- `then`, for `no`: `leftOut` (the rest plays) or `effectDoesNotStart`. The second is far worse, and the text says so. No engine of ours has it since #645.
 - `why` is a text key, or the sentence itself in an engine file of one's own. `yes` can have one too, for a setting that the game must
   switch on. Without it the general sentence is used: "Not drawn in Godot Compatibility."
 - `engineName` is the engine's own name of the renderer, for the plugins and the tests.
@@ -138,7 +138,7 @@ cell that had a **?** has its answer there, and the page about the engine differ
 3. The part is left out and the rest plays (`compatibility_smoke`). For a material on a GPU surface this follows from the missing particles.
 4. Drawn after tone mapping; the 2D surface is not hidden behind objects.
 5. From the file that the import makes (`texture_assets_smoke` plays an effect in a Compatibility project).
-6. The whole effect does not start. The test checks the import's sentence about it, not the start itself, so the cell is `code`.
+6. The whole effect did not start until #645. Now the picture alone is left out (§16).
 7. Materials with time or wired values were not run there.
 8. Needs a setting of the URP asset or its renderer (§6): Depth Texture for soft particles, the Decal feature for decals, our Post
    Process feature for distortion.
@@ -282,7 +282,7 @@ not drawn at the checked quality levels. The new look:
 ## 9. Everywhere else
 
 - **Export and preview:** never refused. The export writes one line per renderer into its result: "Godot Compatibility: 3 nodes are not
-  drawn, the effect does not start". The preview in the editor draws everything as before.
+  drawn". The preview in the editor draws everything as before.
 - **Log:** one line when an effect is opened and one at export, not one per edit.
 - **Engine import, build and play:** §6. The plugin has the last word, because only it knows the settings, the device and whether a
   picture file was made.
@@ -444,7 +444,7 @@ page's list of required calls names it. (d) Live preview sends the id in its hel
 
 ### What "off" means when the effect starts
 
-A moving texture in Compatibility or in Unreal's Mobile stops the whole effect today, before anything is drawn. So it is not enough to hide the row. **Core
+What a row needs is made before anything is drawn, and what cannot be made is told in the log. So it is not enough to hide the row. **Core
 leaves the draws of such rows out of the description** that the engines prepare from (`libera_render_describe` gets the Feature Level). An
 engine then never sees them, and materials, textures and meshes that only they use are not made. For the procedural resources the compiler
 writes the levels at which nothing uses one (`"offAt"` on the resource); one that nothing names stays.
@@ -607,8 +607,10 @@ engine's shaders for that renderer, which is long; the shader cache keeps them.
 - **Forward** shows everything that Deferred does. `ScopeDraws`, `SceneDepth` and `RenderTargets` pass with MSAA too; the edges of the picture show that it was on.
 - **A CPU sprite stopped a game on an ES3_1 device.** Its Render Graph runs as a compute shader that is made for SM5 only. The CPU runs it
   now below SM5, as in Godot's Compatibility. Only the run on the device showed it; the preview drew the sprite.
-- **A Procedural Texture that is made while the game runs** has the same limit. Below SM5 an effect with one does not start and says why, as in
-  Compatibility. The file that the import makes plays, so a texture that stays the same works.
+- **A Procedural Texture that is made while the game runs** has the same limit. The file that the import makes plays, so a
+  texture that stays the same works. One without a file stopped the whole effect until #645. Now the effect plays without the picture, in every
+  engine that cannot make it: Core says the line for the log (`draw::pictureLeftOut`, once for each card), and the material reads black, fully transparent, as it does of a
+  fluid without a picture. White would show a full square. The draw itself stays, because the rest of its material can be worth seeing; an author who does not want it switches the row off.
 - **GPU particles and fluids** failed the whole effect. They are left out now, with one warning for each effect (§12).
 - **The plugin asks the world, not the device**, so the editor's mobile preview shows what the game shows.
 - **A solid material of ours was never drawn in the editor's mobile preview** since #518, which waits until all its shaders are there. In the

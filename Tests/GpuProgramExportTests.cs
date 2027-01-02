@@ -32,7 +32,7 @@ internal static class GpuProgramExportTests
         public uint Capacity, ParticleLayout;
         public double SpawnRate;
         public fixed byte SpawnRateSource[16];
-        public uint SpawnRateComponent, ResourceCount, RendererCount, TopologyDrawCount;
+        public uint SpawnRateComponent, SceneDepthStages, RendererCount, TopologyDrawCount;
     }
 
     [DllImport("liberafx_native")]
@@ -59,18 +59,17 @@ internal static class GpuProgramExportTests
 
         DescriptorsOnlyWhenUsed(repositoryRoot!);
 
-        // A GPU Particle with a texture: what Core reads back is what was compiled.
-        var program = GpuSamples.CreateEmitter() with { Resources = [new() { Id = "billboardTexture", Kind = ResourceKind.Texture2D }] };
+        // What Core reads back is what was compiled.
+        var program = GpuSamples.CreateEmitter();
         var written = UnityGpuFixtureExport.Payload("emitter", program);
         var delivery = JsonNode.Parse(written)!["programs"]![0]!["delivery"]!;
         Check((string)delivery["metadata"]!["contentHash"]! == GpuCompiler.Compile(program).ContentHash &&
-            (string)delivery["metadata"]!["purpose"]! == "SourceExport" && !(bool)delivery["metadata"]!["runtimeExecuted"]! &&
-            (string)delivery["resourceAssetPaths"]!["billboardTexture"]! == "builtin:white", "the program's hash, purpose and texture path");
+            (string)delivery["metadata"]!["purpose"]! == "SourceExport" && !(bool)delivery["metadata"]!["runtimeExecuted"]!, "the program's hash and purpose");
         Read("exported program", UnityGpuFixtureExport.ScopeBlock(written), payload =>
         {
             var info = ReadProgram(payload);
-            Check(info.Capacity == program.Capacity && info.ResourceCount == 1 && info.RendererCount == 1,
-                "Core reads the exported capacity, resource and renderer");
+            Check(info.Capacity == program.Capacity && info.SceneDepthStages == 0 && info.RendererCount == 1,
+                "Core reads the exported capacity and renderer, and no Scene Depth");
             foreach (var kernel in delivery["registerKernels"]!.AsArray())
                 Check(Values(payload, KernelPacket, (string)kernel!["stage"]! == "Spawn" ? 0u : 1u)
                     .SequenceEqual(Convert.FromBase64String((string)kernel["base64"]!)), $"Core reads the exported {kernel["stage"]} packet");

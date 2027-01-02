@@ -50,8 +50,26 @@ internal static partial class Program
         {
             var uniforms = Fluid2DCompiler.Uniforms(new Fluid2DSettings(), 0, 0, pushedBy: 7);
             Check(uniforms.Length * 4 == Fluid2DCompiler.UniformBytes && uniforms[28 + 2] == 8 && Fluid2DCompiler.Uniforms(new Fluid2DSettings(), 0)[28 + 2] == 0 &&
-                uniforms[128] == 1 && uniforms[133] == 1 && uniforms[138] == 1 && uniforms[140] == 1 && uniforms[145] == 1 && uniforms[148] == 0,
+                uniforms[128] == 1 && uniforms[133] == 1 && uniforms[138] == 1 && uniforms[140] == 1 && uniforms[145] == 1 && uniforms[152] == 0,
                 "Pushed by: the Field plus one in ForceNodes[0].z, identity placement, word count.");
+        });
+        Run("fluid ring and drain", () =>
+        {
+            var plain = new Fluid2DSettings();
+            var settings = plain with { SourceRing = .3f, DrainX = 0, DrainRadius = .2f, DrainStrength = 4 };
+            var uniforms = Fluid2DCompiler.Uniforms(settings, 0);
+            Check(uniforms[148] == 0 && uniforms[149] == .5f && uniforms[150] == .2f && uniforms[151] == 4 && uniforms[153] == .3f &&
+                Fluid2DCompiler.Uniforms(plain, 0) is var none && none[151] == 0 && none[153] == 0, "The drain and the ring are at their place in the constants; a new fluid has neither.");
+            var json = Fluid2DCompiler.Serialize(plain);
+            Check(Fluid2DCompiler.Parse(Fluid2DCompiler.Serialize(settings)) == settings && !json.Contains("drain", StringComparison.Ordinal) && !json.Contains("sourceRing", StringComparison.Ordinal),
+                "A drain at X 0 stays there; a fluid without a ring and a drain saves neither.");
+            foreach (var wrong in new[] { plain with { SourceRing = -1 }, plain with { DrainX = 2 }, plain with { DrainRadius = 0 }, plain with { DrainStrength = 101 } })
+            {
+                var refused = false;
+                try { Fluid2DCompiler.Validate(wrong); }
+                catch (ArgumentException) { refused = true; }
+                Check(refused, "A ring or a drain out of range is refused.");
+            }
         });
         Run("fluid settings validation and persistence", () =>
         {
@@ -113,13 +131,14 @@ internal static partial class Program
         Run("cell force dependencies, masks and portable uniform layout", () =>
         {
             var position = new Fluid2DForceNode { Id = Guid.NewGuid(), Kind = Fluid2DForceKind.CellPosition };
-            var noise = new Fluid2DForceNode { Id = Guid.NewGuid(), Kind = Fluid2DForceKind.CurlNoise, InputA = position.Id };
+            var noise = new Fluid2DForceNode { Id = Guid.NewGuid(), Kind = Fluid2DForceKind.CurlNoise, InputA = position.Id, EachPlay = true };
             var density = new Fluid2DForceNode { Id = Guid.NewGuid(), Kind = Fluid2DForceKind.Density };
             var mask = new Fluid2DForceNode { Id = Guid.NewGuid(), Kind = Fluid2DForceKind.Multiply, InputA = noise.Id, InputB = density.Id };
             Fluid2DForceNode[] nodes = [position, noise, density, mask];
             var settings = new Fluid2DSettings { Forces = nodes };
             var parsed = Fluid2DCompiler.Parse(Fluid2DCompiler.Serialize(settings));
             Check(parsed.Forces!.SequenceEqual(nodes), "Force IDs, dependencies and field masks must survive persistence.");
+            Check(Fluid2DCompiler.Serialize(settings).Split("\"eachPlay\"").Length == 2, "Only a noise with another pattern at each play says so in the file.");
             var data = Fluid2DForceCompiler.Uniforms(nodes, 1.25);
             Check(data.Length == 100 && data[0] == 4 && data[1] == 1.25 && data[4 + 12 + 9] == 1 &&
                 data[4 + 36 + 9] == 2 && data[4 + 36 + 10] == 3 && data[4 + 36 + 11] == 1 &&
@@ -140,7 +159,7 @@ internal static partial class Program
                 Check(Fluid2DCompiler.Parse(Fluid2DCompiler.Serialize(settings)) == settings,
                     "The distinct simulation model must survive canonical settings persistence.");
                 var metadata = Fluid2DCompiler.Metadata(settings);
-                Check(metadata.UniformBufferBytes == 608 && metadata.ResourcePlan is not null,
+                Check(metadata.UniformBufferBytes == 624 && metadata.ResourcePlan is not null,
                     "Every model must declare its complete uniform and resource contract.");
                 Check(Fluid2DCompiler.Uniforms(settings, 0)[20] == (float)model,
                     "The GPU model selector must be separate from vorticity.");

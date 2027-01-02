@@ -211,7 +211,7 @@ public static partial class EffectNodeAssets
         {
             foreach (var node in scope.Nodes)
             {
-                if (EffectNodeSchema.Read(node) is { } link)
+                if (EffectNodeSchema.TryRead(node) is { } link)
                 {
                     var full = ResolvePath(link.Path, directory);
                     string? revision = null, error = null;
@@ -327,7 +327,7 @@ public static partial class EffectNodeAssets
         {
             foreach (var node in graph.Nodes)
             {
-                if (EffectNodeSchema.Read(node) is { } link)
+                if (EffectNodeSchema.TryRead(node) is { } link)
                 {
                     if (depth >= MaxDepth)
                         throw new InvalidDataException($"Effect '{Path.GetFileNameWithoutExtension(effect.FullPath)}' nests Effect nodes more than {MaxDepth} deep.");

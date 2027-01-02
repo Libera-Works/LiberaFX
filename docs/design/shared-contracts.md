@@ -81,7 +81,7 @@ Editor UI maths (colour wheel, timeline, viewport, preview motion pad) is not a 
 
 | Copy | Holds |
 |---|---|
-| `Core/include/liberafx/engine/Gpu/LbGpuParticleLayout.h` | stride 80, uniform 48 B, packet header 64 B, instruction 32 B, register and flow limits, FieldMappings rows (16, 22, 27, 35), attribute types, uniform names and offsets |
+| `Core/include/liberafx/engine/Gpu/LbGpuParticleLayout.h` | stride 80, uniform 48 B, packet header 64 B, instruction 32 B, register and flow limits, FieldMappings rows (16, 22, 27, 35, 40), attribute types, uniform names and offsets |
 | `Core/include/liberafx/Gpu.h` | the C view of the same constants (`LiberaGpuParticleLayout`) |
 | `Converter/Gpu/Model.cs` (`Stride = 80`), `CompiledGpuProgram.cs` (`ParticleStride = 80`), `Editor/Services/Preview/GpuBatchReport.cs` (`* 80`) | stride |
 | `Plugins/Unity/Runtime/**/*.cs` | 35 literal `80`s (ComputeBuffer strides, byte counts) |
@@ -218,7 +218,8 @@ double   libera_random_unit(uint32_t seed, uint32_t sampleIndex, uint32_t stream
   is shared: `Tools/Packaging/Native/LiberaFxNative.targets` (imported by `LiberaFx.csproj` and
   `Converter/Cli/LiberaFx.Converter.csproj`) runs CMake's incremental build through `BuildNativeLibrary.cmake`, which
   locks the build directory so a solution build never builds it twice at once, and copies the library to the output
-  and publish folders. The release workflow copies the same library into `Editor` and `Converter`.
+  and publish folders. Without CMake and without an earlier library the build stops and says what to install;
+  `-p:SkipNativeRuntimeBuild=true` builds without the library (#648). The release workflow copies the same library into `Editor` and `Converter`.
 - C# reaches Core through `Editor/Services/Native/CoreLibrary.cs` (it finds the library as the preview does:
   `LIBERAFX_PREVIEW_NATIVE_LIBRARY`, beside the program, or `Core/build-native` in a checkout).
 - `FCurve.Evaluate` and the table bake (`FCurveLut.Bake`) call `libera_curve_sample` (`Editor/Models/Graph/CoreCurve.cs`);
@@ -228,7 +229,7 @@ double   libera_random_unit(uint32_t seed, uint32_t sampleIndex, uint32_t stream
   a second digest there (400 random curves, weights out of range and slopes up to 1e4 included) shows the same bits
   as the C# expansion gave. `LbInteropMath.cpp` now includes `LbFloatPolicy.h` first, so both stay bit-exact under
   any compiler.
-- Constant folding in the #270 converter IR (pass 4) uses `libera_vm_evaluate`, in the editor and in the CLI alike.
+- Constant folding in the #270 converter IR (pass 4) uses `libera_vm_evaluate`, and `libera_builtin_node_evaluate` for a call that the catalogue lists under `ahead` (#648), in the editor and in the CLI alike.
 - The GPU interpreter's operand-only operations (`LiberaGpuPureOperation` in `GpuInterpreterCore.lsl`, with
   `GpuSupport.lsl`, `LiberaMath.lsl` and `Random.lsl`) are compiled **from the shader source** into `liberafx_native`
   and exposed as `libera_gpu_pure_operation` (`Core/Source/Gpu/`: `GpuReference.cmake` turns the shader text into C++
@@ -454,8 +455,10 @@ The CPU side stays on the custom node ABI.
   policy without naming either.
 - `renderGraph: true` (#320): a GPU Render Graph may use the operator.
 - The Render Graph nodes that are exactly one operator stand in the catalogue (#648), `"nodes"` in `gpu` of `Editor/Assets/Vm/Operations.json`, or `"nodes"` of the
-  operation itself when the CPU has the same nodes: as a node kind, or `{ "node", "inputs" }` when
-  the operator takes the node's input ports in another order. A node that is several operators is one entry in
+  operation itself when the CPU has the same nodes: as a node kind, or `{ "node", "inputs" }` with the
+  ports in the order of the operation when they have other ids than its inputs. The order of the ports in the node's file never
+  decides which operand is which: they are found by id, and what does not fit is refused. A call of the CPU takes them in that
+  order, so `"pins"` of the call has it too and a port that moves is refused (`Tools/liberatools/vm_nodes.py`). A node that is several operators is one entry in
   `Editor/Services/Gpu/GpuRenderGraph.Nodes.cs`. A new operator therefore needs no change in a switch of the Render Graph. A pack
   of a project still names its nodes in `renderNodes`.
 - **The JSON is not read at run time.** `Tools/Write-VmOperations.py` (`Tools/liberatools/gpu_operators.py`) turns it and the numbers

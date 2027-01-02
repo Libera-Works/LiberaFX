@@ -47,9 +47,12 @@ REVIEWED = {
     # --stage-trial-fixtures reads all, so when the producer runs it, its projects go into READ_ANYWAY.
     'Tests/KernelConversionTests.cs': 1, 'Tests/RunsOnTests.cs': 1, 'Tests/StageTrialTests.cs': 1,
     'Tests/MaterialParameterFixtures.cs': 1, 'Tests/NodeAvailabilityTests.cs': 1, 'Tests/NodeContentTests.cs': 1, 'Tests/RenderParticleCustomTests.cs': 2,
-    'Tests/NodePackSampleTests.cs': 1, 'Tests/ProjectShaderTests.cs': 3, 'Tests/ShaderSdkTests.cs': 5, 'Tests/ThirdPartyNoticesTests.cs': 3,
+    'Tests/NodePackSampleTests.cs': 1, 'Tests/PackNodeFileTests.cs': 1, 'Tests/ProjectShaderTests.cs': 3, 'Tests/ShaderSdkTests.cs': 5, 'Tests/ThirdPartyNoticesTests.cs': 3,
     'Tests/EditorDocumentationCapture.cs': 1, 'Tests/ParticleParityTests.cs': 2,
     'Tests/CheckedInGpuProgramTests.cs': 1, 'Tests/ShippedSampleTests.cs': 4,
+    # #365: where a plugin goes in an engine's project, and comes from in a checkout; only the window for it asks. Two tests read pages of the manual.
+    'Editor/Services/EnginePlugins/EngineProject.cs': 1, 'Editor/Services/EnginePlugins/PluginFiles.cs': 4, 'Editor/Services/EnginePlugins/PluginInstall.cs': 2,
+    'Tests/EnginePluginTests.cs': 7, 'Tests/CodePictureTests.cs': 1, 'Tests/GuideRecipeTests.cs': 1,
     'Converter/Gpu.Tests/MathNoiseTests.cs': 1}   # compared without arguments only; the producer runs --export
 
 # Ignored files are inputs too (a .csproj.user changes a build), except what the builds and tools write themselves.
@@ -158,8 +161,8 @@ def _check_reviewed(repository: Path, sources: list[str]) -> None:
                               'or REVIEWED in Tools/liberatools/fixture_cache.py')
 
 
-def repository_files(repository: Path) -> dict[str, str]:
-    """Every input file of the checkout with its hash; a tracked one that has no local change with git's."""
+def every_file(repository: Path) -> tuple[dict[str, str], list[str]]:
+    """Every file of the checkout that no build or tool wrote, with its hash (a tracked one that has no local change with git's), and the tracked ones."""
     found, tracked = {}, []
     for line in _git(repository, 'ls-tree', '-r', '-z', 'HEAD'):
         mode, path = line.split('\t', 1)
@@ -183,6 +186,12 @@ def repository_files(repository: Path) -> dict[str, str]:
         else:
             file = repository / path
             found[path] = _hash(file) if file.is_file() else 'deleted'
+    return found, tracked
+
+
+def repository_files(repository: Path) -> dict[str, str]:
+    """Every input file of the checkout with its hash."""
+    found, tracked = every_file(repository)
     patterns = [_pattern(glob) for glob in (*READ_ANYWAY, *_named_by_projects(repository, tracked))]
     _check_reviewed(repository, list(found))
     return {path: value for path, value in found.items() if _is_input(path, patterns)}
@@ -191,12 +200,15 @@ def repository_files(repository: Path) -> dict[str, str]:
 def find_inputs(repository: Path, commands: list[str], tools: dict[str, str] | None = None) -> Inputs:
     """commands: everything the run would execute, with its variables and folders filled in."""
     parts = {**repository_files(repository), **(tools or toolchain()), 'commands': '\n'.join(commands), 'checkout': str(repository)}
-    for name, value in os.environ.items():
-        if _VARIABLES.fullmatch(name.upper()) and not _RUN_ONLY.match(name.upper()):
-            parts[f'variable:{name}'] = value
-    for folder in Path(repository).resolve().parents:
-        parts |= {f'above:{folder / name}': _hash(folder / name) for name in _ABOVE if (folder / name).is_file()}
-    return Inputs(parts)
+    return Inputs(parts | variables() | files_above(repository))
+
+
+def variables() -> dict[str, str]:
+    return {f'variable:{name}': value for name, value in os.environ.items() if _VARIABLES.fullmatch(name.upper()) and not _RUN_ONLY.match(name.upper())}
+
+
+def files_above(repository: Path) -> dict[str, str]:
+    return {f'above:{folder / name}': _hash(folder / name) for folder in Path(repository).resolve().parents for name in _ABOVE if (folder / name).is_file()}
 
 
 def differences(one: Path, other: Path, folders: list[str]) -> list[str]:

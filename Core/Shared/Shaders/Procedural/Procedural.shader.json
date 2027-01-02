@@ -51,6 +51,7 @@
           "inserts": { "registers": "snippets/unreal-material-registers.ush", "customRead": "snippets/unreal-material-custom.ush" },
           "loads": { "Rows": "ReadPixelRow(program,{0})" },
           "gradients": { "Texture_#": "texture#.SampleGrad(LIBERA_PICTURE_SAMPLER,{0},{1},{2})" },
+          "sizes": { "Texture_#": "LiberaPictureSize(texture#)" },
           "constants": { "StepCount": "(context.count-1u)", "ResultInput": "context.result", "LocalTime": "context.time" }
         },
         "godot": {

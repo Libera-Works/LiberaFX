@@ -104,12 +104,14 @@ namespace LiberaFx.Unity
             if (WrongThread(nameof(Restart))) return NativeResult.Busy;
             SwitchOnAgain();
             if (OutOfTheGame) return NativeResult.NotReady;
+            if (LiberaFxRandom.Asking) return NativeResult.Busy; // before anything stops
             var stopped = StopPlayback();
             return stopped == NativeResult.Ok ? StartAnew(clip) : stopped;
         }
 
         private NativeResult StartAnew(LiberaFxEffectAsset clip)
         {
+            if (LiberaFxRandom.Asking) return NativeResult.Busy; // #416: a generator that plays would ask itself again
             var result = HavePlayer();
             var needsHost = 0u;
             if (result == NativeResult.Ok) result = LiberaNative.libera_player_play(player, out needsHost);
@@ -178,13 +180,13 @@ namespace LiberaFx.Unity
         {
             var package = StartPackage; // a Timeline clip's effect chooses by its own setting
             playSeed = overrideSeed ? seed : null;
-            playTrulyRandom = null;
+            playTrulyRandom = playShared = null;
             if (overrideSeed || !package || package.PackageBytes == null || package.PackageBytes.Length == 0) return;
             if (!LiberaFxPackage.ReadSeedSource(LiberaFxDevelopment.PlayedPackage(package.PackageBytes), out var source, out var takesShared, out var takesTrulyRandom)) return; // StartPlayback says why
             if (takesShared)
             {
-                var shared = Application.isPlaying && !manualPreviewTime ? LiberaFxRandom.NextShared() : 0;
-                if (source == LiberaNative.LIBERA_SEED_SHARED) playSeed = shared;
+                playShared = Application.isPlaying && !manualPreviewTime ? LiberaFxRandom.NextShared() : 0;
+                if (source == LiberaNative.LIBERA_SEED_SHARED) playSeed = playShared;
             }
             if (takesTrulyRandom) playTrulyRandom = LiberaFxRandom.NextTrulyRandom();
             if (source == LiberaNative.LIBERA_SEED_TRULY_RANDOM) playSeed = playTrulyRandom;

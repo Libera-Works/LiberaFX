@@ -6,8 +6,8 @@ is step G2, and the Core part of G3, of
 converter.
 
 **State.** Every procedural model in a package is a geometry plan: each Shape, modifier, Merge and Copy to Points node that
-reaches the result becomes one step, inputs first ([procedural-nodes.md](procedural-nodes.md) §6). Group, Keep and points
-given from outside are in Core and in the packet, but no node writes them yet. Tests:
+reaches the result becomes one step, inputs first ([procedural-nodes.md](procedural-nodes.md) §6). Geometry Part and Geometry
+Keep Part become Group and Keep: group 0 for a rule on points, group 1 for a rule on triangles. Tests:
 `liberafx_geometry_plan_tests`, `liberafx_geometry_plan_packet_tests`.
 
 Files: `Core/include/liberafx/engine/Procedural/LbGeometryPlan.h`, `Core/Source/Procedural/` (`GeometryPlan*`), `Core/tests/GeometryPlan*`,
@@ -17,11 +17,11 @@ resources, the same code in every engine), `LbCpuParticlePointSets.cpp` (a model
 
 ## Steps
 
-A plan is a list of up to 64 steps. An input of a step is the number of an earlier step. The last step is the result.
+A plan is a list of steps. Their number has no limit of its own (#356): a step keeps about 2 KB, and the memory of a plan has a limit. An input of a step is the number of an earlier step. The last step is the result.
 
 | Step | Inputs | What it does |
 | --- | --- | --- |
-| Shape | 0 | One of the 24 procedural shapes, with the same descriptor as a procedural model |
+| Shape | 0 | One of the 27 procedural shapes, with the same descriptor as a procedural model |
 | Modifier | 1 | One of the 13 modifiers, with the same record as a procedural model, on the whole mesh or on one group |
 | Merge | 1 to 8 | The inputs after one another. Nothing is welded between them. The pivot is the first input's |
 | Group | 1 | Writes one group by a rule |
@@ -80,6 +80,11 @@ pivot is on the point.
 - The pivot of the result is the pivot of the points' mesh. With given points it is the pivot of the copied mesh.
 - Groups of the copied mesh come along. Groups of the points do not.
 - To copy to a part of a mesh, put a Keep before it.
+- **Attributes.** Every vertex of a copy can have `Copy`, the number of its point from 0 on, and `CopyCenter`, the place of the
+  point as the mesh was built. A later card that moves the copies does not change `CopyCenter`, as with `LetterCenter`. They
+  take two user columns (`copyColumn`, `centerColumn`) and 16 bytes a vertex each, and only when something in the effect
+  reads them. The attributes of the copied mesh come along, so a word that is copied keeps its `Letter`; of two Copy to Points
+  after one another the last one gives the number. Points that move have no `CopyCenter`.
 
 **The number of points is fixed when the plan is created.** For given points the step says it (`count`), and any other number
 is refused (`Points`). Given points are of two kinds:
@@ -109,6 +114,8 @@ A step without an input: it makes a mesh from a path and a section ([the design]
   alone, and they follow each other in one mesh. `strips` says how many curves there are and `closed` how many of them are closed;
   `describeCurves` finds both when the set is there. An empty curve makes nothing. `start`, `end`, the radius curve and the twist
   curve run along each curve. With `tile` a repeat is as long on every curve. A `moving` path follows the first curve.
+- **Values for each curve** (#657): with `Step::varies` a set of curves that stays gives each of them its own row of radius, twist, start and end. Each curve is bit for bit
+  the one that it is alone with these numbers. `SweepRule::columns`: the attributes of the curves go on to the vertices. `describeCurves` finds them with the set.
 - **`moving`** (only with `Given`): `Instance::evaluate` takes the curve set too. Without one it keeps the last; before the first one it is
   `Problem::Points`. The plan does not keep or compare such a curve, so instances with different curves share it. `closed` stays as it was built.
 - **The rings** are Segments + 1, at equal distances over the part from `start` to `end`, if the path has no corners. The radius and the twist of a ring are the number of the
@@ -182,6 +189,8 @@ anything is built.
 - **Refused:** a set that a skeleton or morphs move, a spline, lines, and points without triangles (`Problem::Points`). The limits
   are those of every plan.
 - **Drawn** with one material. The slot numbers are kept for later.
+- **Fill** (#651): the mesh can also be the surface inside the lines of the set (`MeshRule::fill`; [design](fill.md)). `fillCurves`
+  makes it, `describeMesh` counts it, and the rest is the same step. Parts of a curve set, as letters, are filled one by one and give their attributes as named columns.
 
 **A Point Set from such a plan.** A Procedural Model of the Attribute Graph can read other sets of its scope. The table has it as
 kind 15: how many sets, its own name, the index and the name of the set of each slot, then the packet. The runtime orders these sets, refuses a circle, and builds
@@ -207,8 +216,8 @@ A package carries the steps as an LFGP packet: 32-bit little-endian words, at mo
 | + Modifier | the 24 words of `LiberaProceduralModelModifier` |
 | + Group | the 18 words of `GroupRule` |
 | + Sweep | the 150 words of `SweepRule`. A curve from outside is not in the packet, and `closed` is 0 there. `strips` is not in it: the runtime finds it with the set |
-| + Point Set | the 7 words of `MeshRule`: the slot, then six zeros, because its counts are known when the set is there |
-| + Copy to Points | the 15 words of `CopyRule`. Given points are not in the packet |
+| + Point Set | the 12 words of `MeshRule`: the slot, then six zeros, because its counts are known when the set is there. Then five words that are 0 but for a [Fill](fill.md): a bit for each slot with lines (the slot before is 0), every inner line, flip, precision, distance |
+| + Copy to Points | the 17 words of `CopyRule`; the last two are -1 when nothing reads the attributes. Given points are not in the packet |
 
 The order of the fields is in two places: `GeometryPlanWriter.cs` writes it and `GeometryPlanPacket.cpp` reads it. The
 generator for the GPU particle record (#291) cannot hold it, because that one describes fixed rows of 16 bytes and a
@@ -221,6 +230,10 @@ of steps, the inputs, the groups, and every number. Then it fills the list of st
 A `ProceduralModel` in the render configuration has the packet as its `definition`. Its `inputs` are only the connected
 ones. Each names the `step` it belongs to (a modifier marked as animated) and the `block` of four numbers it writes. The
 Point Set table has the packet after a length.
+
+Values of a modifier that come from attributes ([values from attributes](values-from-attributes.md)) follow the packet in the
+`definition` of a model: the words magic `LFGV`, version 1, number of blocks from outside and number of rules, then for each
+rule its step, its bytes and the rule (LFPA). Input rows after the last step give the blocks from outside. A Point Set has no rules.
 
 **A package from before this packet** holds its models as `PFX1` with kind 0. Core does not read them: reading the package
 gives `UnsupportedBinary`, and for a drawn model the message "this procedural model is from an older converter: export the
@@ -278,16 +291,16 @@ each on a PC with other work): 91 ms with a new mesh in each frame, 7.6 ms with 
 
 | What | Limit |
 | --- | --- |
-| Steps, inputs of a Merge, groups, sets of given points | 64, 8, 16, 8 |
+| Inputs of a Merge, groups, sets of given points | 8, 16, 8 |
 | Mesh that stays fixed | 65,536 vertices, 131,072 triangles |
 | Mesh that changes while playing | 16,384 vertices, 32,768 triangles |
-| Memory of a plan with one instance | 32 MB |
+| Memory of a plan with one instance | 32 MiB. It is the limit of the number of steps too: about 85 that change 16,384 vertices each, or some thousands of small ones |
 
 The limits hold for every step, not only for the result. `predict` gives upper bounds without building anything, and
 `Failure` names the step and the reason.
 
 ## What comes next
 
-The nodes that write Group and Keep, and callers that hand over points that move.
+Callers that hand over points that move.
 
 UV1 and colour have no column yet, because no step writes them: UV1 repeats UV0 and the colour is white, as in every shape.

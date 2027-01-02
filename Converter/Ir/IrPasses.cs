@@ -1,8 +1,9 @@
 namespace LiberaFx.Converter.Ir;
 
 /// <summary>
-/// The passes that every target shares (#395). Each works on the data flow and the flags of the operations. None joins the work of two
-/// nodes, none changes the order, and <see cref="IrAccount"/> proves it.
+/// The passes that every target shares (#395). Each works on the data flow and the flags of the operations. None makes one calculation out of the different ones of two
+/// nodes, none changes the order, and <see cref="IrAccount"/> proves it. An equal value of two nodes is calculated once. Which passes a target runs, and why not the others:
+/// docs/design/effect-ir.md, section 2.3.
 /// </summary>
 public static class IrPasses
 {
@@ -27,7 +28,7 @@ public static class IrPasses
         for (var index = program.Instructions.Count - 1; index >= 0; index--)
         {
             var item = program.Instructions[index];
-            if (item.Is(roots)) read.Add(item);
+            if (item.Is(roots) && !MayGoUnread(item)) read.Add(item);
             if (read.Contains(item))
                 foreach (var input in item.Inputs) read.Add(input.Value);
         }
@@ -38,14 +39,31 @@ public static class IrPasses
     /// Replaces an instruction whose inputs are all constants by its value. <paramref name="calculate"/> gives the words of the target's constant, or
     /// null where the target cannot tell the exact bits: then the instruction stays.
     /// </summary>
-    public static void FoldConstants(IrProgram program, IrOperation constant, Func<IrInstruction, uint[]?> calculate)
+    /// <param name="withinCard">Only the lines of a card's own content, from numbers of that card (<see cref="IsOfOneCard"/>): every other instruction stays as its node has it.</param>
+    public static void FoldConstants(IrProgram program, IrOperation constant, Func<IrInstruction, uint[]?> calculate, bool withinCard = false)
     {
         foreach (var item in program.Instructions)
         {
-            if (item.Is(IrFlags.Constant | IrFlags.Lane | IrFlags.HasEffect | IrFlags.ReadsOutside | IrFlags.ReadsParticle) ||
-                item.Inputs.Count == 0 || !item.Inputs.All(input => input.Value.Is(IrFlags.Constant)) || calculate(item) is not { } words) continue;
+            if (item.Is(IrFlags.Constant | IrFlags.Lane) || !MayBeANumber(item) || !withinCard && item.Is(IrFlags.Ahead) ||
+                item.Inputs.Count == 0 || !item.Inputs.All(input => input.Value.Is(IrFlags.Constant)) || withinCard && !IsOfOneCard(item.Owners, item.Inputs.Select(input => input.Value.Owners)) || calculate(item) is not { } words) continue;
             program.Fold(item, constant, words);
         }
+    }
+
+    /// <summary>A line of a content whose inputs alone decide its value: as a calculation, it goes when nobody reads it. The same as a card of the author stays.</summary>
+    internal static bool MayGoUnread(IrInstruction item) => item.Is(IrFlags.Ahead) && item.Node.Cards.Count > 0;
+
+    /// <summary>Whether its inputs alone decide its value, and it does nothing else.</summary>
+    internal static bool MayBeANumber(IrInstruction item) => !item.Is(IrFlags.ReadsOutside | IrFlags.ReadsParticle) && (!item.Is(IrFlags.HasEffect) || item.Is(IrFlags.Ahead));
+
+    /// <summary>
+    /// Whether an instruction and all that it reads belong to one card with a content. Where equal values of several cards are calculated once, it has to be so for each of them:
+    /// then each card alone would have the same number.
+    /// </summary>
+    internal static bool IsOfOneCard(IEnumerable<IrNode> owners, IEnumerable<IEnumerable<IrNode>> inputs)
+    {
+        var read = inputs.Select(nodes => nodes.SelectMany(node => node.Cards).ToHashSet(StringComparer.Ordinal)).ToArray();
+        return owners.All(owner => owner.Cards.Count > 0 && owner.Cards.All(card => card.Length > 0 && read.All(cards => cards.Contains(card))));
     }
 
     /// <summary>
@@ -66,12 +84,15 @@ public static class IrPasses
 
     /// <summary>
     /// Calculates an equal value once: the later one goes, and its readers read the first. Equal means the operation, the type, the words bit by bit (-0 and 0
-    /// differ) and the inputs. Reads count as equal in one region only, and an effect only when it is <see cref="IrFlags.Idempotent"/>.
+    /// differ) and the inputs. Reads count as equal in one region only, and an effect only when it is <see cref="IrFlags.Idempotent"/>. One that others
+    /// follow (<see cref="IrFlags.Follows"/>) goes only when each of those goes with it: what the first one left is no longer there.
     /// </summary>
     public static void ShareEqual(IrProgram program)
     {
         var first = new Dictionary<IrInstruction, IrInstruction>(new SameValue());
-        Share(program, item => item.Is(IrFlags.HasEffect) && !item.Is(IrFlags.Idempotent) || first.TryAdd(item, item) ? null : first[item]);
+        var followers = program.Instructions.Where(item => item.Is(IrFlags.Follows)).ToLookup(item => item.Inputs[0].Value);
+        Share(program, item => item.Is(IrFlags.HasEffect) && !item.Is(IrFlags.Idempotent) || first.TryAdd(item, item) ||
+            !followers[item].All(own => followers[first[item]].Any(other => SameValue.SameWork(own, other))) ? null : first[item]);
     }
 
     /// <summary>

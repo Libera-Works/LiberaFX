@@ -115,6 +115,7 @@ void rules(SpawnableHost& host)
     frame(21, 1, 7);
     require(inputs.cut(kLbGameView) && inputs.discontinuityPublished() &&
         inputs.discontinuityKind() == static_cast<std::int32_t>(DiscontinuityKind::CameraCut));
+    require(!inputs.putElsewhere()); // #573: the owner stood still
     // Publishing the same frame again (a refused shared queue) keeps the cut and the discontinuity.
     require(inputs.publish(host) == Result::Ok && inputs.cut(kLbGameView) && inputs.discontinuityPublished());
     // The engine's own cut flag counts without a jump.
@@ -129,20 +130,25 @@ void rules(SpawnableHost& host)
     // The owner moves 6 m (> 5 m): a teleport.
     frame(21, 7, 7);
     require(!inputs.cut(kLbGameView) && inputs.discontinuityKind() == static_cast<std::int32_t>(DiscontinuityKind::Teleport));
+    require(inputs.putElsewhere());
+    // Another parent alone: a discontinuity, but what is drawn stays where it was.
+    frame(21, 7, 6);
+    require(inputs.discontinuityPublished() && !inputs.putElsewhere());
     // A new parent and a teleport in one frame: the reattach wins.
     frame(21, 20, 8);
     require(inputs.discontinuityPublished() &&
         inputs.discontinuityKind() == static_cast<std::int32_t>(DiscontinuityKind::Reattach));
+    require(inputs.putElsewhere());
     // A game report; negative kinds are clamped to 0.
     inputs.reportDiscontinuity(-4);
     frame(21, 20, 8);
-    require(inputs.discontinuityPublished() && inputs.discontinuityKind() == 0);
+    require(inputs.discontinuityPublished() && inputs.discontinuityKind() == 0 && inputs.putElsewhere());
     frame(21, 20, 8);
-    require(!inputs.discontinuityPublished());
+    require(!inputs.discontinuityPublished() && !inputs.putElsewhere());
     // A game report with transforms and a camera cut in one frame: the camera cut is the latest.
     inputs.reportDiscontinuity(at(0, 0, 0), at(1, 0, 0), 3);
     frame(90, 20, 8);
-    require(inputs.discontinuityKind() == static_cast<std::int32_t>(DiscontinuityKind::CameraCut));
+    require(inputs.discontinuityKind() == static_cast<std::int32_t>(DiscontinuityKind::CameraCut) && inputs.putElsewhere());
     // No camera this frame: no cut, and the next valid sample primes again.
     inputs.beginFrame();
     inputs.setOwner(at(20, 0, 0), 8);
@@ -295,12 +301,70 @@ void ports()
     for (auto& port : package.gameIoPorts)
         if (const auto dot = port.name.find('.'); dot != std::string::npos) port.name.replace(dot + 1, std::string::npos, "Map2");
     check("Map2");
+    // #529: the light of the scene; one port alone will do.
+    require(found.lightDirection == none && found.lightColor == none);
+    add("__LFX_LIGHT_COLOR", 3);
+    found = FrameInputPorts::of(package);
+    require(found.result == Result::Ok && found.lightDirection == none && found.lightColor == package.gameIoPorts.size() - 1);
+    {
+        auto wrong = package;
+        wrong.gameIoPorts.back().width = 4;
+        require(FrameInputPorts::of(wrong).result == Result::InvalidBinary && FrameInputPorts::of(wrong).camerasResult == Result::Ok);
+    }
     // A reserved name of the wrong width is refused; one of the discontinuity leaves the views readable.
     add("__LFX_DISCONTINUITY_KIND", 3);
     found = FrameInputPorts::of(package);
     require(found.result == Result::InvalidBinary && found.camerasResult == Result::Ok);
     add("__LFX_CAMERA_ODD", 1);
     require(FrameInputPorts::of(package).camerasResult == Result::InvalidBinary);
+}
+
+// #529: what the Scene Light card of a package shows.
+void lights(const char* path)
+{
+    auto file = std::ifstream(path, std::ios::binary);
+    const auto bytes = std::vector<std::uint8_t>{std::istreambuf_iterator<char>(file), {}};
+    auto package = SpawnablePackage{};
+    require(loadSpawnablePackage(bytes.data(), bytes.size(), package) == Result::Ok);
+    auto host = std::unique_ptr<SpawnableHost>{};
+    require(SpawnableHost::create(std::move(package), SpawnableHostOptions{}, host) == Result::Ok);
+    require(host->setCoordinateBasis(CoordinateBasis::unreal()) == Result::Ok);
+    require(FrameInputs::needsLight(*host) && !FrameInputs::needsGameCamera(*host));
+    auto inputs = FrameInputs{};
+    auto shows = [&](std::array<double, 3> direction, std::array<double, 3> color) {
+        require(inputs.publish(*host) == Result::Ok);
+        auto lanes = std::array<double, 16>{};
+        auto width = std::uint8_t{};
+        require(host->gameProperty("__LFX_LIGHT_DIRECTION", lanes.data(), width) == Result::Ok && width == 3);
+        for (auto k = 0; k < 3; ++k) require(std::abs(lanes[k] - direction[k]) < 1e-6);
+        require(host->gameProperty("__LFX_LIGHT_COLOR", lanes.data(), width) == Result::Ok && width == 3);
+        for (auto k = 0; k < 3; ++k) require(std::abs(lanes[k] - color[k]) < 1e-6);
+    };
+    inputs.beginFrame();
+    shows({0, 1, 0}, {0, 0, 0}); // nobody gave one
+    // Towards (3, 1, 2) in an engine with X forward, Y right, Z up is right 1, up 2, forward 3 in LIBERA's axes; length 1, whatever the units are.
+    auto light = liberafx::SceneLight{};
+    light.known = liberafx::kLbSceneSunKnown;
+    light.towards[0] = 3; light.towards[1] = 1; light.towards[2] = 2;
+    light.sun[0] = 2; light.sun[1] = .5f; light.sun[2] = .25f;
+    inputs.beginFrame();
+    inputs.setLight(light);
+    const auto length = std::sqrt(14.0);
+    shows({1 / length, 2 / length, 3 / length}, {2, .5, .25});
+    shows({1 / length, 2 / length, 3 / length}, {2, .5, .25}); // twice in one frame: the same
+    inputs.beginFrame();
+    shows({0, 1, 0}, {0, 0, 0}); // gone in the next frame: no value of before stays
+    for (auto fault = 0; fault < 4; ++fault)
+    {
+        auto none = light;
+        if (fault == 0) none.known = 0;
+        else if (fault == 1) none.sun[0] = none.sun[1] = none.sun[2] = 0;
+        else if (fault == 2) none.towards[0] = none.towards[1] = none.towards[2] = 0;
+        else none.sun[1] = std::numeric_limits<float>::quiet_NaN();
+        inputs.beginFrame();
+        inputs.setLight(none);
+        shows({0, 1, 0}, {0, 0, 0});
+    }
 }
 
 // A package that reads its owner: the first owner before the start gives the origin, and a second host of the package too.
@@ -332,6 +396,7 @@ int main(int argc, char** argv)
     ports();
     if (argc < 2) return 0;
     if (argc > 2) owners(argv[2]);
+    if (argc > 3) lights(argv[3]);
     auto file = std::ifstream(argv[1], std::ios::binary);
     const auto bytes = std::vector<std::uint8_t>{std::istreambuf_iterator<char>(file), {}};
     auto package = SpawnablePackage{};

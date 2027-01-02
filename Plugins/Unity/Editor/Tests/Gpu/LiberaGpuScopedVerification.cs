@@ -32,8 +32,6 @@ namespace LiberaFx.Unity.Editor
                 var shader = Shader.Find("Libera/Sprite");
                 Require(shader != null && shader.isSupported, "Missing supported sprite shader.");
                 material = new Material(shader) { enableInstancing = true };
-                // A sprite's textures come through its material; the program declares no simulation texture.
-                var bindings = Array.Empty<LiberaGpuTextureBinding>();
 
                 firstObject = new GameObject("LiberaFX Spawnable GPU scope A");
                 secondObject = new GameObject("LiberaFX Spawnable GPU scope B");
@@ -42,22 +40,13 @@ namespace LiberaFx.Unity.Editor
                 var rejected = false;
                 try
                 {
-                    first.ConfigureForSpawnable(program, material,
-                        new[] { new LiberaGpuTextureBinding { resourceId = "undeclared", texture = Texture2D.whiteTexture } }, 1, 10);
-                }
-                catch (ArgumentException) { rejected = true; }
-                Require(rejected && !first.IsConfigured,
-                    "An undeclared GPU texture binding was not rejected before allocating a scope.");
-                rejected = false;
-                try
-                {
-                    first.ConfigureForSpawnable(program, material, bindings, 1, float.NaN);
+                    first.ConfigureForSpawnable(program, material, 1, float.NaN);
                 }
                 catch (ArgumentOutOfRangeException) { rejected = true; }
                 Require(rejected && !first.IsConfigured,
                     "Invalid per-scope spawn rate was not rejected before allocating a scope.");
-                first.ConfigureForSpawnable(program, material, bindings, 0x12345678, 10);
-                second.ConfigureForSpawnable(program, material, bindings, 0x87654321, 10);
+                first.ConfigureForSpawnable(program, material, 0x12345678, 10);
+                second.ConfigureForSpawnable(program, material, 0x87654321, 10);
                 first.StartSimulation();
                 second.StartSimulation();
 
@@ -90,7 +79,7 @@ namespace LiberaFx.Unity.Editor
                     "Separate Spawn events did not seed their GPU scopes independently.");
                 thirdObject = new GameObject("LiberaFX Spawnable GPU scope C");
                 third = new LiberaGpuParticleRuntime(thirdObject.transform, "test");
-                third.ConfigureForSpawnable(program, material, bindings, 0x12345678, 10);
+                third.ConfigureForSpawnable(program, material, 0x12345678, 10);
                 third.StartSimulation();
                 third.StepSpawnable(.05f, Vector3.zero);
                 third.StepSpawnable(.05f, Vector3.zero);

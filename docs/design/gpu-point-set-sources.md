@@ -36,7 +36,7 @@ CPU and GPU give the same Point Set for the same particles in the same order. Th
 
 ### 2.2 The topology as lines
 
-GPU Topology Points use the topology's built points (`GpuTopology` Points: position + width, colour, (u, normal, first, last)) and segments (start point; `0xffffffff` = dropped by Filter):
+GPU Topology Points use the topology's built points (`GpuTopology` Points: position + width, colour, (u, normal, first, last)) and segments (start point; bit 31 set = dropped by Filter):
 
 - Every built point is a point: Position, Color, **Tangent** = direction to the next point of its strip (the last point: from the previous one), **Normal** = +Y, **UV0** = (position along its strip `(i − first) ÷ (last − first)`, strip number), **UV1** = (width, strip number). The strip number counts strip starts (`i == first`) before the point in buffer order.
 - Every kept segment `s` is a primitive `(s, s + 1, s + 1)` weighted by its length, in buffer order.

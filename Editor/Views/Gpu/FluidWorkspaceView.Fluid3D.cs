@@ -142,6 +142,7 @@ public partial class FluidWorkspaceView
             if (settings.Model == Fluid3DModel.Water)
                 WarnOfFastSource(settings.SourceEnabled, settings.MaximumWaterSpeed, settings.SourceVelocityX, settings.SourceVelocityY, settings.SourceVelocityZ);
         }
+        if (settings.Model == Fluid3DModel.Smoke) BuildFill();
         Add("ColorR", settings.ColorR, (s, v) => s with { ColorR = (float)v });
         Add("ColorG", settings.ColorG, (s, v) => s with { ColorG = (float)v });
         Add("ColorB", settings.ColorB, (s, v) => s with { ColorB = (float)v });
@@ -158,6 +159,19 @@ public partial class FluidWorkspaceView
         BuildFluid3DForces(vm);
         BuildFluidPushedBy();
         BindingsPanel.Children.Add(new TextBlock { Text = LocalizationService.Shared.Get("Fluid3D.PublishHint"), TextWrapping = TextWrapping.Wrap, Margin = new(0, 8, 0, 0) });
+
+        // #528: what the Field at Filled by becomes.
+        void BuildFill()
+        {
+            NodeInspector.Children.Add(new TextBlock { Text = text.Get("Fluid.FilledBy"), FontWeight = FontWeight.SemiBold }.Explained(text.Get("Fluid.FilledByHint")));
+            var still = new CheckBox { Name = "Fluid3DStill", Content = text.Get("Fluid3D.Still"), IsChecked = settings.Still, IsEnabled = !vm.Graph.IsReadOnly };
+            still.Click += (_, _) => Run(() => Edit(vm.State.Fluid3D! with { Still = still.IsChecked == true }));
+            NodeInspector.Children.Add(still.Explained(text.Get("Fluid3D.StillHint")));
+            Add("FillAmount", settings.FillAmount ?? 1, (s, v) => s with { FillAmount = (float)v });
+            Add("FillErosion", settings.FillErosion, (s, v) => s with { FillErosion = (float)v });
+            ((ParameterRow)NodeInspector.Children[^1]).ExplainedRow(text.Get("Fluid3D.FillErosionHint"));
+            if (settings.FillErosion > 0) Add("FillErosionSize", settings.FillErosionSize ?? .2f, (s, v) => s with { FillErosionSize = (float)v });
+        }
 
         void Add(string id, double value, Func<Fluid3DSettings, double, Fluid3DSettings> update, bool whole = false)
         {
@@ -221,13 +235,15 @@ public partial class FluidWorkspaceView
                 inputs[id] = input;
                 panel.Children.Add(Controls.ParameterRow.For("Fluid.Force." + id, input));
             }
+            var eachPlay = EachPlay(panel, node.Kind, node.EachPlay);
+            if (eachPlay is not null) eachPlay.IsEnabled = !vm.Graph.IsReadOnly;
             var apply = Button(text.Get("Fluid.Apply"), () => Replace(node with
             {
                 InputA = Reference(inputA, node.InputA), InputB = Reference(inputB, node.InputB),
                 X = Value("X", node.X), Y = Value("Y", node.Y), Z = Value("Z", node.Z), Strength = Value("Strength", node.Strength),
                 Frequency = Value("Frequency", node.Frequency), Seed = Integer(Value("Seed", node.Seed)),
                 Octaves = Integer(Value("Octaves", node.Octaves)), Roughness = Value("Roughness", node.Roughness),
-                AnimationSpeed = Value("AnimationSpeed", node.AnimationSpeed)
+                AnimationSpeed = Value("AnimationSpeed", node.AnimationSpeed), EachPlay = eachPlay?.IsChecked ?? node.EachPlay
             }));
             apply.IsEnabled = !vm.Graph.IsReadOnly;
             panel.Children.Add(apply);

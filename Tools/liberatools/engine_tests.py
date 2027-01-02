@@ -16,7 +16,7 @@ import traceback
 import uuid
 from pathlib import Path
 
-VERSION = 14
+VERSION = 15
 
 
 class Wrong(Exception):
@@ -40,9 +40,9 @@ class Effect:
                  cpu: tuple | dict[str, str] = (), names: str = '', interpolate: bool | None = None, values: tuple = (),
                  nodes: dict[str, str] | None = None, turn: float = 0, about: tuple = (0, 1, 0), scale: tuple = (1, 1, 1),
                  plays: bool = True, published: tuple = (), instances: dict[str, tuple[str, tuple]] | None = None,
-                 textures: dict[str, tuple] | None = None, rows: str = 'top', mips: bool = False, painted: bool = False, spline: tuple = (), fluids: bool = False, topologies: tuple = (),
+                 textures: dict[str, tuple] | None = None, rows: str = 'top', mips: bool = False, painted: bool = False, numbers: bool = False, streamed: bool = False, spline: tuple = (), fluids: bool = False, topologies: tuple = (),
                  meshes: dict[str, str] | None = None, depth: bool = False, orthographic: bool = False, compute: bool | None = None,
-                 colored: tuple = (), glowing: tuple = (), halved: tuple = (), lit: tuple = (), particle: tuple = (), profile: str = '', when_finished: str = ''):
+                 colored: tuple = (), glowing: tuple = (), halved: tuple = (), lit: tuple = (), particle: tuple = (), profile: str = '', when_finished: str = '', shows_to: str = ''):
         """effect: below the fixtures, with a .txt of '<role> <node id>' lines beside it (names of the systems; not needed for GPU systems
         alone). cpu: the roles of the CPU systems that are read, or role -> cell(). gpu: role -> capacity of the GPU systems that are read;
         with 0, or one that several have, they are taken in the order of the engine. manual_root: the root does not end by itself. names:
@@ -51,11 +51,13 @@ class Effect:
         about, scale: how the owner stands at first. plays: False: Scene.play starts it. published: the roles of the GPU systems whose published
         points every read has. instances: role -> (a file with the 16 bytes of a Spawnable Group, the Properties that every read has of its instances).
         textures: identity in the effect -> four colours (r, g, b, a) of a picture of 2 x 2 texels, or (texels in a row, all colours); the first row on top, or with rows='v0'
-        where V is 0 in the engine (docs/site/engine-differences.md, Point Texture). mips: they have smaller copies, as an imported picture does. painted: the engine draws them into render textures, and these
+        where V is 0 in the engine (docs/site/engine-differences.md, Point Texture). mips: they have smaller copies, as an imported picture does. numbers: they are no colours but numbers of 8 bits, such as
+        those of a normal map. streamed: a file of the project, each texel 128 x 128 large, of which Unreal and Unity have loaded
+        only the small copies when the effect starts; for Godot it is mips. painted: the engine draws them into render textures, and these
         are given. spline: the points of a
         closed Bezier curve of the engine on the owner, each (point, the handle that leaves it); the other handle points the other way (Scene.spline). fluids:
         every read has the fluids that Fields read, and what else of the graphics card comes back to the CPU. meshes: identity in the effect -> 'cube',
-        'cone' or 'plane', the shape of the engine, 1 m large, the cone with its tip up, the plane seen only from above; or 'painted': two strips of the ground, x from
+        'cone' or 'plane', the shape of the engine, 1 m large, the cone with its tip up, the plane seen only from above; or 'bare': the cube without a material; or 'painted': two strips of the ground, x from
         -.5 to -.1 with the vertex colour (.25, 0, 0, 1) and from .1 to .5 with (.5, .25, .75, 1). colored: the identities of Engine
         Materials that get one of the engine without light, which shows its parameter Color. glowing: of those that get one for a decal, black and with a grey
         light of its own. halved: of those that get one for a decal that shows only the left half of its picture. lit: of those that get a
@@ -63,17 +65,18 @@ class Effect:
         perspective and is 8 m wide, and a step .5 m high fills the quarter of it where x and y are above 2. compute: whether the
         topologies of the CPU particles are made on the graphics card, else as the engine has it. topologies: the roles of the GPU systems whose joined lines, and whose
         particles as they are drawn, every read has. profile: the text of a platform profile (.lfxprofile) that the component or node brings.
-        when_finished: 'hide': it goes out of sight when it is over, to be used again (When Finished)."""
+        when_finished: 'hide': it goes out of sight when it is over, to be used again (When Finished). shows_to: the Render View that the
+        game sets before Play: only cameras that draw it see the effect (Render View of the component or node)."""
         self.effect, self.manual_root, self.position, self.gpu = effect, manual_root, list(position), gpu or {}
         self.cpu = dict(cpu) if isinstance(cpu, dict) else {role: '' for role in cpu}
         self.names = names or re.sub(r'\.lfxp$', '.txt', effect)
         self.interpolate, self.values, self.nodes = interpolate, list(values), nodes or {}
         self.turn, self.about, self.scale = turn, list(about), list(scale)
         self.plays, self.published, self.instances = plays, list(published), instances or {}
-        self.painted = painted
+        self.painted, self.numbers, self.streamed = painted, numbers, streamed
         self.textures, self.rows, self.mips, self.spline, self.fluids, self.topologies = textures or {}, rows, mips, spline, fluids, list(topologies)
         self.colored, self.glowing, self.halved, self.lit, self.particle = list(colored), list(glowing), list(halved), list(lit), list(particle)
-        self.profile, self.when_finished = profile, when_finished
+        self.profile, self.when_finished, self.shows_to = profile, when_finished, shows_to
         self.orthographic = orthographic
         self.meshes, self.depth, self.compute = meshes or {}, depth, '' if compute is None else 'on' if compute else 'off'
 
@@ -86,11 +89,11 @@ class Effect:
             raise ValueError(f'no effect {fixtures / self.effect}')
         return {'effect': self.effect, 'manualRoot': self.manual_root, 'position': self.position, 'values': self.values,
                 'plays': self.plays, 'published': self.published, 'fluids': self.fluids, 'topologies': self.topologies,
-                'textures': [{'identity': identity, 'rows': self.rows, 'mips': self.mips, 'painted': self.painted, 'width': width, 'texels': [value for texel in texels for value in texel]}
+                'textures': [{'identity': identity, 'rows': self.rows, 'mips': self.mips, 'painted': self.painted, 'numbers': self.numbers, 'streamed': self.streamed, 'width': width, 'texels': [value for texel in texels for value in texel]}
                              for identity, (width, texels) in ((identity, given if len(given) == 2 else (2, given)) for identity, given in self.textures.items())],
                 'depth': self.depth, 'orthographic': self.orthographic, 'compute': self.compute,
                 'colored': self.colored, 'glowing': self.glowing, 'halved': self.halved, 'lit': self.lit, 'particle': self.particle,
-                'profile': self.profile, 'whenFinished': self.when_finished,
+                'profile': self.profile, 'whenFinished': self.when_finished, 'showsTo': self.shows_to,
                 'meshes': [{'identity': identity, 'shape': shape} for identity, shape in self.meshes.items()],
                 'spline': _knots(self.spline),
                 'instances': [{'role': role, 'node': str(uuid.UUID(bytes=(fixtures / file).read_bytes())), 'values': list(names)}
@@ -328,6 +331,10 @@ class Scene:
     def play(self, of: int = 0, answer: str = '') -> 'Scene':
         return self._add('play', of=of, answer=answer)
 
+    def give_meshes(self, meshes: dict[str, str], of: int = 0) -> 'Scene':
+        """The game binds these meshes only now, while the effect plays: identity -> shape, as the meshes of Effect."""
+        return self._add('giveMeshes', meshes=[{'identity': identity, 'shape': shape} for identity, shape in meshes.items()], of=of)
+
     def profile(self, text: str, of: int = 0) -> 'Scene':
         """The component or node brings this platform profile from the next start on, or none."""
         return self._add('profile', source=text, of=of)
@@ -340,6 +347,14 @@ class Scene:
     def prepare(self, hosts: int, of: int = 0, answer: str = '') -> 'Scene':
         """The game prepares so many playbacks of the effect, as while it loads."""
         return self._add('prepare', frames=hosts, of=of, answer=answer)
+
+    def unload(self, of: int = 0) -> 'Scene':
+        """The game lets the effect's asset go: no component or node has it any more, and the engine frees it."""
+        return self._add('unload', of=of)
+
+    def count_pools(self, answer: str) -> 'Scene':
+        """How many pools of prepared playbacks the game has; also those that an engine prepares by itself."""
+        return self._add('countPools', answer=answer)
 
     def lose_package(self, of: int = 0) -> 'Scene':
         """The component or node has no package from here on."""
@@ -701,6 +716,10 @@ def load(folder: Path) -> list[Test]:
         question = (module.__doc__ or '').strip().split('\n')[0]
         if not question or not module.SCENES:
             raise ValueError(f'{file.name}: a test needs its question in the first line of its text, and SCENES')
+        for name, scene in module.SCENES.items():
+            for word in (name, *(step['name'] for step in scene.steps if step['what'] in ('picture', 'water'))):
+                if set(word) & set('<>:"/\\|?*'):
+                    raise ValueError(f'{file.name}: the scene or picture {word!r} gives its name to a file')
         found.append(Test(file.stem, question, module.SCENES, module.check, getattr(module, 'WITHOUT', {}), getattr(module, 'APART', APART)))
     return found
 

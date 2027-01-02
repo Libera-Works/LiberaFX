@@ -105,9 +105,12 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_set_se
     LiberaSpawnableHostHandle host, uint32_t seed);
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_instance_seed(
     LiberaSpawnableHostHandle host, uint32_t* outSeed);
-/* #416: the number drawn for this play when libera_package_seed_source says takesTrulyRandom, for the particle systems set to
+/* #416: the number drawn for this play when libera_package_seed_source says takesTrulyRandom, for what is set to
    Truly Random. Set it after set_seed (which sets this to the same seed) and before the first advance. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_set_truly_random_seed(
+    LiberaSpawnableHostHandle host, uint32_t seed);
+/* #416: the same for takesShared: the seed that the play took from the game's shared source, for the Random nodes set to Shared. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_set_shared_seed(
     LiberaSpawnableHostHandle host, uint32_t seed);
 /* #416: the EmitterSeed of the GPU program with this 16-byte node id in an instance with this seed (instance_seed, or the seed of
    the Spawn event): the same seed, unless the system has a setting of its own. */
@@ -247,6 +250,14 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_force_
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_scope_clock(
     LiberaSpawnableHostHandle host, uint32_t scopeKind, const uint8_t containerId[16],
     LiberaGeneratorInstance instance, LiberaScopeClock* outClock);
+/* #515: a scope that a Paused pin can hold. canPause 0: it is never held (a scope that cannot at its start never can, so an engine
+   asks the others once), and the others are 0. start: its start in effect time, which moves on while the scope stands still, so
+   effect time - start is always its own time. picture: 0 when what it draws may be another picture in every frame. Another number:
+   the scope stands still, and its picture is that of every other frame with this number in this play; what an engine made of it
+   once stays, except for another camera. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_scope_pause(
+    LiberaSpawnableHostHandle host, uint32_t scopeKind, const uint8_t containerId[16],
+    LiberaGeneratorInstance instance, LiberaScopePause* outPause);
 /* Notification only: each call dispatches one arrival to userSignalNodeId.
    No Finish, fixed phase mode, Lifetime change, or implicit Destroy. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_notify_end_request(
@@ -291,7 +302,7 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_render
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_fixed_step_value(
     LiberaSpawnableHostHandle host, const uint8_t containerId[16], uint64_t instance, const uint8_t nodeId[16],
     uint32_t step, LiberaValue* outValue);
-/* #437 (docs/design/spread-births.md): the 8 rows of 4 floats that a GPU particle kernel reads from FieldMappings (rows 27-34) to
+/* #437 (docs/design/spread-births.md): the 8 rows of 4 floats that a GPU particle kernel reads from FieldMappings (rows 15-22) to
    spread the births of `step` of the last advance (0 without a fixed step) along the way of the Emitter Matrix. systemId:
    the GPU program's node. All zero, and outSpread 0, when the births of that step are not spread. containerId NULL: the effect. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_gpu_birth_spread(
@@ -349,18 +360,35 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_copy_r
     uint64_t capacity, uint64_t* outByteCount);
 /* #394: what was read from a package is shared by all plays of the effect that are alive. Hold it with the engine's asset, so that an
    effect that plays now and then is not read at each start. The same bytes give what others hold already; hold again when the bytes
-   have changed, and release the old one. Any thread. */
+   have changed, and release the old one. Any thread.
+   The handle also holds what libera_prepared_cache_prepare prepared of the effect, together with the other handles of the same bytes: the pools go
+   with the last of them, so release that one where your engine lets its asset go. */
 typedef struct LiberaEffectPlan* LiberaEffectPlanHandle;
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_effect_plan_hold(
     const uint8_t* bytes, uint64_t byteCount, LiberaEffectPlanHandle* outPlan);
 /* The same for the bytes of an asset that your importer has checked (libera_package_may_be_imported) and that you have kept since. It leaves out the
    check of each embedded library against its key, which takes most of the time of a large package. Any other bytes (a live preview, a file of the
-   game, a package you bound a library to) belong into libera_effect_plan_hold. A play of the same bytes finds the plan.
+   game, a package of libera_package_bind_library) belong into libera_effect_plan_hold. A play of the same bytes finds the plan.
    name (UTF-8, NULL: none): of the effect, for the message. text (NULL: none) takes the reason when the package is refused because another effect has
    other data for the same library; outBytes the length of the whole text. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_effect_plan_hold_imported(
     const uint8_t* bytes, uint64_t byteCount, const char* name, LiberaEffectPlanHandle* outPlan, char* text, uint32_t capacity, uint32_t* outBytes);
 LIBERA_INTEROP_API void LIBERA_INTEROP_CALL libera_effect_plan_release(LiberaEffectPlanHandle plan);
+/* #589: the plan of the effect with its soft libraries: libraries[i] in slot i, count as many as the package has slots (libera_package_read_info).
+   Each is a .lfxpts file that you registered, with the key that libera_library_register gave; bytes NULL: an empty Point Set, for a library that
+   your engine cannot load. The same libraries give the plan that somebody still holds, and nothing is read or hashed: hold it beside plan.
+   Play the bytes of libera_effect_plan_copy_bytes. LIBERA_INVALID_ARGUMENT: a library does not fit its slot; LIBERA_NOT_READY: one is not registered.
+   outSlot (NULL: none) is that slot; libera_package_bind_library says why. */
+typedef struct LIBERA_INTEROP_ALIGN(8) LiberaBoundLibrary {
+    const uint8_t* bytes;
+    uint64_t byteCount;
+    uint8_t key[16];
+} LiberaBoundLibrary;
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_effect_plan_bind(
+    LiberaEffectPlanHandle plan, const LiberaBoundLibrary* libraries, uint32_t count, LiberaEffectPlanHandle* outPlan, uint32_t* outSlot);
+/* The package of a plan. destination NULL asks for the length alone; LIBERA_INVALID_ARGUMENT when capacity is less. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_effect_plan_copy_bytes(
+    LiberaEffectPlanHandle plan, uint8_t destination[], uint64_t capacity, uint64_t* outByteCount);
 /* Reads the draws (with or without those of the editor's preview) and the GPU programs now, while the game loads, so that the first
    start finds them. What cannot be read is left to the start, which says why. Any thread. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_effect_plan_read_ahead(
@@ -391,9 +419,9 @@ typedef struct LIBERA_INTEROP_ALIGN(8) LiberaSpawnableHostOptions {
     uint64_t workerThreads;    /* form B: a LiberaWorkerThreadsHandle; 0 = none */
 } LiberaSpawnableHostOptions;
 
-/* An engine-world-owned loading cache keyed by the package bytes themselves (not a name or hash). Prepare a package
-   once while loading; later acquires take a ready host from its pool without allocating. Changed bytes get a new
-   preparation; hosts already acquired keep the old pool until released. Owner thread only. */
+/* The prepared pools of your game: what they may hold together, their threads and their totals. Prepare an effect once while loading; later
+   acquires take a ready host from its pool without allocating. A pool belongs to the effect's plan handles and goes with the last one; a host
+   already acquired keeps its pool until released. There is no limit for the number of pools, only the memory budget. Owner thread only. */
 typedef uint64_t LiberaPreparedCacheHandle;
 
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_prepared_cache_create(LiberaPreparedCacheHandle* outCache);
@@ -403,21 +431,21 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_prepared_cache_releas
    defaults. #153: the pool grows in chunks while every host is in use, up to libera_prepared_cache_set_limits'
    maximum (default 1024) and memory budget; past them acquire returns NOT_READY: play on an ordinary host. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_prepared_cache_prepare(LiberaPreparedCacheHandle cache,
-    const uint8_t* bytes, uint64_t byteCount, uint32_t capacity, uint32_t preparationWorkers,
+    LiberaEffectPlanHandle plan, uint32_t capacity, uint32_t preparationWorkers,
     const LiberaSpawnableHostOptions* host);
-/* After a prepare that gave INSUFFICIENT_WORK: the sentence for the user, which names the limit (64 pools, or the memory
-   budget), each limit once until clear; else NULL. Static text. */
+/* After a prepare that gave INSUFFICIENT_WORK: the sentence for the user, which names the memory budget, once until clear; else NULL.
+   Static text. */
 LIBERA_INTEROP_API const char* LIBERA_INTEROP_CALL libera_prepared_cache_take_refusal(LiberaPreparedCacheHandle cache);
-/* A host from the pool prepared with exactly these settings (prepared now if missing). Release it with
+/* A host from the pool prepared with exactly these settings; NOT_READY when there is none or none is free. Release it with
    libera_spawnable_host_release: that returns it to the pool. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_prepared_cache_acquire(LiberaPreparedCacheHandle cache,
-    const uint8_t* bytes, uint64_t byteCount, uint32_t capacity, uint32_t preparationWorkers,
+    LiberaEffectPlanHandle plan, uint32_t capacity, uint32_t preparationWorkers,
     const LiberaSpawnableHostOptions* host, LiberaSpawnableHostHandle* outHost);
-/* A host from any pool prepared for these bytes with the same host options (capacity and workers do not matter).
+/* A host from any pool prepared for this effect with the same host options (capacity and workers do not matter).
    NOT_READY when none is free (none was prepared, or every such pool is full, which its `exhausted` counts): create a
    plain host then. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_prepared_cache_acquire_compatible(
-    LiberaPreparedCacheHandle cache, const uint8_t* bytes, uint64_t byteCount, const LiberaSpawnableHostOptions* host,
+    LiberaPreparedCacheHandle cache, LiberaEffectPlanHandle plan, const LiberaSpawnableHostOptions* host,
     LiberaSpawnableHostHandle* outHost);
 /* Drops pools no acquired host uses. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_prepared_cache_clear(LiberaPreparedCacheHandle cache);
@@ -502,6 +530,17 @@ typedef struct LIBERA_INTEROP_ALIGN(8) LiberaThreads {
 /* #259: the threads pools of this cache prepared from now on use (NULL = none: everything on the owner thread). */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_prepared_cache_set_threads(LiberaPreparedCacheHandle cache,
     const LiberaThreads* threads);
+/* #589: call this when your engine loads the asset of an effect, so that no start reads it. One of your threads reads the plan (libera_effect_plan_hold)
+   and all that a start asks of it; with threads NULL, or none that takes a job, it is done now. Keep the handle with the asset and release it when the
+   asset goes or its bytes change, at any time: nothing waits, and a reading that has not begun is left out. A start that comes before the reading has
+   ended waits for the rest of it. What cannot be read is left to the start, which says why. The bytes are copied.
+   name (UTF-8, NULL: none): of the effect. imported: 1 for bytes that libera_effect_plan_hold_imported takes. pictures: 0 when this run draws
+   nothing. includePreview: the draws with those of the editor's preview. renderer: in use, for the Feature Level (NULL: level 0). */
+typedef struct LiberaEffectAtLoad* LiberaEffectAtLoadHandle;
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_effect_read_at_load(
+    const uint8_t* bytes, uint64_t byteCount, const char* name, uint32_t imported, uint32_t pictures, uint32_t includePreview, const char* renderer,
+    const LiberaThreads* threads, LiberaEffectAtLoadHandle* outHandle);
+LIBERA_INTEROP_API void LIBERA_INTEROP_CALL libera_effect_at_load_release(LiberaEffectAtLoadHandle handle);
 /* #259: libera_spawnable_host_pool_create (LiberaFX.h) with the game's threads (NULL = none). */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_pool_create_ex(const uint8_t* bytes,
     uint64_t byteCount, const LiberaSpawnableHostPoolOptions* options, const LiberaThreads* threads,

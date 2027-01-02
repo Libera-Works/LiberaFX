@@ -12,6 +12,11 @@
       "name": "com.unity.splines",
       "expression": "2.0.0",
       "define": "LIBERA_UNITY_SPLINES"
+    },
+    {
+      "name": "com.unity.modules.vr",
+      "expression": "1.0.0",
+      "define": "LIBERA_UNITY_VR"
     }
   ]
 }

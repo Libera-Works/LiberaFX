@@ -1,4 +1,5 @@
 #include "liberafx/engine/Live/LbLivePreview.h"
+#include "liberafx/engine/Gpu/LbFluidBudget.h"
 #include "liberafx/engine/Live/LbPackagePreviewContract.h"
 
 #include <algorithm>
@@ -55,6 +56,11 @@ auto validUtf8(const std::uint8_t* data, std::size_t size) noexcept -> bool
 }
 } // namespace live_preview_detail
 using namespace live_preview_detail;
+
+auto frameSize(const void* data, std::size_t size) noexcept -> std::size_t
+{
+    return size < kLbHeaderBytes ? size : kLbHeaderBytes + read32(static_cast<const std::uint8_t*>(data) + 44);
+}
 
 auto decodeFrame(const void* data, std::size_t size, FrameView& out) noexcept -> DecodeResult
 {
@@ -725,7 +731,9 @@ auto PreviewClock::next(double effectTime, std::uint32_t steps, double milliseco
         first_ = (first_ + 1) % times_.size();
         --count_;
     }
-    if (!isBehind(effectTime) || steps >= kLbStepsPerFrame || (steps != 0 && milliseconds >= kLbMillisecondsPerFrame)) return Order::Done;
+    if (!isBehind(effectTime) || steps >= kLbStepsPerFrame) return Order::Done;
+    // One step at least. #622: a fluid that waits for room on the graphics card would lose time with more of them.
+    if (steps != 0 && (milliseconds >= kLbMillisecondsPerFrame || gpu::FluidBudget::shared().waits())) return Order::Done;
     const auto goal = count_ != 0 ? times_[first_] : newest_;
     delta = std::min(kLbLongestStep, goal - effectTime);
     return Order::Step;

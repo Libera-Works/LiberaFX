@@ -17,7 +17,7 @@ internal interface IGpuOperatorChecks
 }
 
 /// <summary>Where a checked node stands, and where its errors go. The table lists are null while a graph is authored.</summary>
-internal sealed record GpuNodeCheck(KernelStage Stage, IReadOnlyDictionary<string, ResourceDeclaration> Resources, IReadOnlyList<string>? WorldFields,
+internal sealed record GpuNodeCheck(KernelStage Stage, IReadOnlyList<string>? WorldFields,
     IReadOnlyList<string>? PointSets, Action<string, string, string?, string?> Report)
 {
     public void Error(GpuNode node, string code, string message, string? pin = null) => Report(code, message, node.Id, pin);

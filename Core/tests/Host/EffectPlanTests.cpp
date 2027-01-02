@@ -190,22 +190,61 @@ void programs()
     const auto check = [](const host::EffectPrograms& list, bool blends) {
         for (const auto module : {Module::RenderGraph, Module::SpriteInstances, Module::LiveInstances, Module::TopologySurface, Module::FieldReduce, Module::Fluid2D})
             LIBERAFX_CHECK(list.has(module));
-        for (const auto module : {Module::ModelInstances, Module::ParticleSort, Module::InstanceParameters, Module::RenderGraphBatch, Module::Reach, Module::Metaball,
+        for (const auto module : {Module::ModelInstances, Module::MirroredModels, Module::ParticleSort, Module::InstanceParameters, Module::RenderGraphBatch, Module::Reach, Module::Metaball,
                  Module::Constraint, Module::FieldGather, Module::PointSetInstall, Module::TopologyInterpolate, Module::Fluid3D, Module::Procedural, Module::DrawBox})
             LIBERAFX_CHECK(!list.has(module));
-        LIBERAFX_CHECK(list.of(Module::Particles) == 1u && list.of(Module::Topology) == (1u | 1u << 4 | 1u << 5)); // Simulate; Trail, Build and Args
-        LIBERAFX_CHECK(list.has(Module::ParticleBlend) == blends);
+        LIBERAFX_CHECK(list.of(Module::Particles) == 1u && list.of(Module::Topology) == (1u | 1u << 4 | 1u << 5 | 1u << 6)); // Simulate; Trail, Count, Build and Args
+        LIBERAFX_CHECK(!list.has(Module::TopologyJoined) && list.has(Module::ParticleBlend) == blends);
     };
     check(host::effectPrograms(host::EffectPlan(data), {}), false);
     auto strips = host::EffectProgramOptions{};
     strips.stripPixels = true; // #647: for a Procedural Material; this ribbon has an Engine Material, which needs the surface everywhere
     check(host::effectPrograms(host::EffectPlan(data), strips), false);
+    // #489: metaballs need the kernels of balls or those of shapes, never both.
+    for (const auto shapes : {false, true})
+    {
+        const auto melted = shapes ? fixture::metaballScope(fixture::metaballOutputs + fixture::metaballShapeOutputs, 23) : fixture::metaballScope(fixture::metaballOutputs, 9);
+        auto metaballs = data;
+        metaballs.rootGpuBlock = blocks::test::gpuBlock(melted.containers, melted.programs);
+        const auto list = host::effectPrograms(host::EffectPlan(metaballs), {});
+        LIBERAFX_CHECK(list.of(Module::Metaball) == (shapes ? 0b111101101u : 0b001111111u) && !list.has(Module::SpriteInstances));
+    }
+    // #528: a smoke that a Field fills needs the kernel for it, and one without such a Field does not.
+    const auto smoke = [&](const char* entry) {
+        const auto filled = fixture::fluid3DScope("Smoke", "", entry);
+        auto own = data;
+        own.rootGpuBlock = blocks::test::gpuBlock(filled.containers, filled.programs);
+        return host::effectPrograms(host::EffectPlan(own), {}).of(Module::Fluid3D);
+    };
+    constexpr auto kLbFill = 1u << 17; // Fill in Fluid3D.shader.json
+    const auto empty = smoke(""), filled = smoke(R"(,"filledBy":4)");
+    LIBERAFX_CHECK(empty != 0 && (empty & kLbFill) == 0 && filled == (empty | kLbFill));
     data.fixedStepRate = 30;
     check(host::effectPrograms(host::EffectPlan(data), {}), true);
     data.templates.front().gpuBlock = data.rootGpuBlock; // what only a child has counts too
     data.templates.front().renderConfiguration = data.rootRenderConfiguration;
     data.rootGpuBlock.clear();
     check(host::effectPrograms(host::EffectPlan(data), {}), true);
+
+    // #524: a neighbour rule takes its kernels from the joined module when it has a Min Distance or a Join Group, and from the plain one else.
+    const auto neighbours = [&](const std::string& distance) {
+        auto programs = scope.programs;
+        const auto replace = [&](const std::string& from, const std::string& to) {
+            const auto at = programs.find(from);
+            LIBERAFX_CHECK(at != std::string::npos);
+            programs.replace(at, from.size(), to);
+        };
+        replace(R"("rule":"trail","trailPoints":8,"maxAge":1)", R"("rule":"spatial","trailPoints":0,"maxAge":0)");
+        replace(R"("minDistance":0)", R"("minDistance":)" + distance);
+        replace(R"("radius":0,"maxNeighbors":0)", R"("radius":1,"maxNeighbors":4)");
+        auto own = scope_life_packages::listening();
+        own.rootGpuBlock = blocks::test::gpuBlock(scope.containers, programs);
+        own.rootRenderConfiguration = blocks::test::drawBlock(scope.render);
+        return host::effectPrograms(host::EffectPlan(own), {});
+    };
+    const auto plain = neighbours("0"), joined = neighbours("0.5");
+    LIBERAFX_CHECK(!plain.has(Module::TopologyJoined) && plain.of(Module::Topology) == (1u << 1 | 1u << 4 | 1u << 5 | 1u << 6)); // Neighbors, Count, Build, Args
+    LIBERAFX_CHECK(joined.of(Module::TopologyJoined) == (1u | 1u << 2 | 1u << 3) && joined.of(Module::Topology) == 1u << 6); // only Args is the plain one
 }
 } // namespace effect_plan_tests
 

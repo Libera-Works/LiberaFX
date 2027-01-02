@@ -102,8 +102,8 @@ public static class LocalFieldLowering
                     }
                 });
                 nodes.AddRange(local.Nodes.Where(item => moved.Contains(item.Id)).Select(item =>
-                    local.Connections.FirstOrDefault(edge => edge.TargetNodeId == item.Id && FluidPushes.IsPin(edge, fluids)) is { } push
-                        ? FluidPushes.WithWire(item, push.SourceNodeId) : item));
+                    local.Connections.Where(edge => edge.TargetNodeId == item.Id && FluidPushes.IsPin(edge, fluids))
+                        .Aggregate(item, (fluid, edge) => FluidPushes.WithWire(fluid, edge.TargetPortId!, edge.SourceNodeId))));
                 edges.AddRange(local.Connections.Where(edge => moved.Contains(edge.TargetNodeId) && !FluidPushes.IsPin(edge, fluids) && !IsNumber(edge, kinds)));
                 foreach (var edge in numbers)
                 {

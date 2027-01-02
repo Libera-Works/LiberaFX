@@ -48,6 +48,7 @@ auto FLiberaEffectPlay::Play() -> ELiberaRuntimeResult
     LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     check(IsInGameThread());
     if (!Effect().IsRegistered() || !EnsurePlayer()) return Report(ELiberaRuntimeResult::NotReady);
+    if (ULiberaRandom::IsAsking()) return Report(ELiberaRuntimeResult::Busy); // #416: a generator that plays would ask itself again
     if (!IsOver()) return SetPaused(false);
     auto needsHost = false;
     if (const auto result = Player->play(needsHost); result != liberafx::Result::Ok) return Report(ToLiberaResult(result));
@@ -60,6 +61,7 @@ auto FLiberaEffectPlay::Restart() -> ELiberaRuntimeResult
     LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     check(IsInGameThread());
     if (!Effect().IsRegistered() || !EnsurePlayer()) return Report(ELiberaRuntimeResult::NotReady);
+    if (ULiberaRandom::IsAsking()) return Report(ELiberaRuntimeResult::Busy); // before anything stops
     const auto stopped = Stop();
     return stopped == ELiberaRuntimeResult::Ok ? Play() : stopped;
 }
@@ -75,11 +77,18 @@ auto FLiberaEffectPlay::PlayWithoutPackage() -> ELiberaRuntimeResult
     return Effect().LastResult = ToLiberaResult(Player->play(needsHost));
 }
 
+void FLiberaEffectPlay::LetGoOfAssets()
+{
+    Package = nullptr;
+    AssetBindings.Reset();
+}
+
 // #416 (docs/design/game-seed.md §4): the order of the Play calls decides who gets which seed, not how long each one loads.
 void FLiberaEffectPlay::ChooseSeed()
 {
     PlaySeed.Reset();
     PlayTrulyRandom.Reset();
+    PlayShared.Reset();
     if (Effect().bOverrideSeed)
     {
         PlaySeed = static_cast<uint32>(FMath::Clamp<int64>(Effect().Seed, 0, 0xffffffffll));
@@ -91,8 +100,8 @@ void FLiberaEffectPlay::ChooseSeed()
     if (!liberafx::readPackageSeedSource(played.Bytes.GetData(), played.Bytes.Num(), setting)) return; // CreateHost says why
     if (setting.takesShared)
     {
-        const auto shared = ULiberaRandom::NextShared(&Effect());
-        if (setting.source == liberafx::SeedSource::Shared) PlaySeed = shared;
+        PlayShared = ULiberaRandom::NextShared(&Effect());
+        if (setting.source == liberafx::SeedSource::Shared) PlaySeed = PlayShared;
     }
     if (setting.takesTrulyRandom) PlayTrulyRandom = ULiberaRandom::NextTrulyRandom(&Effect());
     if (setting.source == liberafx::SeedSource::TrulyRandom) PlaySeed = PlayTrulyRandom;
@@ -126,13 +135,13 @@ auto FLiberaEffectPlay::StartHost() -> ELiberaRuntimeResult
     return result;
 }
 
-ELiberaRuntimeResult FLiberaEffectPlay::BindSoftLibraries(TConstArrayView<uint8> bytes, const liberafx::SpawnablePackage& package,
-    TArray<uint8>& bound)
+ELiberaRuntimeResult FLiberaEffectPlay::BindSoftLibraries(const std::shared_ptr<const liberafx::host::EffectPlan>& own,
+    std::shared_ptr<const liberafx::host::EffectPlan>& bound)
 {
     LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     auto paths = TArray<FSoftObjectPath>{};
     auto error = FString{};
-    const auto result = LiberaBindSoftLibraries(*Package, bytes, package, bound, paths, error, bWithoutMissingLibraries);
+    const auto result = LiberaBindSoftLibraries(*Package, own, bound, paths, error, bWithoutMissingLibraries);
     if (result == ELiberaRuntimeResult::Ok)
     {
         // #581: it plays without a library that cannot be loaded. One warning for an effect, not for each Play.
@@ -171,7 +180,7 @@ ELiberaRuntimeResult FLiberaEffectPlay::BindSoftLibraries(TConstArrayView<uint8>
     {
         bLoading = false;
         bWithoutMissingLibraries = true;
-        const auto without = BindSoftLibraries(bytes, package, bound);
+        const auto without = BindSoftLibraries(own, bound);
         bWithoutMissingLibraries = false;
         return without;
     }

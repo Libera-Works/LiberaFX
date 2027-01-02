@@ -19,6 +19,17 @@
 
 namespace liberafx::godot_adapter::gpu_detail {
 
+// Room that a place in the code keeps for its thread: auto& builder = perThread<gpu_work::Builder>([] {}); (the lambda names the place). It is
+// never freed: GCC on Windows runs the destructor of a thread_local after its memory is gone, and the two threads that record, the game's and
+// the one that draws, stay until the program ends.
+template <typename T, typename Place> auto perThread(Place) -> T&
+{
+    static thread_local T* kept = nullptr;
+    static_assert(std::is_trivially_destructible_v<decltype(kept)>);
+    if (!kept) kept = new T{};
+    return *kept;
+}
+
 struct GpuWorkKernel {
     const char *name, *source;
 };
@@ -51,6 +62,7 @@ auto gpuPointSetTopologyModule() -> const GpuWorkModule&;
 auto gpuPointSetInstallModule() -> const GpuWorkModule&;
 auto gpuConstraintModule() -> const GpuWorkModule&;
 auto gpuTopologyModule() -> const GpuWorkModule&;
+auto gpuTopologyJoinedModule() -> const GpuWorkModule&;
 auto gpuTopologyCustomModule() -> const GpuWorkModule&;
 auto gpuTopologyInterpolateModule() -> const GpuWorkModule&;
 auto gpuTopologyRenderModule() -> const GpuWorkModule&;
@@ -62,9 +74,11 @@ auto fluid3DModule() -> const GpuWorkModule&;
 auto fluid3DSurfaceEventsModule() -> const GpuWorkModule&;
 auto fluid3DTextureModule() -> const GpuWorkModule&;
 auto fluid3DLightModule() -> const GpuWorkModule&;
+auto fluid3DLightPointsModule() -> const GpuWorkModule&;
 auto proceduralModule() -> const GpuWorkModule&;
 auto fluidModule() -> const GpuWorkModule&;
 auto gpuLiveModule() -> const GpuWorkModule&;
+auto gpuMirroredModule() -> const GpuWorkModule&;
 
 // The compute programs of one module, shared by every player and owned by sharedCompute: never free them here.
 struct GpuWorkPrograms {

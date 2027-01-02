@@ -28,13 +28,13 @@ auto GeneratorPool::configureLifecycle(
         return Result::InvalidArgument;
     }
     auto lock = std::lock_guard<std::mutex>(impl_->mutex);
-    if (impl_->executing || impl_->active || impl_->commandCount ||
-        impl_->eventCount || impl_->signalEventCount)
+    if (!impl_->idle())
     {
         return Result::Busy;
     }
-    impl_->lifecycle = lifecycle;
-    impl_->lifecycleConfigured = true;
+    auto &settings = impl_->settings.setUp();
+    settings.lifecycle = lifecycle;
+    settings.lifecycleConfigured = true;
     return Result::Ok;
 }
 
@@ -45,7 +45,7 @@ auto GeneratorPool::start(GeneratorInstanceId id) noexcept -> Result
     {
         return Result::Busy;
     }
-    if (!impl_->lifecycleConfigured)
+    if (!impl_->settings->lifecycleConfigured)
     {
         return Result::InvalidArgument;
     }
@@ -65,18 +65,18 @@ auto GeneratorPool::start(GeneratorInstanceId id) noexcept -> Result
     auto signal = SignalHandle{};
     auto life = ValueHandle{};
     auto status = Result::Ok;
-    if (impl_->lifecycle.hasOnStart)
+    if (impl_->settings->lifecycle.hasOnStart)
     {
         status =
-            slot->instance->bindSignal(impl_->lifecycle.onStartNodeId, signal);
+            slot->instance->bindSignal(impl_->settings->lifecycle.onStartNodeId, signal);
         if (status != Result::Ok)
         {
             return status;
         }
     }
-    if (impl_->lifecycle.hasLife)
+    if (impl_->settings->lifecycle.hasLife)
     {
-        status = slot->instance->bindValue(impl_->lifecycle.lifeNodeId, life);
+        status = slot->instance->bindValue(impl_->settings->lifecycle.lifeNodeId, life);
         if (status != Result::Ok)
         {
             return status;
@@ -93,7 +93,7 @@ auto GeneratorPool::start(GeneratorInstanceId id) noexcept -> Result
     auto evaluated = false;
     status = graph_step::update(*slot->instance, 0, evaluated);
     auto duration = std::array<double, 4>{};
-    if (status == Result::Ok && impl_->lifecycle.hasLife)
+    if (status == Result::Ok && impl_->settings->lifecycle.hasLife)
     {
         status = slot->instance->value(life, duration.data());
         if (!std::isfinite(duration[0]) || duration[0] < 0) duration[0] = 0; // #581: the host tells it (readLife)
@@ -101,17 +101,17 @@ auto GeneratorPool::start(GeneratorInstanceId id) noexcept -> Result
     if (status == Result::Ok)
     {
         status = slot->instance->dispatchGeneratedSignals(
-            impl_->lifecycle.instructionBudget
-                ? impl_->lifecycle.instructionBudget
+            impl_->settings->lifecycle.instructionBudget
+                ? impl_->settings->lifecycle.instructionBudget
                 : 10000);
     }
     // Once signal traversal starts it is never replayed, even if a callback
     // fails.
     auto dispatched = status == Result::Ok;
-    if (dispatched && impl_->lifecycle.hasOnStart)
+    if (dispatched && impl_->settings->lifecycle.hasOnStart)
     {
         status = slot->instance->dispatchSignal(
-            signal, 0, impl_->lifecycle.instructionBudget);
+            signal, 0, impl_->settings->lifecycle.instructionBudget);
     }
     lock.lock();
     impl_->executing = false;
@@ -119,7 +119,7 @@ auto GeneratorPool::start(GeneratorInstanceId id) noexcept -> Result
     {
         slot->started = true;
         slot->startResult = status;
-        if (dispatched && impl_->lifecycle.hasLife)
+        if (dispatched && impl_->settings->lifecycle.hasLife)
         {
             (void)Lifetime::finite(ticks::snapDuration(duration[0]), slot->lifetime);
         }
@@ -136,7 +136,7 @@ auto GeneratorPool::start(GeneratorInstanceId id) noexcept -> Result
     {
         return status;
     }
-    if (impl_->lifecycle.hasLife && duration[0] == 0)
+    if (impl_->settings->lifecycle.hasLife && duration[0] == 0)
     {
         slot->expired = true;
         auto due = double{};
@@ -366,12 +366,11 @@ auto GeneratorPool::setSignalOutputs(const std::uint8_t *nodeIds,
         return Result::InvalidArgument;
     }
     auto lock = std::lock_guard<std::mutex>(impl_->mutex);
-    if (count > impl_->signalOutputs.size())
+    if (count > impl_->program.nodeCount())
     {
         return Result::InvalidArgument;
     }
-    if (impl_->executing || impl_->active || impl_->commandCount ||
-        impl_->eventCount || impl_->signalEventCount)
+    if (!impl_->idle())
     {
         return Result::Busy;
     }
@@ -380,18 +379,18 @@ auto GeneratorPool::setSignalOutputs(const std::uint8_t *nodeIds,
         auto id = nodeIds + index * 16;
         for (auto previous = std::size_t{}; previous < index; ++previous)
         {
-            if (std::memcmp(impl_->signalOutputs[previous].data(), id, 16) == 0)
+            if (std::memcmp(nodeIds + previous * 16, id, 16) == 0)
             {
                 return Result::InvalidArgument;
             }
         }
     }
+    auto &outputs = impl_->settings.setUp().signalOutputs;
+    outputs.resize(count); // within the room it has from the start
     for (auto index = std::size_t{}; index < count; ++index)
     {
-        std::memcpy(impl_->signalOutputs[index].data(), nodeIds + index * 16,
-                    16);
+        std::memcpy(outputs[index].data(), nodeIds + index * 16, 16);
     }
-    impl_->signalOutputCount = count;
     return Result::Ok;
 }
 
@@ -522,7 +521,7 @@ auto GeneratorPool::dispatchSignalOwned(const std::uint8_t nodeId[16], double ti
     return result;
 }
 
-auto GeneratorPool::setInstanceSeed(GeneratorInstanceId id, std::uint32_t seed, std::uint32_t trulyRandom) noexcept -> Result
+auto GeneratorPool::setInstanceSeed(GeneratorInstanceId id, std::uint32_t seed, const math::DrawnSeeds& drawn) noexcept -> Result
 {
     auto lock = std::lock_guard<std::mutex>(impl_->mutex);
     if (impl_->executing)
@@ -534,7 +533,7 @@ auto GeneratorPool::setInstanceSeed(GeneratorInstanceId id, std::uint32_t seed, 
     {
         return Result::InvalidHandle;
     }
-    slot->instance->setInstanceSeed(seed, trulyRandom);
+    slot->instance->setInstanceSeed(seed, drawn);
     return Result::Ok;
 }
 
@@ -676,7 +675,7 @@ auto GeneratorPool::evaluate(GeneratorInstanceId id, double time) noexcept
     if (slot->sampleReady)
     {
         const auto sampledAt = ticks::add(slot->start, slot->sampledAge);
-        if (impl_->lifecycle.enableDeferredSignals && time < sampledAt)
+        if (impl_->settings->lifecycle.enableDeferredSignals && time < sampledAt)
         {
             return Result::InvalidArgument;
         }
@@ -722,8 +721,8 @@ auto GeneratorPool::evaluate(GeneratorInstanceId id, double time) noexcept
     {
         phase_timers::Scope signalsPhase{phase_timers::Phase::EvaluateSignals};
         result = slot->instance->dispatchGeneratedSignals(
-            impl_->lifecycle.instructionBudget
-                ? impl_->lifecycle.instructionBudget
+            impl_->settings->lifecycle.instructionBudget
+                ? impl_->settings->lifecycle.instructionBudget
                 : 10000);
     }
     lock.lock();
@@ -742,8 +741,8 @@ auto GeneratorPool::evaluate(GeneratorInstanceId id, double time) noexcept
     {
         return result;
     }
-    if (result == Result::Ok && impl_->lifecycleConfigured &&
-        impl_->lifecycle.hasLife && sample.expired && !slot->runsOn)
+    if (result == Result::Ok && impl_->settings->lifecycleConfigured &&
+        impl_->settings->lifecycle.hasLife && sample.expired && !slot->runsOn)
     {
         slot->expired = true;
         if (!hasSignal)
@@ -950,8 +949,8 @@ auto GeneratorPool::ownerDestroy(GeneratorInstanceId id,
 auto GeneratorPool::runAfterEnd(GeneratorInstanceId id, const std::uint8_t nodeId[16], const InstanceFrame &now,
                               std::size_t instructionBudget) noexcept -> Result
 {
-    const auto time = now.effectTime;
-    if (!std::isfinite(time) || !instructionBudget || instructionBudget > 10000)
+    const auto time = now.time;
+    if (!std::isfinite(time) || !std::isfinite(now.effectTime) || !instructionBudget || instructionBudget > 10000)
     {
         return Result::InvalidArgument;
     }
@@ -977,7 +976,7 @@ auto GeneratorPool::runAfterEnd(GeneratorInstanceId id, const std::uint8_t nodeI
     auto result = nodeId ? slot->instance->bindSignal(nodeId, signal) : Result::Ok;
     if (result == Result::Ok)
     {
-        result = slot->instance->setTimeContext(time, now.frameDelta, now.realEffectTime, now.realInstanceAge, now.realFrameDelta);
+        result = slot->instance->setTimeContext(now.effectTime, now.frameDelta, now.realEffectTime, now.realInstanceAge, now.realFrameDelta);
     }
     if (result == Result::Ok)
     {

@@ -26,10 +26,12 @@
 #include "LiberaGpuVerification.h"
 #include "LiberaSpawnableAsset.h"
 #include "Components/LiberaEffectComponent.h"
+#include "ContentStreaming.h"
 #include "LiberaEffectPlay.h"
 #include "Components/LiberaFieldComponents.h"
 #include "Components/LiberaPointSourceComponent.h"
 #include "Components/LiberaRenderViewsComponent.h"
+#include "LiberaPreparedPoolLibrary.h"
 #include "LiberaQualityContext.h"
 #include "LiberaQualityLibrary.h"
 #include "LiberaScopeTestScene.h"
@@ -180,14 +182,14 @@ struct FPlayer
     TArray<TStrongObjectPtr<UTexture>> textures;
     TMap<FString, TStrongObjectPtr<ULiberaSpawnableAsset>> packages;
     UWorld *world = nullptr;
-    ULiberaFinishTestListener *listener = nullptr;
+    TStrongObjectPtr<ULiberaFinishTestListener> listener; // the step "unload" collects garbage, and a dynamic delegate does not hold who hears
     TMap<FString, USceneComponent *> sources;
     TMap<FString, TPair<ULiberaFieldReceiverComponent *, const TArray<TSharedPtr<FJsonValue>> *>> receivers;
     TMap<FString, USphereComponent *> bodies;
     TMap<int32, UCameraComponent *> cameras;
     LiberaScopeTest::FScopeView studio, beside, later; // for pictures; later: the one that the game shows after the first
     LiberaScopeTest::FScopeView *shown = &studio;
-    bool solid = false, broughtProfile = false;
+    bool solid = false, broughtProfile = false, streams = false;
     FTransform eye;
     bool seen = false;
     TSharedRef<FJsonObject> reads = MakeShared<FJsonObject>(), frames = MakeShared<FJsonObject>(), answers = MakeShared<FJsonObject>();
@@ -204,6 +206,7 @@ struct FPlayer
         {
             return scene.GetArrayField(TEXT("steps")).ContainsByPredicate([&](const TSharedPtr<FJsonValue> &step) { return step->AsObject()->GetStringField(TEXT("what")) == what; });
         };
+        if (has(TEXT("prepare"))) CollectGarbage(GARBAGE_COLLECTION_KEEPFLAGS); // the scene before has let its effects go: their pools go now
         const auto physics = has(TEXT("body"));
         solid = has(TEXT("box"));
         auto init = UWorld::InitializationValues()
@@ -260,6 +263,7 @@ struct FPlayer
                         shown->View->CaptureScene();
                         if (beside.View) beside.View->CaptureScene();
                     }
+                    if (streams) IStreamingManager::Get().UpdateResourceStreaming(seconds, true); // all frames of a scene are in one tick of the editor
                     if (step.GetBoolField(TEXT("rendered"))) LiberaTestFrame::EndAndWaitForGpu();
                     for (const auto &item : effects)
                         if (!item.component->LastError.IsEmpty() && item.Playing() && answers->Values.Num() == 0) return TEXT("Advance: ") + item.component->LastError;
@@ -273,6 +277,7 @@ struct FPlayer
                 one.transform.SetScale3D(scale);
                 one.actor->SetActorTransform(one.transform);
             }
+            else if (what == TEXT("giveMeshes")) BindMeshes(*effect, step.GetArrayField(TEXT("meshes")));
             else if (what == TEXT("reportJump")) effect->ReportOwnerJump(step.GetIntegerField(TEXT("kind")));
             else if (what == TEXT("reportDiscontinuity"))
             {
@@ -315,6 +320,21 @@ struct FPlayer
                 else effect->RegisterComponent();
             }
             else if (what == TEXT("losePackage")) effect->Package = nullptr;
+            else if (what == TEXT("unload"))
+            {
+                const ULiberaSpawnableAsset *gone = effect->Package;
+                for (auto &other : effects)
+                    if (other.component->Package == gone) other.component->Package = nullptr;
+                for (auto item = packages.CreateIterator(); item; ++item)
+                    if (item.Value().Get() == gone) item.RemoveCurrent();
+                CollectGarbage(GARBAGE_COLLECTION_KEEPFLAGS);
+            }
+            else if (what == TEXT("countPools"))
+            {
+                auto pools = FLiberaPreparedPoolStatistics{};
+                ULiberaPreparedPoolLibrary::GetPreparedPoolStatistics(world, pools);
+                result = static_cast<ELiberaRuntimeResult>(pools.Pools);
+            }
             else if (what == TEXT("prepare"))
             {
                 effect->PreparedHostCapacity = step.GetIntegerField(TEXT("frames"));
@@ -530,6 +550,28 @@ struct FPlayer
         return actor;
     }
 
+    void BindMeshes(ULiberaEffectComponent &effect, const TArray<TSharedPtr<FJsonValue>> &meshes)
+    {
+        for (const auto &mesh : meshes)
+        {
+            const auto identity = mesh->AsObject()->GetStringField(TEXT("identity")), shape = mesh->AsObject()->GetStringField(TEXT("shape"));
+            if (shape == TEXT("painted"))
+            {
+                effect.AssetBindings.Add({identity, Painted(effect)});
+                continue;
+            }
+            if (shape == TEXT("bare"))
+            {
+                auto *bare = DuplicateObject(LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube")), &effect);
+                for (auto &slot : bare->GetStaticMaterials()) slot.MaterialInterface = nullptr;
+                effect.AssetBindings.Add({identity, bare});
+                continue;
+            }
+            const auto path = shape == TEXT("plane") ? TEXT("/Engine/BasicShapes/Plane.Plane") : shape == TEXT("cone") ? TEXT("/Engine/BasicShapes/Cone.Cone") : TEXT("/Engine/BasicShapes/Cube.Cube");
+            if (identity != path) effect.AssetBindings.Add({identity, LoadObject<UStaticMesh>(nullptr, path)});
+        }
+    }
+
     // The first row is on top. An identity that is a path is found like an asset of the project, another one is bound.
     void AddTexture(ULiberaEffectComponent &effect, const FString &identity, int32 width, const TArray<TSharedPtr<FJsonValue>> &numbers, bool mips, bool painted)
     {
@@ -578,6 +620,34 @@ struct FPlayer
         canvas->K2_DrawTexture(texture, FVector2D::ZeroVector, size, FVector2D::ZeroVector, FVector2D::UnitVector, FLinearColor::White, BLEND_Opaque);
         UKismetRenderingLibrary::EndDrawCanvasToRenderTarget(world, context);
         textures.Emplace(target);
+    }
+
+    // A texture as an import makes it, each texel given 128 x 128 large: the engine has only its small copies loaded. What went wrong, or nothing.
+    FString AddStreamed(const FString &identity, int32 width, const TArray<TSharedPtr<FJsonValue>> &numbers)
+    {
+        constexpr auto times = 128;
+        FString package, name;
+        if (!identity.Split(TEXT("."), &package, &name)) return TEXT("a streamed texture needs a path: ") + identity;
+        const auto wide = width * times, high = numbers.Num() / 4 / width * times;
+        TArray<FColor> texels;
+        texels.Reserve(wide * high);
+        for (auto y = 0; y < high; ++y)
+            for (auto x = 0; x < wide; ++x)
+            {
+                const auto at = (y / times * width + x / times) * 4;
+                texels.Add(FLinearColor(numbers[at]->AsNumber(), numbers[at + 1]->AsNumber(), numbers[at + 2]->AsNumber(), numbers[at + 3]->AsNumber()).QuantizeRound());
+            }
+        auto *texture = NewObject<UTexture2D>(CreatePackage(*package), *name);
+        texture->Source.Init(wide, high, 1, 1, TSF_BGRA8, reinterpret_cast<const uint8 *>(texels.GetData()));
+        texture->SRGB = false;
+        texture->CompressionSettings = TC_VectorDisplacementmap;
+        texture->MipGenSettings = TMGS_SimpleAverage;
+        texture->UpdateResource();
+        FTextureCompilingManager::Get().FinishAllCompilation();
+        FlushRenderingCommands();
+        textures.Emplace(texture);
+        streams = true;
+        return texture->IsFullyStreamedIn() ? TEXT("the engine has the whole texture from the start, so the scene asks nothing: is r.TextureStreaming on?") : TEXT("");
     }
 
     // Each half as large as the one before it, down to one texel: the mean of four, as an import makes them.
@@ -870,6 +940,7 @@ struct FPlayer
         effect->bAutoPlay = false;
         effect->Package = package;
         if (!wanted.GetStringField(TEXT("whenFinished")).IsEmpty()) effect->WhenFinished = ELiberaWhenFinished::Hide;
+        effect->RenderView = wanted.GetStringField(TEXT("showsTo"));
         if (const auto profile = wanted.GetStringField(TEXT("profile")); !profile.IsEmpty()) BringProfile(profile);
         if (const auto compute = wanted.GetStringField(TEXT("compute")); !compute.IsEmpty())
         {
@@ -889,7 +960,7 @@ struct FPlayer
         cameras.Add(effects.Num(), camera);
         if (effects.IsEmpty())
         {
-            listener = NewObject<ULiberaFinishTestListener>(actor);
+            listener.Reset(NewObject<ULiberaFinishTestListener>(actor));
             listener->OnAnySignal = [this](const FLiberaGameIoEvent &event)
             {
                 if (event.InstanceId != 0) return;
@@ -897,22 +968,16 @@ struct FPlayer
                 row.Insert(MakeShared<FJsonValueString>(event.Name), 0);
                 signals.Add(MakeShared<FJsonValueArray>(row));
             };
-            effect->OnSignal.AddDynamic(listener, &ULiberaFinishTestListener::Hear);
+            effect->OnSignal.AddDynamic(listener.Get(), &ULiberaFinishTestListener::Hear);
         }
-        effect->OnError.AddDynamic(listener, &ULiberaFinishTestListener::HearError);
+        effect->OnError.AddDynamic(listener.Get(), &ULiberaFinishTestListener::HearError);
         for (const auto &texture : wanted.GetArrayField(TEXT("textures")))
-            AddTexture(*effect, texture->AsObject()->GetStringField(TEXT("identity")), texture->AsObject()->GetIntegerField(TEXT("width")), texture->AsObject()->GetArrayField(TEXT("texels")), texture->AsObject()->GetBoolField(TEXT("mips")), texture->AsObject()->GetBoolField(TEXT("painted")));
-        for (const auto &mesh : wanted.GetArrayField(TEXT("meshes")))
-        {
-            const auto identity = mesh->AsObject()->GetStringField(TEXT("identity")), shape = mesh->AsObject()->GetStringField(TEXT("shape"));
-            if (shape == TEXT("painted"))
+            if (texture->AsObject()->GetBoolField(TEXT("streamed")))
             {
-                effect->AssetBindings.Add({identity, Painted(*effect)});
-                continue;
+                if (const auto wrong = AddStreamed(texture->AsObject()->GetStringField(TEXT("identity")), texture->AsObject()->GetIntegerField(TEXT("width")), texture->AsObject()->GetArrayField(TEXT("texels"))); !wrong.IsEmpty()) return wrong;
             }
-            const auto path = shape == TEXT("plane") ? TEXT("/Engine/BasicShapes/Plane.Plane") : shape == TEXT("cone") ? TEXT("/Engine/BasicShapes/Cone.Cone") : TEXT("/Engine/BasicShapes/Cube.Cube");
-            if (identity != path) effect->AssetBindings.Add({identity, LoadObject<UStaticMesh>(nullptr, path)});
-        }
+            else AddTexture(*effect, texture->AsObject()->GetStringField(TEXT("identity")), texture->AsObject()->GetIntegerField(TEXT("width")), texture->AsObject()->GetArrayField(TEXT("texels")), texture->AsObject()->GetBoolField(TEXT("mips")), texture->AsObject()->GetBoolField(TEXT("painted")));
+        BindMeshes(*effect, wanted.GetArrayField(TEXT("meshes")));
         for (const auto &identity : wanted.GetArrayField(TEXT("colored"))) effect->AssetBindings.Add({identity->AsString(), Colored(*effect)});
         for (const auto &identity : wanted.GetArrayField(TEXT("glowing"))) effect->AssetBindings.Add({identity->AsString(), Glowing(*effect)});
         for (const auto &identity : wanted.GetArrayField(TEXT("lit"))) effect->AssetBindings.Add({identity->AsString(), Lit(*effect)});

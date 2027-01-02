@@ -78,6 +78,7 @@ internal static class CompiledPreviewProtocolTests
         {
         }
         VerifyEditorSendKeepsPlaybackSequence();
+        VerifyPackageSize();
         VerifyLoopAfterChangedValue();
     }
 
@@ -121,6 +122,33 @@ internal static class CompiledPreviewProtocolTests
             var next = prepare(Publication(4, 1))!;
             Require(next.Kind == CompiledPreviewKind.Playback && U64(next.Bytes, 16) == 3,
                 name + ": the next Playback must build on the last Playback.");
+        }
+    }
+
+    // #647: 16 MiB was the limit of two engines; now every engine takes what Core's library takes.
+    private static void VerifyPackageSize()
+    {
+        Require(PackagePreviewSender.TooLarge(17 * 1024 * 1024) is null &&
+            PackagePreviewSender.TooLarge(CompiledPreviewProtocol.MaxProgramBytes) is null, "a package up to the limit is sent.");
+        Require(PackagePreviewSender.TooLarge(CompiledPreviewProtocol.MaxProgramBytes + 1L) is { } reason &&
+            reason.Contains("129 MiB") && reason.Contains("128 MiB") && reason.Contains("live-preview-size"),
+            "a larger package says its size and names the limit.");
+
+        // #647: no engine reserves memory for the largest package, so a long one goes out in messages that every socket takes.
+        var header = File.ReadAllText(Path.Combine(GodotPackagePreviewTests.FindRepositoryRoot(),
+            "Core", "include", "liberafx", "LivePreview.h"));
+        Require(header.Contains("LIBERA_LIVE_PREVIEW_MAXIMUM_MESSAGE = 1024 * 1024 }") &&
+            CompiledPreviewProtocol.MaxMessageBytes == 1024 * 1024, "the editor and the engines agree on the longest message.");
+        foreach (var size in new[] { CompiledPreviewProtocol.HeaderSize, CompiledPreviewProtocol.MaxMessageBytes,
+                     CompiledPreviewProtocol.MaxMessageBytes + 1, 3 * CompiledPreviewProtocol.MaxMessageBytes })
+        {
+            var bytes = new byte[size];
+            new Random(647).NextBytes(bytes);
+            var messages = CompiledPreviewProtocol.Messages(bytes).ToArray();
+            Require(messages.SkipLast(1).All(message => message.Length == CompiledPreviewProtocol.MaxMessageBytes) &&
+                messages[^1].Length is > 0 and <= CompiledPreviewProtocol.MaxMessageBytes &&
+                messages.SelectMany(message => message.ToArray()).SequenceEqual(bytes),
+                "a long package goes out in full messages and a last one.");
         }
     }
 

@@ -54,6 +54,8 @@ X Axis・Y Axis・Z Axis は**ワールド**の向きです。エフェクトを
 
 デカールはシーンの中の 1 つのオブジェクトで、どのカメラにも同じものが映ります。Render Graph がカメラを読む場合（**Render View** や、カメラを向く **Facing**）、デカールは **1 つのカメラ**に従います。どのカメラかは [Render View](render-graph.md#engine-support) のデカールの欄のとおりです。画面のカメラが 1 つなら、気にすることはありません。画面分割や、エフェクトを描く 2 つ目のカメラがあるときは、どのカメラにも、その 1 つのカメラに合わせて置いたデカールが映ります。カードにはその注意書きが出ます。2 つ以上のカメラがそのようなデカールを描くと、ゲームは警告を 1 回だけ出します。
 
+エフェクトの [Render View](render-graph.md#render-view) でデカールの出るカメラが決まるのは、Godot だけです。Unity と Unreal Engine のデカールはシーンのもので、カメラごとに外すことはできません。
+
 デカールは箱の中のすべての面に貼り付きます。下の階の床や上の天井まで届かないよう、箱は必要な深さだけにしてください。
 
 ## 設定
@@ -74,13 +76,21 @@ Material ピンには、エンジンのデカール用に作った **Engine Mate
 
 デカールはシーンにだけ描きます。[Render Texture のターゲット](render-targets.md)には描けません。
 
+## デカールが重なったとき {#order}
+
+2 枚のデカールが同じ面に重なると、**Global Order** の大きいほうが上になります。Global Order が同じなら、[Draw Stack](draw-order.md) で後ろにあるほうが上です。ほかのレンダラーと違って、カメラからの距離は関係しません。2 つのエフェクトの間でも同じです。1 枚のカードが出すデカールどうしの順番は決まっていません。
+
+* エンジン自身のデカールの順番は 0 です。Global Order 0 の Draw Stack の先頭と同じです。Global Order を負にすると、その下に入ります。
+* Unity では、LIBERA FX の順番をマテリアルの **Draw Order** に足します。シェーダーにこのプロパティーがないマテリアルは、順番が変わりません。デカールが初めて映る 1 枚目の画面では、Unity はまだ順番を知りません。
+* Godot の **Mobile** と **Compatibility** のレンダラーには、デカールの順番がありません。メッシュに届いた順に描きます。
+
 ## エンジン
 
 エンジンによってはない設定があります。[エンジンの違い](engine-differences.md#notes)を見てください。Unity のビルトインのレンダーパイプラインにはデカールがありません。そこでは Decal のレンダラーは何も描かず、警告を 1 回だけ出します。
 
 ### Godot：Mobile と Compatibility では、1 つのメッシュに 8 枚まで {#eight-decals}
 
-Godot の **Mobile** と **Compatibility** のレンダラーは、**1 つのメッシュに 8 枚まで**しかデカールを描きません。残りは出ません。警告もありません。Forward+ には、メッシュごとのこの上限はありません。これは [Godot の決まり](https://docs.godotengine.org/en/stable/tutorials/3d/using_decals.html#limitations)で、すべてのエフェクトとシーンのデカールを合わせて数えます。
+Godot の **Mobile** と **Compatibility** のレンダラーは、**1 つのメッシュに 8 枚まで**しかデカールを描きません。残りは出ません。そのとき LIBERA FX は、最初に見つけたメッシュの名前を入れた警告を、ログに 1 回出します。調べるのは 1 秒に 1 回で、エフェクトのデカールが触れているメッシュだけです。Forward+ には、メッシュごとのこの上限はありません。これは [Godot の決まり](https://docs.godotengine.org/en/stable/tutorials/3d/using_decals.html#limitations)で、すべてのエフェクトとシーンのデカールを合わせて数えます。
 
 次のようにすると出せます。
 

@@ -62,8 +62,6 @@
 #include <atomic>
 #include <mutex>
 
-static constexpr int32 kLbLiberaGpuFlowMapTextureCount = static_cast<int32>(liberafx::gpu::kLbGpuMaxFlowResources);
-
 // One parameter struct for both stages, named as in the shader SDK module fluid-2d-surface.
 BEGIN_SHADER_PARAMETER_STRUCT(FLiberaFluidSurfaceShaderParameters, )
     SHADER_PARAMETER_RDG_TEXTURE(Texture2D, LiberaFluid2DSurfaceDye)
@@ -200,15 +198,27 @@ struct FLiberaGpuInstanceWords
     int32 FirstVector = 0, Vectors = 0; // of the instance's custom data; no vectors: none are written
 };
 
+/// #573 (docs/design/model-velocity.md): which particle each instance of a model draw shows, for the places of the frame before. Used when
+/// the share has Places.
+struct FLiberaGpuInstancePlaces
+{
+    FRDGBufferSRVRef Particles = nullptr; // the drawn ones
+    uint32 ParticleBase = 0, ParticleLayout = 0;
+    FRDGBufferSRVRef Order = nullptr; // of AddLiberaGpuParticleSort
+    bool bSorted = false;
+    FRDGBufferRef Of = nullptr; // CPU particles: a liberafx::PlaceEntry for each; null: slot and Seed
+    int32 Count = 0; // particles, one instance each; 0: no places
+};
+
 /// LiberaGpuModelSceneWriter.usf: instanceCount instances (all-zero rows hide one) and, with extra, the sprite
 /// channels 4-19 into the primitive's GPU Scene instances; the rows are relative to hostOrigin. drawnSlots (#151, CPU
 /// sprites): each instance's particle index as channel 20 (custom vector 5), for procedural materials. parameters (#300,
 /// AddLiberaGpuInstanceParameters of step; null: none): the blocks from step's first channel, zeros in the unused ones before it.
-/// share (#625, models): which of them the primitive shows.
+/// share (#625, models): which of them the primitive shows. places (#573): with share.Places, the instances get a velocity.
 void AddLiberaGpuInstanceSceneWrite(FRDGBuilder& graph, const FGPUSceneWriteDelegateParams& params, FRDGBufferRef instances,
     FRDGBufferRef extra, int32 instanceCount, const FVector& hostOrigin, FRDGBufferRef drawnSlots,
     FRDGBufferRef parameters, const FLiberaGpuFlowStep& step, const FLiberaGpuInstanceWords& words = {},
-    const FLiberaGpuModelShare& share = {});
+    const FLiberaGpuModelShare& share = {}, const FLiberaGpuInstancePlaces& places = {});
 
 /// #335: hides instanceCount instances of the primitive. A scene write that has nothing to draw must call it: the
 /// instances exist on the GPU only, so without a write they keep showing what they last held.

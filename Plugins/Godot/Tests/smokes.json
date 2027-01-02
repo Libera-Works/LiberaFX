@@ -13,6 +13,36 @@
   ],
   "schemaVersion": 1,
   "smokes": {
+    "model_velocity_smoke": {
+      "$comment": "#573: models never have a false velocity (the engine's velocity texture, read by a CompositorEffect), and a card that changes from CPU to GPU drawing shows its models. Forward+ alone has motion vectors.",
+      "files": [
+        {
+          "from": "material-parameters/surface-cpu-model-opaque.lfxp",
+          "to": "surface-cpu-model-opaque.lfxp"
+        },
+        {
+          "from": "material-parameters/surface-cpu-model-masked.lfxp",
+          "to": "surface-cpu-model-masked.lfxp"
+        },
+        {
+          "from": "material-parameters/surface-gpu-model-opaque.lfxp",
+          "to": "surface-gpu-model-opaque.lfxp"
+        },
+        {
+          "from": "material-parameters/surface-gpu-model-masked.lfxp",
+          "to": "surface-gpu-model-masked.lfxp"
+        }
+      ],
+      "repoFiles": [],
+      "renderers": [
+        "forward_plus"
+      ],
+      "window": true,
+      "testHooks": true,
+      "env": {},
+      "args": [],
+      "timeoutSeconds": 240
+    },
     "radial_blur_smoke": {
       "files": [
         {
@@ -502,12 +532,7 @@
       "testHooks": true
     },
     "shader_cache_smoke": {
-      "engineErrors": [
-        {"text": "not enough room in the RESOURCES descriptor heap", "reason": "#617: about 1,000 effects at once use up the heap of Direct3D 12."},
-        {"text": "Condition \"!driver_uniform_set\" is true", "reason": "#617, what follows from it."},
-        {"text": "Parameter \"us\" is null", "reason": "#617, what follows from it."}
-      ],
-      "$comment": "#268: the Godot SPIR-V cache: a second player of a package compiles no compute shader and draws the same picture; 1000 ElementHits players compile only what the first did (test hook _test_shader_cache).",
+      "$comment": "#268: the Godot SPIR-V cache: a second player of a package compiles no compute shader and draws the same picture; 1000 ElementHits players compile only what the first did (test hook _test_shader_cache); #617: they also fit into the descriptors of Direct3D 12, because those that share a batch have no uniform sets.",
       "files": [
         {
           "from": "gpu-procedural-model.lfxp",
@@ -1253,6 +1278,89 @@
       "timeoutSeconds": 180,
       "$comment": "#647: what the plays of an effect share stays while its package is loaded (docs/design/limits-and-costs.md)."
     },
+    "descriptor_room_smoke": {
+      "$comment": "#617: effects that do not fit into the descriptors of Direct3D 12 are told once, with the project setting that gives more room.",
+      "engineErrors": [
+        {"text": "not enough room in the RESOURCES descriptor heap", "reason": "#617: the smoke fills a small heap on purpose."},
+        {"text": "Condition \"!driver_uniform_set\" is true", "reason": "#617, what follows from it."},
+        {"text": "Parameter \"us\" is null", "reason": "#617, what follows from it."},
+        {"text": "Condition \"shader_visible_descriptor_allocation.virtual_alloc_handle == 0\" is true", "reason": "#617, what follows from it: Godot takes a descriptor of the same heap for each clear of a buffer or a texture."},
+        {"text": "Uniforms were never supplied for set (3)", "reason": "#617, what follows from it: set 3 is that of a material in the renderer of Godot, which draws on after it was refused one. The plugin binds set 0 only."}
+      ],
+      "files": [
+        {
+          "from": "batch/ElementHits.lfxp",
+          "to": "ElementHits.lfxp"
+        }
+      ],
+      "repoFiles": [
+        {
+          "from": "Plugins/Godot/Tests/descriptor_room_override.cfg",
+          "to": "override.cfg"
+        }
+      ],
+      "renderers": [
+        "forward_plus"
+      ],
+      "d3d12": [
+        "forward_plus"
+      ],
+      "window": true,
+      "env": {},
+      "args": [],
+      "timeoutSeconds": 300,
+      "testHooks": true
+    },
+    "read_at_load_smoke": {
+      "files": [
+        {
+          "from": "direct-sprite.lfxp",
+          "to": "direct-sprite.lfxp"
+        }
+      ],
+      "repoFiles": [
+        {
+          "from": "Plugins/Godot/liberafx_package.gd",
+          "to": "liberafx_package.gd"
+        }
+      ],
+      "renderers": [
+        "forward_plus"
+      ],
+      "window": true,
+      "env": {},
+      "args": [],
+      "timeoutSeconds": 120,
+      "testHooks": true,
+      "$comment": "#589: a package is read when its resource is loaded, and the first play reads nothing (docs/design/thread-provider.md)."
+    },
+    "draws_kept_smoke": {
+      "files": [
+        {
+          "from": "direct-sprite.lfxp",
+          "to": "direct-sprite.lfxp"
+        },
+        {
+          "from": "draw-order/gpu-children-small.lfxp",
+          "to": "gpu-children-small.lfxp"
+        }
+      ],
+      "repoFiles": [
+        {
+          "from": "Plugins/Godot/liberafx_package.gd",
+          "to": "liberafx_package.gd"
+        }
+      ],
+      "renderers": [
+        "forward_plus"
+      ],
+      "window": true,
+      "env": {},
+      "args": [],
+      "timeoutSeconds": 120,
+      "testHooks": true,
+      "$comment": "#135: the draws of an effect are read once while its package is loaded (docs/design/limits-and-costs.md)."
+    },
     "budget_smoke": {
       "files": [
         {
@@ -1527,6 +1635,14 @@
         {
           "from": "draw-order/per-view-camera-box.lfxp",
           "to": "per-view-camera-box.lfxp"
+        },
+        {
+          "from": "draw-order/per-view-gpu.lfxp",
+          "to": "per-view-gpu.lfxp"
+        },
+        {
+          "from": "draw-order/per-view-gpu-model.lfxp",
+          "to": "per-view-gpu-model.lfxp"
         }
       ],
       "repoFiles": [],
@@ -1553,6 +1669,10 @@
         {
           "from": "draw-order/per-view-chain-ribbon.lfxp",
           "to": "per-view-chain-ribbon.lfxp"
+        },
+        {
+          "from": "material-parameters/surface-cpu-model-opaque.lfxp",
+          "to": "surface-cpu-model-opaque.lfxp"
         }
       ],
       "repoFiles": [],
@@ -1607,6 +1727,28 @@
       "args": [],
       "timeoutSeconds": 180,
       "testHooks": true
+    },
+    "distortion_timing_smoke": {
+      "manual": true,
+      "$comment": "#525 timing: two views of 1920 x 1080 without an effect and with a distortion ring, GPU ms per frame (only under the measure lock).",
+      "files": [
+        {
+          "from": "rt/direct-distortion.lfxp",
+          "to": "direct-distortion.lfxp"
+        }
+      ],
+      "repoFiles": [
+        {
+          "from": "Plugins/Godot/Tests/post_process_controller_smoke.gd",
+          "to": "post_process_controller_smoke.gd"
+        }
+      ],
+      "env": {},
+      "renderers": [
+        "forward_plus"
+      ],
+      "window": true,
+      "realTime": true
     },
     "fluid_3d_light_timing_smoke": {
       "manual": true,
@@ -2057,7 +2199,7 @@
       "timeoutSeconds": 180
     },
     "project_renderer_smoke": {
-      "$comment": "#302: a project's renderer that nobody registered: its draws are left out, counted and named, with one warning; the effect's decal is drawn; reads real pixels.",
+      "$comment": "#302: a project's renderer that nobody registered: its draws are left out, counted and named, with one warning; the effect's decal is drawn. Then the test registers it: its calls, their order, its columns and values, and what it makes is seen; reads real pixels.",
       "files": [
         {
           "from": "visual-check/project-renderer.lfxp",
@@ -2068,7 +2210,16 @@
           "to": "project-renderer.decal.lfxp"
         }
       ],
-      "repoFiles": [],
+      "repoFiles": [
+        {
+          "from": "Plugins/Godot/Tests/project_renderer/rings.gd",
+          "to": "rings.gd"
+        },
+        {
+          "from": "Plugins/Godot/Tests/project_renderer/register.gd",
+          "to": "register.gd"
+        }
+      ],
       "renderers": [
         "mobile",
         "forward_plus"
@@ -3510,6 +3661,10 @@
         {
           "from": "rt/direct-distortion.lfxp",
           "to": "direct-distortion.lfxp"
+        },
+        {
+          "from": "rt/direct-front-distortion.lfxp",
+          "to": "direct-front-distortion.lfxp"
         }
       ],
       "repoFiles": [],

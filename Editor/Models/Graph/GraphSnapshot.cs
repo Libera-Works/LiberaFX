@@ -150,8 +150,9 @@ public sealed record GraphSnapshot(
             var b = right.Nodes[index];
             if (ignorePlaces) b = b with { X = a.X, Y = a.Y };
             if (!ids.TryAdd(a.Id, b.Id) ||
-                a with { Id = Guid.Empty, Curve = null, ChildGraph = null, Parameters = null, GroupOverrides = null, SignalKeys = null, ExpressionOwner = null, ReadsParameter = null } !=
-                b with { Id = Guid.Empty, Curve = null, ChildGraph = null, Parameters = null, GroupOverrides = null, SignalKeys = null, ExpressionOwner = null, ReadsParameter = null } ||
+                (a.ContentCard is null) != (b.ContentCard is null) ||
+                a with { Id = Guid.Empty, Curve = null, ChildGraph = null, Parameters = null, GroupOverrides = null, SignalKeys = null, ExpressionOwner = null, ReadsParameter = null, ContentCard = null } !=
+                b with { Id = Guid.Empty, Curve = null, ChildGraph = null, Parameters = null, GroupOverrides = null, SignalKeys = null, ExpressionOwner = null, ReadsParameter = null, ContentCard = null } ||
                 !SignalTimeline.Equal(a.SignalKeys, b.SignalKeys) ||
                 !ParametersEqual(a.Parameters, b.Parameters) ||
                 !GroupExposedItems.OverridesEqual(a.GroupOverrides, b.GroupOverrides, ignoreKeyIds: true) ||
@@ -218,6 +219,8 @@ public sealed record GraphNodeSnapshot(
     public ParameterReference? ReadsParameter { get; init; }
     /// <summary>#621: this node was a constant without inputs until its number became a formula. It keeps the look of that constant, and becomes it again.</summary>
     public GraphNodeKind? ConstantKind { get; init; }
+    /// <summary>#648, only while a package is made: the card of the author whose content this node is a line of (ContentCards).</summary>
+    [JsonIgnore] public Guid? ContentCard { get; init; }
     /// <summary>The node with these parameter values (id, type, value); its other parameters stay.</summary>
     internal GraphNodeSnapshot WithValues(params (string Id, string Type, object Value)[] values)
     {
@@ -241,7 +244,7 @@ public sealed record GraphConnectionSnapshot(
     Guid SourceNodeId, Guid TargetNodeId, string? TargetPortId = null, string? SourcePortId = null);
 
 /// <summary>
-/// #419: the Effect Warmup. The effect's first frame runs so many seconds in steps, in Core, so it shows at a time t what it
+/// #419: the Effect Warmup. The effect starts with so many seconds in steps, in Core, so it shows at a time t what it
 /// shows at t + the warm-up without one. A step is 1/fps s, or the effect's fixed step when it has one.
 /// </summary>
 public static class WarmupSettings
@@ -250,7 +253,7 @@ public static class WarmupSettings
     public const int MinFps = 1;
     public const int MaxFps = 240;
     public const double MaxTimeSeconds = 600.0;
-    /// <summary>All of them run in one frame. Matches kLbWarmupMaxSteps in LbSpawnablePackage.h.</summary>
+    /// <summary>Matches kLbWarmupMaxSteps in LbSpawnablePackage.h.</summary>
     public const int MaxSteps = 1200;
 
     public static void Validate(double timeSeconds, int fps)
@@ -271,7 +274,7 @@ public static class WarmupSettings
         Validate(timeSeconds, fps);
         if (Steps(timeSeconds, fps, fixedStepRate) is var steps && steps > MaxSteps)
             throw new InvalidDataException(FormattableString.Invariant(
-                $"The Effect Warmup of {timeSeconds:0.###} s takes {steps} steps in the first frame. At most {MaxSteps} are allowed: {(double)MaxSteps / Rate(fps, fixedStepRate):0.##} s at {Rate(fps, fixedStepRate)} steps per second."));
+                $"The Effect Warmup of {timeSeconds:0.###} s takes {steps} steps at the start. At most {MaxSteps} are allowed: {(double)MaxSteps / Rate(fps, fixedStepRate):0.##} s at {Rate(fps, fixedStepRate)} steps per second."));
     }
 
     public static string FormatSummary(double timeSeconds, int fps, int fixedStepRate) => Services.Settings.HostTexts.Get("Warmup.Summary", "{0} steps · dt = {1} ms",

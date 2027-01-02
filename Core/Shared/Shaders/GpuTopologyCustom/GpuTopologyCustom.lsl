@@ -187,7 +187,8 @@ void LiberaCustomStore(uint index, uint slot, float u, float along, uint first)
         LIBERA_STORE(Points, values + valueRow, LiberaRibbonPointLanes(p, slot, valueRow - 1u));
 }
 
-void BuildMain(uint3 id)
+// #634: a slot builds one strip or none; its place follows the birth ranks.
+void CountMain(uint3 id)
 {
     uint i = id.x;
     uint capacity = LIBERA_CONST(Capacity);
@@ -198,15 +199,29 @@ void BuildMain(uint3 id)
     uint rank = LiberaCustomRank(i);
     // One strip per pair: when both link to each other, the older one draws it.
     if (LiberaCustomLink(other) == int(rank) && rank > uint(target)) return;
-    // The older particle is the tail (along 1), the younger the head (along 0).
-    uint tail = rank < uint(target) ? i : other;
-    uint head = rank < uint(target) ? other : i;
-    float span = distance(LiberaParticleGetPosition(LiberaCustomDrawn(tail)), LiberaParticleGetPosition(LiberaCustomDrawn(head)));
     float cut = LIBERA_CONST(FilterLength);
-    if (cut > 0.0 && span > cut) return;
-    uint first = LIBERA_ATOMIC_ADD(Counters, 0u, 2u);
-    if (first + 2u > LIBERA_CONST(PointCapacity)) return;
-    uint segment = LIBERA_ATOMIC_ADD(Counters, 1u, 1u);
+    if (cut > 0.0 && distance(LiberaParticleGetPosition(LiberaCustomDrawn(i)), LiberaParticleGetPosition(LiberaCustomDrawn(other))) > cut) return;
+    LIBERA_ATOMIC_ADD(Counters, 0u, 2u);
+    LIBERA_ATOMIC_ADD(Counters, 1u, 1u);
+    LiberaStripPlacesAdd(rank, 2u, true, false);
+}
+
+void BuildMain(uint3 id)
+{
+    uint i = id.x;
+    uint capacity = LIBERA_CONST(Capacity);
+    if (i >= capacity || !LiberaCustomAlive(i)) return;
+    uint rank = LiberaCustomRank(i);
+    if (LIBERA_LOAD(Places, rank) == 0u) return;
+    uint target = uint(LiberaCustomLink(i));
+    uint other = LIBERA_LOAD(Ranks, capacity + target);
+    // The older particle is the tail (along 1), the younger the head (along 0).
+    uint tail = rank < target ? i : other;
+    uint head = rank < target ? other : i;
+    float span = distance(LiberaParticleGetPosition(LiberaCustomDrawn(tail)), LiberaParticleGetPosition(LiberaCustomDrawn(head)));
+    uint segment = LiberaStripPlacesBefore(rank).y;
+    uint first = segment * 2u;
+    if (first + 2u > LIBERA_CONST(PointCapacity)) return; // never: a slot builds one strip
     uint uvMode = LIBERA_CONST(UvMode);
     float4 uv = LIBERA_CONST(Uv);
     LiberaCustomStore(first, tail, LiberaRibbonU(uvMode, uv, 0.0, span, 0.0), 1.0, first);

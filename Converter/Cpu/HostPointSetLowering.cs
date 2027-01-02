@@ -33,7 +33,7 @@ internal static class HostPointSetLowering
     {
         var reading = HostGraphs(root).Where(graph => graph.Nodes.Any(IsAuthored)).ToArray();
         if (reading.Length == 0) return (root, table);
-        var columns = new HashSet<string>(StringComparer.Ordinal);
+        var columns = new HashSet<string>(table.HostReads, StringComparer.Ordinal);
         foreach (var graph in reading)
             columns.UnionWith(PointSetLibraryColumns.Reads(new(graph.Nodes.Select(node => node with { ChildGraph = null }).ToArray(), graph.Connections)));
         return (Host(root, table, SystemSeedSource.Effect), table with { HostReads = columns });

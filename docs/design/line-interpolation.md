@@ -174,7 +174,7 @@ Points, the draw arguments) reads that set and needs no change of layout.
 | Kernel | One thread for | Does |
 |---|---|---|
 | **Begin** | all | starts the new counters and writes the draw arguments (Args does not run then) |
-| **Place** | each built point | the first point of a strip of n points reserves (n - 1) x pieces + 1 places, with one atomic add, and notes where they start |
+| **Place** | each built segment | the first segment of a strip notes where the strip's (n - 1) x pieces + 1 new points start: its number x pieces + the number of strips before it. The strips keep their order (#634) |
 | **Fill** | each built point and each segment | writes its pieces; a segment the Filter dropped stays dropped |
 | **Sides** | each strip | the spare side directions of the new strip |
 

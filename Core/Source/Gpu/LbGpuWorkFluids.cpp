@@ -2,8 +2,10 @@
 #include "LbGpuWorkBuild.h"
 #include "liberafx/engine/Fields/LbFluidField.h"
 #include "liberafx/engine/Gpu/LbGpuWorkFluids.h"
+#include "../Fields/LbWorldFieldStamp.h"
 
 #include <cmath>
+#include <cstring>
 #include <limits>
 
 namespace liberafx::gpu_work {
@@ -15,14 +17,14 @@ using gpu::Fluid3DPass;
 // Fluid3D.shader.json: resources, kernels and constants in its order.
 enum FluidSlot : std::uint32_t { Read0, Read1, Write0, Write1, Nodes, Cells, WorldFields };
 enum FluidKernel : std::uint32_t { Clear, InitializeWater, AdvectVelocity, ApplyForces, Divergence, Jacobi, ProjectVelocity, AdvectState, Publish, Output,
-    Collect, FieldGrid, FieldGridGpu, WaterSides, MoveWater, WaterNormal, SharpenWater };
+    Collect, FieldGrid, FieldGridGpu, WaterSides, MoveWater, WaterNormal, SharpenWater, Fill };
 struct Fluid3DStepConstants {
     gpu::Fluid3DConstants fluid;
     std::uint32_t cellSlots;
     float cellSize, threshold;
     std::uint32_t worldFieldWords;
 };
-static_assert(sizeof(Fluid3DStepConstants) == 288 && offsetof(Fluid3DStepConstants, cellSlots) == 272);
+static_assert(sizeof(Fluid3DStepConstants) == 304 && offsetof(Fluid3DStepConstants, cellSlots) == 288);
 
 auto kernelOf(Fluid3DPass pass) noexcept -> std::uint32_t
 {
@@ -44,6 +46,7 @@ auto kernelOf(Fluid3DPass pass) noexcept -> std::uint32_t
     case Fluid3DPass::MoveWater: return MoveWater;
     case Fluid3DPass::WaterNormal: return WaterNormal;
     case Fluid3DPass::SharpenWater: return SharpenWater;
+    case Fluid3DPass::Fill: return Fill;
     }
     return Clear;
 }
@@ -115,6 +118,23 @@ auto columnsOf(const float (&rows)[16]) noexcept -> std::array<float, 16>
 
 using namespace gpu_work_fluids_detail;
 
+auto fluid3DNeedsStep(std::uint64_t& shape, const gpu::Fluid3DSettings& settings, const std::uint32_t* words, std::size_t wordCount,
+    const float (&domainToEffect)[16]) noexcept -> bool
+{
+    if (settings.still == 0) return true;
+    auto stamp = settings.filledBy < 0 ? std::uint64_t{1} : world_field::stampOf(words, wordCount, settings.filledBy); // nothing fills it: empty, once
+    if (stamp != 0)
+        for (const auto value : domainToEffect)
+        {
+            auto word = std::uint32_t{};
+            std::memcpy(&word, &value, sizeof word);
+            stamp = world_field::stampWith(stamp, word);
+        }
+    if (stamp != 0 && stamp == shape) return false;
+    shape = stamp;
+    return true;
+}
+
 auto addFluid3DStep(Builder& builder, Fluid3DWork& work, const gpu::Fluid3DSettings& settings, const Fluid3DStep& input) -> Fluid3DStepResult
 {
     auto result = Fluid3DStepResult{};
@@ -124,8 +144,12 @@ auto addFluid3DStep(Builder& builder, Fluid3DWork& work, const gpu::Fluid3DSetti
     for (const auto value : input.domainToEffect)
         if (!std::isfinite(value)) return result;
     result.valid = 1;
-    result.substeps = frame.substeps;
-    work.discarded += frame.discardedDelta;
+    const auto still = settings.still != 0;
+    if (!still)
+    {
+        result.substeps = frame.substeps;
+        work.discarded += frame.discardedDelta;
+    }
 
     const auto domainToEffect = columnsOf(input.domainToEffect);
     auto recorder = Recorder{builder, settings};
@@ -150,7 +174,7 @@ auto addFluid3DStep(Builder& builder, Fluid3DWork& work, const gpu::Fluid3DSetti
     }
     recorder.nodes = given(builder, input.nodes, Module::Fluid3D, Nodes);
     const auto pushed = input.worldFields != kLbUnbound && input.worldFieldWords != 0;
-    // ApplyForces has the words in its code, also when nothing pushes: a word of the list then.
+    // ApplyForces and Fill have the words in their code, also when no Field is there: a word of the list then.
     recorder.world = pushed ? given(builder, input.worldFields, Module::Fluid3D, WorldFields) : zeros(builder, 4, Module::Fluid3D, WorldFields);
 
     const auto tabled = input.cells != kLbUnbound || input.cellsMade != 0;
@@ -169,11 +193,17 @@ auto addFluid3DStep(Builder& builder, Fluid3DWork& work, const gpu::Fluid3DSetti
 
     if (first)
     {
-        const auto constants = constantsOf(0);
-        if (settings.model == 2) recorder.pass({Fluid3DPass::InitializeWater, Fluid3DField::None, Fluid3DField::None, Fluid3DField::State}, constants);
-        recorder.pass({Fluid3DPass::Output, Fluid3DField::Velocity, Fluid3DField::State, Fluid3DField::Published}, constants);
+        if (settings.model == 2) recorder.pass({Fluid3DPass::InitializeWater, Fluid3DField::None, Fluid3DField::None, Fluid3DField::State}, constantsOf(0));
     }
-    if (frame.substeps != 0)
+    // The first list that has the words of the Fields: a fluid may start before its scope has any.
+    const auto fills = settings.filledBy >= 0 && pushed && (still || work.filled == 0);
+    if (fills)
+    {
+        recorder.pass({Fluid3DPass::Fill, Fluid3DField::None, Fluid3DField::None, Fluid3DField::State}, constantsOf(0));
+        work.filled = 1;
+    }
+    if (first || fills) recorder.pass({Fluid3DPass::Output, Fluid3DField::Velocity, Fluid3DField::State, Fluid3DField::Published}, constantsOf(0));
+    if (!still && frame.substeps != 0)
     {
         const auto start = static_cast<std::uint32_t>(builder.dispatches.size());
         auto constants = std::uint32_t{};
@@ -234,8 +264,10 @@ void addFluid3DStop(Builder& builder, Fluid3DWork& work, const gpu::Fluid3DSetti
 auto addFluid3DLight(Builder& builder, const gpu::Fluid3DLightPlan& plan, const Fluid3DLightTextures& textures) -> bool
 {
     if (plan.cells[0] == 0 || plan.cells[1] == 0 || plan.cells[2] == 0 || (plan.embers != 0 && textures.embers == kLbUnbound)) return false;
-    // Fluid3DLight.shader.json: Fields, Heat, Embers, Linear, EmbersOut, LightGrid; kernels Embers, Light.
-    constexpr auto module = Module::Fluid3DLight;
+    // Fluid3DLight.shader.json: Fields, Heat, Embers, Linear, EmbersOut, LightGrid; kernels Embers, Light. Fluid3DLightPoints has the same and
+    // more constants, which lie behind the others in the plan.
+    const auto module = plan.lights != 0 ? Module::Fluid3DLightPoints : Module::Fluid3DLight;
+    const auto size = plan.lights != 0 ? sizeof plan.grid + sizeof plan.points : sizeof plan.grid;
     const auto texture = [&](std::uint32_t external, std::uint32_t slot)
     {
         if (external == kLbUnbound) return kLbUnbound;
@@ -246,9 +278,10 @@ auto addFluid3DLight(Builder& builder, const gpu::Fluid3DLightPlan& plan, const 
     const auto fields = texture(textures.fields, 0), heat = texture(textures.heat, 1), unread = texture(textures.unread, 2);
     const auto unwritten = texture(textures.unwritten, 4), grid = texture(textures.grid, 5);
     const auto constants = append(builder.data, plan.grid.data(), sizeof plan.grid);
+    if (plan.lights != 0) append(builder.data, plan.points.data(), sizeof plan.points);
     const auto add = [&](std::uint32_t kernel, std::uint32_t bound)
     {
-        addDispatch(builder, module, kernel, Stage::None, kernel, bound, constants, sizeof plan.grid, 1); // a step each: Light reads the embers
+        addDispatch(builder, module, kernel, Stage::None, kernel, bound, constants, size, 1); // a step each: Light reads the embers
         for (auto axis = 0; axis < 3; ++axis) builder.dispatches.back().groups[axis] = (plan.cells[axis] + 3) / 4;
     };
     auto embers = unread;

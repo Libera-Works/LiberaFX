@@ -1,0 +1,34 @@
+// #573: the models of a primitive stand still: the place of the frame before becomes the place where each one is now, so that the
+// velocity of their last movement ends (docs/design/model-velocity.md). GPUSceneWriter.ush stores both places in the same form
+// (WriteInstanceLocalToRelativeWorld and WriteInstanceDynamicData), so this copies the elements as they are.
+
+#include "/Engine/Private/Common.ush"
+#include "/Engine/Private/ComputeShaderUtils.ush"
+#include "/Engine/Private/GPUScene/GPUSceneWriter.ush"
+
+uint LiberaPrimitiveId;
+uint LiberaInstanceCount;
+uint LiberaPayloadDataFlags;
+
+[numthreads(64, 1, 1)]
+void RestInstances(const uint3 GroupId : SV_GroupID, const uint GroupIndex : SV_GroupIndex)
+{
+    const uint LocalInstanceId = GetUnWrappedDispatchThreadId(GroupId, GroupIndex, 64);
+    if (LocalInstanceId >= LiberaInstanceCount) return;
+    const uint InstanceId = GetPrimitiveData(LiberaPrimitiveId).InstanceSceneDataOffset + LocalInstanceId;
+    uint PrimitiveId = 0u;
+    uint Flags = 0u;
+    LoadInstancePrimitiveIdAndFlags(InstanceId, PrimitiveId, Flags);
+    if (PrimitiveId != LiberaPrimitiveId || (Flags & INSTANCE_SCENE_DATA_FLAG_HIDDEN) != 0u) return;
+    const FInstancePayloadDataOffsets Offsets = GetInstancePayloadDataOffsets(LiberaPrimitiveId, LiberaPayloadDataFlags, LocalInstanceId);
+    if (Offsets.DynamicData == INVALID_INSTANCE_PAYLOAD_OFFSET) return;
+#if PLATFORM_ALLOW_SCENE_DATA_COMPRESSED_TRANSFORMS
+    const uint Elements = 2u;
+#else
+    const uint Elements = 3u;
+#endif
+    for (uint Element = 0u; Element < Elements; ++Element)
+    {
+        StoreInstancePayloadDataElement(Offsets.DynamicData, Element, LoadInstanceSceneDataElement(InstanceId, 1u + Element));
+    }
+}

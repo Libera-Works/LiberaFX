@@ -8,12 +8,12 @@ namespace LiberaFx.Unity
     {
         private readonly ulong high, low;
 
-        internal LiberaFxTemplateKey(byte[] id)
+        internal LiberaFxTemplateKey(ReadOnlySpan<byte> id)
         {
-            if (id == null || id.Length != 16)
+            if (id.Length != 16)
                 throw new InvalidOperationException("Native container GUID must contain exactly 16 bytes.");
             high = BinaryPrimitives.ReadUInt64BigEndian(id);
-            low = BinaryPrimitives.ReadUInt64BigEndian(id.AsSpan(8));
+            low = BinaryPrimitives.ReadUInt64BigEndian(id.Slice(8));
         }
 
         internal LiberaFxTemplateKey(Guid id)
