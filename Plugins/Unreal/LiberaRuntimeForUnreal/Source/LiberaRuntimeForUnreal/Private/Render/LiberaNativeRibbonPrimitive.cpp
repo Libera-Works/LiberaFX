@@ -137,6 +137,16 @@ public:
         bOwnerVisible.store(visible, std::memory_order_relaxed);
     }
 
+    // #553: the scene removes this primitive. It deletes the proxy only when a view draws the scene, which may be never (a minimized
+    // game), and no view draws it any more: what it holds goes now.
+    virtual void DestroyRenderThreadResources() override
+    {
+        GpuSurface.Reset();
+        CpuSurface.Reset();
+        Vertices.Empty();
+        Indices.Empty();
+    }
+
     void SetGeometry(TArray<FDynamicMeshVertex>& vertices, TArray<uint32>& indices)
     {
         Swap(Vertices, vertices);

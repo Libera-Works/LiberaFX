@@ -151,7 +151,7 @@ bool FLiberaGpuEffectRuntime::WriteMetaballSurface(const TSharedPtr<FLiberaGpuMe
     {
         const auto* step = state->Flow.FindByPredicate([&](const auto& item) { return item.Id == flowId; });
         const auto count = state->Capacity;
-        if (!step || count <= 0) return;
+        if (target->bReleased || !step || count <= 0) return;
         // Build only from the particles of the current scope; otherwise the surface keeps last frame's mesh.
         const auto consumer = FLiberaGpuParticleConsumerLease::Acquire(state->ParticleResources);
         if (!consumer || !consumer->Owner->ParticleBuffer()) return;

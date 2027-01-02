@@ -75,6 +75,8 @@ struct FLiberaGpuMetaballSurface::FState
     const bool bHalfColors;
     // Render thread: set once the factory and its buffers are initialized (after the first write).
     bool bReady = false;
+    // Render thread: its surface is gone (#553). A write that waited for the steps of its frame must not make it again.
+    bool bReleased = false;
 
     // Render thread, after the graph that created the pooled buffers executed.
     void InitFactory(FRHICommandListBase& commandList)
@@ -117,6 +119,7 @@ struct FLiberaGpuMetaballSurface::FState
 
     void Release()
     {
+        bReleased = true;
         if (!bReady) return;
         Factory.ReleaseResource();
         Indices.ReleaseResource();

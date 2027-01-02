@@ -12,6 +12,7 @@
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
+#include "GPUSceneWriter.h"
 #include "InstanceDataSceneProxy.h"
 #include "InstancedStaticMeshSceneProxyDesc.h"
 #include "Materials/MaterialInterface.h"
@@ -681,6 +682,15 @@ void FLiberaNativeInstancedMeshPrimitive::Remove()
     {
         Impl->SlotHandle.Reset();
         Impl->MaterialRefresh.Reset();
+        // #553: a scene keeps the last write of each primitive until a view draws it, also of a removed one, with the particles that
+        // the write holds. An empty write takes its place.
+        if (Impl->GpuCapacity > 0)
+        {
+            PRAGMA_DISABLE_DEPRECATION_WARNINGS // as FLiberaGpuCpuSprites::Write
+            Impl->Scene->UpdatePrimitiveInstancesFromCompute(&Impl->SceneDesc,
+                FGPUSceneWriteDelegate::CreateLambda([](FRDGBuilder&, const FGPUSceneWriteDelegateParams&) {}));
+            PRAGMA_ENABLE_DEPRECATION_WARNINGS
+        }
         Impl->Scene->RemovePrimitive(&Impl->SceneDesc);
         Impl->Scene->ReleasePrimitive(&Impl->SceneDesc);
         Impl->bAdded = false;
