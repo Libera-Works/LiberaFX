@@ -1452,6 +1452,7 @@ FUNCTION(libera_frame_inputs_advance, LiberaResult, LiberaFrameInputsHandle, Lib
 FUNCTION(libera_frame_inputs_camera_views, LiberaResult, LiberaSpawnableHostHandle, uint8_t*, uint64_t, uint64_t*);
 FUNCTION(libera_frame_inputs_needs_game_camera, LiberaResult, LiberaSpawnableHostHandle, uint32_t*);
 FUNCTION(libera_frame_inputs_state, LiberaResult, LiberaFrameInputsHandle, const uint8_t*, uint64_t, uint32_t*, uint32_t*, int32_t*);
+FUNCTION(libera_frame_inputs_put_elsewhere, LiberaResult, LiberaFrameInputsHandle, uint32_t*);
 FUNCTION(libera_spawnable_host_emission_window, LiberaResult, LiberaSpawnableHostHandle, uint32_t, const uint8_t*, uint64_t, double, double, double, uint32_t*, double*);
 static_assert(sizeof(LiberaTagContainer) == (sizeof(void*) == 8 ? 16 : 8), "LiberaTagContainer");
 static_assert(offsetof(LiberaTagContainer, tags) == 0, "LiberaTagContainer.tags");

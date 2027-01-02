@@ -4112,6 +4112,8 @@ namespace LiberaFx
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern NativeResult libera_frame_inputs_state(IntPtr inputs, byte* view, ulong viewLength, out uint outCut, out uint outDiscontinuity, out int outDiscontinuityKind);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern NativeResult libera_frame_inputs_put_elsewhere(IntPtr inputs, out uint outPutElsewhere);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern NativeResult libera_spawnable_host_emission_window(ulong host, uint scopeKind, byte* containerId, ulong instanceId, double stepStart, double scopeStart, double now, out uint outOpen, out double outSeconds);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern NativeResult libera_spawnable_host_pool_acquire_with_options(ulong pool, NativeInstanceOptions* options, out ulong outHost);

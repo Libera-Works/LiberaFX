@@ -47,6 +47,11 @@ void entries()
     LIBERAFX_CHECK(addPlaceEntries(first, 8, 13, 0, three, 3, out) == 5 && out[0].before == 4);
     LIBERAFX_CHECK(addPlaceEntries(first, 8, 15, 0, three, 3, out) == 5 && out[0].before == none);
     LIBERAFX_CHECK(addPlaceEntries(first, 8, 16, 2, nullptr, 0, nullptr) == 2); // no particles
+    // The game put the draw somewhere else: no place before in this frame, also when it is made twice; the next frame has one again.
+    LIBERAFX_CHECK(addPlaceEntries(second, 8, 20, 0, two, 2, other) == 3);
+    LIBERAFX_CHECK(addPlaceEntries(second, 8, 21, 0, two, 2, other, true) == 3 && other[0].before == none && other[1].before == none);
+    LIBERAFX_CHECK(addPlaceEntries(second, 8, 21, 0, two, 2, other) == 3 && other[0].before == none);
+    LIBERAFX_CHECK(addPlaceEntries(second, 8, 22, 0, two, 2, other) == 3 && other[1].before == 2);
 }
 
 } // namespace

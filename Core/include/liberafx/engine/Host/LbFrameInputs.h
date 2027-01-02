@@ -118,11 +118,8 @@ public:
     auto discontinuityPublished() const noexcept -> bool { return frameDiscontinuity_; }
     auto discontinuityKind() const noexcept -> std::int32_t { return report_.kind; }
     // #573: the game put the owner somewhere else in this frame: it said so, or the distance is one that it calls a teleport. Nothing that is
-    // drawn has moved then. Not when the owner only got another parent.
-    auto putElsewhere() const noexcept -> bool
-    {
-        return frameDiscontinuity_ && (report_.kind >= 0 || report_.kind == static_cast<std::int32_t>(DiscontinuityKind::Teleport));
-    }
+    // drawn has moved then. Not when the owner only got another parent. The kind does not say it: a camera's cut in the same frame is the later one.
+    auto putElsewhere() const noexcept -> bool { return putElsewhere_; }
 
 private:
     struct View final {
@@ -155,6 +152,7 @@ private:
     std::int32_t gameKind_ = 0;
     bool decided_ = false;
     bool frameDiscontinuity_ = false;
+    bool putElsewhere_ = false;
     bool ownerJumped_ = false; // #165: the discontinuity of this frame is one of the owner
 };
 

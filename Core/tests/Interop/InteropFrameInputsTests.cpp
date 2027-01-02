@@ -61,6 +61,15 @@ int main(int argc, char** argv)
     auto kind = 0;
     require(libera_frame_inputs_state(inputs, reinterpret_cast<const uint8_t*>("Game"), 4, &cut, &discontinuity, &kind) ==
         LIBERA_OK && cut == 1 && discontinuity == 1 && kind == LIBERA_DISCONTINUITY_CAMERA_CUT);
+    auto elsewhere = 2u; // #573: a camera's cut does not put the owner somewhere else
+    require(libera_frame_inputs_put_elsewhere(inputs, &elsewhere) == LIBERA_OK && elsewhere == 0);
+    require(libera_frame_inputs_put_elsewhere(inputs, nullptr) == LIBERA_INVALID_ARGUMENT);
+    require(libera_frame_inputs_put_elsewhere(nullptr, &elsewhere) == LIBERA_INVALID_HANDLE);
+    require(libera_frame_inputs_report_discontinuity(inputs, 0) == LIBERA_OK);
+    frame(50);
+    require(libera_frame_inputs_put_elsewhere(inputs, &elsewhere) == LIBERA_OK && elsewhere == 1);
+    frame(50);
+    require(libera_frame_inputs_put_elsewhere(inputs, &elsewhere) == LIBERA_OK && elsewhere == 0);
     require(libera_spawnable_host_advance(host, 0, 0) == LIBERA_OK);
     // One whole frame: drain runs outside the lock, so it may pop events through the same API.
     struct Drained { LiberaSpawnableHostHandle host; int calls; LiberaResult popped; } drained{host, 0, LIBERA_OK};

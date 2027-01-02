@@ -194,6 +194,14 @@ LiberaResult LIBERA_INTEROP_CALL libera_frame_inputs_state(LiberaFrameInputsHand
     return LIBERA_OK;
 }
 
+LiberaResult LIBERA_INTEROP_CALL libera_frame_inputs_put_elsewhere(LiberaFrameInputsHandle inputs, uint32_t* putElsewhere)
+{
+    if (!inputs) return LIBERA_INVALID_HANDLE;
+    if (!putElsewhere) return LIBERA_INVALID_ARGUMENT;
+    *putElsewhere = inputs->inputs.putElsewhere() ? 1u : 0u;
+    return LIBERA_OK;
+}
+
 LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_emission_window(LiberaSpawnableHostHandle host,
     uint32_t scopeKind, const uint8_t containerId[16], uint64_t instanceId, double stepStart, double scopeStart,
     double now, uint32_t* open, double* seconds)

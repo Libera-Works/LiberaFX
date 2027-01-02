@@ -128,6 +128,7 @@ void FrameInputs::beginFrame()
 {
     decided_ = false;
     frameDiscontinuity_ = false;
+    putElsewhere_ = false;
     ownerJumped_ = false;
     for (auto& entry : views_)
     {
@@ -203,12 +204,15 @@ void FrameInputs::decide(double unitsPerMetre)
         queue(primed_ ? lastOwner_ : next, next, gameKind_);
         gameReported_ = false;
     }
+    putElsewhere_ = report_.pending;
     if (hasOwner_ && primed_)
     {
+        const auto teleported = settings.teleportDistance > 0 && distance(owner_, lastOwner_) / unitsPerMetre > settings.teleportDistance;
+        putElsewhere_ = putElsewhere_ || teleported;
         // A reattach wins over a teleport found in the same frame.
         if (settings.detectReattach && parent_ != lastParent_)
             queue(lastOwner_, owner_, static_cast<std::int32_t>(DiscontinuityKind::Reattach));
-        else if (settings.teleportDistance > 0 && distance(owner_, lastOwner_) / unitsPerMetre > settings.teleportDistance)
+        else if (teleported)
             queue(lastOwner_, owner_, static_cast<std::int32_t>(DiscontinuityKind::Teleport));
     }
     // A cut of the camera is a discontinuity too, but the owner stays where it is.
