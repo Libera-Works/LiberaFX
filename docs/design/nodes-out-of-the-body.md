@@ -44,7 +44,7 @@ length of the files. Each file has one class, by the larger files that were read
 | **Operators of the GPU and their handlers** | 31 | 470 | a handler stays; a list of operators in the body becomes a field of the operator (step 7) |
 
 1,288 of the places in the last six rows name one of the compiler's own cards (section 3.3). Without those, and without an operator in the file of its own handler, **3,605 places in 254 files** are left: that is what the limit of step 1 counts.
-After step 5a the limit is 2,523 places in 209 files; after 7a 2,432 in 208.
+After step 5a the limit is 2,523 places in 209 files; after 7a 2,432 in 208; after 7b 2,423 in 208.
 No role fits 92 places in 33 files: steps that place maths nodes, the card of a curve (ask "has a curve"), pictures by `"Image" + name` (ask for the operator), the preview's text.
 
 ### 1.1 The roles
@@ -407,7 +407,7 @@ Each lands alone and is green by itself. This is the one place for the order of 
 | 6a | **Content moves**, one node in each landing. The three of the trial first: Two Points, Even Directions, Remap. Then Camera Anchor, Facing, Camera Wrap, Sample Curve, clocks, Burst per Event | 5a, 5b, 5c | I | 19 with 6b | 1,170 |
 | 6b | **Written once for both targets**: Spring, Arrive, Collide with Fields, logic, Scalability | 6a begun | I | | 900 |
 | **7a** | **The catalogue names the nodes of an operation** ([foundation-2.md](foundation-2.md), section 3.2): the tables of the CPU are gone. **Done** | 2a | B | 8 | 400 |
-| 7b | The same for the GPU, with `renderNodes` | 7a | B | 9 | 650 |
+| **7b** | The same for the GPU: `renderNodes` of the built-in operators is gone. In packs the word stays until 8a. **Done** | 7a | B | 9 | 650 |
 | 7c | The same for pictures and models, with `pixelOperator` | 7a | B | 4 | 150 |
 | 7d | Lists of operators in the body (`GpuLifetimeBound`, `NodePackCpu`, `GpuDsl`) become fields of an operator | 7b | B | 13 | 400 |
 | 8a | **Packs the same way**: `content` and the words; the second language of formulas goes; `upgrade` converts | 5a | tests of packs, B | 6 | 830 |

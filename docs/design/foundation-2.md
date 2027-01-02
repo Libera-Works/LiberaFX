@@ -479,8 +479,8 @@ One file, `Editor/Assets/Vm/Operations.json`, says for every operation of Pyxis:
 - **the nodes that are this operation** (`"nodes"`, #648, step 7a). Those of the operation itself count for every target that reads them, those in `cpu` come on top. An entry is the name of a
   standard node. Its operands are its pins in their order, or its `value` when it has no pins; `{"node": "Transform", "inputs": ["position", "rotation", "scale", "order"]}` names pins and values where that is not enough.
   Nobody writes the form (`AddF3`): it follows from the types of the pins. A call (a node with a `runtime`) stands here only to say its `uses`: `reads Position`, `writes Velocity`, `uniform deltaTime`, `reads others`.
-  `Tools/liberatools/vm_nodes.py` refuses an unknown node, one that is there twice, a wrong number of operands and types that no form takes, with the file, the entry and the nearest known name. So a new node that is one
-  operation of the CPU is its file and one word here.
+  `Tools/liberatools/vm_nodes.py` refuses an unknown node, one that is there twice, a wrong number of operands and types that no form takes, with the file, the entry and the nearest known name. In `gpu` the same list (step 7b) names the nodes
+  that are one operator of a GPU Render Graph; there every operand is a pin. So a new node that is one operation is its file and one word here, for both targets.
 
 `Tools/Write-VmOperations.py` writes the C#, the C++ and, new, the names for the interpreters in Vela, in the place of `op == 7u`. The hand-kept `PixelStepKind` and `PixelOperation` come from it too.
 `IrOperation` then is an entry of the catalogue, and `Type` one of its types. Constants, uniforms, attributes and resources become ordinary operations (`Constant`, `ReadUniform`, `ReadAttribute` …).

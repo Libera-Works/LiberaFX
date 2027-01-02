@@ -447,18 +447,9 @@ def render_pixel_csharp(catalogue) -> str:
     return "\n".join(lines)
 
 
-def node_definitions() -> dict[str, dict]:
-    """LIBERA FX's node definitions by kind."""
-    nodes = [json.loads(path.read_text(encoding="utf-8-sig")) for path in sorted((ROOT / "Editor" / "Assets" / "Nodes").rglob("*.json"))]
-    return {node["kind"]: node for node in nodes if isinstance(node, dict) and node.get("namespace") == "LiberaFx"}
-
-
-def render_gpu_operators(catalogue) -> str:
-    try:
-        return gpu_operators.render_csharp(catalogue.gpu_numbers(), json.loads(GPU_OPERATORS.read_text(encoding="utf-8")), GPU_PACK,
-                                           node_definitions())
-    except gpu_operators.Problem as problem:
-        raise SystemExit(str(problem)) from None
+def render_gpu_operators(catalogue, definitions) -> str:
+    found = gpu_operators.operators(catalogue.gpu_numbers(), json.loads(GPU_OPERATORS.read_text(encoding="utf-8")))
+    return gpu_operators.render_csharp(found, GPU_PACK, vm_nodes.read(catalogue, definitions, "gpu", {item["id"]: item for item in found}))
 
 
 def code_lines(relative: str) -> list[str]:
@@ -537,11 +528,13 @@ def reads() -> list[str]:
 def main() -> int:
     try:
         catalogue = vm_catalogue.load(SOURCE)
-        nodes = vm_nodes.read(catalogue, vm_nodes.definitions(NODES))
-    except vm_catalogue.Problem as problem:
+        definitions = vm_nodes.definitions(NODES)
+        nodes = vm_nodes.read(catalogue, definitions)
+        operators = render_gpu_operators(catalogue, definitions)
+    except (vm_catalogue.Problem, gpu_operators.Problem) as problem:
         raise SystemExit(str(problem)) from None
     outputs = [(TARGET, render(catalogue)), (CSHARP_TARGET, render_csharp(catalogue, nodes)), (GPU_TARGET, render_gpu(catalogue)), (GPU_CSHARP_TARGET, render_gpu_csharp(catalogue)),
-               (GPU_OPERATORS_TARGET, render_gpu_operators(catalogue)), (IR_TARGET, render_ir(catalogue)), (PIXEL_TARGET, render_pixel(catalogue)),
+               (GPU_OPERATORS_TARGET, operators), (IR_TARGET, render_ir(catalogue)), (PIXEL_TARGET, render_pixel(catalogue)),
                (PIXEL_CSHARP_TARGET, render_pixel_csharp(catalogue)), (VELA_TARGET, render_vela_calls(catalogue)),
                (GPU_SHADER_TARGET, render_shader_names(catalogue.gpu, GPU_NAME, "pyxis", "op",
                 "// The operations of a GPU packet (LGPK): `op` of an instruction. The numbers stand in packages. A range (op >= .. && op <= ..) needs numbers without a gap.")),

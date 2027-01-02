@@ -135,8 +135,9 @@ class _Node:
         return [form["id"] for form in found]
 
 
-def read(catalogue, known: dict, target: str = "cpu") -> list[dict]:
-    """The nodes of a target in the order of the catalogue: kind, type id, operation, operands, the names of its instructions, uses."""
+def read(catalogue, known: dict, target: str = "cpu", operators: dict | None = None) -> list[dict]:
+    """The nodes of a target in the order of the catalogue: kind, type id, operation, operands, the names of its instructions, uses.
+    For the GPU: kind, operator, operands. `operators` are those of Converter/Gpu.Nodes/operators.json, by name."""
     found, owner = [], {}
     for entry in catalogue.operations:
         here = entry.get(target, {})
@@ -145,10 +146,29 @@ def read(catalogue, known: dict, target: str = "cpu") -> list[dict]:
                 raise Problem(f"Operations.json: {where}: 'nodes' is a list")
             for item in part:
                 node = _Node(f"{where}, nodes", item, known)
-                node.require(node.name not in owner, f"the node is there twice: it is '{owner.get(node.name)}' already")
-                owner[node.name] = entry["id"]
+                node.require(node.name not in owner, f"the node is there twice, also in {owner.get(node.name)}")
+                owner[node.name] = f"{where}, nodes"
+                if target == "gpu":
+                    found.append({"kind": node.name, **_gpu(node, entry, catalogue, operators)})
+                    continue
                 found.append({"kind": node.name, "typeId": node.node["typeId"], "op": entry["id"], "uses": node.uses, **_cpu(node, entry, here, catalogue)})
     return found
+
+
+def _gpu(node: _Node, entry: dict, catalogue, operators: dict) -> dict:
+    """A node that is one operator of a GPU Render Graph."""
+    name = entry["gpu"].get("name", entry["id"])
+    operator = operators.get(name)
+    node.require(operator, f"operators.json has no operator '{name}'")
+    node.require(operator["renderGraph"], f"a GPU Render Graph may not use the operator '{name}' (renderGraph)")
+    node.require(not node.uses, "only a call of the CPU has 'uses'")
+    least, most = operator["minInputs"], operator["maxInputs"]
+    node.require(least <= len(node.operands) <= most, f"it gives {len(node.operands)} operands, and the operator takes {least if least == most else f'{least} to {most}'}")
+    for (pin, value, kind), (operand, _, allowed) in zip(node.operands, catalogue.inputs(entry)):
+        node.require(pin, f"'{value}' has no pin: the operands of the GPU are pins")
+        kind = {"Int32": "Int"}.get(kind, kind)
+        node.require(kind in catalogue.members(allowed, entry["id"]) or kind == "Float" and allowed in catalogue.families, f"the pin '{pin}' is {kind}, and the operand '{operand}' takes {allowed}")
+    return {"op": name, "operands": [operand[:2] for operand in node.operands]}
 
 
 def _cpu(node: _Node, entry: dict, cpu: dict, catalogue) -> dict:

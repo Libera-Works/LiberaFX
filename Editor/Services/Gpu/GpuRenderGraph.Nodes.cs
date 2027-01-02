@@ -103,7 +103,7 @@ public static partial class GpuRenderGraph
             {
                 foreach (var name in names) table.Add(name, translate);
             }
-            // A node that is one operator: "renderNodes" in Converter/Gpu.Nodes/operators.json. Below: the nodes that are more.
+            // A node that is one operator: "nodes" in the catalogue, Editor/Assets/Vm/Operations.json. Below: the nodes that are more.
             foreach (var (name, op, ports) in GpuOperationRegistry.RenderNodes()) Add(Operator(op, ports), name);
             Add(Constants, "Float", "FloatX2", "FloatX3", "FloatX4", "Color", "Bool"); // #359: a Bool is the number 0 or 1 here
             Add(t => t.Output(t.Input("a", GpuType.Float)), "BoolToFloat", "LogicRuntimeBool");
@@ -115,7 +115,8 @@ public static partial class GpuRenderGraph
             Add(Constant(Math.PI), "PI");
             Add(Constant(2 * Math.PI), "TwoPI");
             // #395: Core/Shared/Vm/Formulas.lsl says what these are, for the CPU and here.
-            foreach (var name in (string[])["DegToRad", "RadToDeg", "Tan", "Truncate", "InverseLerp", "Step", "Exp2", "Log10", "Floor"]) Add(VmFormula, name);
+            // A node that the CPU calls under the name of a formula is that formula. Remap has no runtime: it is made of other nodes. Tools/Test-VmNodes.py holds which they are.
+            foreach (var name in VmFormulas.Names.Where(name => GraphNodeDefinition.Find(new(name)) is { Runtime: not null })) Add(VmFormula, name);
             Add(t => t.Output(t.Default("type", 1)[0] == EaseSchema.Speeds
                 ? t.Emit(GpuType.Float, GpuOp.EaseSpeeds, t.Input("t", GpuType.Float), t.Input(EaseSchema.StartSpeed, GpuType.Float), t.Input(EaseSchema.EndSpeed, GpuType.Float))
                 : t.Emit(GpuType.Float, GpuOp.Ease, t.Input("t", GpuType.Float), t.Scalar(t.Default("type", 1)[0]))), "Ease");

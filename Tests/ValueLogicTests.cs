@@ -246,8 +246,8 @@ internal static class ValueLogicTests
     { if (!condition) throw new InvalidOperationException(message); }
 
     /// <summary>
-    /// #359: one function has one name. The nodes a GPU Render Graph turns into one operator ("renderNodes" in
-    /// operators.json) are the same function as that operator; the names may differ only where it is written here.
+    /// #359: one function has one name. The nodes a GPU Render Graph turns into one operator ("nodes" in
+    /// Operations.json) are the same function as that operator; the names may differ only where it is written here.
     /// </summary>
     private static void VerifyBothLists()
     {
