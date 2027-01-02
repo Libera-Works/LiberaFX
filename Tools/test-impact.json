@@ -7,7 +7,10 @@
     "A suite's drivers: its engine tests with a \"driver\" are started by the test program, so that setup runs when one of them is chosen.",
     "Globs: ** spans folders, * stays inside one folder, ? is one character; matched against the repo-relative path, case-insensitive.",
     "Placeholders in steps: {repo} {work} {bin} {nativeBuild} {native} {fixtures} {data} {python}",
-    "{ueEngineRoot} {ueProject} {ueProjectName} {godotExe} {godotBuildDir} {unityExe} {unityProject}."
+    "{ueEngineRoot} {ueProject} {ueProjectName} {godotExe} {godotBuildDir} {unityExe} {unityProject}.",
+    "A suite marked \"kept\": \"checkout\" is not run again while the whole checkout and everything else in its key is as in a green run (Tools/liberatools/kept_results.py).",
+    "\"stages\" names the project that such a suite fills itself: its state after the run counts, not before.",
+    "CMAKE_SUPPRESS_REGENERATION: every run configures first, so no project has to ask again. Without it, the projects of a new folder all ask at once, each writes generate.stamp, and the build ends with \"Cannot restore timestamp\"."
   ],
   "tiers": [
     { "id": "L0", "name": "L0 .NET suites (fast)" },
@@ -32,7 +35,7 @@
       "title": "Build the liberafx_native interop library",
       "$comment": "Same folder and same options as native-build, without the native tests. For every suite that only loads the library. The two variables are MSBuild properties: the C++ files of one project compile side by side, together no more than the machine has processors.",
       "steps": [
-        { "run": ["cmake", "-S", "Core", "-B", "{nativeBuild}", "-DLIBERAFX_BUILD_TESTS=ON", "-DLIBERAFX_BUILD_INTEROP=ON"] },
+        { "run": ["cmake", "-S", "Core", "-B", "{nativeBuild}", "-DCMAKE_SUPPRESS_REGENERATION=ON", "-DLIBERAFX_BUILD_TESTS=ON", "-DLIBERAFX_BUILD_INTEROP=ON"] },
         { "run": ["cmake", "--build", "{nativeBuild}", "--config", "Release", "--parallel", "--target", "liberafx_native", "liberafx_live_preview_shared"], "env": { "UseMultiToolTask": "true", "EnforceProcessCountAcrossBuilds": "true" } }
       ]
     },
@@ -41,7 +44,7 @@
       "steps": [
         {
           "$comment": "No fixture root (#255): native-fixture-ctest sets it for its own run, and this resets it, so native-ctest never registers a test against stale fixtures.",
-          "run": ["cmake", "-S", "Core", "-B", "{nativeBuild}", "-DLIBERAFX_BUILD_TESTS=ON", "-DLIBERAFX_BUILD_INTEROP=ON", "-DLIBERAFX_RUNTIME_FIXTURE_ROOT="]
+          "run": ["cmake", "-S", "Core", "-B", "{nativeBuild}", "-DCMAKE_SUPPRESS_REGENERATION=ON", "-DLIBERAFX_BUILD_TESTS=ON", "-DLIBERAFX_BUILD_INTEROP=ON", "-DLIBERAFX_RUNTIME_FIXTURE_ROOT="]
         },
         { "run": ["cmake", "--build", "{nativeBuild}", "--config", "Release", "--parallel"], "env": { "UseMultiToolTask": "true", "EnforceProcessCountAcrossBuilds": "true" } }
       ]
@@ -62,6 +65,7 @@
       ]
     },
     "dotnet-smoke": {
+      "kept": "checkout",
       "tier": "L0",
       "title": "The .NET smoke switches of the changed features (every switch when a change is outside Tools/test-features.json), run in parallel; includes --shader-sdk",
       "setup": ["dotnet-bin", "native-library"],
@@ -75,6 +79,7 @@
       ]
     },
     "gpu-core": {
+      "kept": "checkout",
       "tier": "L0",
       "title": "LiberaFx.Converter.Gpu contract tests",
       "$comment": "Builds Core/build-native, whose flags are those of the shipped library, and runs it (#430): every change of Core selects this suite. That these flags also play whole particle worlds is covered by the three engine plugins, which are built without the guard.",
@@ -84,6 +89,7 @@
       ]
     },
     "engine-parity": {
+      "kept": "checkout",
       "tier": "L0",
       "title": "Engine parity audit (GPU ABI, atlas, sprite animation, Fluid 2D contracts against the native library)",
       "setup": ["dotnet-bin", "native-library"],
@@ -134,7 +140,7 @@
     "fixture-review": {
       "tier": "Docs",
       "title": "Kept fixtures are never stale, and a C# file that names a folder no fixture is made from was looked at (REVIEWED in Tools/liberatools/fixture_cache.py)",
-      "steps": [{ "run": ["{python}", "Tools/Test-FixtureCache.py"] }]
+      "steps": [{ "run": ["{python}", "Tools/Test-FixtureCache.py"] }, { "run": ["{python}", "Tools/Test-KeptResults.py"] }]
     },
     "docs-links": {
       "tier": "Docs",
@@ -191,6 +197,7 @@
       ]
     },
     "native-ctest": {
+      "kept": "checkout",
       "tier": "L1",
       "title": "Native runtime ctest (Core/tests) without fixtures: the tests labelled fixture run in native-fixture-ctest; a skipped test (exit 77) fails the suite",
       "setup": ["native-build"],
@@ -229,6 +236,7 @@
       ]
     },
     "native-fixture-ctest": {
+      "kept": "checkout",
       "tier": "L2",
       "title": "The native tests that read compiler fixtures (label fixture, #255): Core/ configured with LIBERAFX_RUNTIME_FIXTURE_ROOT = the regenerated fixtures; a skipped test (exit 77) fails the suite",
       "requires": ["fixtures-regen"],
@@ -243,6 +251,7 @@
       ]
     },
     "sample-programs": {
+      "kept": "checkout",
       "tier": "L0",
       "title": "Test programs beside the .NET switches (#305): crash recovery across processes, and the Codex Responses sample adapter",
       "steps": [
@@ -251,6 +260,7 @@
       ]
     },
     "unity-interop": {
+      "kept": "checkout",
       "tier": "L2",
       "title": "The Unity package's C# interop against liberafx_native without Unity (#305): struct layouts, P/Invoke, package payloads, Game I/O, prepared pools; and the example of an own engine in C#",
       "requires": ["fixtures-regen"],
@@ -275,6 +285,7 @@
     },
     "packaging-verify": {
       "parallel": true,
+      "kept": "checkout",
       "tier": "L2",
       "title": "SDK export and packaging verification (Core, Unity binary, Godot source, Unreal source + dry-run); no engine launch",
       "steps": [
@@ -283,6 +294,7 @@
     },
     "unreal": {
       "parallel": true,
+      "kept": "checkout",
       "tier": "L3",
       "engine": "Unreal",
       "title": "Unreal plugin build and Libera automation against the fixtures",
@@ -297,6 +309,7 @@
     },
     "unreal-ship": {
       "parallel": true,
+      "kept": "checkout",
       "tier": "L3",
       "engine": "Unreal",
       "title": "The Unreal plugin as it is shipped (copied, not linked) builds for the editor, the game and the shipping game; incremental",
@@ -306,6 +319,7 @@
     },
     "unreal-forward": {
       "parallel": true,
+      "kept": "checkout",
       "tier": "L3",
       "engine": "Unreal",
       "title": "What Editor/Assets/Engines/unreal.json says about Forward, checked in the project of the unreal suite with another start (docs/design/target-renderers.md section 16)",
@@ -320,6 +334,7 @@
     },
     "unreal-mobile": {
       "parallel": true,
+      "kept": "checkout",
       "tier": "L3",
       "engine": "Unreal",
       "title": "What Editor/Assets/Engines/unreal.json says about Mobile, checked in the project of the unreal suite with another start (docs/design/target-renderers.md section 16)",
@@ -338,6 +353,7 @@
     },
     "unreal-sm5": {
       "parallel": true,
+      "kept": "checkout",
       "tier": "L3",
       "engine": "Unreal",
       "title": "What draws with shaders of the plugin and the tests of every engine, on Shader Model 5 in the project of the unreal suite (#543); 40 s, and 14 minutes the first time, for the shaders",
@@ -352,6 +368,7 @@
     },
     "unreal-ship-clean": {
       "parallel": true,
+      "kept": "checkout",
       "tier": "L3",
       "engine": "Unreal58",
       "title": "The release's own build of the Unreal plugin, from nothing, for every supported Unreal version (pre-release: --all-engine-versions)",
@@ -361,6 +378,7 @@
     },
     "unreal-single-files": {
       "parallel": true,
+      "kept": "checkout",
       "tier": "L3",
       "engine": "Unreal",
       "beforeMain": true,
@@ -371,6 +389,7 @@
     },
     "unreal-5.8": {
       "parallel": true,
+      "kept": "checkout",
       "tier": "L3",
       "engine": "Unreal58",
       "title": "The unreal suite on UE 5.8, in its own project with a copy of the plugin (pre-release: --all-engine-versions --unreal58-project; #246)",
@@ -386,6 +405,7 @@
     },
     "godot": {
       "parallel": true,
+      "kept": "checkout",
       "tier": "L3",
       "engine": "Godot",
       "title": "Godot GDExtension build, every generated shader compiled, GPU canonical comparison and the fixture smokes",
@@ -414,6 +434,8 @@
     },
     "unity": {
       "parallel": true,
+      "kept": "checkout",
+      "stages": "unityProject",
       "tier": "L3",
       "engine": "Unity",
       "title": "Unity package staging and the batchmode verifications",
@@ -427,6 +449,8 @@
     },
     "unity-7": {
       "parallel": true,
+      "kept": "checkout",
+      "stages": "unitySevenProject",
       "tier": "L3",
       "engine": "Unity7",
       "title": "The unity suite's verifications on Unity 7.0 (pre-release: --all-engine-versions, or --engines ...,Unity7; --unity7-exe --unity7-project; #241, #246)",
@@ -725,7 +749,7 @@
     },
     {
       "name": "Fixture regeneration runner",
-      "globs": [".agents/skills/liberafx-local-test-suites/scripts/regen-fixtures.py", "Tools/liberatools/fixture_cache.py"],
+      "globs": [".agents/skills/liberafx-local-test-suites/scripts/regen-fixtures.py", "Tools/liberatools/fixture_cache.py", "Tools/liberatools/kept_results.py", "Tools/Keep-Result.py"],
       "suites": ["fixtures-regen"]
     },
     {

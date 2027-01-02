@@ -301,6 +301,23 @@ every caller:
   takes them without that word.
 - The output of both attempts is in the run's folder, under `fixtures`.
 
+## Green results are kept (#597)
+
+The same content is not tested twice. A suite marked `"kept": "checkout"` in `Tools/test-impact.json` is not run again when a run with the same key was green:
+after a merge that changed nothing, in another worktree, or after a red suite that had nothing to do with it. The run says which commit it was green on, and
+when. The builds that only this suite needs are not made then. `Tools/liberatools/kept_results.py` decides; the results are in `.kept-results` of the test workspace.
+
+- **In the key:** every file of the checkout without an exception, the commands, the variables, the tools, the system with its graphics driver and fonts, and by content the
+  fixtures, the engine and its project. Paths are written relative to the checkout.
+- **Unknown means "run it".** A red, skipped or `parallel-only` result is never kept, a result is not kept when an input changed within the run, and a red one deletes the green ones of that suite.
+  Nothing older than 7 days is taken.
+- `--all-fresh` takes nothing over and makes the fixtures: the run for a release. `LIBERAFX_KEPT_RESULTS=off` neither takes nor keeps. Captures and pictures of a suite that was taken over are not written.
+- `Tools/Keep-Result.py` does the same for one command of another script.
+- The local CI does not use this: it has its own rule for tests that passed (above), and it checks that an engine was built from the commit.
+
+**Measuring which files a suite reads does not pay (decided 2027-01-02, built once and deleted).** Every commit for which `Select-Tests` chooses .NET suites changes the
+test program or the native library, which all of them read: of 91 chosen suite minutes in 20 commits, and of 841 in 100, none could have been taken over.
+
 ## Memory
 
 An engine that runs out of memory takes everything else on the machine down with it, and which test it hits is chance. Five things keep that
