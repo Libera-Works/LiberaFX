@@ -89,13 +89,14 @@ public static class SpawnableGroupSchema
         return port;
     }
 
-    public static GraphNodeDefinition Effective(GraphNodeDefinition definition, GraphSnapshot? child)
+    /// <param name="parameters">Those of the node. Only a model that the converter gave inputs of its own needs them (GeometryRules).</param>
+    public static GraphNodeDefinition Effective(GraphNodeDefinition definition, GraphSnapshot? child, IReadOnlyList<NodeParameterSnapshot>? parameters = null)
     {
         if (CpuParticleSchema.IsContainer(definition.Kind) || DirectDrawSchema.IsNode(definition.Kind) || GraphLayers.IsParticle(definition.Kind))
         {
             return CpuParticleSchema.Effective(definition, child);
         }
-        if (ProceduralGraph.IsOwner(definition.Kind)) return ProceduralResourceSchema.Effective(definition, null, child);
+        if (ProceduralGraph.IsOwner(definition.Kind)) return ProceduralResourceSchema.Effective(definition, parameters, child);
         if (LiberaFx.Services.Gpu.GpuParticleEditorService.IsGpu(definition.Kind)) return ParticleEmission.Effective(definition, child);
         if (definition.Kind != GraphNodeKind.SpawnableGroup || child is null) return definition;
         // #262: an Effect node's copy keeps its own Matrix pin as its instance matrix, so it has no Instance Matrix pin.

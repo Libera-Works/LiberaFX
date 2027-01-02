@@ -7,7 +7,7 @@ Beside the model stand two **Read Point Attribute** cards without a wire to *Loc
 
 ```
 Rotate Y:  (1 - clamp((time() - Letter * 0.1) / 0.4, 0, 1)) * 90
-Center X:  Middle.x
+Center X:  breakVector3(Middle).x
 ```
 
 **Today** a pin of a geometry card is evaluated once for each draw, with the other values of the graph around the model; the plan gets one number.

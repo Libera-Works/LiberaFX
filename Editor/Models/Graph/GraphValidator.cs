@@ -112,7 +112,7 @@ public static class GraphValidator
                 DynamicPinSchema.Effective(SequenceSchema.Effective(GameIoSchema.Effective(
                     RenderNodeSchema.Effective(definition, node.Parameters), node.Parameters), node.Parameters),
                     node.Parameters),
-                node.ChildGraph), node.ChildGraph));
+                node.ChildGraph, node.Parameters), node.ChildGraph));
         }
 
         if (snapshot.Connections.Any(connection => connection is null ||

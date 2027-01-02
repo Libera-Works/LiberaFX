@@ -10,7 +10,7 @@ namespace LiberaFx.Tests;
 /// <summary>docs/design/values-from-attributes.md: the pins of geometry cards with a value from an attribute, from the formula to the vertices that the runtime gives.</summary>
 internal static class GeometryValueTests
 {
-    private const string Turn = "(1 - clamp((time() - Letter * 0.1) / 0.4, 0, 1)) * 90", Middle = "Middle.x";
+    private const string Turn = "(1 - clamp((time() - Letter * 0.1) / 0.4, 0, 1)) * 90", Middle = "breakVector3(Middle).x";
 
     public static void Run()
     {
@@ -127,7 +127,7 @@ internal static class GeometryValueTests
             var copy = Node(PointAttributeReadSchema.Kind, "Copy", Value("attribute", "string", "Copy"));
             var center = Node(PointAttributeReadSchema.Kind, "Middle", Value("attribute", "string", "CopyCenter"), Value("type", "string", "Float3"));
             graph = graph with { Nodes = [.. graph.Nodes, copy, center] };
-            foreach (var (value, text) in new[] { (4, "Copy * 30"), (12, "Middle.x"), (14, "Middle.z") })
+            foreach (var (value, text) in new[] { (4, "Copy * 30"), (12, "breakVector3(Middle).x"), (14, "breakVector3(Middle).z") })
             {
                 var made = ExpressionNodes.ToNodes(graph, drawn, ProceduralResourceSchema.ScalarPort(move.Id, value), text, null, new Dictionary<Guid, string> { [copy.Id] = "Copy", [center.Id] = "Middle" });
                 graph = graph with { Nodes = [.. graph.Nodes, .. made.Nodes], Connections = [.. graph.Connections, .. made.Wires] };

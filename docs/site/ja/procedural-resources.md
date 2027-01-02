@@ -262,7 +262,7 @@ Procedural Spline の代わりに **Engine Spline** を使えば、ゲームが�
    | ピン | 式 |
    | --- | --- |
    | 回転 Y | `(1 - clamp((time() - Letter * 0.1) / 0.4, 0, 1)) * 90` |
-   | 中心 X | `Middle.x` |
+   | 中心 X | `breakVector3(Middle).x` |
 
 Location をつながない Read Point Attribute は、**頂点そのもの** の属性を読みます。これで文字ごとに違う値になります。
 

@@ -300,7 +300,7 @@ The lines come from Point Sets of the Attribute Graph: a **Procedural Spline**, 
    | Pin | Formula |
    | --- | --- |
    | Rotate Y | `(1 - clamp((time() - Letter * 0.1) / 0.4, 0, 1)) * 90` |
-   | Center X | `Middle.x` |
+   | Center X | `breakVector3(Middle).x` |
 
 Without a Location, Read Point Attribute reads **the vertex itself**. Each letter then has values of its own.
 
