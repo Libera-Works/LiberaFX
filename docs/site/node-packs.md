@@ -75,7 +75,7 @@ The node is now in the node search for GPU Spawn and Update and GPU Render Graph
 
 `time` in the formula is the node's own input, not the effect's clock: wire **Time**, **Age** or anything else to it. A formula uses its inputs, numbers, `+ - * /`, the GPU functions that only depend on their inputs, and other nodes of the same pack. A node has at most 5 inputs. If a formula has a mistake, the message shows the line and marks the place.
 
-Changing a node of a pack changes every effect that uses it at the next conversion; the open preview follows at once. For a change in some effects only, add an input or a second node.
+Changing a formula of a pack changes every effect that uses it at the next conversion; the open preview follows at once. A [node file](#own-node-files) is different: it needs a restart of the editor. For a change in some effects only, add an input or a second node.
 
 On the command line, add `--nodes` and `--project` ([Batch conversion](batch-conversion.md)).
 
@@ -185,7 +185,7 @@ Save it as `nodes/SoftLimit.json` beside `liberafx-node-pack.json`. In the proje
 - `typeId` is a UUID that no other node has. Two nodes with one `typeId` or one name are an error that shows both files. A content and a formula with one name are an error too.
 - `places` says where the node can be used. Leave out what does not fit.
 - A pack with such files needs no `operators`. Everything else about a pack is the same: untick it, and its nodes are gone too.
-- After a change in a file that was loaded before, start the editor again. The command line always reads the files as they are.
+- **After a change in a node file, restart the editor.** Until then the editor and its preview use the node as it was loaded, and the editor shows a message with the name of the file. The command-line converter reads the changed file at once.
 - A project archive does not contain the node. It lists the pack, and you copy the pack's folder.
 
 ## The same node on CPU particles {#own-nodes-cpu}
