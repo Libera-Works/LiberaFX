@@ -137,11 +137,11 @@ public sealed class GraphSceneLayer : Control
                     pendingSource.DisplayX + pendingSource.OutputAnchor(_workspace.PendingOutputPortId).X + _graphOrigin.X,
                     pendingSource.DisplayY + pendingSource.OutputAnchor(_workspace.PendingOutputPortId).Y + _graphOrigin.Y);
                 DrawConnection(context, start, pendingEnd + _graphOrigin,
-                    pendingSource.Definition.GetOutputPortCategory(_workspace.PendingOutputPortId));
+                    pendingSource.Definition.GetOutputPortCategory(_workspace.PendingOutputPortId), pictureType: pendingSource.PictureOutputType(_workspace.PendingOutputPortId));
             }
             if (_showPending && _workspace.PendingInputNode is { } pendingTarget && _workspace.ConnectionPreviewPoint is { } pendingStart)
                 DrawConnection(context, pendingStart + _graphOrigin, PendingInputPoint(pendingTarget),
-                    pendingTarget.Definition.GetInputPortCategory(_workspace.PendingInputPortId));
+                    pendingTarget.Definition.GetInputPortCategory(_workspace.PendingInputPortId), pictureType: pendingTarget.PictureInputType(_workspace.PendingInputPortId));
             return;
         }
 
@@ -178,11 +178,11 @@ public sealed class GraphSceneLayer : Control
                 source.DisplayX + source.OutputAnchor(_workspace.PendingOutputPortId).X + _graphOrigin.X,
                 source.DisplayY + source.OutputAnchor(_workspace.PendingOutputPortId).Y + _graphOrigin.Y);
             DrawConnection(context, start, end + _graphOrigin,
-                source.Definition.GetOutputPortCategory(_workspace.PendingOutputPortId));
+                source.Definition.GetOutputPortCategory(_workspace.PendingOutputPortId), pictureType: source.PictureOutputType(_workspace.PendingOutputPortId));
         }
         if (!_hidePending && _workspace.PendingInputNode is { } target && _workspace.ConnectionPreviewPoint is { } from)
             DrawConnection(context, from + _graphOrigin, PendingInputPoint(target),
-                target.Definition.GetInputPortCategory(_workspace.PendingInputPortId));
+                target.Definition.GetInputPortCategory(_workspace.PendingInputPortId), pictureType: target.PictureInputType(_workspace.PendingInputPortId));
     }
 
     // #445: the colour of the message that names the node.
@@ -245,7 +245,8 @@ public sealed class GraphSceneLayer : Control
                 other.Target == connection.Target &&
                 (other.Source.Definition.GetOutputPortCategory(other.SourcePortId) == Models.Graph.GraphPortCategory.Signal) == isSignal) == 1;
         DrawConnection(context, connection.StartPoint + _graphOrigin, connection.EndPoint + _graphOrigin,
-            connection.Source.Definition.GetOutputPortCategory(connection.SourcePortId), active, connection.IsSelected);
+            connection.Source.Definition.GetOutputPortCategory(connection.SourcePortId), active, connection.IsSelected,
+            pictureType: connection.Source.PictureOutputType(connection.SourcePortId));
     }
 
     private static Point EvaluateCubicBezier(Point start, Point end, double t)
@@ -355,7 +356,7 @@ public sealed class GraphSceneLayer : Control
     }
 
     internal static void DrawConnection(DrawingContext context, Point start, Point end, Models.Graph.GraphPortCategory category,
-        bool debugFlow = false, bool selected = false, double zoom = 1)
+        bool debugFlow = false, bool selected = false, double zoom = 1, string? pictureType = null)
     {
         var controlOffset = Math.Max(48 * zoom, Math.Abs(end.X - start.X) * 0.5);
         var geometry = new StreamGeometry();
@@ -372,7 +373,7 @@ public sealed class GraphSceneLayer : Control
 
         var pen = category == Models.Graph.GraphPortCategory.Signal
             ? SignalConnectionPen
-            : ParameterConnectionPen;
+            : PictureTypeColors.Wire(pictureType) ?? ParameterConnectionPen;
         context.DrawGeometry(null, selected ? SelectedConnectionPen : debugFlow ? DebugFlowPen : pen, geometry);
     }
 

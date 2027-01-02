@@ -36,12 +36,12 @@ public sealed partial class GraphNodeViewModel
     internal Rect CardArea => IsComment ? new(DisplayX, DisplayY, CommentWidth, CommentHeight) : new(DisplayX, DisplayY, _width ??= RenderedWidth, RenderedHeight);
 
     /// <summary>The pins that the card shows, from its corner.</summary>
-    internal IReadOnlyList<(Point Place, GraphPortCategory? Category, string Name, bool IsInput)> Pins => _pins ??=
-        [.. VisibleInputPorts.Select(port => (InputAnchor(port.Id), port.Category, port.Name, true)), .. VisibleOutputPorts.Select(port => (OutputAnchor(port.Id), port.Category, port.Name, false))];
+    internal IReadOnlyList<(Point Place, Avalonia.Media.IBrush Brush, string Name, bool IsInput)> Pins => _pins ??=
+        [.. VisibleInputPorts.Select(port => (InputAnchor(port.Id), PinBrush(port.Category, port.PortType), port.Name, true)), .. VisibleOutputPorts.Select(port => (OutputAnchor(port.Id), PinBrush(port.Category, port.PortType), port.Name, false))];
 
     // Both are slow to reckon, and a large graph asks for those of each card whenever the view moves.
     private double? _width;
-    private (Point, GraphPortCategory?, string, bool)[]? _pins;
+    private (Point, Avalonia.Media.IBrush, string, bool)[]? _pins;
 
     private void ForgetSize(string? changed)
     {

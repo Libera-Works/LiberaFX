@@ -5004,6 +5004,7 @@
         "Editor/Services/Mcp/PictureCostMcpTools.cs",
         "Editor/Views/Procedural/**",
         "Editor/ViewModels/Procedural/**",
+        "Tests/PictureTypeColorsTests.cs", "Editor/Services/Settings/PictureTypeColors.cs", "Editor/Views/Graph/GraphPortBrushConverter.cs",
         "Tests/PictureNodeControlTests.cs", "Tests/PictureNodeTests.cs", "Tests/CurveInputTests.cs", "Editor/Models/Graph/PictureValueRange.cs", "Editor/ViewModels/Graph/*.CurveInput.cs", "Editor/ViewModels/Graph/NodeParameterEditorViewModel.Curve.cs", "Tests/PictureTextureTests.cs", "Tests/NormalSlotTests.cs", "Tests/PictureRepeatTests*.cs", "Tests/SnowCrystalTests*.cs", "Editor/Assets/Modules/5420000000004000800000000000000*.lfxgroup", "Editor/Models/Graph/PictureTypes.cs", "Tests/PictureTypesTests.cs", "Editor/Models/Graph/PictureGroups.cs", "Tests/NoiseCardTests.cs", "Tests/NoiseDocumentationCapture.cs", "docs/site/noises.md", "docs/site/ja/noises.md", "docs/site/images/editor/noise-*", "docs/site/images/word-rim.png", "docs/site/images/editor/draw-lines-*", "Tests/TileCardTests.cs", "Tests/TileCellFixture.cs", "Tests/PictureMathsTests.cs", "Tests/DistanceToLinesTests*.cs", "Tests/LineDistanceFixture.cs", "Tests/FresnelFixture.cs",
         "Editor/ViewModels/Graph/GraphWorkspaceViewModel.Procedural.cs",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Procedural/LiberaProcedural*",
@@ -5048,9 +5049,9 @@
         "Editor/Assets/Nodes/Image*.json"
       ],
       "dependsOn": ["geometry-plan", "runtime-host", "shader-sdk", "engine-resources"],
-      "ui": ["--procedural-local-preview", "--procedural-resources", "--picture-node-controls", "--picture-nodes", "--curve-input"],
+      "ui": ["--procedural-local-preview", "--procedural-resources", "--picture-node-controls", "--picture-nodes", "--curve-input", "--picture-type-colors"],
       "tests": {
-        "dotnet": ["--procedural-resources", "--energy-ball", "--procedural-local-preview", "--picture-node-controls", "--picture-nodes", "--curve-input", "--picture-costs", "--reference-pictures", "--noise-card", "--tile-card", "--distance-to-lines", "--procedural-program-bytes", "--pixel-programs", "--ir-owners", "--procedural-graphs", "--picture-repeats", "--snow-crystals", "--picture-types"],
+        "dotnet": ["--procedural-resources", "--energy-ball", "--procedural-local-preview", "--picture-node-controls", "--picture-nodes", "--curve-input", "--picture-costs", "--reference-pictures", "--noise-card", "--tile-card", "--distance-to-lines", "--procedural-program-bytes", "--pixel-programs", "--ir-owners", "--procedural-graphs", "--picture-repeats", "--snow-crystals", "--picture-types", "--picture-type-colors"],
         "ctest": ["liberafx_draw_description_tests", "liberafx_interop_adapters_tests"]
       },
       "questions": {

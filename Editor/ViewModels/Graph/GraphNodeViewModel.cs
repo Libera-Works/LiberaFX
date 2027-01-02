@@ -752,8 +752,16 @@ public sealed partial class GraphNodeViewModel : ObservableObject
     public string PortType => Definition.PortType;
     public string DisplayPortType => GraphNodeDefinition.DisplayPortType(PortType);
 
-    public IBrush PortBrush =>
-        ThemeSettingsService.EditorBrush(Definition.PortCategory == GraphPortCategory.Signal ? "GraphSignal" : "GraphParameter");
+    public IBrush PortBrush => PinBrush(null, RerouteOutputPort?.PortType);
+
+    /// <summary>The colour of a pin: that of a signal or of a value, and in the graph of a picture that of its type (#464).</summary>
+    internal IBrush PinBrush(GraphPortCategory? category, string? type) =>
+        (category ?? Definition.PortCategory) == GraphPortCategory.Signal ? ThemeSettingsService.EditorBrush("GraphSignal")
+        : (_workspace.ShowsPictureTypes ? PictureTypeColors.Brush(type ?? PortType) : null) ?? ThemeSettingsService.EditorBrush("GraphParameter");
+
+    /// <summary>The type that colours a wire in the graph of a picture; null in every other graph.</summary>
+    internal string? PictureOutputType(string? port) => _workspace.ShowsPictureTypes ? Definition.GetOutputPortType(port) : null;
+    internal string? PictureInputType(string? port) => _workspace.ShowsPictureTypes ? Definition.GetInputPortType(port) : null;
 
     public IRelayCommand SelectCommand { get; }
 

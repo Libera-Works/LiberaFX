@@ -72,7 +72,6 @@ internal sealed class SmallCards : Control, ICustomHitTest
         // Names and pins that nobody can see are left out.
         var font = TextElement.GetFontSize(this) * _zoom;
         var (details, title, names) = (font >= LeastDetail, font >= LeastText, _zoom >= GraphCardLayer.SmallBelow * .8);
-        var (signal, value) = (ThemeSettingsService.EditorBrush("GraphSignal"), ThemeSettingsService.EditorBrush("GraphParameter"));
         foreach (var node in Cards)
         {
             var area = node.CardArea.Translate(_origin);
@@ -99,7 +98,7 @@ internal sealed class SmallCards : Control, ICustomHitTest
             var corner = area.TopLeft;
             foreach (var pin in node.Pins)
             {
-                Pin(pin.Category, corner + pin.Place);
+                context.DrawEllipse(pin.Brush, null, corner + pin.Place, PinRadius, PinRadius);
                 if (!names) continue;
                 var label = Name(pin.Name, name: false, grey: node.IsNotDrawn);
                 context.DrawText(label, corner + pin.Place + new Vector(pin.IsInput ? LabelGap : -LabelGap - label.Width, -label.Height / 2));
@@ -113,9 +112,6 @@ internal sealed class SmallCards : Control, ICustomHitTest
                 context.DrawImage(image, new Rect(picture.Center - new Point(fitted.Width / 2, fitted.Height / 2), fitted));
             }
         }
-
-        void Pin(Models.Graph.GraphPortCategory? category, Point place) =>
-            context.DrawEllipse(category == Models.Graph.GraphPortCategory.Signal ? signal : value, null, place, PinRadius, PinRadius);
     }
 
     private FormattedText Name(string words, bool name, bool grey)

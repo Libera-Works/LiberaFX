@@ -281,7 +281,8 @@
                                                      IsHitTestVisible="False">
                                                 <Ellipse.Fill>
                                                     <MultiBinding Converter="{StaticResource PortBrushConverter}">
-                                                        <Binding Path="Port.Category" />
+                                                        <Binding Path="Port" />
+                                                        <Binding Path="$parent[viewsGraph:GraphNodeView].DataContext" />
                                                         <Binding Path="$parent[viewsGraph:GraphNodeView].((vmGraph:GraphNodeViewModel)DataContext).PortBrush" />
                                                     </MultiBinding>
                                                 </Ellipse.Fill>
@@ -369,7 +370,8 @@
                                                  IsHitTestVisible="False">
                                             <Ellipse.Fill>
                                                 <MultiBinding Converter="{StaticResource PortBrushConverter}">
-                                                    <Binding Path="Category" />
+                                                    <Binding />
+                                                    <Binding Path="$parent[viewsGraph:GraphNodeView].DataContext" />
                                                     <Binding Path="$parent[viewsGraph:GraphNodeView].((vmGraph:GraphNodeViewModel)DataContext).PortBrush" />
                                                 </MultiBinding>
                                             </Ellipse.Fill>

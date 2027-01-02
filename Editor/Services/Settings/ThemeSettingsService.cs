@@ -228,6 +228,7 @@ public sealed class ThemeSettingsService
             EditorRenderBrushes[key] = new ImmutableSolidColorBrush(color);
             resources["Effect" + key + "Brush"] = EditorBrushes[key];
         }
+        PictureTypeColors.Follow(application.ActualThemeVariant == ThemeVariant.Light);
         NotDrawnTextBrush.Color = TextOn(EditorBrushes["NodeNotDrawn"].Color, scheme.Palette?.Foreground is { } text ? ParseColor(text) : null);
         resources["EffectNodeNotDrawnTextBrush"] = NotDrawnTextBrush;
         FadedTextBrush.Color = scheme.Palette?.Foreground is { } normal ? ParseColor(normal)

@@ -2455,6 +2455,12 @@ internal static class Program
             Console.WriteLine("Actual Matrix pin click, undo/redo and localized inspector UI checks passed.");
             return;
         }
+        if (args is ["--picture-type-colors"] or ["--picture-type-colors", _]) // #464; with a folder: pictures of a graph, dark and light
+        {
+            InitializeIsolatedUi();
+            LiberaFx.Tests.PictureTypeColorsTests.Run(args.Length > 1 ? args[1] : null);
+            return;
+        }
         if (args.Length == 1 && args[0] == "--picture-types")
         {
             PictureTypesTests.Run();
