@@ -189,7 +189,7 @@ auto Filler::insert(const Place& place, std::uint32_t source) -> std::int32_t
         for (const auto corner : cells_[cell].corners)
             if (places_[corner].x == place.x && places_[corner].y == place.y)
             {
-                if (sources_[corner] == kLbNoSource) sources_[corner] = source;
+                sources_[corner] = std::min(sources_[corner], source);
                 return corner;
             }
     const auto added = static_cast<std::int32_t>(places_.size());
@@ -427,14 +427,18 @@ void Filler::publish(const Point* points)
     for (const auto& cell : cells_)
         if (cell.inside != 0)
             for (const auto corner : cell.corners) numbers_[corner] = 0;
-    for (auto i = std::size_t{kSquare}; i < places_.size(); ++i)
+    // In the order of the lines; then the crossings and the inner points.
+    const auto add = [&](std::size_t i)
     {
-        if (numbers_[i] < 0) continue;
-        numbers_[i] = static_cast<std::int32_t>(vertices_.size());
+        if (numbers_[i] != 0) return;
+        numbers_[i] = static_cast<std::int32_t>(vertices_.size()) + 1;
         const auto source = sources_[i];
         vertices_.push_back({source != kLbNoSource ? points[source] :
             Point{origin_.x + static_cast<double>(places_[i].x) * step_, origin_.y + static_cast<double>(places_[i].y) * step_}, source, 0});
-    }
+    };
+    for (const auto id : ids_) add(static_cast<std::size_t>(id));
+    for (auto i = std::size_t{kSquare}; i < places_.size(); ++i) add(i);
+    for (auto& number : numbers_) --number; // -2: not used
     for (const auto& cell : cells_)
     {
         if (cell.inside == 0) continue;
@@ -480,11 +484,13 @@ auto Filler::run(const Point* points, const std::uint32_t* first, std::uint32_t 
     for (auto i = 0; i < 3; ++i) { join(0, i, {-1, 0}, 0); join(1, i, {-1, 0}, 0); }
     join(0, 1, {1, 2}, 0);
     ids_.resize(count);
-    for (auto i = 0u; i < count; ++i)
-    {
-        const auto onGrid = [&](double value, double from) { return static_cast<std::int64_t>(std::floor((value - from) / step_ + .5)); };
-        ids_[i] = insert({onGrid(points[i].x, low.x), onGrid(points[i].y, low.y)}, i);
-    }
+    const auto onGrid = [&](double value, double from) { return static_cast<std::int64_t>(std::floor((value - from) / step_ + .5)); };
+    // Every 2^n-th point first, then those halfway between: in the order of the lines a round one makes a fan with all its points.
+    auto stride = 1u;
+    while (stride < count) stride *= 2;
+    for (auto start = 0u; stride > 0; start = stride /= 2)
+        for (auto i = start; i < count; i += start == 0 ? stride : stride * 2)
+            ids_[i] = insert({onGrid(points[i].x, low.x), onGrid(points[i].y, low.y)}, i);
     // Every cut makes shorter pieces; the number is a guard against lines that cross everywhere.
     auto left = std::size_t{count} * 64 + 1024;
     for (auto line = 0u; line < lines; ++line)

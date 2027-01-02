@@ -1,0 +1,77 @@
+# Fill: a surface over closed lines (#651)
+
+Status: design, 2027-01-02. The algorithm is in Core (`Core/Source/Procedural/SurfaceFill.*`). The node is not built.
+Builds on the [geometry plan](geometry-plan.md), [spline Point Sets](spline-point-sets.md) and [text points](text-points.md).
+
+## In short
+
+- **Fill** is a node of the Geometry graph. It takes closed lines from a Point Set, as Sweep does, and gives a flat mesh with holes.
+- The result is an ordinary model: Solidify gives it thickness, Bend and Twist deform it, every renderer draws it, particles start on it, and a hit shape can be baked from it.
+- It knows nothing of letters. A Text that gives *Curves* is one source of lines, a Procedural Spline is another.
+
+## What is inside
+
+| Lines | Result |
+| --- | --- |
+| One line inside another, drawn in the **other** direction | a hole. An island in the hole is a surface again |
+| One line inside another, drawn in the **same** direction | no hole: one surface |
+| Parts that overlap or cross in the same direction | one surface without an edge inside |
+| A line that crosses itself | each part that the line goes round is filled. A new point stands at the crossing |
+| Lines that touch in a point or along an edge | one rule as above. A shared edge inside the surface is gone |
+| A line without length, or points all on one line | nothing, and no error |
+| A line that is not closed | its end is joined to its start by a straight edge, and the card says so |
+
+This is the rule of fonts: a place is inside when the lines turn round it in sum. The whole drawn the other way is the same surface. **No line stops the effect.**
+The names of cards appear in messages only for a limit, a number that is not finite, and lines that enclose nothing.
+
+## The mesh
+
+| | Rule |
+| --- | --- |
+| Plane | The flat plane that the lines lie in. Points beside it are put onto it |
+| Front | Where the Normal of the lines points: to the reader for a text. If that lies in the plane, up; for an upright surface -Z. *Flip* turns it |
+| Edge | Every knot, and points between them so that the edge stays within **Precision** of the line |
+| Inside | **Inner points**: off, only the edge: fewest triangles, for a surface that stays flat. On, with a distance: an even net, for Bend, Wave and points on the surface |
+| Normal | the front, for every point. Tangent along U |
+| UV0 | the place in the box round all lines, 0 to 1, as for the points of a Text |
+| Each vertex | knows the number of its line, so that a later part can give it the attributes of its letter |
+
+- **Parts.** Lines can come in parts, a letter each. Each part is filled alone: two letters that overlap stay two surfaces, equal letters get equal triangles, and the
+  grid of a long text stays fine. Without parts all lines are one part.
+- **Settings on the card:** Lines, Precision (0.002 m), Inner points (off), Distance (0.05 m), Flip (off). Nothing else.
+
+## Where it runs
+
+- **Core only.** One more step of the geometry plan, `Fill`. The editor's preview runs the same plan through `libera_geometry_plan_*`. No plugin gets code for it.
+- **Once**, when the plan is built: lines that stand still are filled at load and the mesh is shared by all instances. Modifiers after it can move in every frame.
+- **Lines that move** are refused at first, with a message: a new shape can have another number of triangles, and a plan has a fixed number. Later they can keep the triangles of their first
+  pose, as a moving Sweep keeps its corners.
+
+## How
+
+1. The points go onto a grid of 2^20 steps across the larger side of the part: about a thousandth of a millimetre for a shape of 1 m.
+2. They go into a triangle mesh one after the other. Each line is then drawn into it as edges; where it meets a point or another line it is cut there.
+3. From outside, the turns of the lines are added up across the edges. What is not 0 is inside.
+4. Free edges are exchanged until the triangles are as even as they can be. Inner points are added.
+
+Every decision is made in whole numbers, so all compilers give the same triangles. Points of the edge keep their exact place; only crossings and inner points come from the grid.
+No outside library. The memory is kept, so a second run of the same size takes none.
+
+## Limits and cost
+
+- At most 65,536 points for a mesh, as for every fixed model. Edges that are nearer to each other than a step of the grid become one.
+- Lines that cross almost everywhere stop at 64 cuts a point, with the message *too many crossings*.
+
+COSTTABLE
+
+## Not in this part
+
+- **The letters themselves** (#539). They need the parts and the numbers of the letters, and no change of Fill.
+- **Smooth sides.** Solidify makes a hard edge at every point of the line, so a round letter with thickness shows flat facets on its side. Proposal: neighbouring side faces share
+  their normal when the edge turns by less than 30 degrees.
+- Moving lines, a cap for an open Sweep, and the hit shape itself (#513).
+
+## Tests
+
+Area against the area of the lines; no triangle turned over; a place is in a triangle exactly when the lines turn round it, asked at many places of 300 random tangles; holes, islands, touching, equal and
+opposite lines; points on one line; edges below a step; no memory in the second run; one hash of all results, equal for every compiler. With the node: one shared question to all engines.

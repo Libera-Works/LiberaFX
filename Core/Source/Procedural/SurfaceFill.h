@@ -82,7 +82,7 @@ private:
 
     std::vector<Place> places_;
     std::vector<std::uint32_t> sources_;
-    std::vector<std::int32_t> cellOf_, numbers_, ids_;
+    std::vector<std::int32_t> cellOf_, numbers_, ids_; // ids_: the place of each point of the lines
     std::vector<Cell> cells_;
     std::vector<Edge> open_;
     std::vector<Piece> pieces_, crossed_;

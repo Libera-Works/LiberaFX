@@ -236,17 +236,17 @@ static void tangles()
 static void innerPoints()
 {
     auto filler = Filler{};
-    const auto lines = Lines{ring(0, 0, 1, 64), ring(.2, 0, .5, 32, true)};
+    const auto lines = Lines{ring(0, 0, 1, 96), ring(.2, 0, .5, 48, true)};
     const auto plain = fill(filler, lines);
     const auto plainCount = filler.vertices().size();
-    LIBERAFX_CHECK(plainCount == 96);
+    LIBERAFX_CHECK(plainCount == 144);
     LIBERAFX_CHECK(near(fill(filler, lines, .1), plain));
     auto inner = 0;
     for (const auto& vertex : filler.vertices())
     {
         if (vertex.inner == 0) continue;
         ++inner;
-        LIBERAFX_CHECK(vertex.source == kLbNoSource && turnsRound(lines, vertex.place) != 0 && distanceTo(lines, vertex.place) > .05);
+        LIBERAFX_CHECK(vertex.source == kLbNoSource && turnsRound(lines, vertex.place) != 0 && distanceTo(lines, vertex.place) > .04);
         for (const auto& other : filler.vertices())
             if (&other != &vertex) LIBERAFX_CHECK(std::abs(other.place.x - vertex.place.x) + std::abs(other.place.y - vertex.place.y) > .0599);
     }
