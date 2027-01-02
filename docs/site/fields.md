@@ -289,6 +289,23 @@ CPU and GPU particles read the same values. A Local Field does not collect exter
 
 The **World Topology** card builds points and lines from what a World Field collected, for example the particles a field remembered, and a Ribbon renderer can draw them. A field gives the particles as they were at the start of the frame, so such a line ends where a fast particle was one frame before. For the particles of one system in the same effect, use its own Topology Graph: those lines are never late. `AkiraField.lfxproj` shows lines from a field that remembers, `FieldPlasmaBall.lfxproj` lines from the particles themselves. See [Topology](particle-topology.md).
 
+### One effect draws the trails of many {#shared-trail}
+
+Arrows, sparks and bullets can come from many effects, and one effect draws all their trails. A trail then runs out to its end, also when the effect of its arrow is already gone.
+
+In each effect that flies:
+
+1. Select its **Particle** card, turn on **Write to World Field** and give it a tag, for example `Libera.Arrow`. The particle runs on the CPU.
+
+In the effect that draws, place it once in the level and leave it there:
+
+1. In the **World Field** graph add **Collect Libera Particles** with the same tag and a **Field name**, for example `Arrows`. Turn on **Remember what comes in**, set **Forget after** to 0, and make **Radius** as large as the place where the arrows fly.
+2. In the **World Topology** graph make **Source** (`Arrows`) → **Trail** → **Topology Output** (`Trails`). **Length (seconds)** of the Trail says how long a trail is.
+3. In the Effect Graph add a **Particle** card with a Rate and a Burst of 0 (Fields run with the CPU particles), and a Direct Draw with a **Direct Ribbon Renderer** that draws `Trails`.
+4. Click empty space in the Effect Graph and turn off **End automatically when idle**.
+
+Each trail has the colour of its particle, from 0 to 1. The width is that of the ribbon, not the size of the particle. Particles that run on the GPU can be collected too, but they come some frames late and white. An effect that nobody collects costs nothing more.
+
 ## Samples
 
 - `FieldFluidCarry.lfxproj`: a Fluid 3D smoke writes to the World Field as `Libera.Smoke`. **Wind** (Collect Libera Fluids, this effect included) reads its flow, and the CPU dust reads Wind as a force, so it rises and swirls with the smoke. Play it in an engine.

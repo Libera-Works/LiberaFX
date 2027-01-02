@@ -210,6 +210,7 @@ internal static partial class WorldFieldTests
         finally { NativeLibrary.Free(library); }
         VerifyCatalog(crystal);
         Tethers();
+        Trails();
         Writes();
         Kinds();
         LineVelocity();

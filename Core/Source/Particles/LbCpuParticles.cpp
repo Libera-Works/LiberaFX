@@ -396,7 +396,9 @@ Result CpuParticleWorld::readField(std::size_t field, std::size_t first, CpuPart
         out = {};
         out.id = memory.capturedOrder[index];
         for (auto axis = 0; axis < 3; ++axis) out.position[axis] = static_cast<float>(memory.capturedPoints[index * 3 + axis]);
-        for (auto& channel : out.color) channel = 1;
+        double color[4]; // #654: a line through collected particles has their colours, as in their own effect
+        world_field::unpackColor(memory.capturedColors[index], color);
+        for (auto lane = 0u; lane < 4; ++lane) out.color[lane] = static_cast<float>(color[lane]);
         out.size[0] = out.size[1] = 1;
         if (timings) timings[written] = {memory.time - memory.capturedAt[index], 0};
     }

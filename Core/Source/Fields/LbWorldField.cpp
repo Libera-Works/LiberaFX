@@ -239,6 +239,7 @@ void Memory::clear() noexcept
     capturedPoints.clear();
     capturedAt.clear();
     capturedOrder.clear();
+    capturedColors.clear();
     velocity.clear();
     velocityDims = {};
     velocityTime = 0;
@@ -440,7 +441,7 @@ void remember(Memory &memory, const Definition &definition, BindScratch &scratch
                 entry.order = memory.nextOrder++;
             }
             entry.lastSeen = time;
-            present.push_back({entry.capturedAt, p, &entry});
+            present.push_back({entry.capturedAt, p, &entry, i < source->colors.size() ? source->colors[i] : 0xFFFFFFFFu});
         }
     for (auto it = memory.entries.begin(); it != memory.entries.end();)
         it = time - it->second.lastSeen > definition.forget ? memory.entries.erase(it) : std::next(it);
@@ -448,10 +449,12 @@ void remember(Memory &memory, const Definition &definition, BindScratch &scratch
     memory.capturedPoints.resize(present.size() * 3);
     memory.capturedAt.resize(present.size());
     memory.capturedOrder.resize(present.size());
+    memory.capturedColors.resize(present.size());
     for (std::size_t rank = 0; rank < present.size(); ++rank)
     {
         transformPoint(inverse, present[rank].point, &memory.capturedPoints[rank * 3]);
         memory.capturedAt[rank] = present[rank].capturedAt;
+        memory.capturedColors[rank] = present[rank].color;
         auto &entry = *present[rank].entry;
         memory.capturedOrder[rank] = entry.order;
         if (entry.binding == memory.binding) continue; // the same particle twice: its first rank counts
