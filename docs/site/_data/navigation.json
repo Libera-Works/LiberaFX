@@ -123,6 +123,11 @@
           "path": "particle-topology.html",
           "en": "Topology Graph",
           "ja": "Topology Graph"
+        },
+        {
+          "path": "branches.html",
+          "en": "Lines that branch",
+          "ja": "枝分かれする線"
         }
       ]
     },

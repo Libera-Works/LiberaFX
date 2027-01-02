@@ -50,6 +50,7 @@ REVIEWED = {
     'Tests/NodePackSampleTests.cs': 1, 'Tests/PackNodeFileTests.cs': 1, 'Tests/ProjectShaderTests.cs': 3, 'Tests/ShaderSdkTests.cs': 5, 'Tests/ThirdPartyNoticesTests.cs': 3,
     'Tests/EditorDocumentationCapture.cs': 1, 'Tests/ParticleParityTests.cs': 2,
     'Tests/CheckedInGpuProgramTests.cs': 1, 'Tests/ShippedSampleTests.cs': 4,
+    'Editor/Services/EnginePlugins/EngineProject.cs': 1,   # #365: the folder of an engine's project, where a plugin goes
     'Converter/Gpu.Tests/MathNoiseTests.cs': 1}   # compared without arguments only; the producer runs --export
 
 # Ignored files are inputs too (a .csproj.user changes a build), except what the builds and tools write themselves.

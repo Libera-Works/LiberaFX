@@ -362,7 +362,7 @@ namespace LiberaFx.UnityIntegration.Editor
         {
             var path = request.path ?? "";
             var size = Math.Clamp(request.size <= 0 ? 128 : request.size, 16, 256);
-            var obj = LiberaFxUnityResourceIdentityAdapter.FindAsset(path); // a card knows the asset by its reference
+            var obj = global::LiberaFx.Unity.LiberaFxUnityResourceIdentityAdapter.FindAsset(path); // a card knows the asset by its reference
             if (!obj) obj = AssetDatabase.LoadMainAssetAtPath(path);
             if (!obj) throw new InvalidOperationException("Unity asset not found: " + path);
             var source = obj as Texture2D;
