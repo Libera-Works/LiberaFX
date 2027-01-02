@@ -307,6 +307,7 @@ public sealed partial class NodePropertiesPaneViewModel : Tool, IDisposable
         _graph.Nodes.CollectionChanged += OnNodesChanged;
         _graph.GraphRestored += OnGraphRestored;
         _graph.Connections.CollectionChanged += OnConnectionsChanged;
+        _graph.EditOver += RefreshWiredRows;
         if (_graph.GroupAssets is { } catalog) catalog.Changed += OnGroupAssetsChanged;
         if (_debugger is not null) _debugger.PropertyChanged += OnDebuggerChanged;
         RefreshNode();
@@ -356,6 +357,7 @@ public sealed partial class NodePropertiesPaneViewModel : Tool, IDisposable
         _graph.Nodes.CollectionChanged -= OnNodesChanged;
         _graph.GraphRestored -= OnGraphRestored;
         _graph.Connections.CollectionChanged -= OnConnectionsChanged;
+        _graph.EditOver -= RefreshWiredRows;
         if (_graph.GroupAssets is { } previous) previous.Changed -= OnGroupAssetsChanged;
         _graph = _activeGraph.Graph;
         _pinnedNode = null;
@@ -364,6 +366,7 @@ public sealed partial class NodePropertiesPaneViewModel : Tool, IDisposable
         _graph.Nodes.CollectionChanged += OnNodesChanged;
         _graph.GraphRestored += OnGraphRestored;
         _graph.Connections.CollectionChanged += OnConnectionsChanged;
+        _graph.EditOver += RefreshWiredRows;
         if (_graph.GroupAssets is { } current) current.Changed += OnGroupAssetsChanged;
         OnPropertyChanged(nameof(Graph));
         OnPropertyChanged(nameof(TargetRenderersSummary));
@@ -479,6 +482,18 @@ public sealed partial class NodePropertiesPaneViewModel : Tool, IDisposable
 
     private void OnConnectionsChanged(object? sender, NotifyCollectionChangedEventArgs e)
     {
+        // A typed formula takes away and puts in many wires between its hidden nodes, which no card shows.
+        if (e.Action is NotifyCollectionChangedAction.Add or NotifyCollectionChangedAction.Remove &&
+            (e.OldItems ?? e.NewItems)!.Cast<GraphConnectionViewModel>().All(wire => wire.Source.IsExpressionNode && wire.Target.IsExpressionNode)) return;
+        _wiresChanged = true;
+        if (!_graph.IsInEdit) RefreshWiredRows();
+    }
+
+    private bool _wiresChanged;
+    private void RefreshWiredRows()
+    {
+        if (!_wiresChanged) return;
+        _wiresChanged = false;
         OnPropertyChanged(nameof(ShowSelectedConnections));
         foreach (var parameter in Parameters) parameter.Refresh();
         OnPropertyChanged(nameof(VisibleParameters));
@@ -758,13 +773,9 @@ public sealed partial class NodePropertiesPaneViewModel : Tool, IDisposable
                 assetBrowser: _assetBrowser));
         }
         if (_node.ChildGraph is not { } child) return;
-        foreach (var item in (child.ExposedItems ?? []).OrderBy(item => item.Order))
+        var above = "";
+        foreach (var (item, displayName, descriptionKey, heading) in ExposedValueName.Of(graph, selectedNode))
         {
-            var itemMetadata = _node.GroupAsset is { } groupReference
-                ? _graph.GroupAssets?.Metadata(groupReference.Id)?.Parameters
-                    .FirstOrDefault(parameter => parameter.ItemId == item.Id)
-                : null;
-            var displayName = LocalizationService.Shared.GetOrDefault(itemMetadata?.NameKey, item.Name);
             if (GroupExposedItems.CurveChannels(item.Editor).Length != 0)
             {
                 if (item.Targets.Any(target => !child.Nodes.Any(node => node.Id == target.NodeId &&
@@ -804,8 +815,9 @@ public sealed partial class NodePropertiesPaneViewModel : Tool, IDisposable
                 _ => definition.Editor
             };
             var display = definition with { Name = displayName, DisplayNameKey = null, Hint = null, DefaultValue = initial.Clone(), Editor = editor, Advanced = false };
-            Parameters.Add(new NodeParameterEditorViewModel(graph, selectedNode, display, item, IsCurrentTarget,
-                itemMetadata?.DescriptionKey, _assetBrowser));
+            Parameters.Add(new NodeParameterEditorViewModel(graph, selectedNode, display, item, IsCurrentTarget, descriptionKey, _assetBrowser)
+                { Heading = heading == above ? "" : heading });
+            above = heading;
         }
         OnPropertyChanged(nameof(GroupExposedDiagnostics));
     }
@@ -823,6 +835,7 @@ public sealed partial class NodePropertiesPaneViewModel : Tool, IDisposable
         _graph.Nodes.CollectionChanged -= OnNodesChanged;
         _graph.GraphRestored -= OnGraphRestored;
         _graph.Connections.CollectionChanged -= OnConnectionsChanged;
+        _graph.EditOver -= RefreshWiredRows;
         if (_graph.GroupAssets is { } catalog) catalog.Changed -= OnGroupAssetsChanged;
         if (_node is { } node) node.PropertyChanged -= OnNodeChanged;
         foreach (var parameter in Parameters) parameter.Dispose();

@@ -27,9 +27,9 @@ public sealed partial class NodeParameterEditorViewModel : ObservableObject, IDi
     private bool _shownReadOnly;
 
     public string Name => IsMaterialSlot ? LocalizationService.Shared.Get("Resources.MaterialSlot", MaterialSlot) :
-        _exposed is { Category.Length: > 0 } item
-        ? $"{item.Category} / {_definition.Name}"
-        : LocalizationService.Shared.GetOrDefault(_definition.DisplayNameKey, _definition.Name);
+        LocalizationService.Shared.GetOrDefault(_definition.DisplayNameKey, _definition.Name);
+    /// <summary>What stands once above this row and the next ones: the node that their values come from. Empty: nothing.</summary>
+    public string Heading { get; init; } = "";
     public string Description => _exposed is { } item
         ? LocalizationService.Shared.GetOrDefault(_exposedDescriptionKey, item.Description)
         : _definition.DisplayNameKey is { } key ? LocalizationService.Shared.GetOrDefault(key + "Help", Name) : Name;

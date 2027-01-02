@@ -79,16 +79,6 @@
         "Order": 7,
         "Editor": "parameter",
         "Targets": [{"NodeId":"3dd51cfc-1fce-4ee7-30da-f56cb456f9ce","ParameterId":"value"}]
-      },
-      {
-        "Id": "6bc8048a-a39f-47d7-8eb5-7098691880ee",
-        "Name": "Tolerance",
-        "Description": "Positive distance/axis threshold; clamped to at least 1e-12. Invalid output is the zero matrix.",
-        "Category": "Orientation",
-        "Order": 8,
-        "Editor": "parameter",
-        "Targets": [{"NodeId":"15a37eb5-5093-b28c-976d-37e203052653","ParameterId":"value"}],
-        "Minimum": 1E-12
       }
     ]
   },

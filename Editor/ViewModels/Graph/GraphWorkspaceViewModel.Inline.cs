@@ -102,9 +102,9 @@ public sealed partial class GraphWorkspaceViewModel
         ExecuteStep(new InlineGraphEditCommand(command, () =>
         {
             var before = _document._rootSnapshot;
-            try
+            AsOneEdit(() =>
             {
-                ExecuteAtOnce(command);
+                command.Execute();
                 var after = _document._rootSnapshot;
                 if (command is not ReplaceGraphSnapshotCommand)
                 {
@@ -133,37 +133,15 @@ public sealed partial class GraphWorkspaceViewModel
                 {
                     after = after with { ResourceIdentities = updatedResourceIdentities };
                 }
-                ValidateSnapshot(after);
+                CheckDocument(after);
                 _document.AcceptInlineDocument(after, this);
-            }
-            catch
+            }, undo: () =>
             {
-                if (command is not ReplaceGraphSnapshotCommand || !ReferenceEquals(_document._rootSnapshot, before))
-                {
-                    _document.RestoreState(before);
-                }
-                throw;
-            }
+                if (command is not ReplaceGraphSnapshotCommand || !ReferenceEquals(_document._rootSnapshot, before)) _document.RestoreState(before);
+            });
         }));
         if (LostOuterWires.Count > 0)
             SetConnectionStatus("Messages.OuterWiresRemoved", string.Join(", ", LostOuterWires.Select(wire => $"{wire.SourceName} → {wire.TargetName} · {wire.TargetPortId}")));
-    }
-
-    private bool _holdsTypeDiagnostics;
-    private bool _typeDiagnosticsDue;
-
-    // A formula takes away and puts in some ten nodes and wires: the graph is looked through once after the last of them, not after each.
-    private void ExecuteAtOnce(IUndoableCommand command)
-    {
-        if (command is not CompositeUndoableCommand || _holdsTypeDiagnostics)
-        {
-            command.Execute();
-            return;
-        }
-        (_holdsTypeDiagnostics, _typeDiagnosticsDue) = (true, false);
-        try { command.Execute(); }
-        finally { _holdsTypeDiagnostics = false; }
-        if (_typeDiagnosticsDue) RefreshTypeDiagnostics();
     }
 
     public GraphWorkspaceViewModel OpenInlineGraph(GraphNodeViewModel node)

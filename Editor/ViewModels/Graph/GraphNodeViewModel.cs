@@ -80,6 +80,8 @@ public sealed partial class GraphNodeViewModel : ObservableObject
     public ParameterReference? ReadsParameter { get; internal set; }
     /// <summary>#621: the constant that this node was, and still looks like, while its number is a formula.</summary>
     public GraphNodeKind? ConstantKind { get; }
+    /// <summary>What <see cref="GraphWorkspaceViewModel"/> last made of this node.</summary>
+    internal GraphNodeSnapshot? LastSnapshot { get; set; }
     public IReadOnlyList<NodeParameterSnapshot>? Parameters => _parameters;
     public GraphSnapshot? ChildGraph { get; private set; }
     public IReadOnlyList<GroupInstanceValue>? GroupOverrides { get; private set; }
@@ -437,35 +439,17 @@ public sealed partial class GraphNodeViewModel : ObservableObject
     public bool HasExpandableParameters => HasParameters && !HasConstantEditor;
     public IReadOnlyList<NodeParameterEditorViewModel> InlineParameters { get; private set; }
     public IReadOnlyList<NodeParameterEditorViewModel> VisibleInlineParameters =>
-        InlineParameters.Where(parameter => parameter.IsInUse && (!parameter.IsAdvanced || IsAdvancedExpanded || parameter.HasConnection)).ToArray();
+        _cardValues.Keep(InlineParameters.Where(parameter => parameter.IsInUse && (!parameter.IsAdvanced || IsAdvancedExpanded || parameter.HasConnection)).ToArray());
     public IReadOnlyList<NodeParameterEditorViewModel> ConnectedAdvancedInlineParameters =>
-        InlineParameters.Where(parameter => parameter.IsAdvanced && parameter.HasConnection).ToArray();
+        _cardAdvancedValues.Keep(InlineParameters.Where(parameter => parameter.IsAdvanced && parameter.HasConnection).ToArray());
     public bool ShowConnectedAdvancedInlineParameters =>
         !IsDetailsExpanded && !HasConstantEditor && ConnectedAdvancedInlineParameters.Count > 0;
-    internal double RenderedHeight { get; set; } = 80;
-    private Dictionary<string, Point> _inputAnchors = [];
-    private Dictionary<string, Point> _outputAnchors = [];
-    // The place of a pin as its card has drawn it; reckoned only until then, because every wire asks at each drawing (#364).
-    internal Point InputAnchor(string? id) => _inputAnchors.TryGetValue(id ?? "", out var drawn) ? drawn
-        : new Point(PortHorizontalOffset, PortCenterOffset + InputPortOffset(id));
-    internal Point OutputAnchor(string? id) => _outputAnchors.TryGetValue(id ?? "", out var drawn) ? drawn
-        : new Point(RenderedWidth - PortHorizontalOffset, PortCenterOffset + OutputPortOffset(id));
     private double InputPortOffset(string? id)
     {
         var ports = VisibleInputPorts;
         for (var index = 0; index < ports.Count; index++)
             if (ports[index].Id == id) return 5 + index * 24;
         return 0;
-    }
-
-    internal void SetPortAnchors(Dictionary<string, Point> inputs, Dictionary<string, Point> outputs)
-    {
-        if (inputs.Count == _inputAnchors.Count && outputs.Count == _outputAnchors.Count &&
-            inputs.All(pair => _inputAnchors.TryGetValue(pair.Key, out var point) && point == pair.Value) &&
-            outputs.All(pair => _outputAnchors.TryGetValue(pair.Key, out var point) && point == pair.Value)) return;
-        _inputAnchors = inputs;
-        _outputAnchors = outputs;
-        OnPropertyChanged("PortGeometry");
     }
 
     public bool IsDetailsExpanded
@@ -585,9 +569,9 @@ public sealed partial class GraphNodeViewModel : ObservableObject
         return items;
     }
 
-    public IReadOnlyList<GraphOutputPortDefinition> VisibleOutputPorts => OutputPorts.Where(port =>
+    public IReadOnlyList<GraphOutputPortDefinition> VisibleOutputPorts => _cardOutputs.Keep(OutputPorts.Where(port =>
         (IsAdvancedExpanded || !Definition.IsAdvancedOutput(port.Id)) && !IsOffOnGpu(port.Category) ||
-        _workspace.Connections.Any(connection => connection.Source == this && connection.SourcePortId == port.Id)).ToArray();
+        _workspace.Connections.Any(connection => connection.Source == this && connection.SourcePortId == port.Id)).ToArray());
 
     public string AdvancedSummary
     {
@@ -768,8 +752,16 @@ public sealed partial class GraphNodeViewModel : ObservableObject
     public string PortType => Definition.PortType;
     public string DisplayPortType => GraphNodeDefinition.DisplayPortType(PortType);
 
-    public IBrush PortBrush =>
-        ThemeSettingsService.EditorBrush(Definition.PortCategory == GraphPortCategory.Signal ? "GraphSignal" : "GraphParameter");
+    public IBrush PortBrush => PinBrush(null, RerouteOutputPort?.PortType);
+
+    /// <summary>The colour of a pin: that of a signal or of a value, and in the graph of a picture that of its type (#464).</summary>
+    internal IBrush PinBrush(GraphPortCategory? category, string? type) =>
+        (category ?? Definition.PortCategory) == GraphPortCategory.Signal ? ThemeSettingsService.EditorBrush("GraphSignal")
+        : (_workspace.ShowsPictureTypes ? PictureTypeColors.Brush(type ?? PortType) : null) ?? ThemeSettingsService.EditorBrush("GraphParameter");
+
+    /// <summary>The type that colours a wire in the graph of a picture; null in every other graph.</summary>
+    internal string? PictureOutputType(string? port) => _workspace.ShowsPictureTypes ? Definition.GetOutputPortType(port) : null;
+    internal string? PictureInputType(string? port) => _workspace.ShowsPictureTypes ? Definition.GetInputPortType(port) : null;
 
     public IRelayCommand SelectCommand { get; }
 

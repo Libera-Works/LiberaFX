@@ -31,6 +31,15 @@ public static class CurveParameter
         return true;
     }
 
+    /// <summary>The place of a key that is not from 0 to 1, for the error that says so (#531).</summary>
+    public static double? KeyOutside(JsonElement value) => value.ValueKind != JsonValueKind.Array ? null : value.EnumerateArray()
+        .Select(key => key.ValueKind == JsonValueKind.Object && key.TryGetProperty("time", out var time) && time.ValueKind == JsonValueKind.Number ? time.GetDouble() : 0)
+        .Where(time => time is < 0 or > 1).Select(time => (double?)time).FirstOrDefault();
+
+    /// <summary>A sentence to put behind "does not take this value", or nothing for what is no curve with such a key.</summary>
+    public static string Why(string type, JsonElement value) => type == Type && KeyOutside(value) is { } time
+        ? FormattableString.Invariant($" The keys of a curve lie from 0 to 1, and one is at {time}.") : "";
+
     public static GpuCurveData Parse(JsonElement value)
     {
         static double Number(JsonElement key, string name) => key.TryGetProperty(name, out var item) ? item.GetDouble() : 0;

@@ -596,6 +596,7 @@ public sealed partial class GraphWorkspaceViewModel : ObservableObject, IDisposa
             {
                 if (weakGraph.TryGetTarget(out var graph))
                 {
+                    graph._formulaTexts = null; // the pins of a node can have other names
                     graph.RefreshTypeDiagnostics();
                 }
                 else
@@ -609,6 +610,7 @@ public sealed partial class GraphWorkspaceViewModel : ObservableObject, IDisposa
         DeleteSelectedNodeCommand = new RelayCommand(DeleteSelectedNode, () => HasAnySelection);
         Connections.CollectionChanged += (_, e) =>
         {
+            _formulaTextsDue = true;
             if (_restoringGraph) return;
             if (e.Action == NotifyCollectionChangedAction.Reset)
                 RefreshAdvancedConnections();
@@ -622,13 +624,12 @@ public sealed partial class GraphWorkspaceViewModel : ObservableObject, IDisposa
             }
             RefreshSelectedConnections();
             RefreshTypeDiagnostics();
-            RefreshSignalOrder();
-            RefreshExpressionInputWires();
+            RefreshWires();
         };
         if (document is null)
         {
             // #184: the history keeps Effect nodes as their interface only (their content is the file's).
-            _history.Configure(() => Services.Assets.EffectNodeAssets.StripCopies(CreateSnapshot()), snapshot => RestoreState(snapshot, fromHistory: true),
+            _history.Configure(() => Services.Assets.EffectNodeAssets.StripCopies(CreateSnapshot()), snapshot => RestoreState(snapshot, fromHistory: !_history.IsTakingBack),
                 action => Avalonia.Threading.Dispatcher.UIThread.Post(action));
         }
 
@@ -641,31 +642,13 @@ public sealed partial class GraphWorkspaceViewModel : ObservableObject, IDisposa
             node.RefreshAdvancedPresentation();
     }
 
-    private void RefreshSignalOrder()
-    {
-        foreach (var group in Connections.GroupBy(connection => (connection.Source.Id, connection.SourcePortId)))
-        {
-            var connections = group.ToArray();
-            var fanout = connections.Length > 1 &&
-                connections[0].Source.Definition.GetOutputPortCategory(connections[0].SourcePortId) == GraphPortCategory.Signal &&
-                !(connections[0].Source.Definition.Kind == GraphNodeKind.SpawnableGroup &&
-                    connections[0].SourcePortId == "destroy");
-            for (var index = 0; index < connections.Length; index++)
-            {
-                connections[index].SetSignalOrder(fanout ? index + 1 : 0, fanout ? connections.Length : 0);
-            }
-        }
-    }
-
     internal void RefreshTypeDiagnostics()
     {
-        if (_holdsTypeDiagnostics)
-        {
-            _typeDiagnosticsDue = true;
-            return;
-        }
+        if (LeavesTheLook()) return;
         var snapshot = CreateCurrentSnapshot();
-        var effective = GraphPolymorphism.Resolve(snapshot, CurrentOuterNames());
+        GraphsChecked++;
+        var outer = CurrentOuterNames();
+        var effective = TypesOf(snapshot, outer);
         foreach (var node in Nodes)
         {
             node.ApplyResolvedDefinition(effective[node.Id]);
@@ -691,8 +674,8 @@ public sealed partial class GraphWorkspaceViewModel : ObservableObject, IDisposa
             problems.Add(new GraphProblemViewModel(target, text));
         }
         // #121: nodes that are not usable here (pasted or loaded), and owners whose graphs hold such nodes.
-        FindNotOnGpu(); // before the places: what this says is not said twice
-        foreach (var (nodeId, message) in AvailabilityProblems(snapshot))
+        FindNotOnGpu(snapshot); // before the places: what this says is not said twice
+        foreach (var (nodeId, message) in AvailabilityProblems(snapshot, outer is null ? effective : null))
         {
             if (byId.TryGetValue(nodeId, out var target)) problems.Add(new GraphProblemViewModel(target, message));
         }
@@ -831,6 +814,7 @@ public sealed partial class GraphWorkspaceViewModel : ObservableObject, IDisposa
     private void OnNodesChanged(object? sender, NotifyCollectionChangedEventArgs e)
     {
         _openNodes = null;
+        _formulaTextsDue = true;
         if (e.Action is NotifyCollectionChangedAction.Reset or NotifyCollectionChangedAction.Move)
         {
             foreach (var existing in _observedWorkspaceNodes)
@@ -853,7 +837,7 @@ public sealed partial class GraphWorkspaceViewModel : ObservableObject, IDisposa
             OnPropertyChanged(nameof(CommentNodes));
             OnPropertyChanged(nameof(ForegroundNodes));
             OnPropertyChanged(nameof(IsGraphEmpty));
-            if (!_restoringGraph) RefreshExpressionInputWires();
+            if (!_restoringGraph) RefreshWires();
             return;
         }
         if (e.OldItems is not null)
@@ -881,11 +865,12 @@ public sealed partial class GraphWorkspaceViewModel : ObservableObject, IDisposa
             }
         }
         OnPropertyChanged(nameof(IsGraphEmpty));
-        if (!_restoringGraph) RefreshExpressionInputWires();
+        if (!_restoringGraph) RefreshWires();
     }
 
     private void OnWorkspaceNodePropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
+        _formulaTextsDue = true;
         if (sender is not GraphNodeViewModel node) return;
         if (e.PropertyName == nameof(GraphNodeViewModel.IsExpressionNode))
         {
@@ -904,11 +889,11 @@ public sealed partial class GraphWorkspaceViewModel : ObservableObject, IDisposa
                 }
                 OnPropertyChanged(nameof(IsGraphEmpty));
             }
-            if (!_restoringGraph) RefreshExpressionInputWires();
+            if (!_restoringGraph) RefreshWires();
         }
         else if (e.PropertyName == nameof(GraphNodeViewModel.ExpressionOwner) && !_restoringGraph)
         {
-            RefreshExpressionInputWires();
+            RefreshWires();
         }
     }
 

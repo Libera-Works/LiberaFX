@@ -141,6 +141,8 @@ public sealed partial class GraphWorkspaceViewModel
             ?? throw new InvalidOperationException("The node parameter no longer exists.");
         if (!NodeParameter.IsValidValue(definition.Type, value))
         {
+            if (definition.Type == CurveParameter.Type && CurveParameter.KeyOutside(value) is { } time)
+                throw new ArgumentException(LocalizationService.Shared.Get("PictureNodes.Curve.KeyOutside", time), nameof(value));
             throw new ArgumentException("The value is invalid for this parameter.", nameof(value));
         }
 

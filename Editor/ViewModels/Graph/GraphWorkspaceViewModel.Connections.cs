@@ -507,7 +507,7 @@ public sealed partial class GraphWorkspaceViewModel
             id: Guid.NewGuid());
         var first = new GraphConnectionViewModel(connection.Source, reroute, "in", connection.SourcePortId);
         var second = new GraphConnectionViewModel(reroute, connection.Target, connection.TargetPortId, "out");
-        ExecuteEdit(new InsertRerouteCommand(this, connection, reroute, first, second));
+        ExecuteEdit(new InsertOnWireCommand(this, connection, reroute, first, second));
         SelectNode(reroute);
         return reroute;
     }
@@ -535,7 +535,7 @@ public sealed partial class GraphWorkspaceViewModel
             var reroute = new GraphNodeViewModel(this, definition, definition.Name, place.X - 12, place.Y - 12);
             created.Add(reroute);
             for (var index = 0; index < wires.Length; index++)
-                commands.Add(new InsertRerouteCommand(this, wires[index], reroute,
+                commands.Add(new InsertOnWireCommand(this, wires[index], reroute,
                     index == 0 ? new GraphConnectionViewModel(wires[0].Source, reroute, "in", wires[0].SourcePortId) : null,
                     new GraphConnectionViewModel(reroute, wires[index].Target, wires[index].TargetPortId, "out")));
         }
@@ -669,15 +669,16 @@ public sealed partial class GraphWorkspaceViewModel
     }
 
     /// <param name="first">The wire into the reroute; null when an earlier command of the edit has added the reroute.</param>
-    private sealed class InsertRerouteCommand(
+    private sealed class InsertOnWireCommand(
         GraphWorkspaceViewModel graph,
         GraphConnectionViewModel original,
         GraphNodeViewModel reroute,
         GraphConnectionViewModel? first,
-        GraphConnectionViewModel second) : IUndoableCommand
+        GraphConnectionViewModel second,
+        string? description = null) : IUndoableCommand
     {
         private int _originalIndex;
-        public string Description => LocalizationService.Shared.Get("Messages.History.InsertReroute",
+        public string Description => description ?? LocalizationService.Shared.Get("Messages.History.InsertReroute",
             original.Source.Name, original.Target.Name);
 
         public void Execute()

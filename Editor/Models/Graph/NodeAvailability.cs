@@ -212,9 +212,9 @@ public static class NodeAvailability
     /// boundaries are checked with the value type their wires give them.
     /// </summary>
     public static IEnumerable<NodeAvailabilityProblem> Problems(GraphSnapshot scope, NodePlace place,
-        IReadOnlyList<Guid> path, bool recursive = true)
+        IReadOnlyList<Guid> path, bool recursive = true, IReadOnlyDictionary<Guid, GraphNodeDefinition>? resolved = null)
     {
-        IReadOnlyDictionary<Guid, GraphNodeDefinition>? effective = null;
+        var effective = resolved;
         foreach (var node in scope.Nodes)
         {
             if (GraphNodeDefinition.Find(node.Kind) is { } definition && !UnknownNodes.IsUnknown(definition))

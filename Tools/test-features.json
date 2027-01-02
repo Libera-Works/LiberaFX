@@ -264,7 +264,7 @@
     {"paths": ["Editor/Views/Graph/GraphNodeView*"], "tests": ["--graph-ux", "--spawnable-group"]},
     {"paths": ["Editor/Views/Graph/GraphInteractionOverlay.cs", "Editor/Views/Graph/GraphSceneLayer.cs"], "tests": ["--graph-ux"]},
     {"paths": ["Editor/Views/Graph/PortSnapFeedback.cs", "Editor/Views/Graph/GraphPortBrushConverter.cs"], "tests": ["--graph-ux"], "driven": false},
-    {"paths": ["Editor/Views/Graph/GraphCardLayer.cs", "Editor/Views/Controls/LazyPart.cs", "Editor/Views/Controls/LazyParts.cs"], "tests": ["--graph-ux", "--graph-cards"]},
+    {"paths": ["Editor/Views/Graph/GraphCardLayer.cs", "Editor/Views/Graph/GraphCardPress.cs", "Editor/Views/Graph/SmallCards.cs", "Editor/ViewModels/Graph/GraphNodeViewModel.Size.cs", "Editor/Views/Controls/LazyPart.cs", "Editor/Views/Controls/LazyParts.cs"], "tests": ["--graph-ux", "--graph-cards"]},
     {"paths": ["Editor/Views/Graph/InlineGraphHost.cs"], "tests": ["--inline-groups-ui"], "driven": false},
     {"paths": ["Editor/Views/Graph/LayerFlowView*", "Editor/Assets/Translations/Layers.*.json"], "tests": ["--graph-layers", "--local-topology", "--shape-cards"]},
     {"paths": ["Editor/Views/Graph/ConnectStageView.cs"], "tests": ["--emission-ui", "--constraints", "--topology"]},
@@ -511,6 +511,8 @@
         "Editor/Services/Preview/FormulaSampler.cs",
         "Editor/ViewModels/Graph/FormulaValue.cs",
         "Editor/ViewModels/Graph/GraphWorkspaceViewModel.Formulas.cs",
+        "Editor/ViewModels/Graph/FormulaTexts.cs",
+        "Editor/ViewModels/Graph/GraphWorkspaceViewModel.AfterAnEdit.cs",
         "Editor/ViewModels/Graph/NodeParameterEditorViewModel.Formula.cs",
         "Editor/Views/Controls/CompletionPopup.cs",
         "Editor/Views/Controls/FormulaField.cs",
@@ -534,6 +536,7 @@
         "Tests/CodeSignTests.cs",
         "Tests/FormulaFieldTests.cs",
         "Tests/FormulaManyTests.cs",
+        "Tests/FormulaManyTests.RandomEdits.cs",
         "Tests/FormulaPictures.cs",
         "Tests/ProjectTextTests.cs",
         "Tests/SaveBesideWindowTests.cs",
@@ -5089,7 +5092,8 @@
         "Editor/Services/Mcp/PictureCostMcpTools.cs",
         "Editor/Views/Procedural/**",
         "Editor/ViewModels/Procedural/**",
-        "Tests/PictureNodeControlTests.cs", "Tests/PictureNodeTests.cs", "Tests/PictureTextureTests.cs", "Tests/NormalSlotTests.cs", "Tests/PictureRepeatTests*.cs", "Tests/SnowCrystalTests*.cs", "Tests/ToonShadingTests.cs", "Editor/Assets/Modules/34600000000040008000000000000001.lfxgroup", "Editor/Assets/Modules/5420000000004000800000000000000*.lfxgroup", "Editor/Models/Graph/PictureTypes.cs", "Tests/PictureTypesTests.cs", "Editor/Models/Graph/PictureGroups.cs", "Tests/NoiseCardTests.cs", "Tests/NoiseDocumentationCapture.cs", "docs/site/noises.md", "docs/site/ja/noises.md", "docs/site/images/editor/noise-*", "docs/site/images/word-rim.png", "docs/site/images/editor/draw-lines-*", "Tests/TileCardTests.cs", "Tests/TileCellFixture.cs", "Tests/PictureMathsTests.cs", "Tests/DistanceToLinesTests*.cs", "Tests/LineDistanceFixture.cs", "Tests/FresnelFixture.cs",
+        "Tests/PictureTypeColorsTests.cs", "Editor/Services/Settings/PictureTypeColors.cs", "Editor/Views/Graph/GraphPortBrushConverter.cs",
+        "Tests/PictureNodeControlTests.cs", "Tests/PictureNodeTests.cs", "Tests/CurveInputTests.cs", "Editor/Models/Graph/PictureValueRange.cs", "Editor/ViewModels/Graph/*.CurveInput.cs", "Editor/ViewModels/Graph/NodeParameterEditorViewModel.Curve.cs", "Tests/PictureTextureTests.cs", "Tests/NormalSlotTests.cs", "Tests/PictureRepeatTests*.cs", "Tests/SnowCrystalTests*.cs", "Tests/ToonShadingTests.cs", "Editor/Assets/Modules/34600000000040008000000000000001.lfxgroup", "Editor/Assets/Modules/5420000000004000800000000000000*.lfxgroup", "Editor/Models/Graph/PictureTypes.cs", "Tests/PictureTypesTests.cs", "Editor/Models/Graph/PictureGroups.cs", "Tests/NoiseCardTests.cs", "Tests/NoiseDocumentationCapture.cs", "docs/site/noises.md", "docs/site/ja/noises.md", "docs/site/images/editor/noise-*", "docs/site/images/word-rim.png", "docs/site/images/editor/draw-lines-*", "Tests/TileCardTests.cs", "Tests/TileCellFixture.cs", "Tests/PictureMathsTests.cs", "Tests/DistanceToLinesTests*.cs", "Tests/LineDistanceFixture.cs", "Tests/FresnelFixture.cs",
         "Editor/ViewModels/Graph/GraphWorkspaceViewModel.Procedural.cs",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Procedural/LiberaProcedural*",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaTests/Private/Runtime/LiberaProceduralMeshTests.cpp", "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaTests/Private/Runtime/LiberaAssetKeepsTests.cpp", "Plugins/Godot/Tests/asset_keeps_smoke.gd", "Plugins/Godot/Tests/draws_kept_smoke.gd", "Plugins/Unity/Editor/Tests/Procedural/LiberaFxAssetKeepsVerification.cs*",
@@ -5133,9 +5137,9 @@
         "Editor/Assets/Nodes/Image*.json"
       ],
       "dependsOn": ["geometry-plan", "runtime-host", "shader-sdk", "engine-resources"],
-      "ui": ["--procedural-local-preview", "--procedural-resources", "--picture-node-controls", "--picture-nodes"],
+      "ui": ["--procedural-local-preview", "--procedural-resources", "--picture-node-controls", "--picture-nodes", "--curve-input", "--picture-type-colors"],
       "tests": {
-        "dotnet": ["--procedural-resources", "--energy-ball", "--procedural-local-preview", "--picture-node-controls", "--picture-nodes", "--picture-costs", "--reference-pictures", "--noise-card", "--tile-card", "--distance-to-lines", "--toon-shading", "--procedural-program-bytes", "--pixel-programs", "--ir-owners", "--procedural-graphs", "--picture-repeats", "--snow-crystals", "--picture-types"],
+        "dotnet": ["--procedural-resources", "--energy-ball", "--procedural-local-preview", "--picture-node-controls", "--picture-nodes", "--curve-input", "--picture-costs", "--reference-pictures", "--noise-card", "--tile-card", "--distance-to-lines", "--toon-shading", "--procedural-program-bytes", "--pixel-programs", "--ir-owners", "--procedural-graphs", "--picture-repeats", "--snow-crystals", "--picture-types", "--picture-type-colors"],
         "ctest": ["liberafx_draw_description_tests", "liberafx_interop_adapters_tests"]
       },
       "questions": {
@@ -6411,6 +6415,8 @@
         "Editor/Views/Graph/GraphInteractionOverlay.cs",
         "Editor/Views/Graph/GraphPortBrushConverter.cs",
         "Editor/Views/Graph/GraphCardLayer.cs",
+        "Editor/Views/Graph/GraphCardPress.cs",
+        "Editor/Views/Graph/SmallCards.cs",
         "Editor/Views/Graph/GraphSceneLayer.cs",
         "Editor/Views/Graph/PortSnapFeedback.cs",
         "Editor/Views/Graph/EffectOverviewView*",
@@ -6617,6 +6623,8 @@
         "Tests/InlineGroupInterfaceTests.cs",
         "Tests/GroupExposedSchemaTests.cs",
         "Tests/GroupExposedInterfaceTests.cs",
+        "Tests/InspectorGroupTests.cs",
+        "Editor/ViewModels/Graph/ExposedValueName.cs",
         "Tests/GroupLibraryTests.cs",
         "Tests/GroupCompilationTests.cs",
         "Tests/LinkedStandardModuleTests.cs",
@@ -6628,9 +6636,9 @@
         "Editor/Assets/Nodes/GraphGroup.json"
       ],
       "dependsOn": ["graph-model", "vfx-program", "graph-editor"],
-      "ui": ["--inline-groups-ui", "--group-exposed-schema", "--standard-modules-ui"],
+      "ui": ["--inline-groups-ui", "--group-exposed-schema", "--inspector-group", "--standard-modules-ui"],
       "tests": {
-        "dotnet": ["--boundary-types", "--group-inputs", "--group-places", "--kernel-groups", "--wave", "--inline-groups", "--inline-groups-ui", "--group-exposed-schema", "--standard-modules", "--standard-modules-ui", "--billboard-groups", "--common-modules", "--linked-standard-modules", "--editor-checks"]
+        "dotnet": ["--boundary-types", "--group-inputs", "--group-places", "--kernel-groups", "--wave", "--inline-groups", "--inline-groups-ui", "--group-exposed-schema", "--inspector-group", "--standard-modules", "--standard-modules-ui", "--billboard-groups", "--common-modules", "--linked-standard-modules", "--editor-checks"]
       },
       "smoke": {
         "dotnet": ["--inline-groups", "--group-exposed-schema"]

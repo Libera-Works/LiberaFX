@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
@@ -137,9 +138,20 @@ internal static partial class CodeNodeTests
     private static void Wait(Window window)
     {
         Pump(window);
-        var frame = new DispatcherFrame();
-        using (new Timer(_ => Dispatcher.UIThread.Post(() => frame.Continue = false, DispatcherPriority.Background), null, 400, Timeout.Infinite)) Dispatcher.UIThread.PushFrame(frame);
+        Turn(400);
         Pump(window);
+        // The values of the lines come from another thread, on a busy machine much later.
+        for (var end = Stopwatch.StartNew(); CodeValues.UnderWay > 0; Pump(window))
+        {
+            Require(end.Elapsed.TotalSeconds < 120, "The values of a text do not come.");
+            Turn(5);
+        }
+
+        static void Turn(int milliseconds)
+        {
+            var frame = new DispatcherFrame();
+            using (new Timer(_ => Dispatcher.UIThread.Post(() => frame.Continue = false, DispatcherPriority.Background), null, milliseconds, Timeout.Infinite)) Dispatcher.UIThread.PushFrame(frame);
+        }
     }
 
     private static GraphNodeViewModel Card(GraphWorkspaceViewModel graph) => graph.Nodes.Single(node => node.IsCode);

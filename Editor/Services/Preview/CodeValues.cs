@@ -17,6 +17,10 @@ internal sealed class CodeValues : IDisposable
     private Task _work = Task.CompletedTask;
     private int _asked;
     private bool _disposed;
+    private static int _underWay;
+
+    /// <summary>How many calculations of any text are not shown yet. A test waits for them, and not for a time that a busy machine does not keep.</summary>
+    internal static int UnderWay => Volatile.Read(ref _underWay);
 
     public CodeValues(Action changed)
     {
@@ -33,9 +37,24 @@ internal sealed class CodeValues : IDisposable
         if (_disposed) return;
         var asked = ++_asked;
         IsReady = false;
+        Interlocked.Increment(ref _underWay);
         _work = _work.ContinueWith(_ =>
         {
-            if (_disposed || asked != _asked) return;
+            Dictionary<string, (ILineValue?, bool)>? values = null;
+            try { values = Calculate(); }
+            finally
+            {
+                Dispatcher.UIThread.Post(() =>
+                {
+                    Interlocked.Decrement(ref _underWay);
+                    if (values is not null) Take(asked, values);
+                });
+            }
+        }, CancellationToken.None, TaskContinuationOptions.None, TaskScheduler.Default);
+
+        Dictionary<string, (ILineValue?, bool)>? Calculate()
+        {
+            if (_disposed || asked != _asked) return null;
             var found = new Dictionary<string, (ILineValue?, bool)>(StringComparer.Ordinal);
             var picture = PictureTypes.IsPicture(level.Nodes);
             var graph = picture ? level : WithConstants(level);
@@ -58,8 +77,8 @@ internal sealed class CodeValues : IDisposable
                 if (picture) found[name] = (PictureValue.Create(graph, source, port), false);
                 else if (FormulaSampler.Create(graph, source, port) is { } sampler) found[name] = (sampler, TypeOf(level, node.Id, GroupBoundarySchema.IsOutput(node.Kind) ? null : port) == "Bool" || TypeOf(graph, source, port) == "Bool");
             }
-            Dispatcher.UIThread.Post(() => Take(asked, found));
-        }, CancellationToken.None, TaskContinuationOptions.None, TaskScheduler.Default);
+            return found;
+        }
     }
 
     private static string? TypeOf(GraphSnapshot graph, Guid node, string? port)

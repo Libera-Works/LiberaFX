@@ -399,7 +399,7 @@ Three steps of a Procedural Texture or Material turn a plain noise into fire, sm
   **Smooth** and **Linear** blend between keys. **Step** keeps each colour up to the next
   key, for a toon look. **First and last key** shows these two keys as numbers, which can
   be pins. If the position of one is wired, the keys between them move with it.
-* **Curve** sends every channel through a curve that you draw, with the input from 0 to 1.
+* **Curve** sends every channel through a curve that you draw, with the input from 0 to 1. Below 0 and above 1 it keeps the value of that end, or starts again: **Outside 0 to 1** says which, and the curve editor draws it at both sides. When the editor knows what the wire gives, such as -1 to 1 from a **Sine**, it says so, and **Bring to 0 to 1** puts a **Remap** in the wire.
   **Outside 0 to 1** chooses what other inputs give: the value at that end, or the curve again.
 * **Displace** moves a **Picture** by a **Map**, such as a noise. Where the map is 0.5, nothing
   moves. **Strength** is the distance in UV, and **Direction** is in degrees. With **Read map as**
@@ -412,6 +412,7 @@ Dot product, CrossVector3, Length, Normalize, Mask Vector4 and Break Vector4. Th
 
 Point at a pin to see its type: **Scalar** is one number, **Vector2** a UV or an offset, **Vector3** a direction, **Color** a colour
 and **Vector4** any four numbers. A maths node gives the widest type that goes into it: a UV times a number is a UV.
+Pins and wires have a colour for each type, and a wire is wider the more numbers it carries.
 You can join different types. One number goes into every channel, and a pin that needs one number takes the first channel.
 Only **Normal** refuses one number and a Vector2, because a direction has three numbers: make it with **Normal Map** or **Compose Vector3**.
 

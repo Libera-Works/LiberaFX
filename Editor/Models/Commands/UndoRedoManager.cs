@@ -126,25 +126,25 @@ public sealed partial class UndoRedoManager : IDisposable
             action();
             return;
         }
+        var before = CaptureState();
         var commands = new List<IUndoableCommand>();
         _compoundCommands = commands;
         try
         {
             action();
         }
-        catch
+        catch (Exception error)
         {
             _compoundCommands = null;
-            for (var i = commands.Count - 1; i >= 0; i--)
-                commands[i].Undo();
+            if (commands.Count > 0) TakeBack(before, error); // the edit that failed took itself back
             throw;
         }
         _compoundCommands = null;
         if (commands.Count == 0) return;
-        var composite = commands.Count == 1 ? commands[0] : new CompositeUndoableCommand(description, commands);
+        if (commands.Count == 1) description = commands[0].Description;
         var current = RequireCurrent();
         var branchName = current.Children.Count == 0 ? current.BranchName : CreateBranchName();
-        var node = CreateNode(current, composite.Description, branchName, false, GraphSharing.Share(current.State, CaptureState()));
+        var node = CreateNode(current, description, branchName, false, GraphSharing.Share(current.State, CaptureState()));
         current.Children.Add(node);
         current.PreferredChildId = node.Id;
         _nodesById.Add(node.Id, node);
@@ -152,8 +152,24 @@ public sealed partial class UndoRedoManager : IDisposable
         _timelineRevisionId = Guid.NewGuid();
         EnforceMemoryBudgetCore(UndoHistoryPreferences.MemoryBudgetBytes, notify: false);
         OnStateChanged();
-        ActionPerformed?.Invoke(composite.Description);
+        ActionPerformed?.Invoke(description);
         QueueColdCompression();
+    }
+
+    /// <summary>The document goes back because an edit failed, and not because somebody asked the history.</summary>
+    public bool IsTakingBack { get; private set; }
+
+    // The history has whole documents, so an edit of a graph has no way back of its own (InlineGraphEditCommand).
+    private void TakeBack(GraphSnapshot before, Exception error)
+    {
+        IsTakingBack = true;
+        try
+        {
+            RestoreState(before);
+            OnStateChanged();
+        }
+        catch (Exception recovery) { error.Data[CompositeUndoableCommand.RecoveryErrorsKey] = recovery; } // the first error is the one to read
+        finally { IsTakingBack = false; }
     }
 
     public bool Undo()

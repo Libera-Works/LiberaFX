@@ -516,7 +516,8 @@ public static class ProceduralGeometryGraph
 
         private float Finite(string id, float value) => float.IsFinite(value) && Math.Abs(value) <= 1000000 ? value : strict ? throw Invalid(id) : 0;
         private InvalidDataException Invalid(string id) =>
-            new($"'{node.Name}' has an invalid value for {Definition.Parameters.Single(parameter => parameter.Id == id).Name}.");
+            new($"'{node.Name}' has an invalid value for {Definition.Parameters.Single(parameter => parameter.Id == id).Name}." +
+                (node.Parameters?.FirstOrDefault(item => item.Id == id) is { } saved ? CurveParameter.Why(saved.Type, saved.Value) : ""));
         private JsonElement Read(string id)
         {
             var parameter = Definition.Parameters.Single(item => item.Id == id);

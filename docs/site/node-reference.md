@@ -5357,9 +5357,9 @@ Each line has attributes: Level (0 for the lines that came in), Width (1 there),
 <span id="node-imagecurve"></span>
 #### Curve
 
-`ImageCurve` — Sends each channel through a curve that you draw. The input goes from 0 to 1.
+`ImageCurve` — Sends each channel through a curve that you draw. The input goes from 0 to 1. Outside 0 to 1 says what a value below 0 or above 1 gives: the value of that end, or the curve again.
 
-- **Inputs:** Input A `a`: `FloatX4`
+- **Inputs:** Input (0 to 1) (outside it: see Outside 0 to 1) `a`: `FloatX4`
 - **Outputs:** Value `value`: `FloatX4`
 - **Usable in:** Procedural Texture, Procedural Material
 - **Settings and defaults:**
@@ -6516,7 +6516,6 @@ Builds a world-facing transform. Connect an explicit world point, or the Transla
 - **Mesh Up Axis:** Mesh-local up axis; keep it perpendicular to Local Forward. Default is +Z.
 - **Mesh Scale:** Nonuniform mesh-local scale. Negative components deliberately flip the corresponding facing axis.
 - **Mesh Pivot:** Mesh-local point mapped onto World Position.
-- **Degeneracy Tolerance:** Positive minimum distance/axis threshold, clamped to at least 1e-12. Invalid orientation returns a zero matrix.
 
 ### Sphere Glow Texture
 

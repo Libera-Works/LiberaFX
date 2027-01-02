@@ -29,6 +29,54 @@
             <SolidColorBrush x:Key="EditorRowLineBrush" Color="{DynamicResource SystemBaseMediumLowColor}" Opacity="0.35" />
             <SolidColorBrush x:Key="EditorChromeDividerBrush"
                              Color="{DynamicResource SystemBaseMediumLowColor}" Opacity="0.55" />
+            <!-- What is folded is one line of text with a small arrow, in the whole editor: no box, no frame. Padding is that of what is in it. -->
+            <ControlTheme x:Key="EditorFoldLine" TargetType="ToggleButton">
+                <Setter Property="Background" Value="Transparent" />
+                <Setter Property="Padding" Value="0,2" />
+                <Setter Property="HorizontalAlignment" Value="Stretch" />
+                <Setter Property="Template">
+                    <ControlTemplate>
+                        <Border Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}">
+                            <Grid ColumnDefinitions="8,*" ColumnSpacing="6">
+                                <Path x:Name="Arrow" Width="8" Height="8" Data="M 2,0 L 6,4 L 2,8" Stroke="{TemplateBinding Foreground}"
+                                      StrokeThickness="1.5" VerticalAlignment="Center" />
+                                <ContentPresenter x:Name="PART_ContentPresenter" Grid.Column="1" Content="{TemplateBinding Content}"
+                                                  ContentTemplate="{TemplateBinding ContentTemplate}" VerticalContentAlignment="Center" />
+                            </Grid>
+                        </Border>
+                    </ControlTemplate>
+                </Setter>
+                <Style Selector="^:checked /template/ Path#Arrow">
+                    <Setter Property="RenderTransform" Value="rotate(90deg)" />
+                </Style>
+                <Style Selector="^:pointerover">
+                    <Setter Property="Background" Value="{DynamicResource EditorChromeDividerBrush}" />
+                </Style>
+                <Style Selector="^:disabled">
+                    <Setter Property="Opacity" Value="0.5" />
+                </Style>
+            </ControlTheme>
+            <ControlTheme x:Key="{x:Type Expander}" TargetType="Expander">
+                <Setter Property="Background" Value="Transparent" />
+                <Setter Property="Padding" Value="14,4,0,4" />
+                <Setter Property="HorizontalAlignment" Value="Stretch" />
+                <Setter Property="IsTabStop" Value="False" />
+                <Setter Property="Template">
+                    <ControlTemplate>
+                        <StackPanel Background="{TemplateBinding Background}">
+                            <ToggleButton x:Name="ExpanderHeader" Theme="{StaticResource EditorFoldLine}" Content="{TemplateBinding Header}"
+                                          ContentTemplate="{TemplateBinding HeaderTemplate}"
+                                          IsChecked="{Binding IsExpanded, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}" />
+                            <ContentPresenter x:Name="PART_ContentPresenter" Padding="{TemplateBinding Padding}" Content="{TemplateBinding Content}"
+                                              ContentTemplate="{TemplateBinding ContentTemplate}" IsVisible="{TemplateBinding IsExpanded}"
+                                              HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}" />
+                        </StackPanel>
+                    </ControlTemplate>
+                </Setter>
+                <Style Selector="^.quiet /template/ ToggleButton#ExpanderHeader">
+                    <Setter Property="Foreground" Value="{DynamicResource EffectMutedForegroundBrush}" />
+                </Style>
+            </ControlTheme>
         </ResourceDictionary>
     </Styles.Resources>
 
@@ -41,7 +89,7 @@
     <Style Selector="TabItem, Button, TextBox, ComboBox, CheckBox, RadioButton, MenuItem, NumericUpDown">
         <Setter Property="FontSize" Value="{DynamicResource EditorBodyFontSize}" />
     </Style>
-    <Style Selector="ListBox, Expander">
+    <Style Selector="ListBox">
         <Setter Property="Background" Value="{DynamicResource EffectSurfaceBrush}" />
         <Setter Property="Foreground" Value="{DynamicResource EffectForegroundBrush}" />
         <Setter Property="FontSize" Value="{DynamicResource EditorBodyFontSize}" />

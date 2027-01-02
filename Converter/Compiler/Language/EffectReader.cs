@@ -964,7 +964,7 @@ public static partial class EffectReader
                     else if (value is JsonObject typed && Text(typed["type"]) is { } own && typed["value"] is { } given) parameters.Add(new(name, own, Element(given.ToJsonString())));
                     else if (type is not null && value is not null) parameters.Add(new(name, type, Element(value.ToJsonString())));
                     else throw new InvalidDataException($"{where}: {name} cannot be read.");
-                    if (!NodeParameter.IsValidValue(parameters[^1].Type, parameters[^1].Value)) throw new InvalidDataException($"{where}: {name} has a value that it does not take.");
+                    if (!NodeParameter.IsValidValue(parameters[^1].Type, parameters[^1].Value)) throw new InvalidDataException($"{where}: {name} has a value that it does not take.{CurveParameter.Why(parameters[^1].Type, parameters[^1].Value)}");
                 }
                 nodes.Add(new(all.CommentId(path, index), definition.Kind,
                     Text(comment["title"]) is { } title && !string.IsNullOrWhiteSpace(title) ? title : definition.Name, Number(comment["x"]) ?? 0, Number(comment["y"]) ?? 0,
@@ -1060,7 +1060,7 @@ public static partial class EffectReader
         {
             if (parameters.Any(item => item.Id == parameter.Id)) throw LineParser.Error(column, $"'{parameter.Id}' has two values.");
             if (!(definition is null ? NodeParameter.IsValidValue(parameter.Type, parameter.Value) : RenderNodeSchema.IsValidParameterValue(definition, parameter)))
-                throw LineParser.Error(column, $"'{parameter.Id}' does not take this value ({parameter.Type}).");
+                throw LineParser.Error(column, $"'{parameter.Id}' does not take this value ({parameter.Type}).{CurveParameter.Why(parameter.Type, parameter.Value)}");
             parameters.Add(parameter);
         }
         NodeParameterSnapshot Saved(JsonNode? node, string parameterId, string part, int column) =>

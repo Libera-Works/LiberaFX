@@ -404,6 +404,12 @@ internal static class Program
             else LiberaFx.Tests.PictureRepeatTests.Run();
             return;
         }
+        if (args is ["--curve-input"] or ["--curve-input", _]) // #531; with a folder: pictures of the curve editor
+        {
+            InitializeIsolatedUi();
+            LiberaFx.Tests.CurveInputTests.Run(args.Length > 1 ? args[1] : null);
+            return;
+        }
         if (args is ["--picture-nodes"] or ["--picture-nodes", _])
         {
             InitializeIsolatedUi();
@@ -1858,6 +1864,13 @@ internal static class Program
             Console.WriteLine("Sequence dynamic pins, Signal cardinality, persistence, history, MCP and native execution passed.");
             return;
         }
+        if (args is ["--inspector-group"] or ["--inspector-group", _]) // with a folder: pictures of the Inspector of a group
+        {
+            InitializeIsolatedUi();
+            LiberaFx.Tests.InspectorGroupTests.Run(args.Length == 2 ? args[1] : null);
+            Console.WriteLine("The Inspector of a group: the names of its values, where it can be used, and what is folded passed.");
+            return;
+        }
         if (args is ["--group-exposed-schema"])
         {
             if (string.IsNullOrEmpty(Environment.GetEnvironmentVariable("LIBERAFX_DATA_ROOT")))
@@ -2483,6 +2496,12 @@ internal static class Program
         {
             MatrixInterfaceTests.Run(reviewDirectory);
             Console.WriteLine("Actual Matrix pin click, undo/redo and localized inspector UI checks passed.");
+            return;
+        }
+        if (args is ["--picture-type-colors"] or ["--picture-type-colors", _]) // #464; with a folder: pictures of a graph, dark and light
+        {
+            InitializeIsolatedUi();
+            LiberaFx.Tests.PictureTypeColorsTests.Run(args.Length > 1 ? args[1] : null);
             return;
         }
         if (args.Length == 1 && args[0] == "--picture-types")

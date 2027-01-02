@@ -21,9 +21,9 @@ public sealed class GraphSceneLayer : Control
     private static readonly Pen MajorGridPen = new(ThemeSettingsService.EditorBrush("GraphMajorGrid"), 1);
     private static readonly Pen ParameterConnectionPen = new(ThemeSettingsService.EditorBrush("GraphParameter"), 2);
     private static readonly Pen SignalConnectionPen = new(ThemeSettingsService.EditorBrush("GraphSignal"), 2);
-    private static readonly Pen SignalOrderPen = new(ThemeSettingsService.EditorBrush("GraphSignal"), 1);
-    private static readonly IBrush SignalOrderBackground = ThemeSettingsService.EditorBrush("CurveBackground");
-    private static readonly IBrush SignalOrderForeground = ThemeSettingsService.EditorBrush("GraphSignal");
+    private static readonly Pen SentSignalPen = new(ThemeSettingsService.EditorBrush("GraphSignal"), 1);
+    private static readonly IBrush SentSignalBackground = ThemeSettingsService.EditorBrush("CurveBackground");
+    private static readonly IBrush SentSignalForeground = ThemeSettingsService.EditorBrush("GraphSignal");
     private static readonly IBrush DebugBrush = ThemeSettingsService.EditorBrush("GraphSignal");
     private static readonly Pen DebugFlowPen = new(DebugBrush, 5);
     private static readonly Pen SelectedConnectionPen = new(ThemeSettingsService.EditorBrush("SelectionBorder"), 5);
@@ -137,11 +137,11 @@ public sealed class GraphSceneLayer : Control
                     pendingSource.DisplayX + pendingSource.OutputAnchor(_workspace.PendingOutputPortId).X + _graphOrigin.X,
                     pendingSource.DisplayY + pendingSource.OutputAnchor(_workspace.PendingOutputPortId).Y + _graphOrigin.Y);
                 DrawConnection(context, start, pendingEnd + _graphOrigin,
-                    pendingSource.Definition.GetOutputPortCategory(_workspace.PendingOutputPortId));
+                    pendingSource.Definition.GetOutputPortCategory(_workspace.PendingOutputPortId), pictureType: pendingSource.PictureOutputType(_workspace.PendingOutputPortId));
             }
             if (_showPending && _workspace.PendingInputNode is { } pendingTarget && _workspace.ConnectionPreviewPoint is { } pendingStart)
                 DrawConnection(context, pendingStart + _graphOrigin, PendingInputPoint(pendingTarget),
-                    pendingTarget.Definition.GetInputPortCategory(_workspace.PendingInputPortId));
+                    pendingTarget.Definition.GetInputPortCategory(_workspace.PendingInputPortId), pictureType: pendingTarget.PictureInputType(_workspace.PendingInputPortId));
             return;
         }
 
@@ -153,9 +153,6 @@ public sealed class GraphSceneLayer : Control
         foreach (var wire in _workspace.ExpressionInputWires)
             DrawFormulaWire(context, new Point(wire.SourceNode.DisplayX, wire.SourceNode.DisplayY) + wire.SourceNode.OutputAnchor(wire.SourcePortId) + _graphOrigin,
                 new Point(wire.OwnerNode.DisplayX, wire.OwnerNode.DisplayY) + wire.OwnerNode.InputAnchor(wire.OwnerPortId) + _graphOrigin);
-        foreach (var connection in _workspace.Connections.Where(item =>
-                     item.SignalOrder > 0 && !item.Source.IsExpressionNode && !item.Target.IsExpressionNode))
-            DrawSignalOrder(context, connection);
         foreach (var node in _workspace.Nodes)
         {
             if (node.IsExpressionNode) continue;
@@ -181,11 +178,11 @@ public sealed class GraphSceneLayer : Control
                 source.DisplayX + source.OutputAnchor(_workspace.PendingOutputPortId).X + _graphOrigin.X,
                 source.DisplayY + source.OutputAnchor(_workspace.PendingOutputPortId).Y + _graphOrigin.Y);
             DrawConnection(context, start, end + _graphOrigin,
-                source.Definition.GetOutputPortCategory(_workspace.PendingOutputPortId));
+                source.Definition.GetOutputPortCategory(_workspace.PendingOutputPortId), pictureType: source.PictureOutputType(_workspace.PendingOutputPortId));
         }
         if (!_hidePending && _workspace.PendingInputNode is { } target && _workspace.ConnectionPreviewPoint is { } from)
             DrawConnection(context, from + _graphOrigin, PendingInputPoint(target),
-                target.Definition.GetInputPortCategory(_workspace.PendingInputPortId));
+                target.Definition.GetInputPortCategory(_workspace.PendingInputPortId), pictureType: target.PictureInputType(_workspace.PendingInputPortId));
     }
 
     // #445: the colour of the message that names the node.
@@ -196,9 +193,9 @@ public sealed class GraphSceneLayer : Control
     {
         if (justSent) context.DrawLine(DebugFlowPen, corner + new Vector(0, -4), corner + new Vector(width, -4));
         var text = new FormattedText(count.ToString("N0", CultureInfo.CurrentCulture), CultureInfo.CurrentCulture, FlowDirection.LeftToRight,
-            Typeface.Default, 12, SignalOrderForeground);
+            Typeface.Default, 12, SentSignalForeground);
         var box = new Rect(corner.X + width - text.Width - 12, corner.Y - 28, text.Width + 12, 20);
-        context.DrawRectangle(SignalOrderBackground, SignalOrderPen, box, 10, 10);
+        context.DrawRectangle(SentSignalBackground, SentSignalPen, box, 10, 10);
         context.DrawText(text, box.TopLeft + new Vector(6, (20 - text.Height) / 2));
     }
 
@@ -248,7 +245,8 @@ public sealed class GraphSceneLayer : Control
                 other.Target == connection.Target &&
                 (other.Source.Definition.GetOutputPortCategory(other.SourcePortId) == Models.Graph.GraphPortCategory.Signal) == isSignal) == 1;
         DrawConnection(context, connection.StartPoint + _graphOrigin, connection.EndPoint + _graphOrigin,
-            connection.Source.Definition.GetOutputPortCategory(connection.SourcePortId), active, connection.IsSelected);
+            connection.Source.Definition.GetOutputPortCategory(connection.SourcePortId), active, connection.IsSelected,
+            pictureType: connection.Source.PictureOutputType(connection.SourcePortId));
     }
 
     private static Point EvaluateCubicBezier(Point start, Point end, double t)
@@ -341,24 +339,6 @@ public sealed class GraphSceneLayer : Control
             Clip(-dy, a.Y - rect.Top) && Clip(dy, rect.Bottom - a.Y);
     }
 
-    private void DrawSignalOrder(DrawingContext context, GraphConnectionViewModel connection)
-    {
-        var start = connection.StartPoint + _graphOrigin;
-        var end = connection.EndPoint + _graphOrigin;
-        var offset = Math.Max(48, Math.Abs(end.X - start.X) * 0.5);
-        const double t = 0.72;
-        var u = 1 - t;
-        var point = new Point(
-            u * u * u * start.X + 3 * u * u * t * (start.X + offset) +
-            3 * u * t * t * (end.X - offset) + t * t * t * end.X,
-            (u * u * u + 3 * u * u * t) * start.Y +
-            (3 * u * t * t + t * t * t) * end.Y);
-        var text = new FormattedText(connection.SignalOrder.ToString(CultureInfo.InvariantCulture),
-            CultureInfo.InvariantCulture, FlowDirection.LeftToRight, new Typeface("Arial"), 10, SignalOrderForeground);
-        context.DrawEllipse(SignalOrderBackground, SignalOrderPen, point, Math.Max(8, text.Width / 2 + 4), 8);
-        context.DrawText(text, new Point(point.X - text.Width / 2, point.Y - text.Height / 2));
-    }
-
     // #621: a formula reads this card. The line is thin and dotted, and nobody can pull it off: it goes with the name in the text.
     private static readonly IPen FormulaPen = new Pen(ParameterConnectionPen.Brush, 1.25, new DashStyle([1, 3], 0), PenLineCap.Round);
 
@@ -376,7 +356,7 @@ public sealed class GraphSceneLayer : Control
     }
 
     internal static void DrawConnection(DrawingContext context, Point start, Point end, Models.Graph.GraphPortCategory category,
-        bool debugFlow = false, bool selected = false, double zoom = 1)
+        bool debugFlow = false, bool selected = false, double zoom = 1, string? pictureType = null)
     {
         var controlOffset = Math.Max(48 * zoom, Math.Abs(end.X - start.X) * 0.5);
         var geometry = new StreamGeometry();
@@ -393,7 +373,7 @@ public sealed class GraphSceneLayer : Control
 
         var pen = category == Models.Graph.GraphPortCategory.Signal
             ? SignalConnectionPen
-            : ParameterConnectionPen;
+            : PictureTypeColors.Wire(pictureType) ?? ParameterConnectionPen;
         context.DrawGeometry(null, selected ? SelectedConnectionPen : debugFlow ? DebugFlowPen : pen, geometry);
     }
 
@@ -431,7 +411,14 @@ public sealed class GraphSceneLayer : Control
 
     private void OnConnectionsChanged(object? sender, NotifyCollectionChangedEventArgs e)
     {
-        SynchronizeConnections();
+        if (e.Action is NotifyCollectionChangedAction.Add or NotifyCollectionChangedAction.Remove)
+        {
+            foreach (GraphConnectionViewModel connection in e.OldItems ?? Array.Empty<object>())
+                if (_observedConnections.Remove(connection)) connection.PropertyChanged -= OnConnectionPropertyChanged;
+            foreach (GraphConnectionViewModel connection in e.NewItems ?? Array.Empty<object>())
+                if (_observedConnections.Add(connection)) connection.PropertyChanged += OnConnectionPropertyChanged;
+        }
+        else SynchronizeConnections();
         InvalidateVisual();
     }
 
@@ -454,7 +441,7 @@ public sealed class GraphSceneLayer : Control
     private void OnConnectionPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName is nameof(GraphConnectionViewModel.StartPoint) or
-            nameof(GraphConnectionViewModel.EndPoint) or nameof(GraphConnectionViewModel.SignalOrder) or
+            nameof(GraphConnectionViewModel.EndPoint) or
             nameof(GraphConnectionViewModel.IsSelected))
         {
             if (GridOnly || DraggedOnly && _onlyConnections is null) return; // it draws no wire

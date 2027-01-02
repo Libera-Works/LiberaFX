@@ -24,13 +24,13 @@ public partial class GroupExposedEditorWindow : Window
         _graph = graph;
         _groupId = groupId;
         ApplyButton.IsEnabled = true;
-        ItemSelector.ItemsSource = graph.GetNode(groupId).ChildGraph?.ExposedItems?.OrderBy(item => item.Order).ToArray() ?? [];
+        ItemSelector.ItemsSource = ExposedValueName.Of(graph, graph.GetNode(groupId));
         ItemSelector.SelectedIndex = 0;
     }
 
     private void OnItemChanged(object? sender, SelectionChangedEventArgs e)
     {
-        if (ItemSelector.SelectedItem is not GroupExposedItem item) return;
+        if (ItemSelector.SelectedItem is not ExposedValueName { Item: var item }) return;
         NameField.Text = item.Name;
         DescriptionField.Text = item.Description;
         CategoryField.Text = item.Category;
@@ -46,7 +46,7 @@ public partial class GroupExposedEditorWindow : Window
     {
         try
         {
-            if (ItemSelector.SelectedItem is not GroupExposedItem previous)
+            if (ItemSelector.SelectedItem is not ExposedValueName { Item: var previous })
                 throw new InvalidOperationException(LocalizationService.Shared.Get("Panels.ExposedSelectItem"));
             var group = _graph.GetNode(_groupId);
             var current = group.ChildGraph?.ExposedItems?.FirstOrDefault(item => item.Id == previous.Id);
