@@ -181,13 +181,13 @@
         { "run": ["{python}", "Tools/Test-VmNodes.py"] },
         { "run": ["{python}", "Tools/Test-UnityLibraryTemplate.py"] },
         { "run": ["{python}", "Tools/Test-UnrealAssetVersions.py"] },
+        { "run": ["{python}", "Tools/Test-UnrealShippedAssets.py"] },
         { "run": ["{python}", "Tools/Test-UnityGuids.py"] },
         { "run": ["{python}", "Tools/Test-Solution.py"] },
         { "run": ["{python}", "Tools/Test-JsonReaders.py"] },
         { "run": ["{python}", "Tools/Test-ThreadLocals.py"] },
         { "run": ["{python}", "Tools/Test-SpriteShaders.py"] },
         { "run": ["{python}", "Tools/Test-StereoShaders.py"] },
-        { "run": ["{python}", "Tools/Test-SpriteShaders.py"] },
         { "run": ["{python}", "Tools/Test-PluginParts.py"] }
       ]
     },
@@ -784,7 +784,9 @@
     },
     {
       "name": "Committed Unreal assets and the supported Unreal versions (#248: saved by the oldest supported version)",
-      "globs": ["**/*.uasset", "**/*.umap", "SDK/compatibility.json"],
+      "globs": ["**/*.uasset", "**/*.umap", "SDK/compatibility.json", "Tools/Test-UnrealShippedAssets.py", "Tools/unreal-shipped-assets.json",
+        "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaUncooked/Private/Materials/Libera*Assets.cpp", "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaUncooked/Private/Materials/LiberaMaterialGraph.h",
+        "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Procedural/LiberaProceduralMaterial.cpp"],
       "suites": ["docs-links"]
     },
     {

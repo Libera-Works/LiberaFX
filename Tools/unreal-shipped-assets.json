@@ -1,0 +1,266 @@
+{
+ "Materials/MF_LiberaColor": {
+  "file": "1b28788ea22ff265",
+  "maker": "7a2883545cd00f75"
+ },
+ "Materials/MF_LiberaExposure": {
+  "file": "24e4290fd68ac597",
+  "maker": "1138e09fa38c009c"
+ },
+ "Materials/MF_LiberaFlipbook": {
+  "file": "a2e82b8c4780503b",
+  "maker": "1057db6912cd5454"
+ },
+ "Materials/MF_LiberaLodFade": {
+  "file": "7255e88412e42c24",
+  "maker": "a8105c04d726d992"
+ },
+ "Materials/M_LiberaDecal": {
+  "file": "686b874472ad0e1c",
+  "maker": "261a2845c6db81ac"
+ },
+ "Materials/M_Procedural_Mesh_Additive_Double": {
+  "file": "aeae159ebb54a3e8",
+  "maker": "0bb8c983b879069d"
+ },
+ "Materials/M_Procedural_Mesh_Additive_Double_NoFog": {
+  "file": "c8b22ad18b622771",
+  "maker": "0bb8c983b879069d"
+ },
+ "Materials/M_Procedural_Mesh_Additive_Single": {
+  "file": "1994e7fab2ce2a5d",
+  "maker": "0bb8c983b879069d"
+ },
+ "Materials/M_Procedural_Mesh_Additive_Single_NoFog": {
+  "file": "339eb7e5b7e7a696",
+  "maker": "0bb8c983b879069d"
+ },
+ "Materials/M_Procedural_Mesh_Alpha_Double": {
+  "file": "046f53996fdc0333",
+  "maker": "0bb8c983b879069d"
+ },
+ "Materials/M_Procedural_Mesh_Alpha_Double_NoFog": {
+  "file": "d810532ed4719d31",
+  "maker": "0bb8c983b879069d"
+ },
+ "Materials/M_Procedural_Mesh_Alpha_Single": {
+  "file": "a311afc5c5ed7a67",
+  "maker": "0bb8c983b879069d"
+ },
+ "Materials/M_Procedural_Mesh_Alpha_Single_NoFog": {
+  "file": "7dec5b8f1a359739",
+  "maker": "0bb8c983b879069d"
+ },
+ "Materials/M_Procedural_Mesh_Masked_Double": {
+  "file": "cd01b99d63badadc",
+  "maker": "0bb8c983b879069d"
+ },
+ "Materials/M_Procedural_Mesh_Masked_Single": {
+  "file": "8e89cc3841e98cf1",
+  "maker": "0bb8c983b879069d"
+ },
+ "Materials/M_Procedural_Mesh_Opaque_Double": {
+  "file": "9e895779848d2935",
+  "maker": "0bb8c983b879069d"
+ },
+ "Materials/M_Procedural_Mesh_Opaque_Single": {
+  "file": "6c9a6ba0d7d1c0a2",
+  "maker": "0bb8c983b879069d"
+ },
+ "Materials/M_Procedural_Moving_Additive_Double": {
+  "file": "1c59d203cbe24188",
+  "maker": "0bb8c983b879069d"
+ },
+ "Materials/M_Procedural_Moving_Additive_Double_NoFog": {
+  "file": "0864ab6cc3ccd791",
+  "maker": "0bb8c983b879069d"
+ },
+ "Materials/M_Procedural_Moving_Additive_Single": {
+  "file": "18eabb44eca7d553",
+  "maker": "0bb8c983b879069d"
+ },
+ "Materials/M_Procedural_Moving_Additive_Single_NoFog": {
+  "file": "e58daa68c21b5dd5",
+  "maker": "0bb8c983b879069d"
+ },
+ "Materials/M_Procedural_Moving_Alpha_Double": {
+  "file": "b20b42a9e72fc1fa",
+  "maker": "0bb8c983b879069d"
+ },
+ "Materials/M_Procedural_Moving_Alpha_Double_NoFog": {
+  "file": "8b0a9b99ef59b451",
+  "maker": "0bb8c983b879069d"
+ },
+ "Materials/M_Procedural_Moving_Alpha_Single": {
+  "file": "2e39ea7f96037a21",
+  "maker": "0bb8c983b879069d"
+ },
+ "Materials/M_Procedural_Moving_Alpha_Single_NoFog": {
+  "file": "f0e76d770240292a",
+  "maker": "0bb8c983b879069d"
+ },
+ "Materials/M_Procedural_Moving_Masked_Double": {
+  "file": "957be239d92981ac",
+  "maker": "0bb8c983b879069d"
+ },
+ "Materials/M_Procedural_Moving_Masked_Single": {
+  "file": "47fe9fcb0708a7d0",
+  "maker": "0bb8c983b879069d"
+ },
+ "Materials/M_Procedural_Moving_Opaque_Double": {
+  "file": "0e9c528f74b9a369",
+  "maker": "0bb8c983b879069d"
+ },
+ "Materials/M_Procedural_Moving_Opaque_Single": {
+  "file": "ca6233529186e487",
+  "maker": "0bb8c983b879069d"
+ },
+ "Materials/M_Procedural_Ribbon_Additive_Double": {
+  "file": "deeb4701bc0235f7",
+  "maker": "0bb8c983b879069d"
+ },
+ "Materials/M_Procedural_Ribbon_Additive_Double_NoFog": {
+  "file": "989d0aaf01996915",
+  "maker": "0bb8c983b879069d"
+ },
+ "Materials/M_Procedural_Ribbon_Additive_Single": {
+  "file": "29cc0703a3483c47",
+  "maker": "0bb8c983b879069d"
+ },
+ "Materials/M_Procedural_Ribbon_Additive_Single_NoFog": {
+  "file": "8b2be4cf493ae31e",
+  "maker": "0bb8c983b879069d"
+ },
+ "Materials/M_Procedural_Ribbon_Alpha_Double": {
+  "file": "c3faccedd19c874b",
+  "maker": "0bb8c983b879069d"
+ },
+ "Materials/M_Procedural_Ribbon_Alpha_Double_NoFog": {
+  "file": "282f061731232ef3",
+  "maker": "0bb8c983b879069d"
+ },
+ "Materials/M_Procedural_Ribbon_Alpha_Single": {
+  "file": "68468d5830a1eaf3",
+  "maker": "0bb8c983b879069d"
+ },
+ "Materials/M_Procedural_Ribbon_Alpha_Single_NoFog": {
+  "file": "30d3f41b044c33d4",
+  "maker": "0bb8c983b879069d"
+ },
+ "Materials/M_Procedural_Ribbon_Masked_Double": {
+  "file": "48145d060e1a9e73",
+  "maker": "0bb8c983b879069d"
+ },
+ "Materials/M_Procedural_Ribbon_Masked_Single": {
+  "file": "9fc33ad3b0e1d4c9",
+  "maker": "0bb8c983b879069d"
+ },
+ "Materials/M_Procedural_Ribbon_Opaque_Double": {
+  "file": "2b41704a7430243f",
+  "maker": "0bb8c983b879069d"
+ },
+ "Materials/M_Procedural_Ribbon_Opaque_Single": {
+  "file": "9445a0eee483c66c",
+  "maker": "0bb8c983b879069d"
+ },
+ "Materials/M_Procedural_Sprite_Additive_Double": {
+  "file": "f93c89cea2721fc3",
+  "maker": "0bb8c983b879069d"
+ },
+ "Materials/M_Procedural_Sprite_Additive_Double_NoFog": {
+  "file": "9dba60a5ca727898",
+  "maker": "0bb8c983b879069d"
+ },
+ "Materials/M_Procedural_Sprite_Additive_Single": {
+  "file": "2aaa2f191a8f3788",
+  "maker": "0bb8c983b879069d"
+ },
+ "Materials/M_Procedural_Sprite_Additive_Single_NoFog": {
+  "file": "031058699017f7c2",
+  "maker": "0bb8c983b879069d"
+ },
+ "Materials/M_Procedural_Sprite_Alpha_Double": {
+  "file": "96c08f43b4d594d6",
+  "maker": "0bb8c983b879069d"
+ },
+ "Materials/M_Procedural_Sprite_Alpha_Double_NoFog": {
+  "file": "3ca845cd538fe0d4",
+  "maker": "0bb8c983b879069d"
+ },
+ "Materials/M_Procedural_Sprite_Alpha_Single": {
+  "file": "4340c491ee872b64",
+  "maker": "0bb8c983b879069d"
+ },
+ "Materials/M_Procedural_Sprite_Alpha_Single_NoFog": {
+  "file": "277bd392fa5c2f97",
+  "maker": "0bb8c983b879069d"
+ },
+ "Materials/M_Procedural_Sprite_Masked_Double": {
+  "file": "2a81b1b7e2db9791",
+  "maker": "0bb8c983b879069d"
+ },
+ "Materials/M_Procedural_Sprite_Masked_Single": {
+  "file": "3728925344192997",
+  "maker": "0bb8c983b879069d"
+ },
+ "Materials/M_Procedural_Sprite_Opaque_Double": {
+  "file": "47715914c2132986",
+  "maker": "0bb8c983b879069d"
+ },
+ "Materials/M_Procedural_Sprite_Opaque_Single": {
+  "file": "464ae383cbaec35e",
+  "maker": "0bb8c983b879069d"
+ },
+ "Materials/RT_LiberaWaterExtent": {
+  "file": "97364fead0c253c5",
+  "maker": "085cddec7f340e9f"
+ },
+ "PostProcess/MI_LiberaChromaticAberration": {
+  "file": "9adfdd1c30aadc85",
+  "maker": "3d29432763897193"
+ },
+ "PostProcess/MI_LiberaDistortion": {
+  "file": "fa98e14b58b6bf1b",
+  "maker": "3d29432763897193"
+ },
+ "PostProcess/MI_LiberaFlash": {
+  "file": "6e1b10c20a61590f",
+  "maker": "3d29432763897193"
+ },
+ "PostProcess/MI_LiberaNegative": {
+  "file": "8b2e30c97ca84ba4",
+  "maker": "3d29432763897193"
+ },
+ "PostProcess/MI_LiberaRadialBlur": {
+  "file": "f69dc63fdaecf7b1",
+  "maker": "3d29432763897193"
+ },
+ "PostProcess/MI_LiberaVignette": {
+  "file": "44d0a643a387b8b4",
+  "maker": "3d29432763897193"
+ },
+ "PostProcess/M_LiberaChromaticAberration": {
+  "file": "ae9b3ca0dff34fd4",
+  "maker": "9b366fa60b18d739"
+ },
+ "PostProcess/M_LiberaDistortion": {
+  "file": "5bd702f97c6e7f4e",
+  "maker": "b187055d74f20420"
+ },
+ "PostProcess/M_LiberaFlash": {
+  "file": "50c860772b43356e",
+  "maker": "74485fb607a05e49"
+ },
+ "PostProcess/M_LiberaNegative": {
+  "file": "3d53a6f890c8d7ad",
+  "maker": "4e99e046b13f64cb"
+ },
+ "PostProcess/M_LiberaRadialBlur": {
+  "file": "3676231cce50e5e6",
+  "maker": "62538276608f9c7b"
+ },
+ "PostProcess/M_LiberaVignette": {
+  "file": "ff3622972fa80f15",
+  "maker": "8b93ed1acd893b0c"
+ }
+}
