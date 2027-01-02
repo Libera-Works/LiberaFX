@@ -2887,14 +2887,14 @@ title: 標準ノード図鑑
 <span id="node-cpuparticlemetaballrenderer"></span>
 #### CPU Metaball Renderer
 
-`CpuParticleMetaballRenderer` — 生存している CPU パーティクル（Direct Draw では 1 点）を Marching Cubes で滑らかな 3D メタボールメッシュとして描画します。Material ピンに エンジンマテリアル または Procedural Material を接続できます（未接続なら、カメラを向いた所ほど明るい面）。パーティクルの色は頂点カラーとして表面で滑らかにブレンドされます。「影を落とす」をオンにすると、不透明（Opaque）かマスク（Masked）のマテリアルが影を落とします（最初はオフ）。形で、すべてのパーティクルを箱・カプセル・輪にできます。Render Graph の出力形（0 球、1 箱、2 カプセル、3 輪）につなぐとパーティクルごとに選べて、違う形どうしが溶け合います。サイズは形を囲む箱の全体の大きさ（メートル。カプセルは Y 方向に立ち、輪は水平で Y が太さ）、3 つの軸が向き、溶け合う幅は表面からどこまで離れた相手と溶け合うか（1 ボクセルサイズ以上）です。球は半径だけを使います。
+`CpuParticleMetaballRenderer` — 生存している CPU パーティクル（Direct Draw では 1 点）を Marching Cubes で滑らかな 3D メタボールメッシュとして描画します。Material ピンに エンジンマテリアル または Procedural Material を接続できます（未接続なら、カメラを向いた所ほど明るい面）。パーティクルの色は頂点カラーとして表面で滑らかにブレンドされます。「影を落とす」をオンにすると、不透明（Opaque）かマスク（Masked）のマテリアルが影を落とします（最初はオフ）。形状で、すべてのパーティクルを箱・カプセル・リングにできます。Render Graph の出力形状（0 球、1 箱、2 カプセル、3 リング）につなぐとパーティクルごとに選べて、違う形どうしが溶け合います。サイズは形を囲む箱の全体の大きさ（メートル。カプセルは Y 方向に立ち、輪は水平で Y が太さ）、3 つの軸が向き、溶け合う幅は表面からどこまで離れた相手と溶け合うか（1 ボクセルサイズ以上）です。球は半径だけを使います。
 
 - **入力:** Material `material`: `Material`
 - **出力:** なし
 - **使える場所:** パーティクル直下
 - **エンジンに必要な機能:** CPU のメタボール（[レンダラーごとの表](engine-differences.md#renderers)）
 - **設定と既定値:**
-  - 形 `shape` (`string`): `"sphere"`
+  - 形状 `shape` (`string`): `"sphere"`
   - Iso Level `isoLevel` (`float`): `0.5`
   - Voxel Size `voxelSize` (`float`): `0.1`
   - Max Grid Resolution `maxGridResolution` (`int`): `48`
@@ -4326,7 +4326,7 @@ title: 標準ノード図鑑
   - サイズ `size` (`vector3`): `[0.5, 0.5, 0.5]`
   - Point Set `pointSet` (`string`): `""`
   - セル数（0：自動） `cells` (`int`): `0`
-  - 厚み（m） `thickness` (`float`): `0.05`
+  - 厚さ（m） `thickness` (`float`): `0.05`
 
 <span id="node-worldfieldsimulation"></span>
 #### Simulation Field
@@ -4504,7 +4504,7 @@ title: 標準ノード図鑑
   - 終わる所 `to` (`float`): `0.95`
   - 角度（度） `angle` (`float`): `35`
   - 線のまわりの向き `around` (`string`): `"random"`
-  - 面 `plane` (`string`): `"upright"`
+  - 平面 `plane` (`string`): `"upright"`
   - 回す角度（度） `turn` (`float`): `137.5`
   - 長さ `length` (`float`): `0.5`
   - 場所ごとの長さ `lengthCurve` (`curve`): `[{"time": 0, "value": 1, "interpolation": "linear"}, {"time": 1, "value": 1, "interpolation": "linear"}]`
@@ -4512,7 +4512,7 @@ title: 標準ノード図鑑
   - 折れ `kinks` (`int`): `7`
   - 折れの大きさ `kinkSize` (`float`): `0.08`
   - 来た線も折る `kinkGiven` (`bool`): `true`
-  - なめらか `smooth` (`bool`): `false`
+  - 滑らか `smooth` (`bool`): `false`
   - 引っぱり `pull` (`vector3`): `[0, 0, 0]`
   - ばらつき `random` (`float`): `0.5`
   - シード `seed` (`int`): `1`
@@ -7067,7 +7067,7 @@ Render Graph のモジュールです。アルファが下がって、また戻�
 - **光の角度:** 絵の中で光が来る方向です。単位は度で、0 が右、90 が上、180 が左です。
 - **光までの距離:** 光のほうへどれだけ離れた場所の濃さと比べるかを、絵の大きさに対する割合で決めます。大きいほど影が広くなります。
 - **起伏:** 濃さの違いを、どれだけ強く光と影にするかです。0 で平らになります。
-- **段の数:** 影から光までの色の数です。
+- **段数:** 影から光までの色の数です。
 - **縁のやわらかさ:** 段の境目と、切り抜いた縁のやわらかさです。0 でくっきりします。
 - **切り抜く濃さ:** 濃さがこれより低い場所は描きません。
 - **影の色:** いちばん暗い色です。アルファは不透明度です。

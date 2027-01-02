@@ -332,7 +332,7 @@
   "Modules.ToonShading.Parameter.LightDistance.Description": "光のほうへどれだけ離れた場所の濃さと比べるかを、絵の大きさに対する割合で決めます。大きいほど影が広くなります。",
   "Modules.ToonShading.Parameter.Relief": "起伏",
   "Modules.ToonShading.Parameter.Relief.Description": "濃さの違いを、どれだけ強く光と影にするかです。0 で平らになります。",
-  "Modules.ToonShading.Parameter.Steps": "段の数",
+  "Modules.ToonShading.Parameter.Steps": "段数",
   "Modules.ToonShading.Parameter.Steps.Description": "影から光までの色の数です。",
   "Modules.ToonShading.Parameter.EdgeSoftness": "縁のやわらかさ",
   "Modules.ToonShading.Parameter.EdgeSoftness.Description": "段の境目と、切り抜いた縁のやわらかさです。0 でくっきりします。",
