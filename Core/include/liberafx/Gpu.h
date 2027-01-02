@@ -330,6 +330,8 @@ typedef struct LIBERA_INTEROP_ALIGN(4) LiberaGpuFluid2DSettings {
     float colorR, colorG, colorB, colorA;
     float exposureCompensation; /* 0..1: how much of the camera's exposure is taken out again (0 follows it) */
     float fieldDepth; /* as a Field: how thick across its plane, in domain metres (0: any distance) */
+    float sourceRing; /* the source pours on a ring with this radius, in domain metres, sourceRadius to both sides of it (0: in a circle) */
+    float drainX, drainY, drainRadius, drainStrength; /* the drain: so much of the fluid in its middle goes away in a second (0: none) */
     uint32_t forceCount;
     int32_t pushedBy;   /* the Field that pushes it: Field table index, -1 for none */
     uint32_t stepOrder; /* the fluids of an effect step by this number, 0..255 */
@@ -369,6 +371,9 @@ typedef struct LIBERA_INTEROP_ALIGN(4) LiberaGpuFluid3DSettings {
     LiberaGpuFluidForce forces[8];
     LiberaFluid3DLight light;
     float sourceSeconds; /* the source stops after this time of the simulation; 0: never */
+    int32_t filledBy;    /* the Field that gives a smoke its shape: Field table index, -1 for none */
+    float fillAmount, fillErosion, fillErosionSize; /* the density where that Field is 1; how much noise eats from the edge (0..1); its size in metres */
+    uint32_t still;      /* 1: only that shape. Nothing moves, and it is made again only when the shape changes */
 } LiberaGpuFluid3DSettings;
 
 /* A Fluid 2D or Fluid 3D program (libera_gpu_payload_fluid). The coarse Fluid Field grids (for the CPU, and the finer one

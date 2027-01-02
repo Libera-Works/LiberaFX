@@ -378,6 +378,12 @@ internal static class Program
             LiberaFx.Tests.FluidMaterialTests.Run();
             return;
         }
+        if (args is ["--toon-shading"]) // #346
+        {
+            InitializeIsolatedUi();
+            LiberaFx.Tests.ToonShadingTests.Run();
+            return;
+        }
         // #542; with a folder it measures large snow crystals and saves their pictures there.
         if (args is ["--snow-crystals"])
         {

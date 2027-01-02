@@ -97,6 +97,7 @@ static_assert(sizeof(LiberaGpuWorkFluid3DState) == sizeof(work::Fluid3DWork) &&
     LIBERA_SAME_FIELD(LiberaGpuWorkFluid3DState, work::Fluid3DWork, started) &&
     LIBERA_SAME_FIELD(LiberaGpuWorkFluid3DState, work::Fluid3DWork, steppedFrames) &&
     LIBERA_SAME_FIELD(LiberaGpuWorkFluid3DState, work::Fluid3DWork, sprayed) &&
+    LIBERA_SAME_FIELD(LiberaGpuWorkFluid3DState, work::Fluid3DWork, filled) &&
     LIBERA_SAME_FIELD(LiberaGpuWorkFluid3DState, work::Fluid3DWork, time) &&
     LIBERA_SAME_FIELD(LiberaGpuWorkFluid3DState, work::Fluid3DWork, discarded) &&
     LIBERA_SAME_FIELD(LiberaGpuWorkFluid3DState, work::Fluid3DWork, owed) &&
@@ -105,6 +106,7 @@ static_assert(sizeof(LiberaGpuWorkFluid3DSpray) == sizeof(work::Fluid3DSpray) &&
     offsetof(LiberaGpuWorkFluid3DSpray, set) == offsetof(work::Fluid3DSpray, events) + offsetof(liberafx::gpu::Fluid3DEvents, set) &&
     offsetof(LiberaGpuWorkFluid3DSpray, amount) == offsetof(work::Fluid3DSpray, events) + offsetof(liberafx::gpu::Fluid3DEvents, amount) &&
     offsetof(LiberaGpuWorkFluid3DSpray, fromSpeed) == offsetof(work::Fluid3DSpray, events) + offsetof(liberafx::gpu::Fluid3DEvents, fromSpeed) &&
+    offsetof(LiberaGpuWorkFluid3DSpray, foam) == offsetof(work::Fluid3DSpray, events) + offsetof(liberafx::gpu::Fluid3DEvents, foam) &&
     LIBERA_SAME_FIELD(LiberaGpuWorkFluid3DSpray, work::Fluid3DSpray, records));
 static_assert(sizeof(LiberaGpuWorkFluid2DState) == sizeof(work::Fluid2DWork) &&
     LIBERA_SAME_FIELD(LiberaGpuWorkFluid2DState, work::Fluid2DWork, started) &&
@@ -952,6 +954,17 @@ LiberaResult LIBERA_INTEROP_CALL libera_fluid3d_pace(const LiberaFluid3DSettings
 void LIBERA_INTEROP_CALL libera_fluids_finished(void)
 {
     liberafx::gpu::FluidBudget::shared().finished();
+}
+
+LiberaResult LIBERA_INTEROP_CALL libera_gpu_work_fluid3d_needs_step(const LiberaFluid3DSettings* settings, const uint32_t* words, uint32_t wordCount,
+    const float* domainToEffect, uint64_t* shape, uint32_t* outNeeds)
+{
+    auto known = liberafx::gpu::Fluid3DSettings{};
+    if (!domainToEffect || !shape || !outNeeds || (wordCount != 0 && !words) || !interop_fluid_detail::read(settings, known)) return LIBERA_INVALID_ARGUMENT;
+    float rows[16];
+    std::copy(domainToEffect, domainToEffect + 16, rows);
+    *outNeeds = work::fluid3DNeedsStep(*shape, known, words, wordCount, rows) ? 1 : 0;
+    return LIBERA_OK;
 }
 
 LiberaResult LIBERA_INTEROP_CALL libera_gpu_work_create(LiberaGpuWorkHandle* outWork)

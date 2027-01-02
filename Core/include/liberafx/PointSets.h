@@ -232,9 +232,10 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_point_set
     LiberaGpuPayloadHandle payload, uint32_t program, uint32_t index, LiberaGpuPointSetPublish* outPublish);
 /* #399 A Point Set that the water of Fluid 3D `fluid` fills (LiberaGpuFluidInfo.surfaceEventCount of them). outPublish: slots = the particle
    records that a list with LiberaGpuWorkFluid3DSpray (GpuWork.h) writes, one for a block of the grid; topology 0xffffffff, events 0 (the live
-   records). outAmount: points a second from a square metre at full strength; outFromSpeed: m/s. */
+   records). outAmount: points a second from a square metre at full strength; outFromSpeed: m/s. outFoam: 1 for foam, 0 for drops. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_fluid3d_events(
-    LiberaGpuPayloadHandle payload, uint32_t fluid, uint32_t index, LiberaGpuPointSetPublish* outPublish, float* outAmount, float* outFromSpeed);
+    LiberaGpuPayloadHandle payload, uint32_t fluid, uint32_t index, LiberaGpuPointSetPublish* outPublish, float* outAmount, float* outFromSpeed,
+    uint32_t* outFoam);
 
 #pragma pack(pop)
 

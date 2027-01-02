@@ -1,6 +1,6 @@
 #pragma once
 
-// Spray from the water of a Fluid 3D as Event Points (docs/design/fluid-spray.md, #399): the settings of one Point Set that
+// Spray and foam from the water of a Fluid 3D as Event Points (docs/design/fluid-spray.md, #399): the settings of one Point Set that
 // reads the water, and the constants of the SDK module fluid-3d-surface-events. An engine binds the buffers and dispatches.
 
 #include "liberafx/LiberaFX.h"
@@ -26,6 +26,7 @@ struct Fluid3DEvents {
     std::uint32_t set = 0;                      // Point Set table index of the scope, 0..63
     float amount = kLbFluid3DEventAmount;       // points a second from a square metre of surface at full strength
     float fromSpeed = kLbFluid3DEventFromSpeed; // m/s, the least difference; full strength at twice this
+    std::uint32_t foam = 0;                     // 1: where the water is churned, and it goes with the water; 0: drops where water meets water
 };
 
 // The constants of fluid-3d-surface-events, in its order.
@@ -53,7 +54,7 @@ inline auto fluid3DEventPoints(const Fluid3DSettings& s) noexcept -> std::uint32
 // Only water has a surface.
 inline auto validFluid3DEvents(const Fluid3DSettings& s, const Fluid3DEvents& e) noexcept -> bool
 {
-    return s.model == 2 && e.set < 64 && e.amount >= 0 && e.amount <= kLbFluid3DEventMaximumAmount &&
+    return s.model == 2 && e.set < 64 && e.foam <= 1 && e.amount >= 0 && e.amount <= kLbFluid3DEventMaximumAmount &&
         e.fromSpeed >= kLbFluid3DEventMinimumSpeed && e.fromSpeed <= kLbFluid3DEventMaximumSpeed;
 }
 

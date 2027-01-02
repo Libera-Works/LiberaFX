@@ -642,14 +642,15 @@ LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_point_set_publish(
 }
 
 LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_fluid3d_events(
-    LiberaGpuPayloadHandle payload, uint32_t owner, uint32_t index, LiberaGpuPointSetPublish* publish, float* amount, float* fromSpeed)
+    LiberaGpuPayloadHandle payload, uint32_t owner, uint32_t index, LiberaGpuPointSetPublish* publish, float* amount, float* fromSpeed, uint32_t* foam)
 {
     const auto* fluid = payload ? at(payload->payload.fluids3D, owner) : nullptr;
     const auto* row = fluid ? at(fluid->surfaceEvents, index) : nullptr;
     if (!row) return missing(payload);
-    if (!amount || !fromSpeed) return LIBERA_INVALID_ARGUMENT;
+    if (!amount || !fromSpeed || !foam) return LIBERA_INVALID_ARGUMENT;
     *amount = row->events.amount;
     *fromSpeed = row->events.fromSpeed;
+    *foam = row->events.foam;
     return copyPublish(row->publish, publish);
 }
 
@@ -730,6 +731,11 @@ LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_fluid2d_settings(
     full.colorA = s.colorA;
     full.exposureCompensation = s.exposureCompensation;
     full.fieldDepth = s.fieldDepth;
+    full.sourceRing = s.sourceRing;
+    full.drainX = s.drainX;
+    full.drainY = s.drainY;
+    full.drainRadius = s.drainRadius;
+    full.drainStrength = s.drainStrength;
     full.forceCount = s.forceCount;
     full.pushedBy = s.pushedBy;
     full.stepOrder = s.stepOrder;
@@ -797,6 +803,11 @@ LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_fluid3d_settings(
     static_assert(sizeof(full.light) == sizeof(s.light)); // the same layout: LbInteropFluid.cpp
     std::memcpy(&full.light, &s.light, sizeof(full.light));
     full.sourceSeconds = s.sourceSeconds;
+    full.filledBy = s.filledBy;
+    full.fillAmount = s.fillAmount;
+    full.fillErosion = s.fillErosion;
+    full.fillErosionSize = s.fillErosionSize;
+    full.still = s.still;
     return copyOut(full, settings);
 }
 

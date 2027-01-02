@@ -488,17 +488,18 @@ typedef struct LIBERA_INTEROP_ALIGN(8) LiberaGpuWorkFluid3DState {
     uint32_t started;
     uint32_t steppedFrames;            /* that threw spray */
     uint32_t sprayed;                  /* the records hold points: the next frame writes them again */
-    uint32_t reserved;
+    uint32_t filled;                   /* the Field that fills it was read */
     double time;                       /* of the simulation, seconds */
     double discarded;                  /* time that was longer than the steps of a frame may take, in all */
     double owed;                       /* seconds that wait for room on the graphics card (libera_fluid2d_pace, libera_fluid3d_pace) */
     uint64_t ticket;                   /* its place among those that wait */
 } LiberaGpuWorkFluid3DState;
 
-/* A Point Set that takes the spray of the water (#399). records: external, a particle for each block of cells. */
+/* A Point Set that takes the spray (foam 0) or the foam (1) of the water (#399). records: external, a particle for each block of cells. */
 typedef struct LIBERA_INTEROP_ALIGN(4) LiberaGpuWorkFluid3DSpray {
     uint32_t set;
     float amount, fromSpeed;
+    uint32_t foam;
     uint32_t records;
 } LiberaGpuWorkFluid3DSpray;
 
@@ -677,6 +678,12 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_fluid3d_pace(const Li
     uint64_t picture, double* inOutDelta, uint32_t* outHeld);
 /* You waited until the graphics card had done all that was sent: the picture has its full room again. */
 LIBERA_INTEROP_API void LIBERA_INTEROP_CALL libera_fluids_finished(void);
+
+/* Before a step of a Fluid 3D that has a delta. *outNeeds 0: a smoke that stands still (LiberaFluid3DSettings.still) has its shape already, so the
+   frame needs no step, no words and no light. words: of libera_spawnable_host_world_field_gpu_data for its scope; domainToEffect: row-major.
+   inOutShape: the engine keeps it with the fluid, 0 for one that has not started. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_gpu_work_fluid3d_needs_step(const LiberaFluid3DSettings* settings,
+    const uint32_t words[], uint32_t wordCount, const float domainToEffect[16], uint64_t* inOutShape, uint32_t* outNeeds);
 
 /* A maker of lists. It keeps its memory, so a frame like the one before allocates nothing. Use one handle from one thread at a time. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_gpu_work_create(LiberaGpuWorkHandle* outWork);

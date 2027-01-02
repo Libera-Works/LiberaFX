@@ -48,6 +48,12 @@
   "Fluid3D.HeatYield": "Heat yield",
   "Fluid3D.CoolingRate": "Cooling rate (1/s)",
   "Fluid3D.SourceTemperature": "Source temperature",
+  "Fluid3D.Still": "Stands still",
+  "Fluid3D.StillHint": "A cloud or mist that only has the shape of the Field in Filled by. Nothing is simulated, and it is made again only when that shape changes, so it costs only its drawing. The source, the forces and Pushed by do nothing then, and no Field or particle can read it.",
+  "Fluid3D.FillAmount": "Density inside the shape",
+  "Fluid3D.FillErosion": "Noise at the edge (0 to 1)",
+  "Fluid3D.FillErosionHint": "0: the edge is smooth. More: noise eats into the soft edge of the shape. It only takes away, and where the Field is 1 nothing is missing.",
+  "Fluid3D.FillErosionSize": "Size of the noise (m)",
   "Fluid3D.SourceSeconds": "Source stops after (s, 0: never)",
   "Fluid3D.SourceX": "Source X",
   "Fluid3D.SourceX.Hint": "0 to 1",
@@ -106,7 +112,9 @@
   "Fluid3D.PublishHint": "Give this node tags to publish it to World Fields: Collect Libera Particles with those tags sees one point per dense coarse cell (Field readback cell), a few frames late.",
   "Fluid3D.AddSpray": "Add spray",
   "Fluid3D.AddSpray.Tip": "Adds drops that this water throws: [[PointSet.Node.Events]] in the Attribute Graph and a GPU Particle in the Effect Graph. You can change both.",
-  "Fluid3D.AddSpray.InGroup": "This water is in a Spawnable Group. Water in a group throws no spray yet: move the Fluid 3D out of the group.",
-  "Fluid3D.AddSpray.NoName": "Give this Fluid 3D a name without spaces around it first. The spray finds the water by its name.",
-  "Fluid3D.AddSpray.SameName": "Another water has the same name. Rename one of them first. The spray finds the water by its name."
+  "Fluid3D.AddFoam": "Add foam",
+  "Fluid3D.AddFoam.Tip": "Adds foam that lies on this water where it is churned, and goes with it: [[PointSet.Node.Events]] in the Attribute Graph and a GPU Particle in the Effect Graph. You can change both.",
+  "Fluid3D.AddSpray.InGroup": "This water is in a Spawnable Group. Water in a group makes no spray and no foam yet: move the Fluid 3D out of the group.",
+  "Fluid3D.AddSpray.NoName": "Give this Fluid 3D a name without spaces around it first. Spray and foam find the water by its name.",
+  "Fluid3D.AddSpray.SameName": "Another water has the same name. Rename one of them first. Spray and foam find the water by its name."
 }

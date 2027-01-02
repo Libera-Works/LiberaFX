@@ -741,9 +741,9 @@ public sealed partial class GraphWorkspaceViewModel : ObservableObject, IDisposa
             if (byId.TryGetValue(nodeId, out var target)) problems.Add(new GraphProblemViewModel(target, LocalizationService.Shared.Get(EmitterMatrixHints.TextKey, system.Name)));
         problems.AddRange(CurveUniformProblems(snapshot, byId));
         problems.AddRange(TextCapacityProblems(snapshot, byId));
-        // #455: a fluid that names a Field it cannot see in Pushed by (a compile error too).
-        foreach (var (nodeId, fluid, field) in UnknownFluidPushes(snapshot))
-            if (byId.TryGetValue(nodeId, out var target)) problems.Add(new GraphProblemViewModel(target, LocalizationService.Shared.Get("Fluid.PushedBy.Unknown", fluid, field)));
+        // #455: a fluid that names a Field it cannot see in Pushed by or Filled by (a compile error too).
+        foreach (var (nodeId, key, fluid, field) in UnknownFluidFields(snapshot))
+            if (byId.TryGetValue(nodeId, out var target)) problems.Add(new GraphProblemViewModel(target, LocalizationService.Shared.Get(key, fluid, field)));
         // A Primitive Field with Linger that is too large to leave wind behind.
         foreach (var (nodeId, field, size) in FieldLingerHints.Of(snapshot))
             if (byId.TryGetValue(nodeId, out var target))

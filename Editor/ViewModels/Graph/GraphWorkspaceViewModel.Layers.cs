@@ -313,11 +313,11 @@ public sealed partial class GraphWorkspaceViewModel
         return columns;
     }
 
-    /// <summary>The names Event Points can read: the scope's particle systems, for broken links (#193) also its constrained Point Sets, for spray (#399) its waters.</summary>
+    /// <summary>The names Event Points can read: the scope's particle systems, for broken links (#193) also its constrained Point Sets, for spray and foam (#399) its waters.</summary>
     public IReadOnlyList<string> EventSourceNames(string events)
     {
         var root = IsAttributeLayer ? _document.CreateSnapshot() : _document._rootSnapshot;
-        if (events == LiberaFx.Converter.Cpu.PointSetTable.SprayEventsValue)
+        if (LiberaFx.Converter.Cpu.PointSetTable.OfWater(events))
             return LiberaFx.Services.Gpu.GpuPointSetSources.ScopeWaters(root).Select(node => node.Name).Distinct(StringComparer.Ordinal).ToArray();
         var names = LiberaFx.Converter.Cpu.WorldFieldTable.ScopeParticleSystems(root).Select(node => node.Name);
         return (events == LiberaFx.Converter.Cpu.PointSetTable.BrokenEventsValue ? names.Concat(LiberaFx.Converter.Cpu.PointSetTable.ConstrainedNames(root)) : names).Distinct(StringComparer.Ordinal).ToArray();

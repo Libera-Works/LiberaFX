@@ -26,7 +26,7 @@ auto fluidModule() -> const GpuWorkModule&
         {"LiberaFX fluid-2d SharpenWater", liberafx::gpu::shaders::kLbFluid2DSharpenWater},
     };
     static constexpr GpuWorkSlot slots[]{GpuWorkSlot::Buffer, GpuWorkSlot::Buffer, GpuWorkSlot::Buffer, GpuWorkSlot::Buffer, GpuWorkSlot::Image, GpuWorkSlot::Buffer, GpuWorkSlot::Sampler, GpuWorkSlot::Texture};
-    static const GpuWorkModule made{kernels, 19, 8, 608, 596, slots};
+    static const GpuWorkModule made{kernels, 19, 8, 624, 616, slots};
     return made;
 }
 }

@@ -418,7 +418,12 @@
             {"name": "colorB", "type": "f32"},
             {"name": "colorA", "type": "f32"},
             {"name": "exposureCompensation", "type": "f32", "absent": 0},
-            {"name": "fieldDepth", "type": "f32", "absent": 0}
+            {"name": "fieldDepth", "type": "f32", "absent": 0},
+            {"name": "sourceRing", "type": "f32", "absent": 0},
+            {"name": "drainX", "type": "f32", "absent": 0.5},
+            {"name": "drainY", "type": "f32", "absent": 0.5},
+            {"name": "drainRadius", "type": "f32", "absent": 0.1},
+            {"name": "drainStrength", "type": "f32", "absent": 0}
           ]},
         {"name": "GpuFluidLook", "about": "How the plane of a Fluid 2D is drawn.",
           "fields": [
@@ -430,6 +435,7 @@
             {"name": "nodeId", "type": "id"},
             {"name": "settings", "type": "row:GpuFluid3DSettings"},
             {"name": "pushedBy", "type": "i32", "absent": -1},
+            {"name": "filledBy", "type": "i32", "absent": -1},
             {"name": "stepOrder", "type": "u32", "absent": 0},
             {"name": "inLoop", "type": "bool", "absent": false},
             {"name": "fieldSource", "type": "row:GpuFieldSource", "optional": true},
@@ -487,6 +493,10 @@
             {"name": "foam", "type": "f32"},
             {"name": "exposureCompensation", "type": "f32", "absent": 0},
             {"name": "publishThreshold", "type": "f32"},
+            {"name": "fillAmount", "type": "f32", "absent": 1},
+            {"name": "fillErosion", "type": "f32", "absent": 0},
+            {"name": "fillErosionSize", "type": "f32", "absent": 0.2},
+            {"name": "still", "type": "bool", "absent": false},
             {"name": "forces", "type": "rows:GpuForce", "optional": true, "max": 8},
             {"name": "light", "type": "row:GpuFluidLight", "optional": true}
           ]},
@@ -542,7 +552,8 @@
             {"name": "set", "type": "u32"},
             {"name": "points", "type": "u32"},
             {"name": "amount", "type": "f32"},
-            {"name": "fromSpeed", "type": "f32"}
+            {"name": "fromSpeed", "type": "f32"},
+            {"name": "foam", "type": "bool", "absent": false}
           ]},
         {"name": "GpuTag", "about": "A tag.", "value": "tag",
           "fields": [

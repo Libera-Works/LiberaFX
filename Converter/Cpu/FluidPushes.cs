@@ -5,8 +5,9 @@ using LiberaFx.Services.Gpu;
 namespace LiberaFx.Converter.Cpu;
 
 /// <summary>What the pin "Pushed by" of a fluid is in the package: the index of its Field in the Field table (-1: none), its place
-/// among the fluids of the effect (a fluid steps after those that push it), and whether it pushes itself, also through others.</summary>
-public sealed record FluidPush(int PushedBy, int StepOrder, bool InLoop)
+/// among the fluids of the effect (a fluid steps after those that push it), and whether it pushes itself, also through others.
+/// FilledBy: the same index for the pin "Filled by" of Fluid 3D (#528, docs/design/fluid-fill.md).</summary>
+public sealed record FluidPush(int PushedBy, int StepOrder, bool InLoop, int FilledBy = -1)
 {
     public static FluidPush None { get; } = new(-1, 0, false);
 }
@@ -20,33 +21,37 @@ public static class FluidPushes
 {
     /// <summary>The pin, and the parameter with the name of the Field.</summary>
     public const string Pin = "pushedBy";
+    /// <summary>"Filled by" of Fluid 3D: the Field that gives a smoke its shape. It is wired and named as <see cref="Pin"/> is.</summary>
+    public const string FillPin = "filledBy";
+    public static IReadOnlyList<string> Pins { get; } = [Pin, FillPin];
     // Compile time only: the Field of the wire, and what the Field table says.
-    private const string WireParameter = "liberafxPushedByWire", PushParameter = "liberafxFluidPush";
+    private const string WireParameter = "liberafxFieldWire.", PushParameter = "liberafxFluidPush";
     private const int MostSteps = 256; // kLbFluidSteps
 
     public static bool IsPin(GraphConnectionSnapshot edge, IReadOnlySet<Guid> fluids) =>
-        edge.TargetPortId == Pin && fluids.Contains(edge.TargetNodeId);
+        edge.TargetPortId is Pin or FillPin && fluids.Contains(edge.TargetNodeId);
 
-    /// <summary>The name of the Field that pushes the fluid, when no wire does. Empty for none.</summary>
-    public static string Name(GraphNodeSnapshot fluid) => Wire(fluid) is null ? Text(fluid, Pin).Trim() : "";
+    /// <summary>The name of the Field at the pin, when no wire is there. Empty for none.</summary>
+    public static string Name(GraphNodeSnapshot fluid, string pin) => Wire(fluid, pin) is null ? Text(fluid, pin).Trim() : "";
 
-    internal static Guid? Wire(GraphNodeSnapshot fluid) => Guid.TryParse(Text(fluid, WireParameter), out var id) ? id : null;
+    internal static Guid? Wire(GraphNodeSnapshot fluid, string pin) => Guid.TryParse(Text(fluid, WireParameter + pin), out var id) ? id : null;
 
-    internal static GraphNodeSnapshot WithWire(GraphNodeSnapshot fluid, Guid field) => With(fluid, WireParameter, field.ToString("N"));
+    internal static GraphNodeSnapshot WithWire(GraphNodeSnapshot fluid, string pin, Guid field) => With(fluid, WireParameter + pin, field.ToString("N"));
 
     /// <summary>What <see cref="Bind"/> found, or null when the graph was not bound to a Field table.</summary>
     public static FluidPush? Read(GraphNodeSnapshot fluid) =>
         Text(fluid, PushParameter) is { Length: > 0 } text ? JsonSerializer.Deserialize<FluidPush>(text) : null;
 
-    public static bool IsPushed(GraphNodeSnapshot fluid) => Wire(fluid) is not null || Name(fluid).Length > 0;
+    /// <summary>Whether a Field pushes or fills the fluid.</summary>
+    public static bool ReadsField(GraphNodeSnapshot fluid) => Pins.Any(pin => Wire(fluid, pin) is not null || Name(fluid, pin).Length > 0);
 
-    /// <summary>Gives every pushed fluid its Field, its place in the order and whether it is in a loop. used: the names of the
-    /// Fields that push.</summary>
+    /// <summary>Gives every fluid its Fields, its place in the order and whether it is in a loop. used: the names of these
+    /// Fields.</summary>
     internal static GraphSnapshot Bind(GraphSnapshot effect, WorldFieldTable table, ISet<string> used)
     {
         var pushes = Find(effect, table);
         if (pushes.Count == 0) return effect;
-        foreach (var push in pushes.Values.Where(push => push.PushedBy >= 0)) used.Add(table.Fields[push.PushedBy].Name);
+        used.UnionWith(pushes.Values.SelectMany(push => new[] { push.PushedBy, push.FilledBy }).Where(field => field >= 0).Select(field => table.Fields[field].Name));
         return Rewrite(effect);
 
         GraphSnapshot Rewrite(GraphSnapshot graph) => graph with
@@ -74,12 +79,12 @@ public static class FluidPushes
         return found;
     }
 
-    // Every fluid of an effect in which at least one is pushed.
+    // Every fluid of an effect in which at least one reads a Field.
     private static Dictionary<Guid, FluidPush> Find(GraphSnapshot effect, WorldFieldTable table)
     {
         var fluids = Fluids(effect).ToArray();
-        if (!fluids.Any(IsPushed)) return [];
-        var fields = fluids.ToDictionary(fluid => fluid.Id, fluid => FieldOf(fluid, table));
+        if (!fluids.Any(ReadsField)) return [];
+        var fields = fluids.ToDictionary(fluid => fluid.Id, fluid => FieldOf(fluid, Pin, table));
         // The fluids whose grids a fluid reads: those behind its Field.
         var reads = fields.ToDictionary(item => item.Key, item => FluidsBehind(table, item.Value).Where(fields.ContainsKey).ToArray());
         var reach = reads.Keys.ToDictionary(id => id, Reach);
@@ -88,7 +93,7 @@ public static class FluidPushes
         {
             var step = Step(fluid.Id);
             if (step >= MostSteps) throw new InvalidDataException($"Fluid '{fluid.Name}': more than {MostSteps} fluids push one after the other.");
-            return new FluidPush(fields[fluid.Id], step, reach[fluid.Id].Contains(fluid.Id));
+            return new FluidPush(fields[fluid.Id], step, reach[fluid.Id].Contains(fluid.Id), FillOf(fluid, table));
         });
 
         HashSet<Guid> Reach(Guid from)
@@ -112,20 +117,29 @@ public static class FluidPushes
         }
     }
 
-    private static int FieldOf(GraphNodeSnapshot fluid, WorldFieldTable table)
+    // The shape is read before the first step, when no fluid has one yet.
+    private static int FillOf(GraphNodeSnapshot fluid, WorldFieldTable table)
     {
-        if (Wire(fluid) is { } wire)
+        var field = FieldOf(fluid, FillPin, table);
+        return field < 0 || !FluidsBehind(table, field).Any() ? field : throw new InvalidDataException(
+            $"Fluid '{fluid.Name}' is filled by Field '{table.Fields[field].Name}', which is a fluid or has one behind it. Choose a Field with a shape in Filled by, such as an SDF Field.");
+    }
+
+    private static int FieldOf(GraphNodeSnapshot fluid, string pin, WorldFieldTable table)
+    {
+        var (by, label) = pin == Pin ? ("pushed", "Pushed by") : ("filled", "Filled by");
+        if (Wire(fluid, pin) is { } wire)
         {
             for (var index = 0; index < table.Fields.Count; ++index)
                 if (table.Fields[index].LocalId == wire) return index;
-            throw new InvalidDataException($"Fluid '{fluid.Name}': what is wired to Pushed by is not a Field that can push. Wire the Field output of a Field or a fluid.");
+            throw new InvalidDataException($"Fluid '{fluid.Name}': what is wired to {label} is not a Field. Wire the Field output of a Field{(pin == Pin ? " or a fluid" : "")}.");
         }
-        var name = Name(fluid);
+        var name = Name(fluid, pin);
         if (name.Length == 0) return -1;
         if (table.Find(name) is >= 0 and var row) return row;
         throw new InvalidDataException(table.SceneDepth(name) is not null
-            ? $"Fluid '{fluid.Name}' is pushed by '{name}', a Scene Depth Field, which has no Force. Choose another Field in Pushed by."
-            : $"Fluid '{fluid.Name}' is pushed by Field '{name}', which this effect does not have. Choose a Field in Pushed by, wire one to the pin, or clear the name." +
+            ? $"Fluid '{fluid.Name}' is {by} by '{name}', a Scene Depth Field, which has no {(pin == Pin ? "Force" : "shape")}. Choose another Field in {label}."
+            : $"Fluid '{fluid.Name}' is {by} by Field '{name}', which this effect does not have. Choose a Field in {label}, wire one to the pin, or clear the name." +
               (table.Fields.Count == 0 ? "" : $" It has: {string.Join(", ", table.Fields.Select(field => field.Name))}."));
     }
 

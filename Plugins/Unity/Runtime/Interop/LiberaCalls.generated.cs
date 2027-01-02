@@ -1532,10 +1532,10 @@ namespace LiberaFx.Unity
             return publish;
         }
 
-        internal NativeGpuPointSetPublish Fluid3DEvents(uint fluid, uint index, out float amount, out float fromSpeed)
+        internal NativeGpuPointSetPublish Fluid3DEvents(uint fluid, uint index, out float amount, out float fromSpeed, out uint foam)
         {
             var publish = new NativeGpuPointSetPublish { structSize = (uint)sizeof(NativeGpuPointSetPublish) };
-            NativeDescriptions.Require(LiberaNative.libera_gpu_payload_fluid3d_events(Handle, fluid, index, ref publish, out amount, out fromSpeed), "libera_gpu_payload_fluid3d_events");
+            NativeDescriptions.Require(LiberaNative.libera_gpu_payload_fluid3d_events(Handle, fluid, index, ref publish, out amount, out fromSpeed, out foam), "libera_gpu_payload_fluid3d_events");
             return publish;
         }
     }

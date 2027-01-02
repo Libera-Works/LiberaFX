@@ -253,6 +253,25 @@ float3 LiberaFluid3DPush(int3 cell)
     return LiberaFluid3DFinite3(domainForce) ? domainForce : float3(0.0, 0.0, 0.0);
 }
 
+// Filled by (docs/design/fluid-fill.md): noise takes from the edge of a shape only. Where the Field is 1 nothing is missing, where it is 0 nothing comes.
+float LiberaFluid3DEaten(float amount, float3 position)
+{
+    float4 fill = LIBERA_CONST(Fill);
+    if (!isfinite(amount) || amount <= 0.0) return 0.0;
+    if (amount >= 1.0 || fill.z <= 0.0) return amount;
+    float sum = 0.0;
+    float weight = 1.0;
+    float3 q = position / fill.w;
+    LIBERA_LOOP for (int octave = 0; octave < 3; ++octave)
+    {
+        sum += weight * LiberaFluid3DNoise(q, LiberaGpuHash(uint(octave) + 1u)).x;
+        weight *= 0.5;
+        q = q * 2.0;
+    }
+    float eaten = fill.z * saturate(0.5 + 0.5 * sum / 1.75);
+    return saturate((amount - eaten) / max(1.0 - eaten, 0.0001));
+}
+
 float3 LiberaFluid3DCurl0(int3 cell)
 {
     float3 h = LiberaFluid3DCellSize();
@@ -664,6 +683,22 @@ void PublishMain(uint3 id)
     uint index = LiberaFluid3DIndex(cell);
     LIBERA_STORE(Write0, index, LIBERA_LOAD(Read0, index));
     LIBERA_STORE(Write1, index, LIBERA_LOAD(Read1, index));
+}
+
+// Write0 the state of smoke: the density of the Field that fills it, which is its influence when it is no fluid.
+void FillMain(uint3 id)
+{
+    int3 cell = int3(id);
+    if (!LiberaFluid3DInside(cell)) return;
+    float3 centre = LiberaFluid3DCentre(cell);
+    int field = int(LIBERA_CONST(Fill).x + 0.5); // its index plus 1, 0 for none
+    float amount = 0.0;
+    if (field > 0 && LIBERA_CONST(WorldFieldWordCount) != 0u)
+    {
+        float3 effectPosition = LIBERA_TRANSFORM(DomainToEffect, float4(centre, 1.0)).xyz;
+        amount = LiberaWorldFieldRead(uint(field - 1), 31u, effectPosition).x;
+    }
+    LIBERA_STORE(Write0, LiberaFluid3DIndex(cell), float4(LIBERA_CONST(Fill).y * LiberaFluid3DEaten(amount, centre), 0.0, 0.0, 0.0));
 }
 
 uint LiberaFluid3DCellCount()

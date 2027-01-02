@@ -41,6 +41,7 @@ struct VolumeState final {
     // #144 stage 5: the domain without the instance origin O (relative, like the GPU consumers' Draw Matrices).
     Transform3D domainRelative;
     bool started = false;
+    std::uint64_t shape = 0; // of a smoke that stands still (fluid3DNeedsStep)
     std::shared_ptr<fluid3d::VolumeDraw> draw;
     // The light the grid was made with: it is made again after a step or when this changes.
     liberafx::gpu::Fluid3DLightPlan light{};
@@ -364,6 +365,7 @@ auto PackageFluid3DRenderer::advance(SpawnableHost& host, double elapsed, double
             if (!state->stopped) impl_->bridge->stop(state->resources, state->program.settings);
             state->stopped = true;
             state->started = state->sprayed = false;
+            state->shape = 0;
             continue;
         }
         state->stopped = false;
@@ -378,9 +380,9 @@ auto PackageFluid3DRenderer::advance(SpawnableHost& host, double elapsed, double
             if (std::exchange(state->sprayed, false)) impl_->bridge->step(state->resources, state->program.settings, 0, seed, {}, columns);
             continue;
         }
-        // Pushed by (docs/design/fluid-fields.md section 6): this scope's World Fields as of this advance.
+        // Pushed by (docs/design/fluid-fields.md section 6) and Filled by: this scope's World Fields as of this advance.
         auto words = PackedByteArray{};
-        if (state->program.settings.pushedBy >= 0)
+        if (state->program.settings.pushedBy >= 0 || state->program.settings.filledBy >= 0)
         {
             auto scope = SpawnableScope{};
             if (state->program.instanceId != 0)
@@ -392,6 +394,17 @@ auto PackageFluid3DRenderer::advance(SpawnableHost& host, double elapsed, double
             const std::uint32_t* data = nullptr;
             auto count = std::size_t{};
             const auto fields = host.worldFieldGpuData(scope, -1, data, count);
+            if (stepped > 0)
+            {
+                const auto rows = gpu_detail::rowMajor(columns);
+                float placed[16];
+                for (auto index = std::size_t{}; index < rows.size(); ++index) placed[index] = static_cast<float>(rows[index]);
+                if (!liberafx::gpu_work::fluid3DNeedsStep(state->shape, state->program.settings, data, count, placed) && state->started)
+                {
+                    if (lit && state->lightMade != state->light.version) impl_->makeLight(*state);
+                    continue;
+                }
+            }
             if (fields == Result::Ok && count != 0)
             {
                 if (words.resize(static_cast<std::int64_t>(count * 4)) != OK)

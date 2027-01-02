@@ -34,6 +34,10 @@ namespace LiberaFx.Unity
         // The Field that pushes the fluid (its index in the Field table, -1 for none), and its place among the fluids of its effect.
         internal int pushedBy = -1;
         internal uint stepOrder, inLoop;
+        // Smoke with the shape of a Field (docs/design/fluid-fill.md): its index, -1 for none. still 1: it is only that shape.
+        internal int filledBy = -1;
+        internal float fillAmount = 1, fillErosion, fillErosionSize = .2f;
+        internal uint still;
 
         internal long CellCount => (long)width * height * depth;
 
@@ -57,6 +61,7 @@ namespace LiberaFx.Unity
                 foam = s.foam, publishThreshold = s.publishThreshold, exposureCompensation = s.exposureCompensation,
                 light = s.light, sourceSeconds = s.sourceSeconds,
                 pushedBy = s.pushedBy, stepOrder = s.stepOrder, inLoop = s.inLoop,
+                filledBy = s.filledBy, fillAmount = s.fillAmount, fillErosion = s.fillErosion, fillErosionSize = s.fillErosionSize, still = s.still,
                 forces = new LiberaFluid3DForceNode[s.forceCount]
             };
             var forces = &s.forces0;
@@ -99,7 +104,8 @@ namespace LiberaFx.Unity
                 maximumWaterSpeed = maximumWaterSpeed, colorR = colorR, colorG = colorG, colorB = colorB, colorA = colorA,
                 absorption = absorption, marchSteps = (uint)marchSteps, emission = emission, foam = foam,
                 publishThreshold = publishThreshold, exposureCompensation = exposureCompensation, light = light, sourceSeconds = sourceSeconds, forceCount = (uint)forceNodes.Length,
-                pushedBy = pushedBy, stepOrder = stepOrder, inLoop = inLoop
+                pushedBy = pushedBy, stepOrder = stepOrder, inLoop = inLoop,
+                filledBy = filledBy, fillAmount = fillAmount, fillErosion = fillErosion, fillErosionSize = fillErosionSize, still = still
             };
             for (var index = 0; index < forceNodes.Length; ++index)
             {

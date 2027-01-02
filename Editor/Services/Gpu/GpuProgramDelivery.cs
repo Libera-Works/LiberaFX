@@ -267,12 +267,14 @@ public sealed record GpuFluidProgram(Guid NodeId, Fluid2DSettings Settings, GpuF
 }
 /// <summary>
 /// A Fluid 3D simulation (docs/design/fluid-3d.md): the fixed SDK kernels (module fluid-3d) run the
-/// settings; PushedBy, StepOrder and InLoop are its FluidPush; FieldSource publishes it to World Fields.
+/// settings; PushedBy, FilledBy, StepOrder and InLoop are its FluidPush; FieldSource publishes it to World Fields.
 /// </summary>
 public sealed record GpuFluid3DProgram(Guid NodeId, Fluid3DSettings Settings)
 {
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public int? PushedBy { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? FilledBy { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public int StepOrder { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
@@ -286,8 +288,12 @@ public sealed record GpuFluid3DProgram(Guid NodeId, Fluid3DSettings Settings)
     public IReadOnlyList<GpuFluidSurfaceEvents>? SurfaceEvents { get; init; }
 }
 /// <summary>#399 (docs/design/fluid-spray.md): a Point Set that the water's surface fills on the GPU: its index in the scope's table,
-/// the most points of a frame, Amount and From speed.</summary>
-public sealed record GpuFluidSurfaceEvents(int Set, int Points, double Amount, double FromSpeed);
+/// the most points of a frame, Amount and From speed; Foam in place of spray.</summary>
+public sealed record GpuFluidSurfaceEvents(int Set, int Points, double Amount, double FromSpeed)
+{
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool Foam { get; init; }
+}
 public sealed record GpuExecutablePayload(int Version, IReadOnlyList<GpuExecutableProgram> Programs)
 {
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
@@ -305,9 +311,19 @@ public sealed record GpuContainerDiagnostic(Guid NodeId, GpuDiagnostic Diagnosti
 
 public static class GpuProgramDeliveryService
 {
-    // Only a whole effect has the Field table that the pin Pushed by is resolved with.
-    private static FluidPush Push(GraphNodeSnapshot fluid) => FluidPushes.Read(fluid) ?? (!FluidPushes.IsPushed(fluid) ? FluidPush.None
-        : throw new InvalidDataException($"Fluid '{fluid.Name}' is pushed by a Field: export the whole effect, not the fluid alone."));
+    // Only a whole effect has the Field table that the pins Pushed by and Filled by are resolved with.
+    private static FluidPush Push(GraphNodeSnapshot fluid) => FluidPushes.Read(fluid) ?? (!FluidPushes.ReadsField(fluid) ? FluidPush.None
+        : throw new InvalidDataException($"Fluid '{fluid.Name}' is pushed or filled by a Field: export the whole effect, not the fluid alone."));
+
+    // #528 (docs/design/fluid-fill.md): what has no meaning is said here, not drawn empty.
+    private static void RequireFill(string name, Fluid3DSettings settings, bool filled, bool read)
+    {
+        if (filled && settings.Model != Fluid3DModel.Smoke)
+            throw new InvalidDataException($"Fluid '{name}' is filled by a Field, which only smoke can be. Choose the model Smoke, or clear Filled by.");
+        if (!settings.Still) return;
+        if (!filled) throw new InvalidDataException($"Fluid '{name}' stands still, but no Field fills it, so there is nothing to see. Wire a Field to Filled by, or turn Stands still off.");
+        if (read) throw new InvalidDataException($"Fluid '{name}' stands still, so it is no Field. Read the Field that fills it instead, or turn Stands still off.");
+    }
 
     private static GpuEditorState StateForDelivery(GraphSnapshot graph, GraphNodeSnapshot node, bool hostEmission = true)
     {
@@ -558,9 +574,10 @@ public static class GpuProgramDeliveryService
             var settings = item.State.Fluid3D!;
             var push = Push(item.Node);
             var tags = GpuFieldReadback.Tags(item.Node);
+            RequireFill(item.Node.Name, settings, push.FilledBy >= 0, tags.Count > 0);
             return new GpuFluid3DProgram(item.Node.Id, settings)
             {
-                PushedBy = push.PushedBy < 0 ? null : push.PushedBy, StepOrder = push.StepOrder, InLoop = push.InLoop,
+                PushedBy = push.PushedBy < 0 ? null : push.PushedBy, FilledBy = push.FilledBy < 0 ? null : push.FilledBy, StepOrder = push.StepOrder, InLoop = push.InLoop,
                 FieldSource = tags.Count == 0 ? null : new GpuFieldSource(tags, GpuFieldReadback.Cell(item.Node), GpuFieldReadback.Slots),
                 FieldGrid = GpuFluidField.For(tags, settings),
                 SurfaceEvents = GpuPointSetSources.DeliverSpray(item.Node, settings)

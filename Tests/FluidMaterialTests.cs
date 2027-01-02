@@ -29,11 +29,14 @@ internal static class FluidMaterialTests
     }
 
     /// <summary>An effect with one fluid and one still sprite with <paramref name="recipe"/>; each output goes to one texture of the material.</summary>
-    internal static GraphSnapshot Effect(ProceduralRecipe recipe, Fluid2DSettings settings, IReadOnlyList<string?> outputs, out Guid material, out Guid fluid)
+    internal static GraphSnapshot Effect(ProceduralRecipe recipe, Fluid2DSettings settings, IReadOnlyList<string?> outputs, out Guid material, out Guid fluid) =>
+        Effect(ProceduralPixelGraph.WithRecipe(RenderTargetTests.RingMaterial() with { Name = "Flame" }, recipe, ownStages: false), settings, outputs, out material, out fluid);
+
+    /// <summary>The same with a Procedural Material of its own graph.</summary>
+    internal static GraphSnapshot Effect(GraphNodeSnapshot node, Fluid2DSettings settings, IReadOnlyList<string?> outputs, out Guid material, out Guid fluid)
     {
         var workspace = new GraphWorkspaceViewModel(new UndoRedoManager());
         var (_, producer) = LocalFieldTestGraphs.AddFluid(workspace);
-        var node = ProceduralPixelGraph.WithRecipe(RenderTargetTests.RingMaterial() with { Name = "Flame" }, recipe, ownStages: false);
         var drawn = RenderTargetTests.DirectSample(out _, null, node);
         var graph = workspace.CreateSnapshot();
         graph = graph with { Nodes = [.. graph.Nodes, .. drawn.Nodes], Connections = [.. graph.Connections, .. drawn.Connections], AutoDestroyWhenIdle = false };
@@ -65,7 +68,7 @@ internal static class FluidMaterialTests
         return step;
     }
 
-    private static Fluid2DSettings Settings => new() { Width = Width, Height = Height };
+    internal static Fluid2DSettings Settings => new() { Width = Width, Height = Height };
 
     private static JsonElement Compile(GraphSnapshot graph, out JsonElement programs)
     {
@@ -90,7 +93,7 @@ internal static class FluidMaterialTests
     }
 
     // The program with a fluid whose cells hold what `cell` says, as the engines hand it over: row 0 is the lowest.
-    private static float[] Sample(GraphSnapshot graph, Guid material, float u, float v, Func<int, float, float, float[]> cell)
+    internal static float[] Sample(GraphSnapshot graph, Guid material, float u, float v, Func<int, float, float, float[]> cell)
     {
         var packet = Convert.FromBase64String(Resource(Compile(graph, out _), material).GetProperty("definition").GetString()!);
         ProceduralPixelEvaluator.SampleTexture sampler = (_, slot, across, up, result) =>

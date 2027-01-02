@@ -70,7 +70,7 @@ This reference covers 499 built-in authoring definitions. Some typed variants ar
   - [Procedural (96)](#family-group-procedural)
   - [Render Graph (10)](#family-group-render-graph)
   - [Topology (15)](#family-group-topology)
-- [Standard Group Modules (55)](#standard-modules)
+- [Standard Group Modules (57)](#standard-modules)
 
 <span id="category-control"></span>
 ## Flow and lifecycle
@@ -3852,12 +3852,13 @@ This reference covers 499 built-in authoring definitions. Some typed variants ar
 
 `Fluid3D` — Simulate a smoke, fire or water volume on a 3D grid; see Fluid 3D.
 
-- **Inputs:** Draw Matrix `drawMatrix`: `Matrix`, Pushed by `pushedBy`: `Field`, Strength of the Field `fieldStrength`: `Float`
+- **Inputs:** Draw Matrix `drawMatrix`: `Matrix`, Pushed by `pushedBy`: `Field`, Filled by `filledBy`: `Field`, Strength of the Field `fieldStrength`: `Float`
 - **Outputs:** Field `field`: `Field`
 - **Usable in:** Local Field
 - **Needs from the engine:** Fluids ([what each renderer can draw](engine-differences.md#renderers))
 - **Settings and defaults:**
   - Pushed by `pushedBy` (`string`): `""`
+  - Filled by `filledBy` (`string`): `""`
   - Write to World Field `fieldWrite` (`bool`): `false`
   - Strength of the Field `fieldStrength` (`float`): `1`
   - Field readback cell (tagged fluids) `fieldCell` (`float`): `0.5`
@@ -4576,7 +4577,7 @@ Each line has attributes: Level (0 for the lines that came in), Width (1 there),
 <span id="node-pointsetevents"></span>
 #### Event Points
 
-`PointSetEvents` — The particles of a CPU or GPU particle system that had an event in the last frame, as a Point Set with no triangles (the same attributes as Particle Points, taken at the moment of the event). Events: Deaths (Life ran out, or the graph set Life to 0) and Emit Event (the Emit Event node in Spawn or Update). Event name: only the Emit Events of that name, or (any). Broken links: one point for each link that a Constraint broke (Break Stretch above 1), from a CPU or GPU particle system or from a Point Set with Constrain Points: Position = the middle of the link, Normal = its direction, UV0 = (how far it was stretched, random), UV1.x = its rest length, PointA and PointB = its two ends (spawn number of a particle, index of a point). Spray of water: the places where the surface of a Fluid 3D's water meets water of another speed, by more than From speed. Position = on the surface, Normal = the direction in which a drop leaves (up, and a little away from the water), UV1 = (the difference of the speeds in m/s, how far above From speed, 0 to 1), Color = the water's. Amount = points a second from a square metre at full strength, which is reached at twice From speed. Only GPU particles read it. Readers see the events of the previous frame, those of a water in the same frame. At most 4096 events a system or Point Set each frame; the rest are dropped and counted. To spawn K particles per event, wire Point Set Count (Events so far) × K into the Emission card's Requested total, and read each event's values in Spawn with Point Set Sample (Pick Vertex, Index = Floor(Spawn Index ÷ K)). In a GPU particle system's Emission the same wiring spawns the K particles on the GPU, without the CPU (K a whole number from 1 to 1024). Example: Event Points "Burst" of the launch rockets' deaths → each dead rocket becomes 40 sparks.
+`PointSetEvents` — The particles of a CPU or GPU particle system that had an event in the last frame, as a Point Set with no triangles (the same attributes as Particle Points, taken at the moment of the event). Events: Deaths (Life ran out, or the graph set Life to 0) and Emit Event (the Emit Event node in Spawn or Update). Event name: only the Emit Events of that name, or (any). Broken links: one point for each link that a Constraint broke (Break Stretch above 1), from a CPU or GPU particle system or from a Point Set with Constrain Points: Position = the middle of the link, Normal = its direction, UV0 = (how far it was stretched, random), UV1.x = its rest length, PointA and PointB = its two ends (spawn number of a particle, index of a point). Spray of water: the places where the surface of a Fluid 3D's water meets water of another speed, by more than From speed. Position = on the surface, Normal = the direction in which a drop leaves (up, and a little away from the water), UV1 = (the difference of the speeds in m/s, how far above From speed, 0 to 1), Color = the water's. Foam of water: the places where the surface is churned on many sides. Position = on the surface, Normal × UV1.x = the velocity of the water there. Amount = points a second from a square metre at full strength, which is reached at twice From speed. Only GPU particles read it. Readers see the events of the previous frame, those of a water in the same frame. At most 4096 events a system or Point Set each frame; the rest are dropped and counted. To spawn K particles per event, wire Point Set Count (Events so far) × K into the Emission card's Requested total, and read each event's values in Spawn with Point Set Sample (Pick Vertex, Index = Floor(Spawn Index ÷ K)). In a GPU particle system's Emission the same wiring spawns the K particles on the GPU, without the CPU (K a whole number from 1 to 1024). Example: Event Points "Burst" of the launch rockets' deaths → each dead rocket becomes 40 sparks.
 
 - **Inputs:** Implicit definition port: `Model`
 - **Outputs:** Points `points`: `Model`
@@ -7028,3 +7029,35 @@ Light and colour for the crystals of Snow Crystal, for a Procedural Material. Wi
 - **Fresh ice:** How bright the edge is where the crystal grows now.
 - **Crystals:** The same number as Crystals of Snow Crystal.
 - **Soft dot below:** A crystal smaller than so many pixels is drawn as a soft dot, because its thin arms would glitter. 0: never.
+
+### Toon Shading
+
+Flat tones of light and shadow, and a clean cut, for toon smoke. One node for a sprite and for a fluid: wire how thick the smoke is to Density, and Color to the Result.
+
+- **Inputs:** Density, Light
+- **Outputs:** Color; Light steps, 0 to 1, for a Color Ramp of your own
+- **Phase:** Each pixel
+- **Units:** UV 0-1
+- **State:** Stateless. No hidden particle state, scheduler, or random seed.
+- **Backend:** Generic graph bytecode / portable C++ Core. Host rendering is separate.
+- **Density:** How thick the smoke is at each place. A picture, or the blue of FieldOutput of a fluid (Channel 2). Without a wire it is full everywhere.
+- **Light:** How much light falls on a place without relief: 0 shadow, 1 light. For a model, wire the Dot of Surface Normal and a direction.
+- **Light angle:** Where the light comes from in the picture, in degrees: 0 right, 90 above, 180 left.
+- **Light distance:** How far towards the light it looks for thicker smoke, as a part of the picture. More makes wider shadows.
+- **Relief:** How strongly the Density makes light and shadow. 0: flat.
+- **Steps:** How many tones there are from the shadow to the light.
+- **Edge softness:** How soft the edges of the tones and of the cut are. 0: hard.
+- **Cut out below:** Where the Density is lower, nothing is drawn.
+- **Shadow color:** The darkest tone. Its alpha is the opacity.
+- **Light color:** The brightest tone. Its alpha is the opacity.
+
+### Stay on Water
+
+Lets a particle float: it goes with the water of a Fluid 3D, and up or down to its surface. Wire the Velocity and the Density of a World Field that reads the water at the particle's Position. Add the Velocity of this module × the step to the Position.
+
+- **Inputs:** Water Velocity, Density, Hold Speed.
+- **Outputs:** Velocity (Vector3).
+- **Phase:** Update step (caller invoked)
+- **Units:** Velocities in m/s. Density 0 to 1 (1 = all water, 0.5 = the surface). Hold Speed: how fast it goes to the surface.
+- **State:** Stateless. No hidden particle state, scheduler, or random seed.
+- **Backend:** Generic graph bytecode / portable C++ Core. Host rendering is separate.

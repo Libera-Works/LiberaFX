@@ -66,6 +66,11 @@ struct Fluid3DSettings {
     std::uint32_t inLoop = 0;    // 1: it pushes itself, also through others. It reads the grids of the frame before.
     Fluid3DLight light{};
     float sourceSeconds = 0; // the source stops after this time of the simulation; 0: never.
+    // Smoke with the shape of a Field (docs/design/fluid-fill.md): the Field that fills it (-1 for none), the density where the Field is 1,
+    // how much noise eats from the edge (0 to 1), and the size of the noise in metres.
+    std::int32_t filledBy = -1;
+    float fillAmount = 1, fillErosion = 0, fillErosionSize = 0.2f;
+    std::uint32_t still = 0; // 1: it is only that shape. Nothing moves, and it is made again only when the shape changes.
 };
 
 enum class Fluid3DField : std::int32_t {
@@ -78,7 +83,8 @@ enum class Fluid3DPass {
     Clear, InitializeWater, AdvectVelocity, ApplyForces, Divergence, Jacobi, ProjectVelocity, AdvectState, Publish, Output,
     // The kernel index: 10 is Collect (dispatched by the engines, never in a plan). See LbFluidField.h.
     FieldGrid = 11, FieldGridGpu,
-    WaterSides, MoveWater, WaterNormal, SharpenWater // water, in place of AdvectState (docs/design/fluid-water.md)
+    WaterSides, MoveWater, WaterNormal, SharpenWater, // water, in place of AdvectState (docs/design/fluid-water.md)
+    Fill // never in a plan: the shape of a Field, before the first step (docs/design/fluid-fill.md)
 };
 
 struct Fluid3DDispatch {
@@ -104,11 +110,11 @@ struct Fluid3DFrame {
 
 // Module constants in declaration order (float4 each, then two column-major float4x4).
 struct alignas(16) Fluid3DConstants {
-    std::array<float, 4> grid{}, domain{}, motion{}, source{}, sourceVelocity{}, model{}, reaction{}, color{}, time{};
+    std::array<float, 4> grid{}, domain{}, motion{}, source{}, sourceVelocity{}, model{}, reaction{}, color{}, time{}, fill{};
     std::array<float, 16> domainToEffect{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
     std::array<float, 16> effectToDomain{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
 };
-static_assert(sizeof(Fluid3DConstants) == 68 * 4, "Fluid3D constants are 9 float4 and two float4x4.");
+static_assert(sizeof(Fluid3DConstants) == 72 * 4, "Fluid3D constants are 10 float4 and two float4x4.");
 
 // The placement of the domain in effect space (column-major), as setFluid2DDomainToEffect. False: the box has no volume, as that of a
 // fluid that grows from scale 0. It is simulated on, but no Field pushes it (the way back is all zeros), and the engines give none of its
@@ -177,6 +183,8 @@ inline auto validFluid3DSettings(const Fluid3DSettings& s) noexcept -> bool
             return false;
     }
     if (s.pushedBy < -1 || s.pushedBy > 255 || s.stepOrder >= kLbFluidSteps || s.inLoop > 1) return false;
+    if (s.filledBy < -1 || s.filledBy > 255 || s.still > 1 || (s.model != 0 && (s.filledBy >= 0 || s.still != 0))) return false;
+    if (!range(s.fillAmount, 0, 1000) || !range(s.fillErosion, 0, 1) || !range(s.fillErosionSize, .001f, 10000)) return false;
     const auto size = [](std::uint32_t n) { return n >= 8 && n <= 256; };
     return s.version == 1 && s.model <= 2 && size(s.width) && size(s.height) && size(s.depth) &&
         fluid3DCellCount(s) <= kLbFluid3DMaximumCells &&
@@ -295,6 +303,7 @@ inline auto makeFluid3DConstants(const Fluid3DSettings& s, float delta, double t
     c.color = {s.colorR, s.colorG, s.colorB, s.colorA};
     c.time = {static_cast<float>(std::fmod(std::max(time, 0.0), 4096.0)), static_cast<float>(s.forceCount),
         static_cast<float>(s.pushedBy + 1), s.maximumWaterSpeed};
+    c.fill = {static_cast<float>(s.filledBy + 1), s.fillAmount, s.fillErosion, s.fillErosionSize};
     return c;
 }
 

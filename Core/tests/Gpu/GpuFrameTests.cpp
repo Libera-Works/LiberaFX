@@ -248,7 +248,8 @@ struct Play final
         for (auto at = 0u; at < payload->fluids2D.size(); ++at)
             each(gpu::GpuSystemKind::Fluid2D, at, nullptr, payload->fluids2D[at].nodeId, payload->fluids2D[at].drawMatrix, payload->fluids2D[at].settings.pushedBy >= 0);
         for (auto at = 0u; at < payload->fluids3D.size(); ++at)
-            each(gpu::GpuSystemKind::Fluid3D, at, nullptr, payload->fluids3D[at].nodeId, payload->fluids3D[at].drawMatrix, payload->fluids3D[at].settings.pushedBy >= 0);
+            each(gpu::GpuSystemKind::Fluid3D, at, nullptr, payload->fluids3D[at].nodeId, payload->fluids3D[at].drawMatrix,
+                payload->fluids3D[at].settings.pushedBy >= 0 || payload->fluids3D[at].settings.filledBy >= 0);
         users.resize(static_cast<std::size_t>(user) + 1);
     }
 

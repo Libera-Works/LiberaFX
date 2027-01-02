@@ -69,6 +69,12 @@
 - The source of a fluid, 2D and 3D: with `sourceSetsSpeed` true (preset) what is inside it moves at `sourceVelocityX/Y(/Z)` in m/s, at any radius; 0
   holds the flow still there. False: it only pours, and the flow carries that away (rising by heat alone, rain on a pond). A push without a set
   speed is the force kind `SourcePush` (m/s², acts inside the source while it is on). Water is never faster than `maximumWaterSpeed`.
+- Fluid 2D only: `sourceRing` > 0 makes the source a ring of this radius (m), `sourceRadius` to both sides of the line; a `sourceRadius` much larger than the
+  domain pours everywhere. `drainStrength` > 0 (1/s) with `drainX/Y` (0..1) and `drainRadius` (m) takes fluid away there and draws the flow in. A Pull-in
+  Field or a force towards a point does not: use the drain.
+- **Shape of a smoke** (Fluid 3D, smoke only): wire an SDF Field to the pin `filledBy`, or write its name in the parameter `filledBy`. The Field's `radius` is the
+  soft edge; `fillAmount` is the density inside, `fillErosion` 0..1 with `fillErosionSize` (m) eats from the edge. `still: true` for a cloud or mist that does not
+  move: no simulation, made again only when the shape changes, and no Field or particle reads it.
 - To let a fluid carry particles: tag a Fluid 2D / 3D, turn on its Write to World Field, collect it with **Collect
   Libera Fluids** (`WorldFieldCollectFluids`) and add that Field's Force to the particles' Velocity. The engine reads
   the fluid back from the GPU 2 to 3 frames late; the editor preview shows no fluid flow in the Field, so verify it in
@@ -81,6 +87,8 @@
 - Spray of water (#399): `libera_add_spray` with the node id of a Fluid 3D with water (outside Spawnable Groups) adds
   Event Points (`events` = spray) and a GPU Particle whose drops end in the water by the module **End in Water**.
   Change Amount and From speed on the Event Points; sample `Fluid3DSpray`.
+  `foam: true` adds foam in its place (`events` = foam, From speed 0.3): patches that lie on the water by the module
+  **Stay on Water**. Call the tool twice for both.
 
 ## Bake
 

@@ -21,6 +21,8 @@ internal static class FluidInspectorRoutingTests
         Verify(GpuParticleEditorService.CreateFluid, "FluidSimulationModel", "FluidWidth", "FluidSourceEnabled");
         Verify(GpuParticleEditorService.CreateFluid3D, "Fluid3DSimulationModel", "Fluid3DWidth", "Fluid3DSourceEnabled");
         VerifyLight();
+        VerifyDrain();
+        VerifyFill();
         VerifySource(GpuParticleEditorService.CreateFluid, "Fluid", state => state with { Fluid2D = Converter.Gpu.Fluid2DPresets.Create(Converter.Gpu.Fluid2DModel.FreeSurface) with { SourceEnabled = true, SourceVelocityX = 5 } },
             state => state.Fluid2D!.SourceSetsSpeed);
         VerifySource(GpuParticleEditorService.CreateFluid3D, "Fluid3D", state => state with { Fluid3D = Converter.Gpu.Fluid3DPresets.Create(Converter.Gpu.Fluid3DModel.Water, 16) with { SourceVelocityX = 5 } },
@@ -55,6 +57,41 @@ internal static class FluidInspectorRoutingTests
         view = new FluidWorkspaceView();
         view.Open(graph, node.Id);
         Require(Find<StackPanel>(view, "NodeInspector").GetLogicalDescendants().OfType<TextBlock>().Any(text => text.Name == "FluidSourceTooFast"), prefix + ": water cannot be as fast as this source; the card says so.");
+    }
+
+    // #346: the place and the size of the drain are shown while there is one.
+    private static void VerifyDrain()
+    {
+        var graph = new GraphWorkspaceViewModel(new UndoRedoManager());
+        var node = GpuParticleEditorService.CreateFluid(graph, 80, 80);
+        HashSet<string?> Shown()
+        {
+            var view = new FluidWorkspaceView();
+            view.Open(graph, node.Id);
+            return Find<StackPanel>(view, "NodeInspector").GetLogicalDescendants().OfType<TextBox>().Select(box => box.Name).ToHashSet();
+        }
+        string[] place = ["FluidDrainX", "FluidDrainY", "FluidDrainRadius"];
+        var names = Shown();
+        Require(names.Contains("FluidSourceRing") && names.Contains("FluidDrainStrength") && !names.Overlaps(place), "A fluid without a drain shows only its strength.");
+        FluidEditing.Apply(graph, node.Id, [new() { Action = "fluid-settings", Fluid2D = GpuParticleEditorService.ReadState(node).Fluid2D! with { DrainStrength = 4 } }], requireValid: true);
+        Require(Shown().IsSupersetOf(place), "A fluid with a drain shows where it is.");
+    }
+
+    // #528: smoke has the numbers of its shape, and the size of the noise while there is noise; water has none of them.
+    private static void VerifyFill()
+    {
+        var graph = new GraphWorkspaceViewModel(new UndoRedoManager());
+        var node = GpuParticleEditorService.CreateFluid3D(graph, 80, 80);
+        HashSet<string?> Shown(Func<Converter.Gpu.Fluid3DSettings, Converter.Gpu.Fluid3DSettings> change)
+        {
+            FluidEditing.Apply(graph, node.Id, [new() { Action = "fluid3d-settings", Fluid3D = change(GpuParticleEditorService.ReadState(node).Fluid3D!) }], requireValid: true);
+            var view = new FluidWorkspaceView();
+            view.Open(graph, node.Id);
+            return Find<StackPanel>(view, "NodeInspector").GetLogicalDescendants().OfType<Control>().Select(control => control.Name).Where(name => name is "Fluid3DStill" || name?.StartsWith("Fluid3DFill") == true).ToHashSet();
+        }
+        Require(Shown(settings => settings with { Model = Converter.Gpu.Fluid3DModel.Smoke }).SetEquals(["Fluid3DStill", "Fluid3DFillAmount", "Fluid3DFillErosion"]), "Smoke has the numbers of its shape.");
+        Require(Shown(settings => settings with { FillErosion = .5f }).Contains("Fluid3DFillErosionSize"), "Noise has a size.");
+        Require(Shown(_ => Converter.Gpu.Fluid3DPresets.Create(Converter.Gpu.Fluid3DModel.Water, 16)).Count == 0, "Water takes no shape.");
     }
 
     // #349: one choice while the fluid is not lit; then the shadow's colour and strength, the rest folded away.

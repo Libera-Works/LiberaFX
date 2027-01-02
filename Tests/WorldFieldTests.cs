@@ -219,6 +219,7 @@ internal static partial class WorldFieldTests
         FluidFields();
         FluidPushing();
         FluidPushingCards();
+        FluidFilling();
         LargeFrame();
         FieldSamples();
         ActorFields();
@@ -421,6 +422,7 @@ internal static partial class WorldFieldTests
         File.WriteAllLines(Path.Combine(directory, "fluid-field.txt"),
             [$"fluids fluid-fields.lfxp {fluids.Nodes.Single(node => node.Name == "Leaf").Id:D}"]);
         WriteStoppingFluids(directory);
+        WriteFilledFluids(directory); // #528
         WriteGpuFluids(directory); // #455
         WriteFlowMaps(directory);
         // #377: fluids of a placed effect, and GPU particles that read a placed effect's Field: name, file, Crystal, Outside, GPU Particle.

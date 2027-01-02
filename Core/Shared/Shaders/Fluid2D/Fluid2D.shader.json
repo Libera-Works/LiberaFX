@@ -42,8 +42,12 @@
     // Of a push: [0..2] rows of domain metres (centred, z = 0) to effect space, [3..4] rows of effect axes
     // to domain axes. ForceNodes[0].z is 1 with a push.
     { "name": "Placement", "type": "float4", "arrayLength": 5 },
+    // xy normalized centre of the drain, z radius (metres), w how much goes away in a second (0: no drain).
+    { "name": "Drain", "type": "float4" },
     // Words in WorldFieldData.
-    { "name": "WorldFieldWordCount", "type": "uint" }
+    { "name": "WorldFieldWordCount", "type": "uint" },
+    // Radius of the ring that the source pours on (metres); 0: a circle.
+    { "name": "SourceRing", "type": "float" }
   ],
   "kernels": [
     { "name": "Clear", "threads": [8, 8, 1] },

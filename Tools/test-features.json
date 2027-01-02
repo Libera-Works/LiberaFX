@@ -3011,6 +3011,7 @@
         "Core/Source/Fields/LbWorldFieldPoints.cpp",
         "Core/Source/Fields/LbWorldFieldExternal.cpp",
         "Core/Source/Fields/LbWorldFieldSdf.*",
+        "Core/Source/Fields/LbWorldFieldStamp.*",
         "Core/Source/Fields/LbField.cpp",
         "Core/Source/Fields/LbFieldNoise.h",
         "Core/Source/Math/LbDoublePair.h",
@@ -3279,6 +3280,9 @@
         "flow_map": {},
         "off_and_on": {},
         "fluid_2d_drawn": {},
+        "toon_fluid": {},
+        "fluid_ring": {},
+        "fluid_filled": {},
         "ribbon_repeats": {},
         "fluid_2d_consumers": {
           "godot": ["fluid_2d_draw_consumers_smoke"],
@@ -3429,14 +3433,14 @@
     },
     {
       "id": "fluid-spray",
-      "title": "Spray of water",
+      "title": "Spray and foam of water",
       "group": "fields",
-      "summary": "Event Points from the surface of a Fluid 3D's water: GPU particles start where it moves fast; Add spray makes them by a right click (#399, experimental).",
+      "summary": "Event Points from the surface of a Fluid 3D's water: GPU particles start where it moves fast; Add spray and Add foam make them by a right click (#399, experimental).",
       "paths": [
         "Core/Shared/Shaders/Fluid3DSurfaceEvents/**",
         "Core/Source/Fields/LbFluid3DEvents.cpp",
         "Core/include/liberafx/engine/Fields/LbFluid3DEvents.h",
-        "Editor/Services/Gpu/WaterSpray.cs", "Editor/Assets/Samples/Unlisted/Fluid3DSpray.lfxproj",
+        "Editor/Services/Gpu/WaterSpray.cs", "Editor/Assets/Modules/39900000000040008000000000000001.lfxgroup", "Editor/Assets/Samples/Unlisted/Fluid3DSpray.lfxproj",
         "Editor/Services/Mcp/SprayMcpTools.cs",
         "Editor/ViewModels/Graph/GraphWorkspaceViewModel.Spray.cs",
         "Editor/Views/Graph/SprayMenu.cs",
@@ -5084,7 +5088,7 @@
         "Editor/Services/Mcp/PictureCostMcpTools.cs",
         "Editor/Views/Procedural/**",
         "Editor/ViewModels/Procedural/**",
-        "Tests/PictureNodeControlTests.cs", "Tests/PictureNodeTests.cs", "Tests/PictureTextureTests.cs", "Tests/NormalSlotTests.cs", "Tests/PictureRepeatTests*.cs", "Tests/SnowCrystalTests*.cs", "Editor/Assets/Modules/5420000000004000800000000000000*.lfxgroup", "Editor/Models/Graph/PictureTypes.cs", "Tests/PictureTypesTests.cs", "Editor/Models/Graph/PictureGroups.cs", "Tests/NoiseCardTests.cs", "Tests/NoiseDocumentationCapture.cs", "docs/site/noises.md", "docs/site/ja/noises.md", "docs/site/images/editor/noise-*", "docs/site/images/word-rim.png", "docs/site/images/editor/draw-lines-*", "Tests/TileCardTests.cs", "Tests/TileCellFixture.cs", "Tests/PictureMathsTests.cs", "Tests/DistanceToLinesTests*.cs", "Tests/LineDistanceFixture.cs", "Tests/FresnelFixture.cs",
+        "Tests/PictureNodeControlTests.cs", "Tests/PictureNodeTests.cs", "Tests/PictureTextureTests.cs", "Tests/NormalSlotTests.cs", "Tests/PictureRepeatTests*.cs", "Tests/SnowCrystalTests*.cs", "Tests/ToonShadingTests.cs", "Editor/Assets/Modules/34600000000040008000000000000001.lfxgroup", "Editor/Assets/Modules/5420000000004000800000000000000*.lfxgroup", "Editor/Models/Graph/PictureTypes.cs", "Tests/PictureTypesTests.cs", "Editor/Models/Graph/PictureGroups.cs", "Tests/NoiseCardTests.cs", "Tests/NoiseDocumentationCapture.cs", "docs/site/noises.md", "docs/site/ja/noises.md", "docs/site/images/editor/noise-*", "docs/site/images/word-rim.png", "docs/site/images/editor/draw-lines-*", "Tests/TileCardTests.cs", "Tests/TileCellFixture.cs", "Tests/PictureMathsTests.cs", "Tests/DistanceToLinesTests*.cs", "Tests/LineDistanceFixture.cs", "Tests/FresnelFixture.cs",
         "Editor/ViewModels/Graph/GraphWorkspaceViewModel.Procedural.cs",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Procedural/LiberaProcedural*",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaTests/Private/Runtime/LiberaProceduralMeshTests.cpp", "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaTests/Private/Runtime/LiberaAssetKeepsTests.cpp", "Plugins/Godot/Tests/asset_keeps_smoke.gd", "Plugins/Godot/Tests/draws_kept_smoke.gd", "Plugins/Unity/Editor/Tests/Procedural/LiberaFxAssetKeepsVerification.cs*",
@@ -5130,7 +5134,7 @@
       "dependsOn": ["geometry-plan", "runtime-host", "shader-sdk", "engine-resources"],
       "ui": ["--procedural-local-preview", "--procedural-resources", "--picture-node-controls", "--picture-nodes"],
       "tests": {
-        "dotnet": ["--procedural-resources", "--energy-ball", "--procedural-local-preview", "--picture-node-controls", "--picture-nodes", "--picture-costs", "--reference-pictures", "--noise-card", "--tile-card", "--distance-to-lines", "--procedural-program-bytes", "--pixel-programs", "--ir-owners", "--procedural-graphs", "--picture-repeats", "--snow-crystals", "--picture-types"],
+        "dotnet": ["--procedural-resources", "--energy-ball", "--procedural-local-preview", "--picture-node-controls", "--picture-nodes", "--picture-costs", "--reference-pictures", "--noise-card", "--tile-card", "--distance-to-lines", "--toon-shading", "--procedural-program-bytes", "--pixel-programs", "--ir-owners", "--procedural-graphs", "--picture-repeats", "--snow-crystals", "--picture-types"],
         "ctest": ["liberafx_draw_description_tests", "liberafx_interop_adapters_tests"]
       },
       "questions": {

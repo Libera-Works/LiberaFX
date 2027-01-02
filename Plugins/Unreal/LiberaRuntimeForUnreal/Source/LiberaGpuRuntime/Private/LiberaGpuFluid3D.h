@@ -137,6 +137,7 @@ struct FLiberaGpuFluid3D
     std::atomic<bool> bLeftOut{false}; // the cap did it; the game thread takes it for Core
     std::atomic<bool> bHeldBack{false}; // #622: it waited for room on the graphics card; as above
     liberafx::gpu_work::Fluid3DWork Work; // of its steps so far; {} starts it anew
+    uint64 Shape = 0; // of a smoke that stands still (fluid3DNeedsStep)
     TRefCountPtr<FRDGPooledBuffer> Nodes;
     // What the ray march samples; the simulation's copy unless an asset stands in.
     FLiberaFluid3DVolumeSource VolumeSource;

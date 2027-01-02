@@ -142,6 +142,7 @@ public partial class FluidWorkspaceView
             if (settings.Model == Fluid3DModel.Water)
                 WarnOfFastSource(settings.SourceEnabled, settings.MaximumWaterSpeed, settings.SourceVelocityX, settings.SourceVelocityY, settings.SourceVelocityZ);
         }
+        if (settings.Model == Fluid3DModel.Smoke) BuildFill();
         Add("ColorR", settings.ColorR, (s, v) => s with { ColorR = (float)v });
         Add("ColorG", settings.ColorG, (s, v) => s with { ColorG = (float)v });
         Add("ColorB", settings.ColorB, (s, v) => s with { ColorB = (float)v });
@@ -158,6 +159,19 @@ public partial class FluidWorkspaceView
         BuildFluid3DForces(vm);
         BuildFluidPushedBy();
         BindingsPanel.Children.Add(new TextBlock { Text = LocalizationService.Shared.Get("Fluid3D.PublishHint"), TextWrapping = TextWrapping.Wrap, Margin = new(0, 8, 0, 0) });
+
+        // #528: what the Field at Filled by becomes.
+        void BuildFill()
+        {
+            NodeInspector.Children.Add(new TextBlock { Text = text.Get("Fluid.FilledBy"), FontWeight = FontWeight.SemiBold }.Explained(text.Get("Fluid.FilledByHint")));
+            var still = new CheckBox { Name = "Fluid3DStill", Content = text.Get("Fluid3D.Still"), IsChecked = settings.Still, IsEnabled = !vm.Graph.IsReadOnly };
+            still.Click += (_, _) => Run(() => Edit(vm.State.Fluid3D! with { Still = still.IsChecked == true }));
+            NodeInspector.Children.Add(still.Explained(text.Get("Fluid3D.StillHint")));
+            Add("FillAmount", settings.FillAmount ?? 1, (s, v) => s with { FillAmount = (float)v });
+            Add("FillErosion", settings.FillErosion, (s, v) => s with { FillErosion = (float)v });
+            ((ParameterRow)NodeInspector.Children[^1]).ExplainedRow(text.Get("Fluid3D.FillErosionHint"));
+            if (settings.FillErosion > 0) Add("FillErosionSize", settings.FillErosionSize ?? .2f, (s, v) => s with { FillErosionSize = (float)v });
+        }
 
         void Add(string id, double value, Func<Fluid3DSettings, double, Fluid3DSettings> update, bool whole = false)
         {

@@ -108,6 +108,17 @@ What a Texture node gives for each output:
 * A **Sprite Flipbook** node cannot read a fluid, and a texture takes either a Procedural Texture or one fluid. The export stops and names the material.
 * Some graphics chips cannot smooth between the cells of `FieldOutput`. The bend then goes in small steps. A finer grid hides them. The same is true of Engine Materials.
 
+### A fluid in toon style {#toon}
+
+Four nodes in a Procedural Material give smoke in flat tones, for example ground smoke.
+
+1. Add a **TextureSample**, a **Channel**, and [Toon Shading](procedural.md#toon-shading), and wire them in this order to the Image Result. Set **Channel** to 2 (blue): that is the density. It goes to **Density**.
+2. Set Blend of the material to **Masked**.
+3. In the fluid's **Display** settings, bind `FieldOutput` to that texture of the material.
+4. Draw the material on a sprite. For smoke on the ground, lay the sprite down with the group **Flat on Ground**.
+
+**Cut out below** decides how much of the thin smoke goes. A larger **Source amount** makes denser smoke; raise the cut until the thin smoke is gone. **Color** of the fluid has no effect here; the two colors of Toon Shading do.
+
 ## Exposure compensation {#exposure-compensation}
 
 In Unreal, and in Unity with URP, the fluid's own plane and volume get darker and brighter with the camera's exposure, like everything else in the scene. **Exposure compensation** takes that out again:
@@ -129,7 +140,7 @@ A Fluid 3D simulates a box of cells and draws it as a volume.
 
 Changing model loads its preset at the current grid; force nodes are kept. Set the grid (8 to 256 cells per side; 64³ by default) and the domain box in metres. Start with a small grid such as 64³; larger grids such as 128³ exceed the per-scope GPU memory limit. The source has a normalized position in the box, a radius in metres, an amount and a velocity. Without a Draw Matrix the box spans `[0, size]` on each axis from the world origin (Y up).
 
-Water is a grid simulation: it carries no drops smaller than a cell. For drops, right-click the fluid's card and choose **Add spray**; see [Spray of water](point-sets.md#spray-of-water). For top-down shallow water, a Fluid 2D is cheaper.
+Water is a grid simulation: it carries no drops smaller than a cell. For drops, right-click the fluid's card and choose **Add spray**; see [Spray of water](point-sets.md#spray-of-water). **Add foam** makes foam that lies on it; see [Foam of water](point-sets.md#foam-of-water). For top-down shallow water, a Fluid 2D is cheaper.
 
 The box is closed on all sides, and the amount of water only grows while the source pours. A source that never stops fills the box. Set **Source stops after** to keep the level where you want it.
 
@@ -209,6 +220,39 @@ The source of a Fluid 2D and of a Fluid 3D works in the same way. It pours smoke
 A speed of 0 with **Sets the speed** on holds the flow still inside the source. For water, **Maximum water speed** is the limit; the card tells you when the source is faster.
 
 To push without setting a speed, turn **Sets the speed** off and add the force **Push at the source**. It is an acceleration (X, Y and, in 3D, Z times **Strength**, in m/s²) that acts only inside the source and only while the source is on. Set the speed for a calm foot or a jet; push for a ragged foot, as flames have it (the sample `FluidFire`).
+
+### Other shapes of the source
+
+These are for a Fluid 2D.
+
+* **A ring**: set **Source ring radius** to more than 0. The source then pours along a ring of this size, and **Source radius** is how far it reaches to both sides of the line. Use it for dust around a landing or smoke around a magic circle.
+* **The whole area**: make **Source radius** much larger than the domain and turn **Sets the speed** off. Every cell then gets almost the same amount.
+
+<a id="filled-by"></a>
+
+## The shape of a Field
+
+**Filled by** on the card of a Fluid 3D takes one Field, by a wire or by its name, as [Pushed by](#push-the-fluid-with-world-fields-wind) does. The smoke then has the shape of that Field: a cloud, a mist over the ground, or smoke that begins as a word. Only the model **Smoke / ink volume** takes a shape.
+
+1. Make an **SDF Field** with the shape you want. It is 1 inside the shape and falls to 0 over its **Radius**, which gives the smoke its soft edge.
+2. Wire it to **Filled by**.
+3. Set **Density inside the shape**. For a ragged edge, raise **Noise at the edge**; **Size of the noise** is in metres. The noise only takes smoke away, so the shape does not grow.
+
+The smoke starts with this shape and then moves like any other. Turn **Enable source** off if it must only dissolve.
+
+**Stands still** is for a cloud or a mist that does not move. Nothing is simulated: the smoke is made once, and again only when its shape or its place changes, so what is left is the cost of drawing it. The source, the forces and **Pushed by** do nothing then. If the shape comes from particles, it changes in every frame, and the smoke is made again in every frame.
+
+A fluid cannot fill another one. Particles and Fields cannot read a smoke that stands still; let them read the Field that fills it. It needs as much memory as a smoke that moves.
+
+<a id="drain"></a>
+
+## The drain
+
+A drain takes fluid away at one place of a Fluid 2D, and the flow runs there from all sides. Set **Drain strength** to more than 0; **Drain X**, **Drain Y** and **Drain radius** then say where it is and how large.
+
+A ring as the source with a drain in its middle draws smoke inwards. Add a little **Curl Noise** to the forces so that the smoke does not run in straight lines. In water the drain lowers the level, and the water around it flows in.
+
+The strength is per second: 1 takes the amount in the middle of the drain once in a second. The flow towards it gets faster with the strength and with the radius.
 
 ## Forces
 

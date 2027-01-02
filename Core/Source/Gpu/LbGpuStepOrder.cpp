@@ -192,6 +192,7 @@ GpuSystem::GpuSystem(const Private& from) : payload_(from.payload), kind_(from.k
     else if (kind_ == GpuSystemKind::Fluid3D)
     {
         fluid(payload_->fluids3D[index_]);
+        readsFields_ = readsFields_ || payload_->fluids3D[index_].settings.filledBy >= 0;
         publishes_ = !payload_->fluids3D[index_].surfaceEvents.empty();
     }
     else

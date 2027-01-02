@@ -87,7 +87,9 @@ layout(set=0,binding=7,std140) uniform Parameters
     vec4 Reaction;
     vec4 ForceNodes[25];
     vec4 Placement[5];
+    vec4 Drain;
     uint WorldFieldWordCount;
+    float SourceRing;
 } pc;
 #ifndef LIBERA_IMPORT_LIBERAMATH
 #define LIBERA_IMPORT_LIBERAMATH
@@ -291,10 +293,10 @@ float LiberaMathTan(float x)
     vec2 reduced = LiberaMathReduce(x);
     float s = LiberaMathKernelSin(reduced.x);
     float c = LiberaMathKernelCos(reduced.x);
-    return (uint(reduced.y) & 1u) != 0u ? -c / s : s / c;
-}
 )LFX"
-R"LFX(vec2 LiberaMathSin2(vec2 x) { return vec2(LiberaMathSin(x.x), LiberaMathSin(x.y)); }
+R"LFX(    return (uint(reduced.y) & 1u) != 0u ? -c / s : s / c;
+}
+vec2 LiberaMathSin2(vec2 x) { return vec2(LiberaMathSin(x.x), LiberaMathSin(x.y)); }
 vec2 LiberaMathCos2(vec2 x) { return vec2(LiberaMathCos(x.x), LiberaMathCos(x.y)); }
 vec3 LiberaMathSin3(vec3 x) { return vec3(LiberaMathSin(x.x), LiberaMathSin(x.y), LiberaMathSin(x.z)); }
 vec3 LiberaMathCos3(vec3 x) { return vec3(LiberaMathCos(x.x), LiberaMathCos(x.y), LiberaMathCos(x.z)); }
@@ -527,10 +529,10 @@ vec4 LiberaGpuFbmDerivative3D(vec3 p, uint seed, int octaves, float gain)
     return vec4(value / weight, gradient / weight);
 }
 float LiberaGpuFbm(vec3 p, uint seed, int octaves, float gain) { return clamp(LiberaGpuFbmDerivative3D(p, seed, octaves, gain).x, -1.0, 1.0); }
-float LiberaGpuTurbulence(vec3 p, uint seed, int octaves, float gain)
-{
 )LFX"
-R"LFX(    if (!LiberaGpuFractalDomain(p, octaves, gain)) return 0.0;
+R"LFX(float LiberaGpuTurbulence(vec3 p, uint seed, int octaves, float gain)
+{
+    if (!LiberaGpuFractalDomain(p, octaves, gain)) return 0.0;
     float value = 0.0;
     float amplitude = 1.0;
     float frequency = 1.0;
@@ -792,9 +794,9 @@ vec2 LiberaWorldFieldUnpackDensity(uint word)
 // read trilinearly at a world position; xyz the world velocity, w the density (-1 outside its box). Adds its temperature.
 vec4 LiberaWorldFieldFluid(uint header, vec3 p, inout float temperature)
 {
-    vec4 r0 = vec4(LiberaWorldFieldFloat3(header), LiberaWorldFieldFloat(header + 3u));
 )LFX"
-R"LFX(    vec4 r1 = vec4(LiberaWorldFieldFloat3(header + 4u), LiberaWorldFieldFloat(header + 7u));
+R"LFX(    vec4 r0 = vec4(LiberaWorldFieldFloat3(header), LiberaWorldFieldFloat(header + 3u));
+    vec4 r1 = vec4(LiberaWorldFieldFloat3(header + 4u), LiberaWorldFieldFloat(header + 7u));
     vec4 r2 = vec4(LiberaWorldFieldFloat3(header + 8u), LiberaWorldFieldFloat(header + 11u));
     ivec3 dims = ivec3(int(LiberaWorldFieldWord(header + 12u)), int(LiberaWorldFieldWord(header + 13u)),
         int(LiberaWorldFieldWord(header + 14u)));
@@ -1043,9 +1045,9 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
                 for (uint item = LiberaWorldFieldWord(cellStart + c); item < end && visited < 65536u; ++item)
                 {
                     visited += 1u;
-                    uint index = LiberaWorldFieldWord(cellItems + item);
 )LFX"
-R"LFX(                    vec3 q = LiberaWorldFieldFloat3(data + index * 4u);
+R"LFX(                    uint index = LiberaWorldFieldWord(cellItems + item);
+                    vec3 q = LiberaWorldFieldFloat3(data + index * 4u);
                     vec3 delta = q - p;
                     float squared = dot(delta, delta);
                     if (squared > radius * radius) continue;
@@ -1672,8 +1674,22 @@ float LiberaFluidSourceWeight(ivec2 cell)
 {
     vec2 uv = (vec2(cell) + vec2(0.5, 0.5)) / pc.Grid.xy;
     float distanceFromSource = length((uv - pc.Source.xy) * pc.Domain.xy);
-    float weight = clamp(1.0 - distanceFromSource / pc.Source.z, 0.0, 1.0);
+    float weight = clamp(1.0 - abs(distanceFromSource - pc.SourceRing) / pc.Source.z, 0.0, 1.0);
     return weight * weight * LiberaFluidSourceOn();
+}
+// The drain (docs/design/fluid-sources.md section 9): how much of the fluid goes away in a second here.
+float LiberaFluidDrainRate(ivec2 cell)
+{
+    if (pc.Drain.w <= 0.0) return 0.0;
+    vec2 uv = (vec2(cell) + vec2(0.5, 0.5)) / pc.Grid.xy;
+    float weight = clamp(1.0 - length((uv - pc.Drain.xy) * pc.Domain.xy) / pc.Drain.z, 0.0, 1.0);
+    return weight * weight * pc.Drain.w;
+}
+// The part of the water in a cell that this step takes away.
+float LiberaFluidDrained(ivec2 cell)
+{
+    float rate = LiberaFluidDrainRate(cell);
+    return rate > 0.0 ? 1.0 - LiberaMathExp(-rate * pc.Grid.z) : 0.0;
 }
 
 int LiberaFluidModelId() { return int(pc.Model.x + 0.5); }
@@ -1733,7 +1749,7 @@ float LiberaFluidWaterEnter(float amount, ivec2 to)
 {
     return LiberaFluidWaterWhole(min(amount, max(2.0 - LiberaFluidLoad0(to).w, 0.0) * 0.25));
 }
-// The middle of the circle of the source, where its water comes out.
+// The middle of the circle of the source, or of the line of its ring, where its water comes out.
 float LiberaFluidPourRadius()
 {
     vec2 h = LiberaFluidCellSize();
@@ -1744,14 +1760,17 @@ float LiberaFluidPourShare(vec2 position)
     vec2 h = LiberaFluidCellSize();
     vec2 uv = position / pc.Grid.xy;
     float away = length((uv - pc.Source.xy) * pc.Domain.xy);
-    return saturate(0.5 + (LiberaFluidPourRadius() - away) / min(h.x, h.y)) * LiberaFluidSourceOn();
+    return saturate(0.5 + (LiberaFluidPourRadius() - abs(away - pc.SourceRing)) / min(h.x, h.y)) * LiberaFluidSourceOn();
 }
 // How fast the source fills a cell. All of its water goes into the middle of its circle, as much as the soft edge of the circle would give: poured
 // over the whole circle it would be spray.
 float LiberaFluidPourWeight(ivec2 cell)
 {
     float radius = pc.Source.z, core = LiberaFluidPourRadius();
-    return LiberaFluidPourShare(vec2(cell) + vec2(0.5, 0.5)) * radius * radius / (6.0 * core * core);
+    float circle = radius * radius / (6.0 * core * core);
+    // The same for a ring: its soft edge gives a third of its width.
+    if (pc.SourceRing > 0.0) circle = mix(circle, radius / (3.0 * core), saturate(pc.SourceRing / radius));
+    return LiberaFluidPourShare(vec2(cell) + vec2(0.5, 0.5)) * circle;
 }
 // 1 over the way from the centre of a water cell to the surface, in cells, where its neighbour is air; 1 between two water cells.
 float LiberaFluidWaterNear(float a, float b)
@@ -1780,7 +1799,8 @@ float LiberaFluidWaterGather(vec4 a, vec4 b, int axis, float reach, float streng
     if (moved > 0.0) moved = min(moved, 0.25 * min(fa, 1.0 - fb));
     else moved = -min(-moved, 0.25 * min(fb, 1.0 - fa));
     moved = moved * reach + 0.25 * (max(a.w - 1.0, 0.0) - max(b.w - 1.0, 0.0));
-    return moved > 0.0 ? LiberaFluidWaterWhole(moved) : -LiberaFluidWaterWhole(-moved);
+)LFX"
+R"LFX(    return moved > 0.0 ? LiberaFluidWaterWhole(moved) : -LiberaFluidWaterWhole(-moved);
 }
 vec3 LiberaShallowLoad(ivec2 cell)
 {
@@ -1805,8 +1825,7 @@ vec3 LiberaShallowHll(vec3 left, vec3 right, int axis)
     float vl = (axis == 0 ? left.y : left.z) / max(left.x, 0.000001);
     float vr = (axis == 0 ? right.y : right.z) / max(right.x, 0.000001);
     float cl = sqrt(max(pc.Model.y * left.x, 0.0));
-)LFX"
-R"LFX(    float cr = sqrt(max(pc.Model.y * right.x, 0.0));
+    float cr = sqrt(max(pc.Model.y * right.x, 0.0));
     float plus = max(0.0, max(vl + cl, vr + cr));
     float minus = min(0.0, min(vl - cl, vr - cr));
     return (plus * LiberaShallowFlux(left, axis) - minus * LiberaShallowFlux(right, axis) +
@@ -1989,6 +2008,11 @@ void DivergenceMain(uvec3 id)
             inverseCell.y * inverseCell.y *
             (LiberaFluidWaterNear(volume, LiberaFluidLoad1(cell + ivec2(0, -1)).w) + LiberaFluidWaterNear(volume, LiberaFluidLoad1(cell + ivec2(0, 1)).w));
     }
+    else
+    {
+        // What the drain takes has to come from around it: the pressure lets the flow run together there.
+        divergence += LiberaFluidDrainRate(cell);
+    }
     _Write0[index]=vec4(divergence, solved, 0, 0);
 }
 
@@ -2015,7 +2039,8 @@ void ProjectVelocityMain(uvec3 id)
     uint index = LiberaFluidIndex(cell);
     vec2 inverseCell = vec2(1, 1) / LiberaFluidCellSize();
     vec2 gradient = 0.5 * vec2(
-        LiberaFluidLoad1(cell + ivec2(1, 0)).x - LiberaFluidLoad1(cell - ivec2(1, 0)).x,
+)LFX"
+R"LFX(        LiberaFluidLoad1(cell + ivec2(1, 0)).x - LiberaFluidLoad1(cell - ivec2(1, 0)).x,
         LiberaFluidLoad1(cell + ivec2(0, 1)).x - LiberaFluidLoad1(cell - ivec2(0, 1)).x) * inverseCell;
     vec2 velocity = LiberaFluidLoad0(cell).xy - gradient;
     if (LiberaFluidModelId() == 1)
@@ -2031,8 +2056,7 @@ void ProjectVelocityMain(uvec3 id)
             ivec2 down = cell + ivec2(0, -1), beside = cell + ivec2(1, -1);
             float under = LiberaFluidLoad0(down).w, underBeside = LiberaFluidLoad0(beside).w;
             if (under >= 0.5 && LiberaFluidLoad0(cell + ivec2(0, 1)).w < 0.5)
-)LFX"
-R"LFX(                gradient.y = -LiberaFluidLoad1(down).x * LiberaFluidWaterNear(volume, under) * inverseCell.y;
+                gradient.y = -LiberaFluidLoad1(down).x * LiberaFluidWaterNear(volume, under) * inverseCell.y;
             if (max(under, underBeside) >= 0.5 && LiberaFluidLoad0(cell + ivec2(1, 0)).w < 0.5)
                 gradient.x = (LiberaFluidLoad1(beside).x - LiberaFluidLoad1(down).x) * LiberaFluidWaterNear(under, underBeside) * inverseCell.x;
         }
@@ -2089,6 +2113,7 @@ void MoveWaterMain(uvec3 id)
     if (LiberaFluidInside(right)) next += LiberaFluidWaterEnter(LiberaFluidWaterOutflow(right).x * max(LiberaFluidLoad0(right).w, 0.0), cell);
     if (LiberaFluidInside(down)) next += LiberaFluidWaterEnter(LiberaFluidWaterOutflow(down).w * max(LiberaFluidLoad0(down).w, 0.0), cell);
     if (LiberaFluidInside(up)) next += LiberaFluidWaterEnter(LiberaFluidWaterOutflow(up).z * max(LiberaFluidLoad0(up).w, 0.0), cell);
+    next -= LiberaFluidWaterWhole(next * LiberaFluidDrained(cell));
     next += LiberaFluidWaterWhole(min(max(1.0 - next, 0.0), pc.Source.w * LiberaFluidPourWeight(cell) * pc.Grid.z));
     _Write0[LiberaFluidIndex(cell)]=vec4(0, 0, 0, max(next, 0.0));
 }
@@ -2213,6 +2238,7 @@ void ShallowWaterMain(uvec3 id)
     float guarded = LiberaFluidLoad0(cell).w;
     if (q.x < -0.000001 || q.x > maximumDepth) guarded = 1.0;
     q.x = clamp(q.x, 0.0, maximumDepth);
+    q = q * (1.0 - LiberaFluidDrained(cell)); // the water that goes takes its speed with it
     float source = LiberaFluidSourceWeight(cell);
     q.x += min(maximumDepth - q.x, pc.Grid.z * pc.Source.w * source);
     q.yz += q.x * pc.Grid.z * LiberaFluidAuthoredForce(cell, center.x, 0.0);
@@ -2241,7 +2267,8 @@ vec4 LiberaFluidFieldValue(ivec2 cell)
 
 void RenderFieldsMain(uvec3 id)
 {
-    if (id.x >= uint(pc.Grid.x) || id.y >= uint(pc.Grid.y)) return;
+)LFX"
+R"LFX(    if (id.x >= uint(pc.Grid.x) || id.y >= uint(pc.Grid.y)) return;
     ivec2 cell = ivec2(id.xy);
     vec4 outputColor = LiberaFluidFieldValue(cell);
     imageStore(_Output,ivec2(cell),outputColor);
@@ -2275,8 +2302,7 @@ void LiberaFluidReduce(uvec3 id, int axisCells, int cells)
         for (int x = 0; x < f; ++x)
         {
             ivec2 cell = c * f + ivec2(x, y);
-)LFX"
-R"LFX(            if (cell.x >= n.x || cell.y >= n.y) continue;
+            if (cell.x >= n.x || cell.y >= n.y) continue;
             sum += LiberaFluidFieldValue(cell);
             count += 1.0;
         }
@@ -2430,7 +2456,9 @@ layout(set=0,binding=7,std140) uniform Parameters
     vec4 Reaction;
     vec4 ForceNodes[25];
     vec4 Placement[5];
+    vec4 Drain;
     uint WorldFieldWordCount;
+    float SourceRing;
 } pc;
 #ifndef LIBERA_IMPORT_LIBERAMATH
 #define LIBERA_IMPORT_LIBERAMATH
@@ -2634,10 +2662,10 @@ float LiberaMathTan(float x)
     vec2 reduced = LiberaMathReduce(x);
     float s = LiberaMathKernelSin(reduced.x);
     float c = LiberaMathKernelCos(reduced.x);
-    return (uint(reduced.y) & 1u) != 0u ? -c / s : s / c;
-}
 )LFX"
-R"LFX(vec2 LiberaMathSin2(vec2 x) { return vec2(LiberaMathSin(x.x), LiberaMathSin(x.y)); }
+R"LFX(    return (uint(reduced.y) & 1u) != 0u ? -c / s : s / c;
+}
+vec2 LiberaMathSin2(vec2 x) { return vec2(LiberaMathSin(x.x), LiberaMathSin(x.y)); }
 vec2 LiberaMathCos2(vec2 x) { return vec2(LiberaMathCos(x.x), LiberaMathCos(x.y)); }
 vec3 LiberaMathSin3(vec3 x) { return vec3(LiberaMathSin(x.x), LiberaMathSin(x.y), LiberaMathSin(x.z)); }
 vec3 LiberaMathCos3(vec3 x) { return vec3(LiberaMathCos(x.x), LiberaMathCos(x.y), LiberaMathCos(x.z)); }
@@ -2870,10 +2898,10 @@ vec4 LiberaGpuFbmDerivative3D(vec3 p, uint seed, int octaves, float gain)
     return vec4(value / weight, gradient / weight);
 }
 float LiberaGpuFbm(vec3 p, uint seed, int octaves, float gain) { return clamp(LiberaGpuFbmDerivative3D(p, seed, octaves, gain).x, -1.0, 1.0); }
-float LiberaGpuTurbulence(vec3 p, uint seed, int octaves, float gain)
-{
 )LFX"
-R"LFX(    if (!LiberaGpuFractalDomain(p, octaves, gain)) return 0.0;
+R"LFX(float LiberaGpuTurbulence(vec3 p, uint seed, int octaves, float gain)
+{
+    if (!LiberaGpuFractalDomain(p, octaves, gain)) return 0.0;
     float value = 0.0;
     float amplitude = 1.0;
     float frequency = 1.0;
@@ -3135,9 +3163,9 @@ vec2 LiberaWorldFieldUnpackDensity(uint word)
 // read trilinearly at a world position; xyz the world velocity, w the density (-1 outside its box). Adds its temperature.
 vec4 LiberaWorldFieldFluid(uint header, vec3 p, inout float temperature)
 {
-    vec4 r0 = vec4(LiberaWorldFieldFloat3(header), LiberaWorldFieldFloat(header + 3u));
 )LFX"
-R"LFX(    vec4 r1 = vec4(LiberaWorldFieldFloat3(header + 4u), LiberaWorldFieldFloat(header + 7u));
+R"LFX(    vec4 r0 = vec4(LiberaWorldFieldFloat3(header), LiberaWorldFieldFloat(header + 3u));
+    vec4 r1 = vec4(LiberaWorldFieldFloat3(header + 4u), LiberaWorldFieldFloat(header + 7u));
     vec4 r2 = vec4(LiberaWorldFieldFloat3(header + 8u), LiberaWorldFieldFloat(header + 11u));
     ivec3 dims = ivec3(int(LiberaWorldFieldWord(header + 12u)), int(LiberaWorldFieldWord(header + 13u)),
         int(LiberaWorldFieldWord(header + 14u)));
@@ -3386,9 +3414,9 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
                 for (uint item = LiberaWorldFieldWord(cellStart + c); item < end && visited < 65536u; ++item)
                 {
                     visited += 1u;
-                    uint index = LiberaWorldFieldWord(cellItems + item);
 )LFX"
-R"LFX(                    vec3 q = LiberaWorldFieldFloat3(data + index * 4u);
+R"LFX(                    uint index = LiberaWorldFieldWord(cellItems + item);
+                    vec3 q = LiberaWorldFieldFloat3(data + index * 4u);
                     vec3 delta = q - p;
                     float squared = dot(delta, delta);
                     if (squared > radius * radius) continue;
@@ -4015,8 +4043,22 @@ float LiberaFluidSourceWeight(ivec2 cell)
 {
     vec2 uv = (vec2(cell) + vec2(0.5, 0.5)) / pc.Grid.xy;
     float distanceFromSource = length((uv - pc.Source.xy) * pc.Domain.xy);
-    float weight = clamp(1.0 - distanceFromSource / pc.Source.z, 0.0, 1.0);
+    float weight = clamp(1.0 - abs(distanceFromSource - pc.SourceRing) / pc.Source.z, 0.0, 1.0);
     return weight * weight * LiberaFluidSourceOn();
+}
+// The drain (docs/design/fluid-sources.md section 9): how much of the fluid goes away in a second here.
+float LiberaFluidDrainRate(ivec2 cell)
+{
+    if (pc.Drain.w <= 0.0) return 0.0;
+    vec2 uv = (vec2(cell) + vec2(0.5, 0.5)) / pc.Grid.xy;
+    float weight = clamp(1.0 - length((uv - pc.Drain.xy) * pc.Domain.xy) / pc.Drain.z, 0.0, 1.0);
+    return weight * weight * pc.Drain.w;
+}
+// The part of the water in a cell that this step takes away.
+float LiberaFluidDrained(ivec2 cell)
+{
+    float rate = LiberaFluidDrainRate(cell);
+    return rate > 0.0 ? 1.0 - LiberaMathExp(-rate * pc.Grid.z) : 0.0;
 }
 
 int LiberaFluidModelId() { return int(pc.Model.x + 0.5); }
@@ -4076,7 +4118,7 @@ float LiberaFluidWaterEnter(float amount, ivec2 to)
 {
     return LiberaFluidWaterWhole(min(amount, max(2.0 - LiberaFluidLoad0(to).w, 0.0) * 0.25));
 }
-// The middle of the circle of the source, where its water comes out.
+// The middle of the circle of the source, or of the line of its ring, where its water comes out.
 float LiberaFluidPourRadius()
 {
     vec2 h = LiberaFluidCellSize();
@@ -4087,14 +4129,17 @@ float LiberaFluidPourShare(vec2 position)
     vec2 h = LiberaFluidCellSize();
     vec2 uv = position / pc.Grid.xy;
     float away = length((uv - pc.Source.xy) * pc.Domain.xy);
-    return saturate(0.5 + (LiberaFluidPourRadius() - away) / min(h.x, h.y)) * LiberaFluidSourceOn();
+    return saturate(0.5 + (LiberaFluidPourRadius() - abs(away - pc.SourceRing)) / min(h.x, h.y)) * LiberaFluidSourceOn();
 }
 // How fast the source fills a cell. All of its water goes into the middle of its circle, as much as the soft edge of the circle would give: poured
 // over the whole circle it would be spray.
 float LiberaFluidPourWeight(ivec2 cell)
 {
     float radius = pc.Source.z, core = LiberaFluidPourRadius();
-    return LiberaFluidPourShare(vec2(cell) + vec2(0.5, 0.5)) * radius * radius / (6.0 * core * core);
+    float circle = radius * radius / (6.0 * core * core);
+    // The same for a ring: its soft edge gives a third of its width.
+    if (pc.SourceRing > 0.0) circle = mix(circle, radius / (3.0 * core), saturate(pc.SourceRing / radius));
+    return LiberaFluidPourShare(vec2(cell) + vec2(0.5, 0.5)) * circle;
 }
 // 1 over the way from the centre of a water cell to the surface, in cells, where its neighbour is air; 1 between two water cells.
 float LiberaFluidWaterNear(float a, float b)
@@ -4123,7 +4168,8 @@ float LiberaFluidWaterGather(vec4 a, vec4 b, int axis, float reach, float streng
     if (moved > 0.0) moved = min(moved, 0.25 * min(fa, 1.0 - fb));
     else moved = -min(-moved, 0.25 * min(fb, 1.0 - fa));
     moved = moved * reach + 0.25 * (max(a.w - 1.0, 0.0) - max(b.w - 1.0, 0.0));
-    return moved > 0.0 ? LiberaFluidWaterWhole(moved) : -LiberaFluidWaterWhole(-moved);
+)LFX"
+R"LFX(    return moved > 0.0 ? LiberaFluidWaterWhole(moved) : -LiberaFluidWaterWhole(-moved);
 }
 vec3 LiberaShallowLoad(ivec2 cell)
 {
@@ -4148,8 +4194,7 @@ vec3 LiberaShallowHll(vec3 left, vec3 right, int axis)
     float vl = (axis == 0 ? left.y : left.z) / max(left.x, 0.000001);
     float vr = (axis == 0 ? right.y : right.z) / max(right.x, 0.000001);
     float cl = sqrt(max(pc.Model.y * left.x, 0.0));
-)LFX"
-R"LFX(    float cr = sqrt(max(pc.Model.y * right.x, 0.0));
+    float cr = sqrt(max(pc.Model.y * right.x, 0.0));
     float plus = max(0.0, max(vl + cl, vr + cr));
     float minus = min(0.0, min(vl - cl, vr - cr));
     return (plus * LiberaShallowFlux(left, axis) - minus * LiberaShallowFlux(right, axis) +
@@ -4332,6 +4377,11 @@ void DivergenceMain(uvec3 id)
             inverseCell.y * inverseCell.y *
             (LiberaFluidWaterNear(volume, LiberaFluidLoad1(cell + ivec2(0, -1)).w) + LiberaFluidWaterNear(volume, LiberaFluidLoad1(cell + ivec2(0, 1)).w));
     }
+    else
+    {
+        // What the drain takes has to come from around it: the pressure lets the flow run together there.
+        divergence += LiberaFluidDrainRate(cell);
+    }
     _Write0[index]=vec4(divergence, solved, 0, 0);
 }
 
@@ -4358,7 +4408,8 @@ void ProjectVelocityMain(uvec3 id)
     uint index = LiberaFluidIndex(cell);
     vec2 inverseCell = vec2(1, 1) / LiberaFluidCellSize();
     vec2 gradient = 0.5 * vec2(
-        LiberaFluidLoad1(cell + ivec2(1, 0)).x - LiberaFluidLoad1(cell - ivec2(1, 0)).x,
+)LFX"
+R"LFX(        LiberaFluidLoad1(cell + ivec2(1, 0)).x - LiberaFluidLoad1(cell - ivec2(1, 0)).x,
         LiberaFluidLoad1(cell + ivec2(0, 1)).x - LiberaFluidLoad1(cell - ivec2(0, 1)).x) * inverseCell;
     vec2 velocity = LiberaFluidLoad0(cell).xy - gradient;
     if (LiberaFluidModelId() == 1)
@@ -4374,8 +4425,7 @@ void ProjectVelocityMain(uvec3 id)
             ivec2 down = cell + ivec2(0, -1), beside = cell + ivec2(1, -1);
             float under = LiberaFluidLoad0(down).w, underBeside = LiberaFluidLoad0(beside).w;
             if (under >= 0.5 && LiberaFluidLoad0(cell + ivec2(0, 1)).w < 0.5)
-)LFX"
-R"LFX(                gradient.y = -LiberaFluidLoad1(down).x * LiberaFluidWaterNear(volume, under) * inverseCell.y;
+                gradient.y = -LiberaFluidLoad1(down).x * LiberaFluidWaterNear(volume, under) * inverseCell.y;
             if (max(under, underBeside) >= 0.5 && LiberaFluidLoad0(cell + ivec2(1, 0)).w < 0.5)
                 gradient.x = (LiberaFluidLoad1(beside).x - LiberaFluidLoad1(down).x) * LiberaFluidWaterNear(under, underBeside) * inverseCell.x;
         }
@@ -4432,6 +4482,7 @@ void MoveWaterMain(uvec3 id)
     if (LiberaFluidInside(right)) next += LiberaFluidWaterEnter(LiberaFluidWaterOutflow(right).x * max(LiberaFluidLoad0(right).w, 0.0), cell);
     if (LiberaFluidInside(down)) next += LiberaFluidWaterEnter(LiberaFluidWaterOutflow(down).w * max(LiberaFluidLoad0(down).w, 0.0), cell);
     if (LiberaFluidInside(up)) next += LiberaFluidWaterEnter(LiberaFluidWaterOutflow(up).z * max(LiberaFluidLoad0(up).w, 0.0), cell);
+    next -= LiberaFluidWaterWhole(next * LiberaFluidDrained(cell));
     next += LiberaFluidWaterWhole(min(max(1.0 - next, 0.0), pc.Source.w * LiberaFluidPourWeight(cell) * pc.Grid.z));
     _Write0[LiberaFluidIndex(cell)]=vec4(0, 0, 0, max(next, 0.0));
 }
@@ -4556,6 +4607,7 @@ void ShallowWaterMain(uvec3 id)
     float guarded = LiberaFluidLoad0(cell).w;
     if (q.x < -0.000001 || q.x > maximumDepth) guarded = 1.0;
     q.x = clamp(q.x, 0.0, maximumDepth);
+    q = q * (1.0 - LiberaFluidDrained(cell)); // the water that goes takes its speed with it
     float source = LiberaFluidSourceWeight(cell);
     q.x += min(maximumDepth - q.x, pc.Grid.z * pc.Source.w * source);
     q.yz += q.x * pc.Grid.z * LiberaFluidAuthoredForce(cell, center.x, 0.0);
@@ -4584,7 +4636,8 @@ vec4 LiberaFluidFieldValue(ivec2 cell)
 
 void RenderFieldsMain(uvec3 id)
 {
-    if (id.x >= uint(pc.Grid.x) || id.y >= uint(pc.Grid.y)) return;
+)LFX"
+R"LFX(    if (id.x >= uint(pc.Grid.x) || id.y >= uint(pc.Grid.y)) return;
     ivec2 cell = ivec2(id.xy);
     vec4 outputColor = LiberaFluidFieldValue(cell);
     imageStore(_Output,ivec2(cell),outputColor);
@@ -4618,8 +4671,7 @@ void LiberaFluidReduce(uvec3 id, int axisCells, int cells)
         for (int x = 0; x < f; ++x)
         {
             ivec2 cell = c * f + ivec2(x, y);
-)LFX"
-R"LFX(            if (cell.x >= n.x || cell.y >= n.y) continue;
+            if (cell.x >= n.x || cell.y >= n.y) continue;
             sum += LiberaFluidFieldValue(cell);
             count += 1.0;
         }
@@ -4773,7 +4825,9 @@ layout(set=0,binding=7,std140) uniform Parameters
     vec4 Reaction;
     vec4 ForceNodes[25];
     vec4 Placement[5];
+    vec4 Drain;
     uint WorldFieldWordCount;
+    float SourceRing;
 } pc;
 #ifndef LIBERA_IMPORT_LIBERAMATH
 #define LIBERA_IMPORT_LIBERAMATH
@@ -4977,10 +5031,10 @@ float LiberaMathTan(float x)
     vec2 reduced = LiberaMathReduce(x);
     float s = LiberaMathKernelSin(reduced.x);
     float c = LiberaMathKernelCos(reduced.x);
-    return (uint(reduced.y) & 1u) != 0u ? -c / s : s / c;
-}
 )LFX"
-R"LFX(vec2 LiberaMathSin2(vec2 x) { return vec2(LiberaMathSin(x.x), LiberaMathSin(x.y)); }
+R"LFX(    return (uint(reduced.y) & 1u) != 0u ? -c / s : s / c;
+}
+vec2 LiberaMathSin2(vec2 x) { return vec2(LiberaMathSin(x.x), LiberaMathSin(x.y)); }
 vec2 LiberaMathCos2(vec2 x) { return vec2(LiberaMathCos(x.x), LiberaMathCos(x.y)); }
 vec3 LiberaMathSin3(vec3 x) { return vec3(LiberaMathSin(x.x), LiberaMathSin(x.y), LiberaMathSin(x.z)); }
 vec3 LiberaMathCos3(vec3 x) { return vec3(LiberaMathCos(x.x), LiberaMathCos(x.y), LiberaMathCos(x.z)); }
@@ -5213,10 +5267,10 @@ vec4 LiberaGpuFbmDerivative3D(vec3 p, uint seed, int octaves, float gain)
     return vec4(value / weight, gradient / weight);
 }
 float LiberaGpuFbm(vec3 p, uint seed, int octaves, float gain) { return clamp(LiberaGpuFbmDerivative3D(p, seed, octaves, gain).x, -1.0, 1.0); }
-float LiberaGpuTurbulence(vec3 p, uint seed, int octaves, float gain)
-{
 )LFX"
-R"LFX(    if (!LiberaGpuFractalDomain(p, octaves, gain)) return 0.0;
+R"LFX(float LiberaGpuTurbulence(vec3 p, uint seed, int octaves, float gain)
+{
+    if (!LiberaGpuFractalDomain(p, octaves, gain)) return 0.0;
     float value = 0.0;
     float amplitude = 1.0;
     float frequency = 1.0;
@@ -5478,9 +5532,9 @@ vec2 LiberaWorldFieldUnpackDensity(uint word)
 // read trilinearly at a world position; xyz the world velocity, w the density (-1 outside its box). Adds its temperature.
 vec4 LiberaWorldFieldFluid(uint header, vec3 p, inout float temperature)
 {
-    vec4 r0 = vec4(LiberaWorldFieldFloat3(header), LiberaWorldFieldFloat(header + 3u));
 )LFX"
-R"LFX(    vec4 r1 = vec4(LiberaWorldFieldFloat3(header + 4u), LiberaWorldFieldFloat(header + 7u));
+R"LFX(    vec4 r0 = vec4(LiberaWorldFieldFloat3(header), LiberaWorldFieldFloat(header + 3u));
+    vec4 r1 = vec4(LiberaWorldFieldFloat3(header + 4u), LiberaWorldFieldFloat(header + 7u));
     vec4 r2 = vec4(LiberaWorldFieldFloat3(header + 8u), LiberaWorldFieldFloat(header + 11u));
     ivec3 dims = ivec3(int(LiberaWorldFieldWord(header + 12u)), int(LiberaWorldFieldWord(header + 13u)),
         int(LiberaWorldFieldWord(header + 14u)));
@@ -5729,9 +5783,9 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
                 for (uint item = LiberaWorldFieldWord(cellStart + c); item < end && visited < 65536u; ++item)
                 {
                     visited += 1u;
-                    uint index = LiberaWorldFieldWord(cellItems + item);
 )LFX"
-R"LFX(                    vec3 q = LiberaWorldFieldFloat3(data + index * 4u);
+R"LFX(                    uint index = LiberaWorldFieldWord(cellItems + item);
+                    vec3 q = LiberaWorldFieldFloat3(data + index * 4u);
                     vec3 delta = q - p;
                     float squared = dot(delta, delta);
                     if (squared > radius * radius) continue;
@@ -6358,8 +6412,22 @@ float LiberaFluidSourceWeight(ivec2 cell)
 {
     vec2 uv = (vec2(cell) + vec2(0.5, 0.5)) / pc.Grid.xy;
     float distanceFromSource = length((uv - pc.Source.xy) * pc.Domain.xy);
-    float weight = clamp(1.0 - distanceFromSource / pc.Source.z, 0.0, 1.0);
+    float weight = clamp(1.0 - abs(distanceFromSource - pc.SourceRing) / pc.Source.z, 0.0, 1.0);
     return weight * weight * LiberaFluidSourceOn();
+}
+// The drain (docs/design/fluid-sources.md section 9): how much of the fluid goes away in a second here.
+float LiberaFluidDrainRate(ivec2 cell)
+{
+    if (pc.Drain.w <= 0.0) return 0.0;
+    vec2 uv = (vec2(cell) + vec2(0.5, 0.5)) / pc.Grid.xy;
+    float weight = clamp(1.0 - length((uv - pc.Drain.xy) * pc.Domain.xy) / pc.Drain.z, 0.0, 1.0);
+    return weight * weight * pc.Drain.w;
+}
+// The part of the water in a cell that this step takes away.
+float LiberaFluidDrained(ivec2 cell)
+{
+    float rate = LiberaFluidDrainRate(cell);
+    return rate > 0.0 ? 1.0 - LiberaMathExp(-rate * pc.Grid.z) : 0.0;
 }
 
 int LiberaFluidModelId() { return int(pc.Model.x + 0.5); }
@@ -6419,7 +6487,7 @@ float LiberaFluidWaterEnter(float amount, ivec2 to)
 {
     return LiberaFluidWaterWhole(min(amount, max(2.0 - LiberaFluidLoad0(to).w, 0.0) * 0.25));
 }
-// The middle of the circle of the source, where its water comes out.
+// The middle of the circle of the source, or of the line of its ring, where its water comes out.
 float LiberaFluidPourRadius()
 {
     vec2 h = LiberaFluidCellSize();
@@ -6430,14 +6498,17 @@ float LiberaFluidPourShare(vec2 position)
     vec2 h = LiberaFluidCellSize();
     vec2 uv = position / pc.Grid.xy;
     float away = length((uv - pc.Source.xy) * pc.Domain.xy);
-    return saturate(0.5 + (LiberaFluidPourRadius() - away) / min(h.x, h.y)) * LiberaFluidSourceOn();
+    return saturate(0.5 + (LiberaFluidPourRadius() - abs(away - pc.SourceRing)) / min(h.x, h.y)) * LiberaFluidSourceOn();
 }
 // How fast the source fills a cell. All of its water goes into the middle of its circle, as much as the soft edge of the circle would give: poured
 // over the whole circle it would be spray.
 float LiberaFluidPourWeight(ivec2 cell)
 {
     float radius = pc.Source.z, core = LiberaFluidPourRadius();
-    return LiberaFluidPourShare(vec2(cell) + vec2(0.5, 0.5)) * radius * radius / (6.0 * core * core);
+    float circle = radius * radius / (6.0 * core * core);
+    // The same for a ring: its soft edge gives a third of its width.
+    if (pc.SourceRing > 0.0) circle = mix(circle, radius / (3.0 * core), saturate(pc.SourceRing / radius));
+    return LiberaFluidPourShare(vec2(cell) + vec2(0.5, 0.5)) * circle;
 }
 // 1 over the way from the centre of a water cell to the surface, in cells, where its neighbour is air; 1 between two water cells.
 float LiberaFluidWaterNear(float a, float b)
@@ -6466,7 +6537,8 @@ float LiberaFluidWaterGather(vec4 a, vec4 b, int axis, float reach, float streng
     if (moved > 0.0) moved = min(moved, 0.25 * min(fa, 1.0 - fb));
     else moved = -min(-moved, 0.25 * min(fb, 1.0 - fa));
     moved = moved * reach + 0.25 * (max(a.w - 1.0, 0.0) - max(b.w - 1.0, 0.0));
-    return moved > 0.0 ? LiberaFluidWaterWhole(moved) : -LiberaFluidWaterWhole(-moved);
+)LFX"
+R"LFX(    return moved > 0.0 ? LiberaFluidWaterWhole(moved) : -LiberaFluidWaterWhole(-moved);
 }
 vec3 LiberaShallowLoad(ivec2 cell)
 {
@@ -6491,8 +6563,7 @@ vec3 LiberaShallowHll(vec3 left, vec3 right, int axis)
     float vl = (axis == 0 ? left.y : left.z) / max(left.x, 0.000001);
     float vr = (axis == 0 ? right.y : right.z) / max(right.x, 0.000001);
     float cl = sqrt(max(pc.Model.y * left.x, 0.0));
-)LFX"
-R"LFX(    float cr = sqrt(max(pc.Model.y * right.x, 0.0));
+    float cr = sqrt(max(pc.Model.y * right.x, 0.0));
     float plus = max(0.0, max(vl + cl, vr + cr));
     float minus = min(0.0, min(vl - cl, vr - cr));
     return (plus * LiberaShallowFlux(left, axis) - minus * LiberaShallowFlux(right, axis) +
@@ -6675,6 +6746,11 @@ void DivergenceMain(uvec3 id)
             inverseCell.y * inverseCell.y *
             (LiberaFluidWaterNear(volume, LiberaFluidLoad1(cell + ivec2(0, -1)).w) + LiberaFluidWaterNear(volume, LiberaFluidLoad1(cell + ivec2(0, 1)).w));
     }
+    else
+    {
+        // What the drain takes has to come from around it: the pressure lets the flow run together there.
+        divergence += LiberaFluidDrainRate(cell);
+    }
     _Write0[index]=vec4(divergence, solved, 0, 0);
 }
 
@@ -6701,7 +6777,8 @@ void ProjectVelocityMain(uvec3 id)
     uint index = LiberaFluidIndex(cell);
     vec2 inverseCell = vec2(1, 1) / LiberaFluidCellSize();
     vec2 gradient = 0.5 * vec2(
-        LiberaFluidLoad1(cell + ivec2(1, 0)).x - LiberaFluidLoad1(cell - ivec2(1, 0)).x,
+)LFX"
+R"LFX(        LiberaFluidLoad1(cell + ivec2(1, 0)).x - LiberaFluidLoad1(cell - ivec2(1, 0)).x,
         LiberaFluidLoad1(cell + ivec2(0, 1)).x - LiberaFluidLoad1(cell - ivec2(0, 1)).x) * inverseCell;
     vec2 velocity = LiberaFluidLoad0(cell).xy - gradient;
     if (LiberaFluidModelId() == 1)
@@ -6717,8 +6794,7 @@ void ProjectVelocityMain(uvec3 id)
             ivec2 down = cell + ivec2(0, -1), beside = cell + ivec2(1, -1);
             float under = LiberaFluidLoad0(down).w, underBeside = LiberaFluidLoad0(beside).w;
             if (under >= 0.5 && LiberaFluidLoad0(cell + ivec2(0, 1)).w < 0.5)
-)LFX"
-R"LFX(                gradient.y = -LiberaFluidLoad1(down).x * LiberaFluidWaterNear(volume, under) * inverseCell.y;
+                gradient.y = -LiberaFluidLoad1(down).x * LiberaFluidWaterNear(volume, under) * inverseCell.y;
             if (max(under, underBeside) >= 0.5 && LiberaFluidLoad0(cell + ivec2(1, 0)).w < 0.5)
                 gradient.x = (LiberaFluidLoad1(beside).x - LiberaFluidLoad1(down).x) * LiberaFluidWaterNear(under, underBeside) * inverseCell.x;
         }
@@ -6775,6 +6851,7 @@ void MoveWaterMain(uvec3 id)
     if (LiberaFluidInside(right)) next += LiberaFluidWaterEnter(LiberaFluidWaterOutflow(right).x * max(LiberaFluidLoad0(right).w, 0.0), cell);
     if (LiberaFluidInside(down)) next += LiberaFluidWaterEnter(LiberaFluidWaterOutflow(down).w * max(LiberaFluidLoad0(down).w, 0.0), cell);
     if (LiberaFluidInside(up)) next += LiberaFluidWaterEnter(LiberaFluidWaterOutflow(up).z * max(LiberaFluidLoad0(up).w, 0.0), cell);
+    next -= LiberaFluidWaterWhole(next * LiberaFluidDrained(cell));
     next += LiberaFluidWaterWhole(min(max(1.0 - next, 0.0), pc.Source.w * LiberaFluidPourWeight(cell) * pc.Grid.z));
     _Write0[LiberaFluidIndex(cell)]=vec4(0, 0, 0, max(next, 0.0));
 }
@@ -6899,6 +6976,7 @@ void ShallowWaterMain(uvec3 id)
     float guarded = LiberaFluidLoad0(cell).w;
     if (q.x < -0.000001 || q.x > maximumDepth) guarded = 1.0;
     q.x = clamp(q.x, 0.0, maximumDepth);
+    q = q * (1.0 - LiberaFluidDrained(cell)); // the water that goes takes its speed with it
     float source = LiberaFluidSourceWeight(cell);
     q.x += min(maximumDepth - q.x, pc.Grid.z * pc.Source.w * source);
     q.yz += q.x * pc.Grid.z * LiberaFluidAuthoredForce(cell, center.x, 0.0);
@@ -6927,7 +7005,8 @@ vec4 LiberaFluidFieldValue(ivec2 cell)
 
 void RenderFieldsMain(uvec3 id)
 {
-    if (id.x >= uint(pc.Grid.x) || id.y >= uint(pc.Grid.y)) return;
+)LFX"
+R"LFX(    if (id.x >= uint(pc.Grid.x) || id.y >= uint(pc.Grid.y)) return;
     ivec2 cell = ivec2(id.xy);
     vec4 outputColor = LiberaFluidFieldValue(cell);
     imageStore(_Output,ivec2(cell),outputColor);
@@ -6961,8 +7040,7 @@ void LiberaFluidReduce(uvec3 id, int axisCells, int cells)
         for (int x = 0; x < f; ++x)
         {
             ivec2 cell = c * f + ivec2(x, y);
-)LFX"
-R"LFX(            if (cell.x >= n.x || cell.y >= n.y) continue;
+            if (cell.x >= n.x || cell.y >= n.y) continue;
             sum += LiberaFluidFieldValue(cell);
             count += 1.0;
         }
@@ -7116,7 +7194,9 @@ layout(set=0,binding=7,std140) uniform Parameters
     vec4 Reaction;
     vec4 ForceNodes[25];
     vec4 Placement[5];
+    vec4 Drain;
     uint WorldFieldWordCount;
+    float SourceRing;
 } pc;
 #ifndef LIBERA_IMPORT_LIBERAMATH
 #define LIBERA_IMPORT_LIBERAMATH
@@ -7320,10 +7400,10 @@ float LiberaMathTan(float x)
     vec2 reduced = LiberaMathReduce(x);
     float s = LiberaMathKernelSin(reduced.x);
     float c = LiberaMathKernelCos(reduced.x);
-    return (uint(reduced.y) & 1u) != 0u ? -c / s : s / c;
-}
 )LFX"
-R"LFX(vec2 LiberaMathSin2(vec2 x) { return vec2(LiberaMathSin(x.x), LiberaMathSin(x.y)); }
+R"LFX(    return (uint(reduced.y) & 1u) != 0u ? -c / s : s / c;
+}
+vec2 LiberaMathSin2(vec2 x) { return vec2(LiberaMathSin(x.x), LiberaMathSin(x.y)); }
 vec2 LiberaMathCos2(vec2 x) { return vec2(LiberaMathCos(x.x), LiberaMathCos(x.y)); }
 vec3 LiberaMathSin3(vec3 x) { return vec3(LiberaMathSin(x.x), LiberaMathSin(x.y), LiberaMathSin(x.z)); }
 vec3 LiberaMathCos3(vec3 x) { return vec3(LiberaMathCos(x.x), LiberaMathCos(x.y), LiberaMathCos(x.z)); }
@@ -7556,10 +7636,10 @@ vec4 LiberaGpuFbmDerivative3D(vec3 p, uint seed, int octaves, float gain)
     return vec4(value / weight, gradient / weight);
 }
 float LiberaGpuFbm(vec3 p, uint seed, int octaves, float gain) { return clamp(LiberaGpuFbmDerivative3D(p, seed, octaves, gain).x, -1.0, 1.0); }
-float LiberaGpuTurbulence(vec3 p, uint seed, int octaves, float gain)
-{
 )LFX"
-R"LFX(    if (!LiberaGpuFractalDomain(p, octaves, gain)) return 0.0;
+R"LFX(float LiberaGpuTurbulence(vec3 p, uint seed, int octaves, float gain)
+{
+    if (!LiberaGpuFractalDomain(p, octaves, gain)) return 0.0;
     float value = 0.0;
     float amplitude = 1.0;
     float frequency = 1.0;
@@ -7821,9 +7901,9 @@ vec2 LiberaWorldFieldUnpackDensity(uint word)
 // read trilinearly at a world position; xyz the world velocity, w the density (-1 outside its box). Adds its temperature.
 vec4 LiberaWorldFieldFluid(uint header, vec3 p, inout float temperature)
 {
-    vec4 r0 = vec4(LiberaWorldFieldFloat3(header), LiberaWorldFieldFloat(header + 3u));
 )LFX"
-R"LFX(    vec4 r1 = vec4(LiberaWorldFieldFloat3(header + 4u), LiberaWorldFieldFloat(header + 7u));
+R"LFX(    vec4 r0 = vec4(LiberaWorldFieldFloat3(header), LiberaWorldFieldFloat(header + 3u));
+    vec4 r1 = vec4(LiberaWorldFieldFloat3(header + 4u), LiberaWorldFieldFloat(header + 7u));
     vec4 r2 = vec4(LiberaWorldFieldFloat3(header + 8u), LiberaWorldFieldFloat(header + 11u));
     ivec3 dims = ivec3(int(LiberaWorldFieldWord(header + 12u)), int(LiberaWorldFieldWord(header + 13u)),
         int(LiberaWorldFieldWord(header + 14u)));
@@ -8072,9 +8152,9 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
                 for (uint item = LiberaWorldFieldWord(cellStart + c); item < end && visited < 65536u; ++item)
                 {
                     visited += 1u;
-                    uint index = LiberaWorldFieldWord(cellItems + item);
 )LFX"
-R"LFX(                    vec3 q = LiberaWorldFieldFloat3(data + index * 4u);
+R"LFX(                    uint index = LiberaWorldFieldWord(cellItems + item);
+                    vec3 q = LiberaWorldFieldFloat3(data + index * 4u);
                     vec3 delta = q - p;
                     float squared = dot(delta, delta);
                     if (squared > radius * radius) continue;
@@ -8701,8 +8781,22 @@ float LiberaFluidSourceWeight(ivec2 cell)
 {
     vec2 uv = (vec2(cell) + vec2(0.5, 0.5)) / pc.Grid.xy;
     float distanceFromSource = length((uv - pc.Source.xy) * pc.Domain.xy);
-    float weight = clamp(1.0 - distanceFromSource / pc.Source.z, 0.0, 1.0);
+    float weight = clamp(1.0 - abs(distanceFromSource - pc.SourceRing) / pc.Source.z, 0.0, 1.0);
     return weight * weight * LiberaFluidSourceOn();
+}
+// The drain (docs/design/fluid-sources.md section 9): how much of the fluid goes away in a second here.
+float LiberaFluidDrainRate(ivec2 cell)
+{
+    if (pc.Drain.w <= 0.0) return 0.0;
+    vec2 uv = (vec2(cell) + vec2(0.5, 0.5)) / pc.Grid.xy;
+    float weight = clamp(1.0 - length((uv - pc.Drain.xy) * pc.Domain.xy) / pc.Drain.z, 0.0, 1.0);
+    return weight * weight * pc.Drain.w;
+}
+// The part of the water in a cell that this step takes away.
+float LiberaFluidDrained(ivec2 cell)
+{
+    float rate = LiberaFluidDrainRate(cell);
+    return rate > 0.0 ? 1.0 - LiberaMathExp(-rate * pc.Grid.z) : 0.0;
 }
 
 int LiberaFluidModelId() { return int(pc.Model.x + 0.5); }
@@ -8762,7 +8856,7 @@ float LiberaFluidWaterEnter(float amount, ivec2 to)
 {
     return LiberaFluidWaterWhole(min(amount, max(2.0 - LiberaFluidLoad0(to).w, 0.0) * 0.25));
 }
-// The middle of the circle of the source, where its water comes out.
+// The middle of the circle of the source, or of the line of its ring, where its water comes out.
 float LiberaFluidPourRadius()
 {
     vec2 h = LiberaFluidCellSize();
@@ -8773,14 +8867,17 @@ float LiberaFluidPourShare(vec2 position)
     vec2 h = LiberaFluidCellSize();
     vec2 uv = position / pc.Grid.xy;
     float away = length((uv - pc.Source.xy) * pc.Domain.xy);
-    return saturate(0.5 + (LiberaFluidPourRadius() - away) / min(h.x, h.y)) * LiberaFluidSourceOn();
+    return saturate(0.5 + (LiberaFluidPourRadius() - abs(away - pc.SourceRing)) / min(h.x, h.y)) * LiberaFluidSourceOn();
 }
 // How fast the source fills a cell. All of its water goes into the middle of its circle, as much as the soft edge of the circle would give: poured
 // over the whole circle it would be spray.
 float LiberaFluidPourWeight(ivec2 cell)
 {
     float radius = pc.Source.z, core = LiberaFluidPourRadius();
-    return LiberaFluidPourShare(vec2(cell) + vec2(0.5, 0.5)) * radius * radius / (6.0 * core * core);
+    float circle = radius * radius / (6.0 * core * core);
+    // The same for a ring: its soft edge gives a third of its width.
+    if (pc.SourceRing > 0.0) circle = mix(circle, radius / (3.0 * core), saturate(pc.SourceRing / radius));
+    return LiberaFluidPourShare(vec2(cell) + vec2(0.5, 0.5)) * circle;
 }
 // 1 over the way from the centre of a water cell to the surface, in cells, where its neighbour is air; 1 between two water cells.
 float LiberaFluidWaterNear(float a, float b)
@@ -8809,7 +8906,8 @@ float LiberaFluidWaterGather(vec4 a, vec4 b, int axis, float reach, float streng
     if (moved > 0.0) moved = min(moved, 0.25 * min(fa, 1.0 - fb));
     else moved = -min(-moved, 0.25 * min(fb, 1.0 - fa));
     moved = moved * reach + 0.25 * (max(a.w - 1.0, 0.0) - max(b.w - 1.0, 0.0));
-    return moved > 0.0 ? LiberaFluidWaterWhole(moved) : -LiberaFluidWaterWhole(-moved);
+)LFX"
+R"LFX(    return moved > 0.0 ? LiberaFluidWaterWhole(moved) : -LiberaFluidWaterWhole(-moved);
 }
 vec3 LiberaShallowLoad(ivec2 cell)
 {
@@ -8834,8 +8932,7 @@ vec3 LiberaShallowHll(vec3 left, vec3 right, int axis)
     float vl = (axis == 0 ? left.y : left.z) / max(left.x, 0.000001);
     float vr = (axis == 0 ? right.y : right.z) / max(right.x, 0.000001);
     float cl = sqrt(max(pc.Model.y * left.x, 0.0));
-)LFX"
-R"LFX(    float cr = sqrt(max(pc.Model.y * right.x, 0.0));
+    float cr = sqrt(max(pc.Model.y * right.x, 0.0));
     float plus = max(0.0, max(vl + cl, vr + cr));
     float minus = min(0.0, min(vl - cl, vr - cr));
     return (plus * LiberaShallowFlux(left, axis) - minus * LiberaShallowFlux(right, axis) +
@@ -9018,6 +9115,11 @@ void DivergenceMain(uvec3 id)
             inverseCell.y * inverseCell.y *
             (LiberaFluidWaterNear(volume, LiberaFluidLoad1(cell + ivec2(0, -1)).w) + LiberaFluidWaterNear(volume, LiberaFluidLoad1(cell + ivec2(0, 1)).w));
     }
+    else
+    {
+        // What the drain takes has to come from around it: the pressure lets the flow run together there.
+        divergence += LiberaFluidDrainRate(cell);
+    }
     _Write0[index]=vec4(divergence, solved, 0, 0);
 }
 
@@ -9044,7 +9146,8 @@ void ProjectVelocityMain(uvec3 id)
     uint index = LiberaFluidIndex(cell);
     vec2 inverseCell = vec2(1, 1) / LiberaFluidCellSize();
     vec2 gradient = 0.5 * vec2(
-        LiberaFluidLoad1(cell + ivec2(1, 0)).x - LiberaFluidLoad1(cell - ivec2(1, 0)).x,
+)LFX"
+R"LFX(        LiberaFluidLoad1(cell + ivec2(1, 0)).x - LiberaFluidLoad1(cell - ivec2(1, 0)).x,
         LiberaFluidLoad1(cell + ivec2(0, 1)).x - LiberaFluidLoad1(cell - ivec2(0, 1)).x) * inverseCell;
     vec2 velocity = LiberaFluidLoad0(cell).xy - gradient;
     if (LiberaFluidModelId() == 1)
@@ -9060,8 +9163,7 @@ void ProjectVelocityMain(uvec3 id)
             ivec2 down = cell + ivec2(0, -1), beside = cell + ivec2(1, -1);
             float under = LiberaFluidLoad0(down).w, underBeside = LiberaFluidLoad0(beside).w;
             if (under >= 0.5 && LiberaFluidLoad0(cell + ivec2(0, 1)).w < 0.5)
-)LFX"
-R"LFX(                gradient.y = -LiberaFluidLoad1(down).x * LiberaFluidWaterNear(volume, under) * inverseCell.y;
+                gradient.y = -LiberaFluidLoad1(down).x * LiberaFluidWaterNear(volume, under) * inverseCell.y;
             if (max(under, underBeside) >= 0.5 && LiberaFluidLoad0(cell + ivec2(1, 0)).w < 0.5)
                 gradient.x = (LiberaFluidLoad1(beside).x - LiberaFluidLoad1(down).x) * LiberaFluidWaterNear(under, underBeside) * inverseCell.x;
         }
@@ -9118,6 +9220,7 @@ void MoveWaterMain(uvec3 id)
     if (LiberaFluidInside(right)) next += LiberaFluidWaterEnter(LiberaFluidWaterOutflow(right).x * max(LiberaFluidLoad0(right).w, 0.0), cell);
     if (LiberaFluidInside(down)) next += LiberaFluidWaterEnter(LiberaFluidWaterOutflow(down).w * max(LiberaFluidLoad0(down).w, 0.0), cell);
     if (LiberaFluidInside(up)) next += LiberaFluidWaterEnter(LiberaFluidWaterOutflow(up).z * max(LiberaFluidLoad0(up).w, 0.0), cell);
+    next -= LiberaFluidWaterWhole(next * LiberaFluidDrained(cell));
     next += LiberaFluidWaterWhole(min(max(1.0 - next, 0.0), pc.Source.w * LiberaFluidPourWeight(cell) * pc.Grid.z));
     _Write0[LiberaFluidIndex(cell)]=vec4(0, 0, 0, max(next, 0.0));
 }
@@ -9242,6 +9345,7 @@ void ShallowWaterMain(uvec3 id)
     float guarded = LiberaFluidLoad0(cell).w;
     if (q.x < -0.000001 || q.x > maximumDepth) guarded = 1.0;
     q.x = clamp(q.x, 0.0, maximumDepth);
+    q = q * (1.0 - LiberaFluidDrained(cell)); // the water that goes takes its speed with it
     float source = LiberaFluidSourceWeight(cell);
     q.x += min(maximumDepth - q.x, pc.Grid.z * pc.Source.w * source);
     q.yz += q.x * pc.Grid.z * LiberaFluidAuthoredForce(cell, center.x, 0.0);
@@ -9270,7 +9374,8 @@ vec4 LiberaFluidFieldValue(ivec2 cell)
 
 void RenderFieldsMain(uvec3 id)
 {
-    if (id.x >= uint(pc.Grid.x) || id.y >= uint(pc.Grid.y)) return;
+)LFX"
+R"LFX(    if (id.x >= uint(pc.Grid.x) || id.y >= uint(pc.Grid.y)) return;
     ivec2 cell = ivec2(id.xy);
     vec4 outputColor = LiberaFluidFieldValue(cell);
     imageStore(_Output,ivec2(cell),outputColor);
@@ -9304,8 +9409,7 @@ void LiberaFluidReduce(uvec3 id, int axisCells, int cells)
         for (int x = 0; x < f; ++x)
         {
             ivec2 cell = c * f + ivec2(x, y);
-)LFX"
-R"LFX(            if (cell.x >= n.x || cell.y >= n.y) continue;
+            if (cell.x >= n.x || cell.y >= n.y) continue;
             sum += LiberaFluidFieldValue(cell);
             count += 1.0;
         }
@@ -9459,7 +9563,9 @@ layout(set=0,binding=7,std140) uniform Parameters
     vec4 Reaction;
     vec4 ForceNodes[25];
     vec4 Placement[5];
+    vec4 Drain;
     uint WorldFieldWordCount;
+    float SourceRing;
 } pc;
 #ifndef LIBERA_IMPORT_LIBERAMATH
 #define LIBERA_IMPORT_LIBERAMATH
@@ -9663,10 +9769,10 @@ float LiberaMathTan(float x)
     vec2 reduced = LiberaMathReduce(x);
     float s = LiberaMathKernelSin(reduced.x);
     float c = LiberaMathKernelCos(reduced.x);
-    return (uint(reduced.y) & 1u) != 0u ? -c / s : s / c;
-}
 )LFX"
-R"LFX(vec2 LiberaMathSin2(vec2 x) { return vec2(LiberaMathSin(x.x), LiberaMathSin(x.y)); }
+R"LFX(    return (uint(reduced.y) & 1u) != 0u ? -c / s : s / c;
+}
+vec2 LiberaMathSin2(vec2 x) { return vec2(LiberaMathSin(x.x), LiberaMathSin(x.y)); }
 vec2 LiberaMathCos2(vec2 x) { return vec2(LiberaMathCos(x.x), LiberaMathCos(x.y)); }
 vec3 LiberaMathSin3(vec3 x) { return vec3(LiberaMathSin(x.x), LiberaMathSin(x.y), LiberaMathSin(x.z)); }
 vec3 LiberaMathCos3(vec3 x) { return vec3(LiberaMathCos(x.x), LiberaMathCos(x.y), LiberaMathCos(x.z)); }
@@ -9899,10 +10005,10 @@ vec4 LiberaGpuFbmDerivative3D(vec3 p, uint seed, int octaves, float gain)
     return vec4(value / weight, gradient / weight);
 }
 float LiberaGpuFbm(vec3 p, uint seed, int octaves, float gain) { return clamp(LiberaGpuFbmDerivative3D(p, seed, octaves, gain).x, -1.0, 1.0); }
-float LiberaGpuTurbulence(vec3 p, uint seed, int octaves, float gain)
-{
 )LFX"
-R"LFX(    if (!LiberaGpuFractalDomain(p, octaves, gain)) return 0.0;
+R"LFX(float LiberaGpuTurbulence(vec3 p, uint seed, int octaves, float gain)
+{
+    if (!LiberaGpuFractalDomain(p, octaves, gain)) return 0.0;
     float value = 0.0;
     float amplitude = 1.0;
     float frequency = 1.0;
@@ -10164,9 +10270,9 @@ vec2 LiberaWorldFieldUnpackDensity(uint word)
 // read trilinearly at a world position; xyz the world velocity, w the density (-1 outside its box). Adds its temperature.
 vec4 LiberaWorldFieldFluid(uint header, vec3 p, inout float temperature)
 {
-    vec4 r0 = vec4(LiberaWorldFieldFloat3(header), LiberaWorldFieldFloat(header + 3u));
 )LFX"
-R"LFX(    vec4 r1 = vec4(LiberaWorldFieldFloat3(header + 4u), LiberaWorldFieldFloat(header + 7u));
+R"LFX(    vec4 r0 = vec4(LiberaWorldFieldFloat3(header), LiberaWorldFieldFloat(header + 3u));
+    vec4 r1 = vec4(LiberaWorldFieldFloat3(header + 4u), LiberaWorldFieldFloat(header + 7u));
     vec4 r2 = vec4(LiberaWorldFieldFloat3(header + 8u), LiberaWorldFieldFloat(header + 11u));
     ivec3 dims = ivec3(int(LiberaWorldFieldWord(header + 12u)), int(LiberaWorldFieldWord(header + 13u)),
         int(LiberaWorldFieldWord(header + 14u)));
@@ -10415,9 +10521,9 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
                 for (uint item = LiberaWorldFieldWord(cellStart + c); item < end && visited < 65536u; ++item)
                 {
                     visited += 1u;
-                    uint index = LiberaWorldFieldWord(cellItems + item);
 )LFX"
-R"LFX(                    vec3 q = LiberaWorldFieldFloat3(data + index * 4u);
+R"LFX(                    uint index = LiberaWorldFieldWord(cellItems + item);
+                    vec3 q = LiberaWorldFieldFloat3(data + index * 4u);
                     vec3 delta = q - p;
                     float squared = dot(delta, delta);
                     if (squared > radius * radius) continue;
@@ -11044,8 +11150,22 @@ float LiberaFluidSourceWeight(ivec2 cell)
 {
     vec2 uv = (vec2(cell) + vec2(0.5, 0.5)) / pc.Grid.xy;
     float distanceFromSource = length((uv - pc.Source.xy) * pc.Domain.xy);
-    float weight = clamp(1.0 - distanceFromSource / pc.Source.z, 0.0, 1.0);
+    float weight = clamp(1.0 - abs(distanceFromSource - pc.SourceRing) / pc.Source.z, 0.0, 1.0);
     return weight * weight * LiberaFluidSourceOn();
+}
+// The drain (docs/design/fluid-sources.md section 9): how much of the fluid goes away in a second here.
+float LiberaFluidDrainRate(ivec2 cell)
+{
+    if (pc.Drain.w <= 0.0) return 0.0;
+    vec2 uv = (vec2(cell) + vec2(0.5, 0.5)) / pc.Grid.xy;
+    float weight = clamp(1.0 - length((uv - pc.Drain.xy) * pc.Domain.xy) / pc.Drain.z, 0.0, 1.0);
+    return weight * weight * pc.Drain.w;
+}
+// The part of the water in a cell that this step takes away.
+float LiberaFluidDrained(ivec2 cell)
+{
+    float rate = LiberaFluidDrainRate(cell);
+    return rate > 0.0 ? 1.0 - LiberaMathExp(-rate * pc.Grid.z) : 0.0;
 }
 
 int LiberaFluidModelId() { return int(pc.Model.x + 0.5); }
@@ -11105,7 +11225,7 @@ float LiberaFluidWaterEnter(float amount, ivec2 to)
 {
     return LiberaFluidWaterWhole(min(amount, max(2.0 - LiberaFluidLoad0(to).w, 0.0) * 0.25));
 }
-// The middle of the circle of the source, where its water comes out.
+// The middle of the circle of the source, or of the line of its ring, where its water comes out.
 float LiberaFluidPourRadius()
 {
     vec2 h = LiberaFluidCellSize();
@@ -11116,14 +11236,17 @@ float LiberaFluidPourShare(vec2 position)
     vec2 h = LiberaFluidCellSize();
     vec2 uv = position / pc.Grid.xy;
     float away = length((uv - pc.Source.xy) * pc.Domain.xy);
-    return saturate(0.5 + (LiberaFluidPourRadius() - away) / min(h.x, h.y)) * LiberaFluidSourceOn();
+    return saturate(0.5 + (LiberaFluidPourRadius() - abs(away - pc.SourceRing)) / min(h.x, h.y)) * LiberaFluidSourceOn();
 }
 // How fast the source fills a cell. All of its water goes into the middle of its circle, as much as the soft edge of the circle would give: poured
 // over the whole circle it would be spray.
 float LiberaFluidPourWeight(ivec2 cell)
 {
     float radius = pc.Source.z, core = LiberaFluidPourRadius();
-    return LiberaFluidPourShare(vec2(cell) + vec2(0.5, 0.5)) * radius * radius / (6.0 * core * core);
+    float circle = radius * radius / (6.0 * core * core);
+    // The same for a ring: its soft edge gives a third of its width.
+    if (pc.SourceRing > 0.0) circle = mix(circle, radius / (3.0 * core), saturate(pc.SourceRing / radius));
+    return LiberaFluidPourShare(vec2(cell) + vec2(0.5, 0.5)) * circle;
 }
 // 1 over the way from the centre of a water cell to the surface, in cells, where its neighbour is air; 1 between two water cells.
 float LiberaFluidWaterNear(float a, float b)
@@ -11152,7 +11275,8 @@ float LiberaFluidWaterGather(vec4 a, vec4 b, int axis, float reach, float streng
     if (moved > 0.0) moved = min(moved, 0.25 * min(fa, 1.0 - fb));
     else moved = -min(-moved, 0.25 * min(fb, 1.0 - fa));
     moved = moved * reach + 0.25 * (max(a.w - 1.0, 0.0) - max(b.w - 1.0, 0.0));
-    return moved > 0.0 ? LiberaFluidWaterWhole(moved) : -LiberaFluidWaterWhole(-moved);
+)LFX"
+R"LFX(    return moved > 0.0 ? LiberaFluidWaterWhole(moved) : -LiberaFluidWaterWhole(-moved);
 }
 vec3 LiberaShallowLoad(ivec2 cell)
 {
@@ -11177,8 +11301,7 @@ vec3 LiberaShallowHll(vec3 left, vec3 right, int axis)
     float vl = (axis == 0 ? left.y : left.z) / max(left.x, 0.000001);
     float vr = (axis == 0 ? right.y : right.z) / max(right.x, 0.000001);
     float cl = sqrt(max(pc.Model.y * left.x, 0.0));
-)LFX"
-R"LFX(    float cr = sqrt(max(pc.Model.y * right.x, 0.0));
+    float cr = sqrt(max(pc.Model.y * right.x, 0.0));
     float plus = max(0.0, max(vl + cl, vr + cr));
     float minus = min(0.0, min(vl - cl, vr - cr));
     return (plus * LiberaShallowFlux(left, axis) - minus * LiberaShallowFlux(right, axis) +
@@ -11361,6 +11484,11 @@ void DivergenceMain(uvec3 id)
             inverseCell.y * inverseCell.y *
             (LiberaFluidWaterNear(volume, LiberaFluidLoad1(cell + ivec2(0, -1)).w) + LiberaFluidWaterNear(volume, LiberaFluidLoad1(cell + ivec2(0, 1)).w));
     }
+    else
+    {
+        // What the drain takes has to come from around it: the pressure lets the flow run together there.
+        divergence += LiberaFluidDrainRate(cell);
+    }
     _Write0[index]=vec4(divergence, solved, 0, 0);
 }
 
@@ -11387,7 +11515,8 @@ void ProjectVelocityMain(uvec3 id)
     uint index = LiberaFluidIndex(cell);
     vec2 inverseCell = vec2(1, 1) / LiberaFluidCellSize();
     vec2 gradient = 0.5 * vec2(
-        LiberaFluidLoad1(cell + ivec2(1, 0)).x - LiberaFluidLoad1(cell - ivec2(1, 0)).x,
+)LFX"
+R"LFX(        LiberaFluidLoad1(cell + ivec2(1, 0)).x - LiberaFluidLoad1(cell - ivec2(1, 0)).x,
         LiberaFluidLoad1(cell + ivec2(0, 1)).x - LiberaFluidLoad1(cell - ivec2(0, 1)).x) * inverseCell;
     vec2 velocity = LiberaFluidLoad0(cell).xy - gradient;
     if (LiberaFluidModelId() == 1)
@@ -11403,8 +11532,7 @@ void ProjectVelocityMain(uvec3 id)
             ivec2 down = cell + ivec2(0, -1), beside = cell + ivec2(1, -1);
             float under = LiberaFluidLoad0(down).w, underBeside = LiberaFluidLoad0(beside).w;
             if (under >= 0.5 && LiberaFluidLoad0(cell + ivec2(0, 1)).w < 0.5)
-)LFX"
-R"LFX(                gradient.y = -LiberaFluidLoad1(down).x * LiberaFluidWaterNear(volume, under) * inverseCell.y;
+                gradient.y = -LiberaFluidLoad1(down).x * LiberaFluidWaterNear(volume, under) * inverseCell.y;
             if (max(under, underBeside) >= 0.5 && LiberaFluidLoad0(cell + ivec2(1, 0)).w < 0.5)
                 gradient.x = (LiberaFluidLoad1(beside).x - LiberaFluidLoad1(down).x) * LiberaFluidWaterNear(under, underBeside) * inverseCell.x;
         }
@@ -11461,6 +11589,7 @@ void MoveWaterMain(uvec3 id)
     if (LiberaFluidInside(right)) next += LiberaFluidWaterEnter(LiberaFluidWaterOutflow(right).x * max(LiberaFluidLoad0(right).w, 0.0), cell);
     if (LiberaFluidInside(down)) next += LiberaFluidWaterEnter(LiberaFluidWaterOutflow(down).w * max(LiberaFluidLoad0(down).w, 0.0), cell);
     if (LiberaFluidInside(up)) next += LiberaFluidWaterEnter(LiberaFluidWaterOutflow(up).z * max(LiberaFluidLoad0(up).w, 0.0), cell);
+    next -= LiberaFluidWaterWhole(next * LiberaFluidDrained(cell));
     next += LiberaFluidWaterWhole(min(max(1.0 - next, 0.0), pc.Source.w * LiberaFluidPourWeight(cell) * pc.Grid.z));
     _Write0[LiberaFluidIndex(cell)]=vec4(0, 0, 0, max(next, 0.0));
 }
@@ -11585,6 +11714,7 @@ void ShallowWaterMain(uvec3 id)
     float guarded = LiberaFluidLoad0(cell).w;
     if (q.x < -0.000001 || q.x > maximumDepth) guarded = 1.0;
     q.x = clamp(q.x, 0.0, maximumDepth);
+    q = q * (1.0 - LiberaFluidDrained(cell)); // the water that goes takes its speed with it
     float source = LiberaFluidSourceWeight(cell);
     q.x += min(maximumDepth - q.x, pc.Grid.z * pc.Source.w * source);
     q.yz += q.x * pc.Grid.z * LiberaFluidAuthoredForce(cell, center.x, 0.0);
@@ -11613,7 +11743,8 @@ vec4 LiberaFluidFieldValue(ivec2 cell)
 
 void RenderFieldsMain(uvec3 id)
 {
-    if (id.x >= uint(pc.Grid.x) || id.y >= uint(pc.Grid.y)) return;
+)LFX"
+R"LFX(    if (id.x >= uint(pc.Grid.x) || id.y >= uint(pc.Grid.y)) return;
     ivec2 cell = ivec2(id.xy);
     vec4 outputColor = LiberaFluidFieldValue(cell);
     imageStore(_Output,ivec2(cell),outputColor);
@@ -11647,8 +11778,7 @@ void LiberaFluidReduce(uvec3 id, int axisCells, int cells)
         for (int x = 0; x < f; ++x)
         {
             ivec2 cell = c * f + ivec2(x, y);
-)LFX"
-R"LFX(            if (cell.x >= n.x || cell.y >= n.y) continue;
+            if (cell.x >= n.x || cell.y >= n.y) continue;
             sum += LiberaFluidFieldValue(cell);
             count += 1.0;
         }
@@ -11802,7 +11932,9 @@ layout(set=0,binding=7,std140) uniform Parameters
     vec4 Reaction;
     vec4 ForceNodes[25];
     vec4 Placement[5];
+    vec4 Drain;
     uint WorldFieldWordCount;
+    float SourceRing;
 } pc;
 #ifndef LIBERA_IMPORT_LIBERAMATH
 #define LIBERA_IMPORT_LIBERAMATH
@@ -12006,10 +12138,10 @@ float LiberaMathTan(float x)
     vec2 reduced = LiberaMathReduce(x);
     float s = LiberaMathKernelSin(reduced.x);
     float c = LiberaMathKernelCos(reduced.x);
-    return (uint(reduced.y) & 1u) != 0u ? -c / s : s / c;
-}
 )LFX"
-R"LFX(vec2 LiberaMathSin2(vec2 x) { return vec2(LiberaMathSin(x.x), LiberaMathSin(x.y)); }
+R"LFX(    return (uint(reduced.y) & 1u) != 0u ? -c / s : s / c;
+}
+vec2 LiberaMathSin2(vec2 x) { return vec2(LiberaMathSin(x.x), LiberaMathSin(x.y)); }
 vec2 LiberaMathCos2(vec2 x) { return vec2(LiberaMathCos(x.x), LiberaMathCos(x.y)); }
 vec3 LiberaMathSin3(vec3 x) { return vec3(LiberaMathSin(x.x), LiberaMathSin(x.y), LiberaMathSin(x.z)); }
 vec3 LiberaMathCos3(vec3 x) { return vec3(LiberaMathCos(x.x), LiberaMathCos(x.y), LiberaMathCos(x.z)); }
@@ -12242,10 +12374,10 @@ vec4 LiberaGpuFbmDerivative3D(vec3 p, uint seed, int octaves, float gain)
     return vec4(value / weight, gradient / weight);
 }
 float LiberaGpuFbm(vec3 p, uint seed, int octaves, float gain) { return clamp(LiberaGpuFbmDerivative3D(p, seed, octaves, gain).x, -1.0, 1.0); }
-float LiberaGpuTurbulence(vec3 p, uint seed, int octaves, float gain)
-{
 )LFX"
-R"LFX(    if (!LiberaGpuFractalDomain(p, octaves, gain)) return 0.0;
+R"LFX(float LiberaGpuTurbulence(vec3 p, uint seed, int octaves, float gain)
+{
+    if (!LiberaGpuFractalDomain(p, octaves, gain)) return 0.0;
     float value = 0.0;
     float amplitude = 1.0;
     float frequency = 1.0;
@@ -12507,9 +12639,9 @@ vec2 LiberaWorldFieldUnpackDensity(uint word)
 // read trilinearly at a world position; xyz the world velocity, w the density (-1 outside its box). Adds its temperature.
 vec4 LiberaWorldFieldFluid(uint header, vec3 p, inout float temperature)
 {
-    vec4 r0 = vec4(LiberaWorldFieldFloat3(header), LiberaWorldFieldFloat(header + 3u));
 )LFX"
-R"LFX(    vec4 r1 = vec4(LiberaWorldFieldFloat3(header + 4u), LiberaWorldFieldFloat(header + 7u));
+R"LFX(    vec4 r0 = vec4(LiberaWorldFieldFloat3(header), LiberaWorldFieldFloat(header + 3u));
+    vec4 r1 = vec4(LiberaWorldFieldFloat3(header + 4u), LiberaWorldFieldFloat(header + 7u));
     vec4 r2 = vec4(LiberaWorldFieldFloat3(header + 8u), LiberaWorldFieldFloat(header + 11u));
     ivec3 dims = ivec3(int(LiberaWorldFieldWord(header + 12u)), int(LiberaWorldFieldWord(header + 13u)),
         int(LiberaWorldFieldWord(header + 14u)));
@@ -12758,9 +12890,9 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
                 for (uint item = LiberaWorldFieldWord(cellStart + c); item < end && visited < 65536u; ++item)
                 {
                     visited += 1u;
-                    uint index = LiberaWorldFieldWord(cellItems + item);
 )LFX"
-R"LFX(                    vec3 q = LiberaWorldFieldFloat3(data + index * 4u);
+R"LFX(                    uint index = LiberaWorldFieldWord(cellItems + item);
+                    vec3 q = LiberaWorldFieldFloat3(data + index * 4u);
                     vec3 delta = q - p;
                     float squared = dot(delta, delta);
                     if (squared > radius * radius) continue;
@@ -13387,8 +13519,22 @@ float LiberaFluidSourceWeight(ivec2 cell)
 {
     vec2 uv = (vec2(cell) + vec2(0.5, 0.5)) / pc.Grid.xy;
     float distanceFromSource = length((uv - pc.Source.xy) * pc.Domain.xy);
-    float weight = clamp(1.0 - distanceFromSource / pc.Source.z, 0.0, 1.0);
+    float weight = clamp(1.0 - abs(distanceFromSource - pc.SourceRing) / pc.Source.z, 0.0, 1.0);
     return weight * weight * LiberaFluidSourceOn();
+}
+// The drain (docs/design/fluid-sources.md section 9): how much of the fluid goes away in a second here.
+float LiberaFluidDrainRate(ivec2 cell)
+{
+    if (pc.Drain.w <= 0.0) return 0.0;
+    vec2 uv = (vec2(cell) + vec2(0.5, 0.5)) / pc.Grid.xy;
+    float weight = clamp(1.0 - length((uv - pc.Drain.xy) * pc.Domain.xy) / pc.Drain.z, 0.0, 1.0);
+    return weight * weight * pc.Drain.w;
+}
+// The part of the water in a cell that this step takes away.
+float LiberaFluidDrained(ivec2 cell)
+{
+    float rate = LiberaFluidDrainRate(cell);
+    return rate > 0.0 ? 1.0 - LiberaMathExp(-rate * pc.Grid.z) : 0.0;
 }
 
 int LiberaFluidModelId() { return int(pc.Model.x + 0.5); }
@@ -13448,7 +13594,7 @@ float LiberaFluidWaterEnter(float amount, ivec2 to)
 {
     return LiberaFluidWaterWhole(min(amount, max(2.0 - LiberaFluidLoad0(to).w, 0.0) * 0.25));
 }
-// The middle of the circle of the source, where its water comes out.
+// The middle of the circle of the source, or of the line of its ring, where its water comes out.
 float LiberaFluidPourRadius()
 {
     vec2 h = LiberaFluidCellSize();
@@ -13459,14 +13605,17 @@ float LiberaFluidPourShare(vec2 position)
     vec2 h = LiberaFluidCellSize();
     vec2 uv = position / pc.Grid.xy;
     float away = length((uv - pc.Source.xy) * pc.Domain.xy);
-    return saturate(0.5 + (LiberaFluidPourRadius() - away) / min(h.x, h.y)) * LiberaFluidSourceOn();
+    return saturate(0.5 + (LiberaFluidPourRadius() - abs(away - pc.SourceRing)) / min(h.x, h.y)) * LiberaFluidSourceOn();
 }
 // How fast the source fills a cell. All of its water goes into the middle of its circle, as much as the soft edge of the circle would give: poured
 // over the whole circle it would be spray.
 float LiberaFluidPourWeight(ivec2 cell)
 {
     float radius = pc.Source.z, core = LiberaFluidPourRadius();
-    return LiberaFluidPourShare(vec2(cell) + vec2(0.5, 0.5)) * radius * radius / (6.0 * core * core);
+    float circle = radius * radius / (6.0 * core * core);
+    // The same for a ring: its soft edge gives a third of its width.
+    if (pc.SourceRing > 0.0) circle = mix(circle, radius / (3.0 * core), saturate(pc.SourceRing / radius));
+    return LiberaFluidPourShare(vec2(cell) + vec2(0.5, 0.5)) * circle;
 }
 // 1 over the way from the centre of a water cell to the surface, in cells, where its neighbour is air; 1 between two water cells.
 float LiberaFluidWaterNear(float a, float b)
@@ -13495,7 +13644,8 @@ float LiberaFluidWaterGather(vec4 a, vec4 b, int axis, float reach, float streng
     if (moved > 0.0) moved = min(moved, 0.25 * min(fa, 1.0 - fb));
     else moved = -min(-moved, 0.25 * min(fb, 1.0 - fa));
     moved = moved * reach + 0.25 * (max(a.w - 1.0, 0.0) - max(b.w - 1.0, 0.0));
-    return moved > 0.0 ? LiberaFluidWaterWhole(moved) : -LiberaFluidWaterWhole(-moved);
+)LFX"
+R"LFX(    return moved > 0.0 ? LiberaFluidWaterWhole(moved) : -LiberaFluidWaterWhole(-moved);
 }
 vec3 LiberaShallowLoad(ivec2 cell)
 {
@@ -13520,8 +13670,7 @@ vec3 LiberaShallowHll(vec3 left, vec3 right, int axis)
     float vl = (axis == 0 ? left.y : left.z) / max(left.x, 0.000001);
     float vr = (axis == 0 ? right.y : right.z) / max(right.x, 0.000001);
     float cl = sqrt(max(pc.Model.y * left.x, 0.0));
-)LFX"
-R"LFX(    float cr = sqrt(max(pc.Model.y * right.x, 0.0));
+    float cr = sqrt(max(pc.Model.y * right.x, 0.0));
     float plus = max(0.0, max(vl + cl, vr + cr));
     float minus = min(0.0, min(vl - cl, vr - cr));
     return (plus * LiberaShallowFlux(left, axis) - minus * LiberaShallowFlux(right, axis) +
@@ -13704,6 +13853,11 @@ void DivergenceMain(uvec3 id)
             inverseCell.y * inverseCell.y *
             (LiberaFluidWaterNear(volume, LiberaFluidLoad1(cell + ivec2(0, -1)).w) + LiberaFluidWaterNear(volume, LiberaFluidLoad1(cell + ivec2(0, 1)).w));
     }
+    else
+    {
+        // What the drain takes has to come from around it: the pressure lets the flow run together there.
+        divergence += LiberaFluidDrainRate(cell);
+    }
     _Write0[index]=vec4(divergence, solved, 0, 0);
 }
 
@@ -13730,7 +13884,8 @@ void ProjectVelocityMain(uvec3 id)
     uint index = LiberaFluidIndex(cell);
     vec2 inverseCell = vec2(1, 1) / LiberaFluidCellSize();
     vec2 gradient = 0.5 * vec2(
-        LiberaFluidLoad1(cell + ivec2(1, 0)).x - LiberaFluidLoad1(cell - ivec2(1, 0)).x,
+)LFX"
+R"LFX(        LiberaFluidLoad1(cell + ivec2(1, 0)).x - LiberaFluidLoad1(cell - ivec2(1, 0)).x,
         LiberaFluidLoad1(cell + ivec2(0, 1)).x - LiberaFluidLoad1(cell - ivec2(0, 1)).x) * inverseCell;
     vec2 velocity = LiberaFluidLoad0(cell).xy - gradient;
     if (LiberaFluidModelId() == 1)
@@ -13746,8 +13901,7 @@ void ProjectVelocityMain(uvec3 id)
             ivec2 down = cell + ivec2(0, -1), beside = cell + ivec2(1, -1);
             float under = LiberaFluidLoad0(down).w, underBeside = LiberaFluidLoad0(beside).w;
             if (under >= 0.5 && LiberaFluidLoad0(cell + ivec2(0, 1)).w < 0.5)
-)LFX"
-R"LFX(                gradient.y = -LiberaFluidLoad1(down).x * LiberaFluidWaterNear(volume, under) * inverseCell.y;
+                gradient.y = -LiberaFluidLoad1(down).x * LiberaFluidWaterNear(volume, under) * inverseCell.y;
             if (max(under, underBeside) >= 0.5 && LiberaFluidLoad0(cell + ivec2(1, 0)).w < 0.5)
                 gradient.x = (LiberaFluidLoad1(beside).x - LiberaFluidLoad1(down).x) * LiberaFluidWaterNear(under, underBeside) * inverseCell.x;
         }
@@ -13804,6 +13958,7 @@ void MoveWaterMain(uvec3 id)
     if (LiberaFluidInside(right)) next += LiberaFluidWaterEnter(LiberaFluidWaterOutflow(right).x * max(LiberaFluidLoad0(right).w, 0.0), cell);
     if (LiberaFluidInside(down)) next += LiberaFluidWaterEnter(LiberaFluidWaterOutflow(down).w * max(LiberaFluidLoad0(down).w, 0.0), cell);
     if (LiberaFluidInside(up)) next += LiberaFluidWaterEnter(LiberaFluidWaterOutflow(up).z * max(LiberaFluidLoad0(up).w, 0.0), cell);
+    next -= LiberaFluidWaterWhole(next * LiberaFluidDrained(cell));
     next += LiberaFluidWaterWhole(min(max(1.0 - next, 0.0), pc.Source.w * LiberaFluidPourWeight(cell) * pc.Grid.z));
     _Write0[LiberaFluidIndex(cell)]=vec4(0, 0, 0, max(next, 0.0));
 }
@@ -13928,6 +14083,7 @@ void ShallowWaterMain(uvec3 id)
     float guarded = LiberaFluidLoad0(cell).w;
     if (q.x < -0.000001 || q.x > maximumDepth) guarded = 1.0;
     q.x = clamp(q.x, 0.0, maximumDepth);
+    q = q * (1.0 - LiberaFluidDrained(cell)); // the water that goes takes its speed with it
     float source = LiberaFluidSourceWeight(cell);
     q.x += min(maximumDepth - q.x, pc.Grid.z * pc.Source.w * source);
     q.yz += q.x * pc.Grid.z * LiberaFluidAuthoredForce(cell, center.x, 0.0);
@@ -13956,7 +14112,8 @@ vec4 LiberaFluidFieldValue(ivec2 cell)
 
 void RenderFieldsMain(uvec3 id)
 {
-    if (id.x >= uint(pc.Grid.x) || id.y >= uint(pc.Grid.y)) return;
+)LFX"
+R"LFX(    if (id.x >= uint(pc.Grid.x) || id.y >= uint(pc.Grid.y)) return;
     ivec2 cell = ivec2(id.xy);
     vec4 outputColor = LiberaFluidFieldValue(cell);
     imageStore(_Output,ivec2(cell),outputColor);
@@ -13990,8 +14147,7 @@ void LiberaFluidReduce(uvec3 id, int axisCells, int cells)
         for (int x = 0; x < f; ++x)
         {
             ivec2 cell = c * f + ivec2(x, y);
-)LFX"
-R"LFX(            if (cell.x >= n.x || cell.y >= n.y) continue;
+            if (cell.x >= n.x || cell.y >= n.y) continue;
             sum += LiberaFluidFieldValue(cell);
             count += 1.0;
         }
@@ -14145,7 +14301,9 @@ layout(set=0,binding=7,std140) uniform Parameters
     vec4 Reaction;
     vec4 ForceNodes[25];
     vec4 Placement[5];
+    vec4 Drain;
     uint WorldFieldWordCount;
+    float SourceRing;
 } pc;
 #ifndef LIBERA_IMPORT_LIBERAMATH
 #define LIBERA_IMPORT_LIBERAMATH
@@ -14349,10 +14507,10 @@ float LiberaMathTan(float x)
     vec2 reduced = LiberaMathReduce(x);
     float s = LiberaMathKernelSin(reduced.x);
     float c = LiberaMathKernelCos(reduced.x);
-    return (uint(reduced.y) & 1u) != 0u ? -c / s : s / c;
-}
 )LFX"
-R"LFX(vec2 LiberaMathSin2(vec2 x) { return vec2(LiberaMathSin(x.x), LiberaMathSin(x.y)); }
+R"LFX(    return (uint(reduced.y) & 1u) != 0u ? -c / s : s / c;
+}
+vec2 LiberaMathSin2(vec2 x) { return vec2(LiberaMathSin(x.x), LiberaMathSin(x.y)); }
 vec2 LiberaMathCos2(vec2 x) { return vec2(LiberaMathCos(x.x), LiberaMathCos(x.y)); }
 vec3 LiberaMathSin3(vec3 x) { return vec3(LiberaMathSin(x.x), LiberaMathSin(x.y), LiberaMathSin(x.z)); }
 vec3 LiberaMathCos3(vec3 x) { return vec3(LiberaMathCos(x.x), LiberaMathCos(x.y), LiberaMathCos(x.z)); }
@@ -14585,10 +14743,10 @@ vec4 LiberaGpuFbmDerivative3D(vec3 p, uint seed, int octaves, float gain)
     return vec4(value / weight, gradient / weight);
 }
 float LiberaGpuFbm(vec3 p, uint seed, int octaves, float gain) { return clamp(LiberaGpuFbmDerivative3D(p, seed, octaves, gain).x, -1.0, 1.0); }
-float LiberaGpuTurbulence(vec3 p, uint seed, int octaves, float gain)
-{
 )LFX"
-R"LFX(    if (!LiberaGpuFractalDomain(p, octaves, gain)) return 0.0;
+R"LFX(float LiberaGpuTurbulence(vec3 p, uint seed, int octaves, float gain)
+{
+    if (!LiberaGpuFractalDomain(p, octaves, gain)) return 0.0;
     float value = 0.0;
     float amplitude = 1.0;
     float frequency = 1.0;
@@ -14850,9 +15008,9 @@ vec2 LiberaWorldFieldUnpackDensity(uint word)
 // read trilinearly at a world position; xyz the world velocity, w the density (-1 outside its box). Adds its temperature.
 vec4 LiberaWorldFieldFluid(uint header, vec3 p, inout float temperature)
 {
-    vec4 r0 = vec4(LiberaWorldFieldFloat3(header), LiberaWorldFieldFloat(header + 3u));
 )LFX"
-R"LFX(    vec4 r1 = vec4(LiberaWorldFieldFloat3(header + 4u), LiberaWorldFieldFloat(header + 7u));
+R"LFX(    vec4 r0 = vec4(LiberaWorldFieldFloat3(header), LiberaWorldFieldFloat(header + 3u));
+    vec4 r1 = vec4(LiberaWorldFieldFloat3(header + 4u), LiberaWorldFieldFloat(header + 7u));
     vec4 r2 = vec4(LiberaWorldFieldFloat3(header + 8u), LiberaWorldFieldFloat(header + 11u));
     ivec3 dims = ivec3(int(LiberaWorldFieldWord(header + 12u)), int(LiberaWorldFieldWord(header + 13u)),
         int(LiberaWorldFieldWord(header + 14u)));
@@ -15101,9 +15259,9 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
                 for (uint item = LiberaWorldFieldWord(cellStart + c); item < end && visited < 65536u; ++item)
                 {
                     visited += 1u;
-                    uint index = LiberaWorldFieldWord(cellItems + item);
 )LFX"
-R"LFX(                    vec3 q = LiberaWorldFieldFloat3(data + index * 4u);
+R"LFX(                    uint index = LiberaWorldFieldWord(cellItems + item);
+                    vec3 q = LiberaWorldFieldFloat3(data + index * 4u);
                     vec3 delta = q - p;
                     float squared = dot(delta, delta);
                     if (squared > radius * radius) continue;
@@ -15730,8 +15888,22 @@ float LiberaFluidSourceWeight(ivec2 cell)
 {
     vec2 uv = (vec2(cell) + vec2(0.5, 0.5)) / pc.Grid.xy;
     float distanceFromSource = length((uv - pc.Source.xy) * pc.Domain.xy);
-    float weight = clamp(1.0 - distanceFromSource / pc.Source.z, 0.0, 1.0);
+    float weight = clamp(1.0 - abs(distanceFromSource - pc.SourceRing) / pc.Source.z, 0.0, 1.0);
     return weight * weight * LiberaFluidSourceOn();
+}
+// The drain (docs/design/fluid-sources.md section 9): how much of the fluid goes away in a second here.
+float LiberaFluidDrainRate(ivec2 cell)
+{
+    if (pc.Drain.w <= 0.0) return 0.0;
+    vec2 uv = (vec2(cell) + vec2(0.5, 0.5)) / pc.Grid.xy;
+    float weight = clamp(1.0 - length((uv - pc.Drain.xy) * pc.Domain.xy) / pc.Drain.z, 0.0, 1.0);
+    return weight * weight * pc.Drain.w;
+}
+// The part of the water in a cell that this step takes away.
+float LiberaFluidDrained(ivec2 cell)
+{
+    float rate = LiberaFluidDrainRate(cell);
+    return rate > 0.0 ? 1.0 - LiberaMathExp(-rate * pc.Grid.z) : 0.0;
 }
 
 int LiberaFluidModelId() { return int(pc.Model.x + 0.5); }
@@ -15791,7 +15963,7 @@ float LiberaFluidWaterEnter(float amount, ivec2 to)
 {
     return LiberaFluidWaterWhole(min(amount, max(2.0 - LiberaFluidLoad0(to).w, 0.0) * 0.25));
 }
-// The middle of the circle of the source, where its water comes out.
+// The middle of the circle of the source, or of the line of its ring, where its water comes out.
 float LiberaFluidPourRadius()
 {
     vec2 h = LiberaFluidCellSize();
@@ -15802,14 +15974,17 @@ float LiberaFluidPourShare(vec2 position)
     vec2 h = LiberaFluidCellSize();
     vec2 uv = position / pc.Grid.xy;
     float away = length((uv - pc.Source.xy) * pc.Domain.xy);
-    return saturate(0.5 + (LiberaFluidPourRadius() - away) / min(h.x, h.y)) * LiberaFluidSourceOn();
+    return saturate(0.5 + (LiberaFluidPourRadius() - abs(away - pc.SourceRing)) / min(h.x, h.y)) * LiberaFluidSourceOn();
 }
 // How fast the source fills a cell. All of its water goes into the middle of its circle, as much as the soft edge of the circle would give: poured
 // over the whole circle it would be spray.
 float LiberaFluidPourWeight(ivec2 cell)
 {
     float radius = pc.Source.z, core = LiberaFluidPourRadius();
-    return LiberaFluidPourShare(vec2(cell) + vec2(0.5, 0.5)) * radius * radius / (6.0 * core * core);
+    float circle = radius * radius / (6.0 * core * core);
+    // The same for a ring: its soft edge gives a third of its width.
+    if (pc.SourceRing > 0.0) circle = mix(circle, radius / (3.0 * core), saturate(pc.SourceRing / radius));
+    return LiberaFluidPourShare(vec2(cell) + vec2(0.5, 0.5)) * circle;
 }
 // 1 over the way from the centre of a water cell to the surface, in cells, where its neighbour is air; 1 between two water cells.
 float LiberaFluidWaterNear(float a, float b)
@@ -15838,7 +16013,8 @@ float LiberaFluidWaterGather(vec4 a, vec4 b, int axis, float reach, float streng
     if (moved > 0.0) moved = min(moved, 0.25 * min(fa, 1.0 - fb));
     else moved = -min(-moved, 0.25 * min(fb, 1.0 - fa));
     moved = moved * reach + 0.25 * (max(a.w - 1.0, 0.0) - max(b.w - 1.0, 0.0));
-    return moved > 0.0 ? LiberaFluidWaterWhole(moved) : -LiberaFluidWaterWhole(-moved);
+)LFX"
+R"LFX(    return moved > 0.0 ? LiberaFluidWaterWhole(moved) : -LiberaFluidWaterWhole(-moved);
 }
 vec3 LiberaShallowLoad(ivec2 cell)
 {
@@ -15863,8 +16039,7 @@ vec3 LiberaShallowHll(vec3 left, vec3 right, int axis)
     float vl = (axis == 0 ? left.y : left.z) / max(left.x, 0.000001);
     float vr = (axis == 0 ? right.y : right.z) / max(right.x, 0.000001);
     float cl = sqrt(max(pc.Model.y * left.x, 0.0));
-)LFX"
-R"LFX(    float cr = sqrt(max(pc.Model.y * right.x, 0.0));
+    float cr = sqrt(max(pc.Model.y * right.x, 0.0));
     float plus = max(0.0, max(vl + cl, vr + cr));
     float minus = min(0.0, min(vl - cl, vr - cr));
     return (plus * LiberaShallowFlux(left, axis) - minus * LiberaShallowFlux(right, axis) +
@@ -16047,6 +16222,11 @@ void DivergenceMain(uvec3 id)
             inverseCell.y * inverseCell.y *
             (LiberaFluidWaterNear(volume, LiberaFluidLoad1(cell + ivec2(0, -1)).w) + LiberaFluidWaterNear(volume, LiberaFluidLoad1(cell + ivec2(0, 1)).w));
     }
+    else
+    {
+        // What the drain takes has to come from around it: the pressure lets the flow run together there.
+        divergence += LiberaFluidDrainRate(cell);
+    }
     _Write0[index]=vec4(divergence, solved, 0, 0);
 }
 
@@ -16073,7 +16253,8 @@ void ProjectVelocityMain(uvec3 id)
     uint index = LiberaFluidIndex(cell);
     vec2 inverseCell = vec2(1, 1) / LiberaFluidCellSize();
     vec2 gradient = 0.5 * vec2(
-        LiberaFluidLoad1(cell + ivec2(1, 0)).x - LiberaFluidLoad1(cell - ivec2(1, 0)).x,
+)LFX"
+R"LFX(        LiberaFluidLoad1(cell + ivec2(1, 0)).x - LiberaFluidLoad1(cell - ivec2(1, 0)).x,
         LiberaFluidLoad1(cell + ivec2(0, 1)).x - LiberaFluidLoad1(cell - ivec2(0, 1)).x) * inverseCell;
     vec2 velocity = LiberaFluidLoad0(cell).xy - gradient;
     if (LiberaFluidModelId() == 1)
@@ -16089,8 +16270,7 @@ void ProjectVelocityMain(uvec3 id)
             ivec2 down = cell + ivec2(0, -1), beside = cell + ivec2(1, -1);
             float under = LiberaFluidLoad0(down).w, underBeside = LiberaFluidLoad0(beside).w;
             if (under >= 0.5 && LiberaFluidLoad0(cell + ivec2(0, 1)).w < 0.5)
-)LFX"
-R"LFX(                gradient.y = -LiberaFluidLoad1(down).x * LiberaFluidWaterNear(volume, under) * inverseCell.y;
+                gradient.y = -LiberaFluidLoad1(down).x * LiberaFluidWaterNear(volume, under) * inverseCell.y;
             if (max(under, underBeside) >= 0.5 && LiberaFluidLoad0(cell + ivec2(1, 0)).w < 0.5)
                 gradient.x = (LiberaFluidLoad1(beside).x - LiberaFluidLoad1(down).x) * LiberaFluidWaterNear(under, underBeside) * inverseCell.x;
         }
@@ -16147,6 +16327,7 @@ void MoveWaterMain(uvec3 id)
     if (LiberaFluidInside(right)) next += LiberaFluidWaterEnter(LiberaFluidWaterOutflow(right).x * max(LiberaFluidLoad0(right).w, 0.0), cell);
     if (LiberaFluidInside(down)) next += LiberaFluidWaterEnter(LiberaFluidWaterOutflow(down).w * max(LiberaFluidLoad0(down).w, 0.0), cell);
     if (LiberaFluidInside(up)) next += LiberaFluidWaterEnter(LiberaFluidWaterOutflow(up).z * max(LiberaFluidLoad0(up).w, 0.0), cell);
+    next -= LiberaFluidWaterWhole(next * LiberaFluidDrained(cell));
     next += LiberaFluidWaterWhole(min(max(1.0 - next, 0.0), pc.Source.w * LiberaFluidPourWeight(cell) * pc.Grid.z));
     _Write0[LiberaFluidIndex(cell)]=vec4(0, 0, 0, max(next, 0.0));
 }
@@ -16271,6 +16452,7 @@ void ShallowWaterMain(uvec3 id)
     float guarded = LiberaFluidLoad0(cell).w;
     if (q.x < -0.000001 || q.x > maximumDepth) guarded = 1.0;
     q.x = clamp(q.x, 0.0, maximumDepth);
+    q = q * (1.0 - LiberaFluidDrained(cell)); // the water that goes takes its speed with it
     float source = LiberaFluidSourceWeight(cell);
     q.x += min(maximumDepth - q.x, pc.Grid.z * pc.Source.w * source);
     q.yz += q.x * pc.Grid.z * LiberaFluidAuthoredForce(cell, center.x, 0.0);
@@ -16299,7 +16481,8 @@ vec4 LiberaFluidFieldValue(ivec2 cell)
 
 void RenderFieldsMain(uvec3 id)
 {
-    if (id.x >= uint(pc.Grid.x) || id.y >= uint(pc.Grid.y)) return;
+)LFX"
+R"LFX(    if (id.x >= uint(pc.Grid.x) || id.y >= uint(pc.Grid.y)) return;
     ivec2 cell = ivec2(id.xy);
     vec4 outputColor = LiberaFluidFieldValue(cell);
     imageStore(_Output,ivec2(cell),outputColor);
@@ -16333,8 +16516,7 @@ void LiberaFluidReduce(uvec3 id, int axisCells, int cells)
         for (int x = 0; x < f; ++x)
         {
             ivec2 cell = c * f + ivec2(x, y);
-)LFX"
-R"LFX(            if (cell.x >= n.x || cell.y >= n.y) continue;
+            if (cell.x >= n.x || cell.y >= n.y) continue;
             sum += LiberaFluidFieldValue(cell);
             count += 1.0;
         }
@@ -16488,7 +16670,9 @@ layout(set=0,binding=7,std140) uniform Parameters
     vec4 Reaction;
     vec4 ForceNodes[25];
     vec4 Placement[5];
+    vec4 Drain;
     uint WorldFieldWordCount;
+    float SourceRing;
 } pc;
 #ifndef LIBERA_IMPORT_LIBERAMATH
 #define LIBERA_IMPORT_LIBERAMATH
@@ -16692,10 +16876,10 @@ float LiberaMathTan(float x)
     vec2 reduced = LiberaMathReduce(x);
     float s = LiberaMathKernelSin(reduced.x);
     float c = LiberaMathKernelCos(reduced.x);
-    return (uint(reduced.y) & 1u) != 0u ? -c / s : s / c;
-}
 )LFX"
-R"LFX(vec2 LiberaMathSin2(vec2 x) { return vec2(LiberaMathSin(x.x), LiberaMathSin(x.y)); }
+R"LFX(    return (uint(reduced.y) & 1u) != 0u ? -c / s : s / c;
+}
+vec2 LiberaMathSin2(vec2 x) { return vec2(LiberaMathSin(x.x), LiberaMathSin(x.y)); }
 vec2 LiberaMathCos2(vec2 x) { return vec2(LiberaMathCos(x.x), LiberaMathCos(x.y)); }
 vec3 LiberaMathSin3(vec3 x) { return vec3(LiberaMathSin(x.x), LiberaMathSin(x.y), LiberaMathSin(x.z)); }
 vec3 LiberaMathCos3(vec3 x) { return vec3(LiberaMathCos(x.x), LiberaMathCos(x.y), LiberaMathCos(x.z)); }
@@ -16928,10 +17112,10 @@ vec4 LiberaGpuFbmDerivative3D(vec3 p, uint seed, int octaves, float gain)
     return vec4(value / weight, gradient / weight);
 }
 float LiberaGpuFbm(vec3 p, uint seed, int octaves, float gain) { return clamp(LiberaGpuFbmDerivative3D(p, seed, octaves, gain).x, -1.0, 1.0); }
-float LiberaGpuTurbulence(vec3 p, uint seed, int octaves, float gain)
-{
 )LFX"
-R"LFX(    if (!LiberaGpuFractalDomain(p, octaves, gain)) return 0.0;
+R"LFX(float LiberaGpuTurbulence(vec3 p, uint seed, int octaves, float gain)
+{
+    if (!LiberaGpuFractalDomain(p, octaves, gain)) return 0.0;
     float value = 0.0;
     float amplitude = 1.0;
     float frequency = 1.0;
@@ -17193,9 +17377,9 @@ vec2 LiberaWorldFieldUnpackDensity(uint word)
 // read trilinearly at a world position; xyz the world velocity, w the density (-1 outside its box). Adds its temperature.
 vec4 LiberaWorldFieldFluid(uint header, vec3 p, inout float temperature)
 {
-    vec4 r0 = vec4(LiberaWorldFieldFloat3(header), LiberaWorldFieldFloat(header + 3u));
 )LFX"
-R"LFX(    vec4 r1 = vec4(LiberaWorldFieldFloat3(header + 4u), LiberaWorldFieldFloat(header + 7u));
+R"LFX(    vec4 r0 = vec4(LiberaWorldFieldFloat3(header), LiberaWorldFieldFloat(header + 3u));
+    vec4 r1 = vec4(LiberaWorldFieldFloat3(header + 4u), LiberaWorldFieldFloat(header + 7u));
     vec4 r2 = vec4(LiberaWorldFieldFloat3(header + 8u), LiberaWorldFieldFloat(header + 11u));
     ivec3 dims = ivec3(int(LiberaWorldFieldWord(header + 12u)), int(LiberaWorldFieldWord(header + 13u)),
         int(LiberaWorldFieldWord(header + 14u)));
@@ -17444,9 +17628,9 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
                 for (uint item = LiberaWorldFieldWord(cellStart + c); item < end && visited < 65536u; ++item)
                 {
                     visited += 1u;
-                    uint index = LiberaWorldFieldWord(cellItems + item);
 )LFX"
-R"LFX(                    vec3 q = LiberaWorldFieldFloat3(data + index * 4u);
+R"LFX(                    uint index = LiberaWorldFieldWord(cellItems + item);
+                    vec3 q = LiberaWorldFieldFloat3(data + index * 4u);
                     vec3 delta = q - p;
                     float squared = dot(delta, delta);
                     if (squared > radius * radius) continue;
@@ -18073,8 +18257,22 @@ float LiberaFluidSourceWeight(ivec2 cell)
 {
     vec2 uv = (vec2(cell) + vec2(0.5, 0.5)) / pc.Grid.xy;
     float distanceFromSource = length((uv - pc.Source.xy) * pc.Domain.xy);
-    float weight = clamp(1.0 - distanceFromSource / pc.Source.z, 0.0, 1.0);
+    float weight = clamp(1.0 - abs(distanceFromSource - pc.SourceRing) / pc.Source.z, 0.0, 1.0);
     return weight * weight * LiberaFluidSourceOn();
+}
+// The drain (docs/design/fluid-sources.md section 9): how much of the fluid goes away in a second here.
+float LiberaFluidDrainRate(ivec2 cell)
+{
+    if (pc.Drain.w <= 0.0) return 0.0;
+    vec2 uv = (vec2(cell) + vec2(0.5, 0.5)) / pc.Grid.xy;
+    float weight = clamp(1.0 - length((uv - pc.Drain.xy) * pc.Domain.xy) / pc.Drain.z, 0.0, 1.0);
+    return weight * weight * pc.Drain.w;
+}
+// The part of the water in a cell that this step takes away.
+float LiberaFluidDrained(ivec2 cell)
+{
+    float rate = LiberaFluidDrainRate(cell);
+    return rate > 0.0 ? 1.0 - LiberaMathExp(-rate * pc.Grid.z) : 0.0;
 }
 
 int LiberaFluidModelId() { return int(pc.Model.x + 0.5); }
@@ -18134,7 +18332,7 @@ float LiberaFluidWaterEnter(float amount, ivec2 to)
 {
     return LiberaFluidWaterWhole(min(amount, max(2.0 - LiberaFluidLoad0(to).w, 0.0) * 0.25));
 }
-// The middle of the circle of the source, where its water comes out.
+// The middle of the circle of the source, or of the line of its ring, where its water comes out.
 float LiberaFluidPourRadius()
 {
     vec2 h = LiberaFluidCellSize();
@@ -18145,14 +18343,17 @@ float LiberaFluidPourShare(vec2 position)
     vec2 h = LiberaFluidCellSize();
     vec2 uv = position / pc.Grid.xy;
     float away = length((uv - pc.Source.xy) * pc.Domain.xy);
-    return saturate(0.5 + (LiberaFluidPourRadius() - away) / min(h.x, h.y)) * LiberaFluidSourceOn();
+    return saturate(0.5 + (LiberaFluidPourRadius() - abs(away - pc.SourceRing)) / min(h.x, h.y)) * LiberaFluidSourceOn();
 }
 // How fast the source fills a cell. All of its water goes into the middle of its circle, as much as the soft edge of the circle would give: poured
 // over the whole circle it would be spray.
 float LiberaFluidPourWeight(ivec2 cell)
 {
     float radius = pc.Source.z, core = LiberaFluidPourRadius();
-    return LiberaFluidPourShare(vec2(cell) + vec2(0.5, 0.5)) * radius * radius / (6.0 * core * core);
+    float circle = radius * radius / (6.0 * core * core);
+    // The same for a ring: its soft edge gives a third of its width.
+    if (pc.SourceRing > 0.0) circle = mix(circle, radius / (3.0 * core), saturate(pc.SourceRing / radius));
+    return LiberaFluidPourShare(vec2(cell) + vec2(0.5, 0.5)) * circle;
 }
 // 1 over the way from the centre of a water cell to the surface, in cells, where its neighbour is air; 1 between two water cells.
 float LiberaFluidWaterNear(float a, float b)
@@ -18181,7 +18382,8 @@ float LiberaFluidWaterGather(vec4 a, vec4 b, int axis, float reach, float streng
     if (moved > 0.0) moved = min(moved, 0.25 * min(fa, 1.0 - fb));
     else moved = -min(-moved, 0.25 * min(fb, 1.0 - fa));
     moved = moved * reach + 0.25 * (max(a.w - 1.0, 0.0) - max(b.w - 1.0, 0.0));
-    return moved > 0.0 ? LiberaFluidWaterWhole(moved) : -LiberaFluidWaterWhole(-moved);
+)LFX"
+R"LFX(    return moved > 0.0 ? LiberaFluidWaterWhole(moved) : -LiberaFluidWaterWhole(-moved);
 }
 vec3 LiberaShallowLoad(ivec2 cell)
 {
@@ -18206,8 +18408,7 @@ vec3 LiberaShallowHll(vec3 left, vec3 right, int axis)
     float vl = (axis == 0 ? left.y : left.z) / max(left.x, 0.000001);
     float vr = (axis == 0 ? right.y : right.z) / max(right.x, 0.000001);
     float cl = sqrt(max(pc.Model.y * left.x, 0.0));
-)LFX"
-R"LFX(    float cr = sqrt(max(pc.Model.y * right.x, 0.0));
+    float cr = sqrt(max(pc.Model.y * right.x, 0.0));
     float plus = max(0.0, max(vl + cl, vr + cr));
     float minus = min(0.0, min(vl - cl, vr - cr));
     return (plus * LiberaShallowFlux(left, axis) - minus * LiberaShallowFlux(right, axis) +
@@ -18390,6 +18591,11 @@ void DivergenceMain(uvec3 id)
             inverseCell.y * inverseCell.y *
             (LiberaFluidWaterNear(volume, LiberaFluidLoad1(cell + ivec2(0, -1)).w) + LiberaFluidWaterNear(volume, LiberaFluidLoad1(cell + ivec2(0, 1)).w));
     }
+    else
+    {
+        // What the drain takes has to come from around it: the pressure lets the flow run together there.
+        divergence += LiberaFluidDrainRate(cell);
+    }
     _Write0[index]=vec4(divergence, solved, 0, 0);
 }
 
@@ -18416,7 +18622,8 @@ void ProjectVelocityMain(uvec3 id)
     uint index = LiberaFluidIndex(cell);
     vec2 inverseCell = vec2(1, 1) / LiberaFluidCellSize();
     vec2 gradient = 0.5 * vec2(
-        LiberaFluidLoad1(cell + ivec2(1, 0)).x - LiberaFluidLoad1(cell - ivec2(1, 0)).x,
+)LFX"
+R"LFX(        LiberaFluidLoad1(cell + ivec2(1, 0)).x - LiberaFluidLoad1(cell - ivec2(1, 0)).x,
         LiberaFluidLoad1(cell + ivec2(0, 1)).x - LiberaFluidLoad1(cell - ivec2(0, 1)).x) * inverseCell;
     vec2 velocity = LiberaFluidLoad0(cell).xy - gradient;
     if (LiberaFluidModelId() == 1)
@@ -18432,8 +18639,7 @@ void ProjectVelocityMain(uvec3 id)
             ivec2 down = cell + ivec2(0, -1), beside = cell + ivec2(1, -1);
             float under = LiberaFluidLoad0(down).w, underBeside = LiberaFluidLoad0(beside).w;
             if (under >= 0.5 && LiberaFluidLoad0(cell + ivec2(0, 1)).w < 0.5)
-)LFX"
-R"LFX(                gradient.y = -LiberaFluidLoad1(down).x * LiberaFluidWaterNear(volume, under) * inverseCell.y;
+                gradient.y = -LiberaFluidLoad1(down).x * LiberaFluidWaterNear(volume, under) * inverseCell.y;
             if (max(under, underBeside) >= 0.5 && LiberaFluidLoad0(cell + ivec2(1, 0)).w < 0.5)
                 gradient.x = (LiberaFluidLoad1(beside).x - LiberaFluidLoad1(down).x) * LiberaFluidWaterNear(under, underBeside) * inverseCell.x;
         }
@@ -18490,6 +18696,7 @@ void MoveWaterMain(uvec3 id)
     if (LiberaFluidInside(right)) next += LiberaFluidWaterEnter(LiberaFluidWaterOutflow(right).x * max(LiberaFluidLoad0(right).w, 0.0), cell);
     if (LiberaFluidInside(down)) next += LiberaFluidWaterEnter(LiberaFluidWaterOutflow(down).w * max(LiberaFluidLoad0(down).w, 0.0), cell);
     if (LiberaFluidInside(up)) next += LiberaFluidWaterEnter(LiberaFluidWaterOutflow(up).z * max(LiberaFluidLoad0(up).w, 0.0), cell);
+    next -= LiberaFluidWaterWhole(next * LiberaFluidDrained(cell));
     next += LiberaFluidWaterWhole(min(max(1.0 - next, 0.0), pc.Source.w * LiberaFluidPourWeight(cell) * pc.Grid.z));
     _Write0[LiberaFluidIndex(cell)]=vec4(0, 0, 0, max(next, 0.0));
 }
@@ -18614,6 +18821,7 @@ void ShallowWaterMain(uvec3 id)
     float guarded = LiberaFluidLoad0(cell).w;
     if (q.x < -0.000001 || q.x > maximumDepth) guarded = 1.0;
     q.x = clamp(q.x, 0.0, maximumDepth);
+    q = q * (1.0 - LiberaFluidDrained(cell)); // the water that goes takes its speed with it
     float source = LiberaFluidSourceWeight(cell);
     q.x += min(maximumDepth - q.x, pc.Grid.z * pc.Source.w * source);
     q.yz += q.x * pc.Grid.z * LiberaFluidAuthoredForce(cell, center.x, 0.0);
@@ -18642,7 +18850,8 @@ vec4 LiberaFluidFieldValue(ivec2 cell)
 
 void RenderFieldsMain(uvec3 id)
 {
-    if (id.x >= uint(pc.Grid.x) || id.y >= uint(pc.Grid.y)) return;
+)LFX"
+R"LFX(    if (id.x >= uint(pc.Grid.x) || id.y >= uint(pc.Grid.y)) return;
     ivec2 cell = ivec2(id.xy);
     vec4 outputColor = LiberaFluidFieldValue(cell);
     imageStore(_Output,ivec2(cell),outputColor);
@@ -18676,8 +18885,7 @@ void LiberaFluidReduce(uvec3 id, int axisCells, int cells)
         for (int x = 0; x < f; ++x)
         {
             ivec2 cell = c * f + ivec2(x, y);
-)LFX"
-R"LFX(            if (cell.x >= n.x || cell.y >= n.y) continue;
+            if (cell.x >= n.x || cell.y >= n.y) continue;
             sum += LiberaFluidFieldValue(cell);
             count += 1.0;
         }
@@ -18831,7 +19039,9 @@ layout(set=0,binding=7,std140) uniform Parameters
     vec4 Reaction;
     vec4 ForceNodes[25];
     vec4 Placement[5];
+    vec4 Drain;
     uint WorldFieldWordCount;
+    float SourceRing;
 } pc;
 #ifndef LIBERA_IMPORT_LIBERAMATH
 #define LIBERA_IMPORT_LIBERAMATH
@@ -19035,10 +19245,10 @@ float LiberaMathTan(float x)
     vec2 reduced = LiberaMathReduce(x);
     float s = LiberaMathKernelSin(reduced.x);
     float c = LiberaMathKernelCos(reduced.x);
-    return (uint(reduced.y) & 1u) != 0u ? -c / s : s / c;
-}
 )LFX"
-R"LFX(vec2 LiberaMathSin2(vec2 x) { return vec2(LiberaMathSin(x.x), LiberaMathSin(x.y)); }
+R"LFX(    return (uint(reduced.y) & 1u) != 0u ? -c / s : s / c;
+}
+vec2 LiberaMathSin2(vec2 x) { return vec2(LiberaMathSin(x.x), LiberaMathSin(x.y)); }
 vec2 LiberaMathCos2(vec2 x) { return vec2(LiberaMathCos(x.x), LiberaMathCos(x.y)); }
 vec3 LiberaMathSin3(vec3 x) { return vec3(LiberaMathSin(x.x), LiberaMathSin(x.y), LiberaMathSin(x.z)); }
 vec3 LiberaMathCos3(vec3 x) { return vec3(LiberaMathCos(x.x), LiberaMathCos(x.y), LiberaMathCos(x.z)); }
@@ -19271,10 +19481,10 @@ vec4 LiberaGpuFbmDerivative3D(vec3 p, uint seed, int octaves, float gain)
     return vec4(value / weight, gradient / weight);
 }
 float LiberaGpuFbm(vec3 p, uint seed, int octaves, float gain) { return clamp(LiberaGpuFbmDerivative3D(p, seed, octaves, gain).x, -1.0, 1.0); }
-float LiberaGpuTurbulence(vec3 p, uint seed, int octaves, float gain)
-{
 )LFX"
-R"LFX(    if (!LiberaGpuFractalDomain(p, octaves, gain)) return 0.0;
+R"LFX(float LiberaGpuTurbulence(vec3 p, uint seed, int octaves, float gain)
+{
+    if (!LiberaGpuFractalDomain(p, octaves, gain)) return 0.0;
     float value = 0.0;
     float amplitude = 1.0;
     float frequency = 1.0;
@@ -19536,9 +19746,9 @@ vec2 LiberaWorldFieldUnpackDensity(uint word)
 // read trilinearly at a world position; xyz the world velocity, w the density (-1 outside its box). Adds its temperature.
 vec4 LiberaWorldFieldFluid(uint header, vec3 p, inout float temperature)
 {
-    vec4 r0 = vec4(LiberaWorldFieldFloat3(header), LiberaWorldFieldFloat(header + 3u));
 )LFX"
-R"LFX(    vec4 r1 = vec4(LiberaWorldFieldFloat3(header + 4u), LiberaWorldFieldFloat(header + 7u));
+R"LFX(    vec4 r0 = vec4(LiberaWorldFieldFloat3(header), LiberaWorldFieldFloat(header + 3u));
+    vec4 r1 = vec4(LiberaWorldFieldFloat3(header + 4u), LiberaWorldFieldFloat(header + 7u));
     vec4 r2 = vec4(LiberaWorldFieldFloat3(header + 8u), LiberaWorldFieldFloat(header + 11u));
     ivec3 dims = ivec3(int(LiberaWorldFieldWord(header + 12u)), int(LiberaWorldFieldWord(header + 13u)),
         int(LiberaWorldFieldWord(header + 14u)));
@@ -19787,9 +19997,9 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
                 for (uint item = LiberaWorldFieldWord(cellStart + c); item < end && visited < 65536u; ++item)
                 {
                     visited += 1u;
-                    uint index = LiberaWorldFieldWord(cellItems + item);
 )LFX"
-R"LFX(                    vec3 q = LiberaWorldFieldFloat3(data + index * 4u);
+R"LFX(                    uint index = LiberaWorldFieldWord(cellItems + item);
+                    vec3 q = LiberaWorldFieldFloat3(data + index * 4u);
                     vec3 delta = q - p;
                     float squared = dot(delta, delta);
                     if (squared > radius * radius) continue;
@@ -20416,8 +20626,22 @@ float LiberaFluidSourceWeight(ivec2 cell)
 {
     vec2 uv = (vec2(cell) + vec2(0.5, 0.5)) / pc.Grid.xy;
     float distanceFromSource = length((uv - pc.Source.xy) * pc.Domain.xy);
-    float weight = clamp(1.0 - distanceFromSource / pc.Source.z, 0.0, 1.0);
+    float weight = clamp(1.0 - abs(distanceFromSource - pc.SourceRing) / pc.Source.z, 0.0, 1.0);
     return weight * weight * LiberaFluidSourceOn();
+}
+// The drain (docs/design/fluid-sources.md section 9): how much of the fluid goes away in a second here.
+float LiberaFluidDrainRate(ivec2 cell)
+{
+    if (pc.Drain.w <= 0.0) return 0.0;
+    vec2 uv = (vec2(cell) + vec2(0.5, 0.5)) / pc.Grid.xy;
+    float weight = clamp(1.0 - length((uv - pc.Drain.xy) * pc.Domain.xy) / pc.Drain.z, 0.0, 1.0);
+    return weight * weight * pc.Drain.w;
+}
+// The part of the water in a cell that this step takes away.
+float LiberaFluidDrained(ivec2 cell)
+{
+    float rate = LiberaFluidDrainRate(cell);
+    return rate > 0.0 ? 1.0 - LiberaMathExp(-rate * pc.Grid.z) : 0.0;
 }
 
 int LiberaFluidModelId() { return int(pc.Model.x + 0.5); }
@@ -20477,7 +20701,7 @@ float LiberaFluidWaterEnter(float amount, ivec2 to)
 {
     return LiberaFluidWaterWhole(min(amount, max(2.0 - LiberaFluidLoad0(to).w, 0.0) * 0.25));
 }
-// The middle of the circle of the source, where its water comes out.
+// The middle of the circle of the source, or of the line of its ring, where its water comes out.
 float LiberaFluidPourRadius()
 {
     vec2 h = LiberaFluidCellSize();
@@ -20488,14 +20712,17 @@ float LiberaFluidPourShare(vec2 position)
     vec2 h = LiberaFluidCellSize();
     vec2 uv = position / pc.Grid.xy;
     float away = length((uv - pc.Source.xy) * pc.Domain.xy);
-    return saturate(0.5 + (LiberaFluidPourRadius() - away) / min(h.x, h.y)) * LiberaFluidSourceOn();
+    return saturate(0.5 + (LiberaFluidPourRadius() - abs(away - pc.SourceRing)) / min(h.x, h.y)) * LiberaFluidSourceOn();
 }
 // How fast the source fills a cell. All of its water goes into the middle of its circle, as much as the soft edge of the circle would give: poured
 // over the whole circle it would be spray.
 float LiberaFluidPourWeight(ivec2 cell)
 {
     float radius = pc.Source.z, core = LiberaFluidPourRadius();
-    return LiberaFluidPourShare(vec2(cell) + vec2(0.5, 0.5)) * radius * radius / (6.0 * core * core);
+    float circle = radius * radius / (6.0 * core * core);
+    // The same for a ring: its soft edge gives a third of its width.
+    if (pc.SourceRing > 0.0) circle = mix(circle, radius / (3.0 * core), saturate(pc.SourceRing / radius));
+    return LiberaFluidPourShare(vec2(cell) + vec2(0.5, 0.5)) * circle;
 }
 // 1 over the way from the centre of a water cell to the surface, in cells, where its neighbour is air; 1 between two water cells.
 float LiberaFluidWaterNear(float a, float b)
@@ -20524,7 +20751,8 @@ float LiberaFluidWaterGather(vec4 a, vec4 b, int axis, float reach, float streng
     if (moved > 0.0) moved = min(moved, 0.25 * min(fa, 1.0 - fb));
     else moved = -min(-moved, 0.25 * min(fb, 1.0 - fa));
     moved = moved * reach + 0.25 * (max(a.w - 1.0, 0.0) - max(b.w - 1.0, 0.0));
-    return moved > 0.0 ? LiberaFluidWaterWhole(moved) : -LiberaFluidWaterWhole(-moved);
+)LFX"
+R"LFX(    return moved > 0.0 ? LiberaFluidWaterWhole(moved) : -LiberaFluidWaterWhole(-moved);
 }
 vec3 LiberaShallowLoad(ivec2 cell)
 {
@@ -20549,8 +20777,7 @@ vec3 LiberaShallowHll(vec3 left, vec3 right, int axis)
     float vl = (axis == 0 ? left.y : left.z) / max(left.x, 0.000001);
     float vr = (axis == 0 ? right.y : right.z) / max(right.x, 0.000001);
     float cl = sqrt(max(pc.Model.y * left.x, 0.0));
-)LFX"
-R"LFX(    float cr = sqrt(max(pc.Model.y * right.x, 0.0));
+    float cr = sqrt(max(pc.Model.y * right.x, 0.0));
     float plus = max(0.0, max(vl + cl, vr + cr));
     float minus = min(0.0, min(vl - cl, vr - cr));
     return (plus * LiberaShallowFlux(left, axis) - minus * LiberaShallowFlux(right, axis) +
@@ -20733,6 +20960,11 @@ void DivergenceMain(uvec3 id)
             inverseCell.y * inverseCell.y *
             (LiberaFluidWaterNear(volume, LiberaFluidLoad1(cell + ivec2(0, -1)).w) + LiberaFluidWaterNear(volume, LiberaFluidLoad1(cell + ivec2(0, 1)).w));
     }
+    else
+    {
+        // What the drain takes has to come from around it: the pressure lets the flow run together there.
+        divergence += LiberaFluidDrainRate(cell);
+    }
     _Write0[index]=vec4(divergence, solved, 0, 0);
 }
 
@@ -20759,7 +20991,8 @@ void ProjectVelocityMain(uvec3 id)
     uint index = LiberaFluidIndex(cell);
     vec2 inverseCell = vec2(1, 1) / LiberaFluidCellSize();
     vec2 gradient = 0.5 * vec2(
-        LiberaFluidLoad1(cell + ivec2(1, 0)).x - LiberaFluidLoad1(cell - ivec2(1, 0)).x,
+)LFX"
+R"LFX(        LiberaFluidLoad1(cell + ivec2(1, 0)).x - LiberaFluidLoad1(cell - ivec2(1, 0)).x,
         LiberaFluidLoad1(cell + ivec2(0, 1)).x - LiberaFluidLoad1(cell - ivec2(0, 1)).x) * inverseCell;
     vec2 velocity = LiberaFluidLoad0(cell).xy - gradient;
     if (LiberaFluidModelId() == 1)
@@ -20775,8 +21008,7 @@ void ProjectVelocityMain(uvec3 id)
             ivec2 down = cell + ivec2(0, -1), beside = cell + ivec2(1, -1);
             float under = LiberaFluidLoad0(down).w, underBeside = LiberaFluidLoad0(beside).w;
             if (under >= 0.5 && LiberaFluidLoad0(cell + ivec2(0, 1)).w < 0.5)
-)LFX"
-R"LFX(                gradient.y = -LiberaFluidLoad1(down).x * LiberaFluidWaterNear(volume, under) * inverseCell.y;
+                gradient.y = -LiberaFluidLoad1(down).x * LiberaFluidWaterNear(volume, under) * inverseCell.y;
             if (max(under, underBeside) >= 0.5 && LiberaFluidLoad0(cell + ivec2(1, 0)).w < 0.5)
                 gradient.x = (LiberaFluidLoad1(beside).x - LiberaFluidLoad1(down).x) * LiberaFluidWaterNear(under, underBeside) * inverseCell.x;
         }
@@ -20833,6 +21065,7 @@ void MoveWaterMain(uvec3 id)
     if (LiberaFluidInside(right)) next += LiberaFluidWaterEnter(LiberaFluidWaterOutflow(right).x * max(LiberaFluidLoad0(right).w, 0.0), cell);
     if (LiberaFluidInside(down)) next += LiberaFluidWaterEnter(LiberaFluidWaterOutflow(down).w * max(LiberaFluidLoad0(down).w, 0.0), cell);
     if (LiberaFluidInside(up)) next += LiberaFluidWaterEnter(LiberaFluidWaterOutflow(up).z * max(LiberaFluidLoad0(up).w, 0.0), cell);
+    next -= LiberaFluidWaterWhole(next * LiberaFluidDrained(cell));
     next += LiberaFluidWaterWhole(min(max(1.0 - next, 0.0), pc.Source.w * LiberaFluidPourWeight(cell) * pc.Grid.z));
     _Write0[LiberaFluidIndex(cell)]=vec4(0, 0, 0, max(next, 0.0));
 }
@@ -20957,6 +21190,7 @@ void ShallowWaterMain(uvec3 id)
     float guarded = LiberaFluidLoad0(cell).w;
     if (q.x < -0.000001 || q.x > maximumDepth) guarded = 1.0;
     q.x = clamp(q.x, 0.0, maximumDepth);
+    q = q * (1.0 - LiberaFluidDrained(cell)); // the water that goes takes its speed with it
     float source = LiberaFluidSourceWeight(cell);
     q.x += min(maximumDepth - q.x, pc.Grid.z * pc.Source.w * source);
     q.yz += q.x * pc.Grid.z * LiberaFluidAuthoredForce(cell, center.x, 0.0);
@@ -20985,7 +21219,8 @@ vec4 LiberaFluidFieldValue(ivec2 cell)
 
 void RenderFieldsMain(uvec3 id)
 {
-    if (id.x >= uint(pc.Grid.x) || id.y >= uint(pc.Grid.y)) return;
+)LFX"
+R"LFX(    if (id.x >= uint(pc.Grid.x) || id.y >= uint(pc.Grid.y)) return;
     ivec2 cell = ivec2(id.xy);
     vec4 outputColor = LiberaFluidFieldValue(cell);
     imageStore(_Output,ivec2(cell),outputColor);
@@ -21019,8 +21254,7 @@ void LiberaFluidReduce(uvec3 id, int axisCells, int cells)
         for (int x = 0; x < f; ++x)
         {
             ivec2 cell = c * f + ivec2(x, y);
-)LFX"
-R"LFX(            if (cell.x >= n.x || cell.y >= n.y) continue;
+            if (cell.x >= n.x || cell.y >= n.y) continue;
             sum += LiberaFluidFieldValue(cell);
             count += 1.0;
         }
@@ -21174,7 +21408,9 @@ layout(set=0,binding=7,std140) uniform Parameters
     vec4 Reaction;
     vec4 ForceNodes[25];
     vec4 Placement[5];
+    vec4 Drain;
     uint WorldFieldWordCount;
+    float SourceRing;
 } pc;
 #ifndef LIBERA_IMPORT_LIBERAMATH
 #define LIBERA_IMPORT_LIBERAMATH
@@ -21378,10 +21614,10 @@ float LiberaMathTan(float x)
     vec2 reduced = LiberaMathReduce(x);
     float s = LiberaMathKernelSin(reduced.x);
     float c = LiberaMathKernelCos(reduced.x);
-    return (uint(reduced.y) & 1u) != 0u ? -c / s : s / c;
-}
 )LFX"
-R"LFX(vec2 LiberaMathSin2(vec2 x) { return vec2(LiberaMathSin(x.x), LiberaMathSin(x.y)); }
+R"LFX(    return (uint(reduced.y) & 1u) != 0u ? -c / s : s / c;
+}
+vec2 LiberaMathSin2(vec2 x) { return vec2(LiberaMathSin(x.x), LiberaMathSin(x.y)); }
 vec2 LiberaMathCos2(vec2 x) { return vec2(LiberaMathCos(x.x), LiberaMathCos(x.y)); }
 vec3 LiberaMathSin3(vec3 x) { return vec3(LiberaMathSin(x.x), LiberaMathSin(x.y), LiberaMathSin(x.z)); }
 vec3 LiberaMathCos3(vec3 x) { return vec3(LiberaMathCos(x.x), LiberaMathCos(x.y), LiberaMathCos(x.z)); }
@@ -21614,10 +21850,10 @@ vec4 LiberaGpuFbmDerivative3D(vec3 p, uint seed, int octaves, float gain)
     return vec4(value / weight, gradient / weight);
 }
 float LiberaGpuFbm(vec3 p, uint seed, int octaves, float gain) { return clamp(LiberaGpuFbmDerivative3D(p, seed, octaves, gain).x, -1.0, 1.0); }
-float LiberaGpuTurbulence(vec3 p, uint seed, int octaves, float gain)
-{
 )LFX"
-R"LFX(    if (!LiberaGpuFractalDomain(p, octaves, gain)) return 0.0;
+R"LFX(float LiberaGpuTurbulence(vec3 p, uint seed, int octaves, float gain)
+{
+    if (!LiberaGpuFractalDomain(p, octaves, gain)) return 0.0;
     float value = 0.0;
     float amplitude = 1.0;
     float frequency = 1.0;
@@ -21879,9 +22115,9 @@ vec2 LiberaWorldFieldUnpackDensity(uint word)
 // read trilinearly at a world position; xyz the world velocity, w the density (-1 outside its box). Adds its temperature.
 vec4 LiberaWorldFieldFluid(uint header, vec3 p, inout float temperature)
 {
-    vec4 r0 = vec4(LiberaWorldFieldFloat3(header), LiberaWorldFieldFloat(header + 3u));
 )LFX"
-R"LFX(    vec4 r1 = vec4(LiberaWorldFieldFloat3(header + 4u), LiberaWorldFieldFloat(header + 7u));
+R"LFX(    vec4 r0 = vec4(LiberaWorldFieldFloat3(header), LiberaWorldFieldFloat(header + 3u));
+    vec4 r1 = vec4(LiberaWorldFieldFloat3(header + 4u), LiberaWorldFieldFloat(header + 7u));
     vec4 r2 = vec4(LiberaWorldFieldFloat3(header + 8u), LiberaWorldFieldFloat(header + 11u));
     ivec3 dims = ivec3(int(LiberaWorldFieldWord(header + 12u)), int(LiberaWorldFieldWord(header + 13u)),
         int(LiberaWorldFieldWord(header + 14u)));
@@ -22130,9 +22366,9 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
                 for (uint item = LiberaWorldFieldWord(cellStart + c); item < end && visited < 65536u; ++item)
                 {
                     visited += 1u;
-                    uint index = LiberaWorldFieldWord(cellItems + item);
 )LFX"
-R"LFX(                    vec3 q = LiberaWorldFieldFloat3(data + index * 4u);
+R"LFX(                    uint index = LiberaWorldFieldWord(cellItems + item);
+                    vec3 q = LiberaWorldFieldFloat3(data + index * 4u);
                     vec3 delta = q - p;
                     float squared = dot(delta, delta);
                     if (squared > radius * radius) continue;
@@ -22759,8 +22995,22 @@ float LiberaFluidSourceWeight(ivec2 cell)
 {
     vec2 uv = (vec2(cell) + vec2(0.5, 0.5)) / pc.Grid.xy;
     float distanceFromSource = length((uv - pc.Source.xy) * pc.Domain.xy);
-    float weight = clamp(1.0 - distanceFromSource / pc.Source.z, 0.0, 1.0);
+    float weight = clamp(1.0 - abs(distanceFromSource - pc.SourceRing) / pc.Source.z, 0.0, 1.0);
     return weight * weight * LiberaFluidSourceOn();
+}
+// The drain (docs/design/fluid-sources.md section 9): how much of the fluid goes away in a second here.
+float LiberaFluidDrainRate(ivec2 cell)
+{
+    if (pc.Drain.w <= 0.0) return 0.0;
+    vec2 uv = (vec2(cell) + vec2(0.5, 0.5)) / pc.Grid.xy;
+    float weight = clamp(1.0 - length((uv - pc.Drain.xy) * pc.Domain.xy) / pc.Drain.z, 0.0, 1.0);
+    return weight * weight * pc.Drain.w;
+}
+// The part of the water in a cell that this step takes away.
+float LiberaFluidDrained(ivec2 cell)
+{
+    float rate = LiberaFluidDrainRate(cell);
+    return rate > 0.0 ? 1.0 - LiberaMathExp(-rate * pc.Grid.z) : 0.0;
 }
 
 int LiberaFluidModelId() { return int(pc.Model.x + 0.5); }
@@ -22820,7 +23070,7 @@ float LiberaFluidWaterEnter(float amount, ivec2 to)
 {
     return LiberaFluidWaterWhole(min(amount, max(2.0 - LiberaFluidLoad0(to).w, 0.0) * 0.25));
 }
-// The middle of the circle of the source, where its water comes out.
+// The middle of the circle of the source, or of the line of its ring, where its water comes out.
 float LiberaFluidPourRadius()
 {
     vec2 h = LiberaFluidCellSize();
@@ -22831,14 +23081,17 @@ float LiberaFluidPourShare(vec2 position)
     vec2 h = LiberaFluidCellSize();
     vec2 uv = position / pc.Grid.xy;
     float away = length((uv - pc.Source.xy) * pc.Domain.xy);
-    return saturate(0.5 + (LiberaFluidPourRadius() - away) / min(h.x, h.y)) * LiberaFluidSourceOn();
+    return saturate(0.5 + (LiberaFluidPourRadius() - abs(away - pc.SourceRing)) / min(h.x, h.y)) * LiberaFluidSourceOn();
 }
 // How fast the source fills a cell. All of its water goes into the middle of its circle, as much as the soft edge of the circle would give: poured
 // over the whole circle it would be spray.
 float LiberaFluidPourWeight(ivec2 cell)
 {
     float radius = pc.Source.z, core = LiberaFluidPourRadius();
-    return LiberaFluidPourShare(vec2(cell) + vec2(0.5, 0.5)) * radius * radius / (6.0 * core * core);
+    float circle = radius * radius / (6.0 * core * core);
+    // The same for a ring: its soft edge gives a third of its width.
+    if (pc.SourceRing > 0.0) circle = mix(circle, radius / (3.0 * core), saturate(pc.SourceRing / radius));
+    return LiberaFluidPourShare(vec2(cell) + vec2(0.5, 0.5)) * circle;
 }
 // 1 over the way from the centre of a water cell to the surface, in cells, where its neighbour is air; 1 between two water cells.
 float LiberaFluidWaterNear(float a, float b)
@@ -22867,7 +23120,8 @@ float LiberaFluidWaterGather(vec4 a, vec4 b, int axis, float reach, float streng
     if (moved > 0.0) moved = min(moved, 0.25 * min(fa, 1.0 - fb));
     else moved = -min(-moved, 0.25 * min(fb, 1.0 - fa));
     moved = moved * reach + 0.25 * (max(a.w - 1.0, 0.0) - max(b.w - 1.0, 0.0));
-    return moved > 0.0 ? LiberaFluidWaterWhole(moved) : -LiberaFluidWaterWhole(-moved);
+)LFX"
+R"LFX(    return moved > 0.0 ? LiberaFluidWaterWhole(moved) : -LiberaFluidWaterWhole(-moved);
 }
 vec3 LiberaShallowLoad(ivec2 cell)
 {
@@ -22892,8 +23146,7 @@ vec3 LiberaShallowHll(vec3 left, vec3 right, int axis)
     float vl = (axis == 0 ? left.y : left.z) / max(left.x, 0.000001);
     float vr = (axis == 0 ? right.y : right.z) / max(right.x, 0.000001);
     float cl = sqrt(max(pc.Model.y * left.x, 0.0));
-)LFX"
-R"LFX(    float cr = sqrt(max(pc.Model.y * right.x, 0.0));
+    float cr = sqrt(max(pc.Model.y * right.x, 0.0));
     float plus = max(0.0, max(vl + cl, vr + cr));
     float minus = min(0.0, min(vl - cl, vr - cr));
     return (plus * LiberaShallowFlux(left, axis) - minus * LiberaShallowFlux(right, axis) +
@@ -23076,6 +23329,11 @@ void DivergenceMain(uvec3 id)
             inverseCell.y * inverseCell.y *
             (LiberaFluidWaterNear(volume, LiberaFluidLoad1(cell + ivec2(0, -1)).w) + LiberaFluidWaterNear(volume, LiberaFluidLoad1(cell + ivec2(0, 1)).w));
     }
+    else
+    {
+        // What the drain takes has to come from around it: the pressure lets the flow run together there.
+        divergence += LiberaFluidDrainRate(cell);
+    }
     _Write0[index]=vec4(divergence, solved, 0, 0);
 }
 
@@ -23102,7 +23360,8 @@ void ProjectVelocityMain(uvec3 id)
     uint index = LiberaFluidIndex(cell);
     vec2 inverseCell = vec2(1, 1) / LiberaFluidCellSize();
     vec2 gradient = 0.5 * vec2(
-        LiberaFluidLoad1(cell + ivec2(1, 0)).x - LiberaFluidLoad1(cell - ivec2(1, 0)).x,
+)LFX"
+R"LFX(        LiberaFluidLoad1(cell + ivec2(1, 0)).x - LiberaFluidLoad1(cell - ivec2(1, 0)).x,
         LiberaFluidLoad1(cell + ivec2(0, 1)).x - LiberaFluidLoad1(cell - ivec2(0, 1)).x) * inverseCell;
     vec2 velocity = LiberaFluidLoad0(cell).xy - gradient;
     if (LiberaFluidModelId() == 1)
@@ -23118,8 +23377,7 @@ void ProjectVelocityMain(uvec3 id)
             ivec2 down = cell + ivec2(0, -1), beside = cell + ivec2(1, -1);
             float under = LiberaFluidLoad0(down).w, underBeside = LiberaFluidLoad0(beside).w;
             if (under >= 0.5 && LiberaFluidLoad0(cell + ivec2(0, 1)).w < 0.5)
-)LFX"
-R"LFX(                gradient.y = -LiberaFluidLoad1(down).x * LiberaFluidWaterNear(volume, under) * inverseCell.y;
+                gradient.y = -LiberaFluidLoad1(down).x * LiberaFluidWaterNear(volume, under) * inverseCell.y;
             if (max(under, underBeside) >= 0.5 && LiberaFluidLoad0(cell + ivec2(1, 0)).w < 0.5)
                 gradient.x = (LiberaFluidLoad1(beside).x - LiberaFluidLoad1(down).x) * LiberaFluidWaterNear(under, underBeside) * inverseCell.x;
         }
@@ -23176,6 +23434,7 @@ void MoveWaterMain(uvec3 id)
     if (LiberaFluidInside(right)) next += LiberaFluidWaterEnter(LiberaFluidWaterOutflow(right).x * max(LiberaFluidLoad0(right).w, 0.0), cell);
     if (LiberaFluidInside(down)) next += LiberaFluidWaterEnter(LiberaFluidWaterOutflow(down).w * max(LiberaFluidLoad0(down).w, 0.0), cell);
     if (LiberaFluidInside(up)) next += LiberaFluidWaterEnter(LiberaFluidWaterOutflow(up).z * max(LiberaFluidLoad0(up).w, 0.0), cell);
+    next -= LiberaFluidWaterWhole(next * LiberaFluidDrained(cell));
     next += LiberaFluidWaterWhole(min(max(1.0 - next, 0.0), pc.Source.w * LiberaFluidPourWeight(cell) * pc.Grid.z));
     _Write0[LiberaFluidIndex(cell)]=vec4(0, 0, 0, max(next, 0.0));
 }
@@ -23300,6 +23559,7 @@ void ShallowWaterMain(uvec3 id)
     float guarded = LiberaFluidLoad0(cell).w;
     if (q.x < -0.000001 || q.x > maximumDepth) guarded = 1.0;
     q.x = clamp(q.x, 0.0, maximumDepth);
+    q = q * (1.0 - LiberaFluidDrained(cell)); // the water that goes takes its speed with it
     float source = LiberaFluidSourceWeight(cell);
     q.x += min(maximumDepth - q.x, pc.Grid.z * pc.Source.w * source);
     q.yz += q.x * pc.Grid.z * LiberaFluidAuthoredForce(cell, center.x, 0.0);
@@ -23328,7 +23588,8 @@ vec4 LiberaFluidFieldValue(ivec2 cell)
 
 void RenderFieldsMain(uvec3 id)
 {
-    if (id.x >= uint(pc.Grid.x) || id.y >= uint(pc.Grid.y)) return;
+)LFX"
+R"LFX(    if (id.x >= uint(pc.Grid.x) || id.y >= uint(pc.Grid.y)) return;
     ivec2 cell = ivec2(id.xy);
     vec4 outputColor = LiberaFluidFieldValue(cell);
     imageStore(_Output,ivec2(cell),outputColor);
@@ -23362,8 +23623,7 @@ void LiberaFluidReduce(uvec3 id, int axisCells, int cells)
         for (int x = 0; x < f; ++x)
         {
             ivec2 cell = c * f + ivec2(x, y);
-)LFX"
-R"LFX(            if (cell.x >= n.x || cell.y >= n.y) continue;
+            if (cell.x >= n.x || cell.y >= n.y) continue;
             sum += LiberaFluidFieldValue(cell);
             count += 1.0;
         }
@@ -23517,7 +23777,9 @@ layout(set=0,binding=7,std140) uniform Parameters
     vec4 Reaction;
     vec4 ForceNodes[25];
     vec4 Placement[5];
+    vec4 Drain;
     uint WorldFieldWordCount;
+    float SourceRing;
 } pc;
 #ifndef LIBERA_IMPORT_LIBERAMATH
 #define LIBERA_IMPORT_LIBERAMATH
@@ -23721,10 +23983,10 @@ float LiberaMathTan(float x)
     vec2 reduced = LiberaMathReduce(x);
     float s = LiberaMathKernelSin(reduced.x);
     float c = LiberaMathKernelCos(reduced.x);
-    return (uint(reduced.y) & 1u) != 0u ? -c / s : s / c;
-}
 )LFX"
-R"LFX(vec2 LiberaMathSin2(vec2 x) { return vec2(LiberaMathSin(x.x), LiberaMathSin(x.y)); }
+R"LFX(    return (uint(reduced.y) & 1u) != 0u ? -c / s : s / c;
+}
+vec2 LiberaMathSin2(vec2 x) { return vec2(LiberaMathSin(x.x), LiberaMathSin(x.y)); }
 vec2 LiberaMathCos2(vec2 x) { return vec2(LiberaMathCos(x.x), LiberaMathCos(x.y)); }
 vec3 LiberaMathSin3(vec3 x) { return vec3(LiberaMathSin(x.x), LiberaMathSin(x.y), LiberaMathSin(x.z)); }
 vec3 LiberaMathCos3(vec3 x) { return vec3(LiberaMathCos(x.x), LiberaMathCos(x.y), LiberaMathCos(x.z)); }
@@ -23957,10 +24219,10 @@ vec4 LiberaGpuFbmDerivative3D(vec3 p, uint seed, int octaves, float gain)
     return vec4(value / weight, gradient / weight);
 }
 float LiberaGpuFbm(vec3 p, uint seed, int octaves, float gain) { return clamp(LiberaGpuFbmDerivative3D(p, seed, octaves, gain).x, -1.0, 1.0); }
-float LiberaGpuTurbulence(vec3 p, uint seed, int octaves, float gain)
-{
 )LFX"
-R"LFX(    if (!LiberaGpuFractalDomain(p, octaves, gain)) return 0.0;
+R"LFX(float LiberaGpuTurbulence(vec3 p, uint seed, int octaves, float gain)
+{
+    if (!LiberaGpuFractalDomain(p, octaves, gain)) return 0.0;
     float value = 0.0;
     float amplitude = 1.0;
     float frequency = 1.0;
@@ -24222,9 +24484,9 @@ vec2 LiberaWorldFieldUnpackDensity(uint word)
 // read trilinearly at a world position; xyz the world velocity, w the density (-1 outside its box). Adds its temperature.
 vec4 LiberaWorldFieldFluid(uint header, vec3 p, inout float temperature)
 {
-    vec4 r0 = vec4(LiberaWorldFieldFloat3(header), LiberaWorldFieldFloat(header + 3u));
 )LFX"
-R"LFX(    vec4 r1 = vec4(LiberaWorldFieldFloat3(header + 4u), LiberaWorldFieldFloat(header + 7u));
+R"LFX(    vec4 r0 = vec4(LiberaWorldFieldFloat3(header), LiberaWorldFieldFloat(header + 3u));
+    vec4 r1 = vec4(LiberaWorldFieldFloat3(header + 4u), LiberaWorldFieldFloat(header + 7u));
     vec4 r2 = vec4(LiberaWorldFieldFloat3(header + 8u), LiberaWorldFieldFloat(header + 11u));
     ivec3 dims = ivec3(int(LiberaWorldFieldWord(header + 12u)), int(LiberaWorldFieldWord(header + 13u)),
         int(LiberaWorldFieldWord(header + 14u)));
@@ -24473,9 +24735,9 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
                 for (uint item = LiberaWorldFieldWord(cellStart + c); item < end && visited < 65536u; ++item)
                 {
                     visited += 1u;
-                    uint index = LiberaWorldFieldWord(cellItems + item);
 )LFX"
-R"LFX(                    vec3 q = LiberaWorldFieldFloat3(data + index * 4u);
+R"LFX(                    uint index = LiberaWorldFieldWord(cellItems + item);
+                    vec3 q = LiberaWorldFieldFloat3(data + index * 4u);
                     vec3 delta = q - p;
                     float squared = dot(delta, delta);
                     if (squared > radius * radius) continue;
@@ -25102,8 +25364,22 @@ float LiberaFluidSourceWeight(ivec2 cell)
 {
     vec2 uv = (vec2(cell) + vec2(0.5, 0.5)) / pc.Grid.xy;
     float distanceFromSource = length((uv - pc.Source.xy) * pc.Domain.xy);
-    float weight = clamp(1.0 - distanceFromSource / pc.Source.z, 0.0, 1.0);
+    float weight = clamp(1.0 - abs(distanceFromSource - pc.SourceRing) / pc.Source.z, 0.0, 1.0);
     return weight * weight * LiberaFluidSourceOn();
+}
+// The drain (docs/design/fluid-sources.md section 9): how much of the fluid goes away in a second here.
+float LiberaFluidDrainRate(ivec2 cell)
+{
+    if (pc.Drain.w <= 0.0) return 0.0;
+    vec2 uv = (vec2(cell) + vec2(0.5, 0.5)) / pc.Grid.xy;
+    float weight = clamp(1.0 - length((uv - pc.Drain.xy) * pc.Domain.xy) / pc.Drain.z, 0.0, 1.0);
+    return weight * weight * pc.Drain.w;
+}
+// The part of the water in a cell that this step takes away.
+float LiberaFluidDrained(ivec2 cell)
+{
+    float rate = LiberaFluidDrainRate(cell);
+    return rate > 0.0 ? 1.0 - LiberaMathExp(-rate * pc.Grid.z) : 0.0;
 }
 
 int LiberaFluidModelId() { return int(pc.Model.x + 0.5); }
@@ -25163,7 +25439,7 @@ float LiberaFluidWaterEnter(float amount, ivec2 to)
 {
     return LiberaFluidWaterWhole(min(amount, max(2.0 - LiberaFluidLoad0(to).w, 0.0) * 0.25));
 }
-// The middle of the circle of the source, where its water comes out.
+// The middle of the circle of the source, or of the line of its ring, where its water comes out.
 float LiberaFluidPourRadius()
 {
     vec2 h = LiberaFluidCellSize();
@@ -25174,14 +25450,17 @@ float LiberaFluidPourShare(vec2 position)
     vec2 h = LiberaFluidCellSize();
     vec2 uv = position / pc.Grid.xy;
     float away = length((uv - pc.Source.xy) * pc.Domain.xy);
-    return saturate(0.5 + (LiberaFluidPourRadius() - away) / min(h.x, h.y)) * LiberaFluidSourceOn();
+    return saturate(0.5 + (LiberaFluidPourRadius() - abs(away - pc.SourceRing)) / min(h.x, h.y)) * LiberaFluidSourceOn();
 }
 // How fast the source fills a cell. All of its water goes into the middle of its circle, as much as the soft edge of the circle would give: poured
 // over the whole circle it would be spray.
 float LiberaFluidPourWeight(ivec2 cell)
 {
     float radius = pc.Source.z, core = LiberaFluidPourRadius();
-    return LiberaFluidPourShare(vec2(cell) + vec2(0.5, 0.5)) * radius * radius / (6.0 * core * core);
+    float circle = radius * radius / (6.0 * core * core);
+    // The same for a ring: its soft edge gives a third of its width.
+    if (pc.SourceRing > 0.0) circle = mix(circle, radius / (3.0 * core), saturate(pc.SourceRing / radius));
+    return LiberaFluidPourShare(vec2(cell) + vec2(0.5, 0.5)) * circle;
 }
 // 1 over the way from the centre of a water cell to the surface, in cells, where its neighbour is air; 1 between two water cells.
 float LiberaFluidWaterNear(float a, float b)
@@ -25210,7 +25489,8 @@ float LiberaFluidWaterGather(vec4 a, vec4 b, int axis, float reach, float streng
     if (moved > 0.0) moved = min(moved, 0.25 * min(fa, 1.0 - fb));
     else moved = -min(-moved, 0.25 * min(fb, 1.0 - fa));
     moved = moved * reach + 0.25 * (max(a.w - 1.0, 0.0) - max(b.w - 1.0, 0.0));
-    return moved > 0.0 ? LiberaFluidWaterWhole(moved) : -LiberaFluidWaterWhole(-moved);
+)LFX"
+R"LFX(    return moved > 0.0 ? LiberaFluidWaterWhole(moved) : -LiberaFluidWaterWhole(-moved);
 }
 vec3 LiberaShallowLoad(ivec2 cell)
 {
@@ -25235,8 +25515,7 @@ vec3 LiberaShallowHll(vec3 left, vec3 right, int axis)
     float vl = (axis == 0 ? left.y : left.z) / max(left.x, 0.000001);
     float vr = (axis == 0 ? right.y : right.z) / max(right.x, 0.000001);
     float cl = sqrt(max(pc.Model.y * left.x, 0.0));
-)LFX"
-R"LFX(    float cr = sqrt(max(pc.Model.y * right.x, 0.0));
+    float cr = sqrt(max(pc.Model.y * right.x, 0.0));
     float plus = max(0.0, max(vl + cl, vr + cr));
     float minus = min(0.0, min(vl - cl, vr - cr));
     return (plus * LiberaShallowFlux(left, axis) - minus * LiberaShallowFlux(right, axis) +
@@ -25419,6 +25698,11 @@ void DivergenceMain(uvec3 id)
             inverseCell.y * inverseCell.y *
             (LiberaFluidWaterNear(volume, LiberaFluidLoad1(cell + ivec2(0, -1)).w) + LiberaFluidWaterNear(volume, LiberaFluidLoad1(cell + ivec2(0, 1)).w));
     }
+    else
+    {
+        // What the drain takes has to come from around it: the pressure lets the flow run together there.
+        divergence += LiberaFluidDrainRate(cell);
+    }
     _Write0[index]=vec4(divergence, solved, 0, 0);
 }
 
@@ -25445,7 +25729,8 @@ void ProjectVelocityMain(uvec3 id)
     uint index = LiberaFluidIndex(cell);
     vec2 inverseCell = vec2(1, 1) / LiberaFluidCellSize();
     vec2 gradient = 0.5 * vec2(
-        LiberaFluidLoad1(cell + ivec2(1, 0)).x - LiberaFluidLoad1(cell - ivec2(1, 0)).x,
+)LFX"
+R"LFX(        LiberaFluidLoad1(cell + ivec2(1, 0)).x - LiberaFluidLoad1(cell - ivec2(1, 0)).x,
         LiberaFluidLoad1(cell + ivec2(0, 1)).x - LiberaFluidLoad1(cell - ivec2(0, 1)).x) * inverseCell;
     vec2 velocity = LiberaFluidLoad0(cell).xy - gradient;
     if (LiberaFluidModelId() == 1)
@@ -25461,8 +25746,7 @@ void ProjectVelocityMain(uvec3 id)
             ivec2 down = cell + ivec2(0, -1), beside = cell + ivec2(1, -1);
             float under = LiberaFluidLoad0(down).w, underBeside = LiberaFluidLoad0(beside).w;
             if (under >= 0.5 && LiberaFluidLoad0(cell + ivec2(0, 1)).w < 0.5)
-)LFX"
-R"LFX(                gradient.y = -LiberaFluidLoad1(down).x * LiberaFluidWaterNear(volume, under) * inverseCell.y;
+                gradient.y = -LiberaFluidLoad1(down).x * LiberaFluidWaterNear(volume, under) * inverseCell.y;
             if (max(under, underBeside) >= 0.5 && LiberaFluidLoad0(cell + ivec2(1, 0)).w < 0.5)
                 gradient.x = (LiberaFluidLoad1(beside).x - LiberaFluidLoad1(down).x) * LiberaFluidWaterNear(under, underBeside) * inverseCell.x;
         }
@@ -25519,6 +25803,7 @@ void MoveWaterMain(uvec3 id)
     if (LiberaFluidInside(right)) next += LiberaFluidWaterEnter(LiberaFluidWaterOutflow(right).x * max(LiberaFluidLoad0(right).w, 0.0), cell);
     if (LiberaFluidInside(down)) next += LiberaFluidWaterEnter(LiberaFluidWaterOutflow(down).w * max(LiberaFluidLoad0(down).w, 0.0), cell);
     if (LiberaFluidInside(up)) next += LiberaFluidWaterEnter(LiberaFluidWaterOutflow(up).z * max(LiberaFluidLoad0(up).w, 0.0), cell);
+    next -= LiberaFluidWaterWhole(next * LiberaFluidDrained(cell));
     next += LiberaFluidWaterWhole(min(max(1.0 - next, 0.0), pc.Source.w * LiberaFluidPourWeight(cell) * pc.Grid.z));
     _Write0[LiberaFluidIndex(cell)]=vec4(0, 0, 0, max(next, 0.0));
 }
@@ -25643,6 +25928,7 @@ void ShallowWaterMain(uvec3 id)
     float guarded = LiberaFluidLoad0(cell).w;
     if (q.x < -0.000001 || q.x > maximumDepth) guarded = 1.0;
     q.x = clamp(q.x, 0.0, maximumDepth);
+    q = q * (1.0 - LiberaFluidDrained(cell)); // the water that goes takes its speed with it
     float source = LiberaFluidSourceWeight(cell);
     q.x += min(maximumDepth - q.x, pc.Grid.z * pc.Source.w * source);
     q.yz += q.x * pc.Grid.z * LiberaFluidAuthoredForce(cell, center.x, 0.0);
@@ -25671,7 +25957,8 @@ vec4 LiberaFluidFieldValue(ivec2 cell)
 
 void RenderFieldsMain(uvec3 id)
 {
-    if (id.x >= uint(pc.Grid.x) || id.y >= uint(pc.Grid.y)) return;
+)LFX"
+R"LFX(    if (id.x >= uint(pc.Grid.x) || id.y >= uint(pc.Grid.y)) return;
     ivec2 cell = ivec2(id.xy);
     vec4 outputColor = LiberaFluidFieldValue(cell);
     imageStore(_Output,ivec2(cell),outputColor);
@@ -25705,8 +25992,7 @@ void LiberaFluidReduce(uvec3 id, int axisCells, int cells)
         for (int x = 0; x < f; ++x)
         {
             ivec2 cell = c * f + ivec2(x, y);
-)LFX"
-R"LFX(            if (cell.x >= n.x || cell.y >= n.y) continue;
+            if (cell.x >= n.x || cell.y >= n.y) continue;
             sum += LiberaFluidFieldValue(cell);
             count += 1.0;
         }
@@ -25860,7 +26146,9 @@ layout(set=0,binding=7,std140) uniform Parameters
     vec4 Reaction;
     vec4 ForceNodes[25];
     vec4 Placement[5];
+    vec4 Drain;
     uint WorldFieldWordCount;
+    float SourceRing;
 } pc;
 #ifndef LIBERA_IMPORT_LIBERAMATH
 #define LIBERA_IMPORT_LIBERAMATH
@@ -26064,10 +26352,10 @@ float LiberaMathTan(float x)
     vec2 reduced = LiberaMathReduce(x);
     float s = LiberaMathKernelSin(reduced.x);
     float c = LiberaMathKernelCos(reduced.x);
-    return (uint(reduced.y) & 1u) != 0u ? -c / s : s / c;
-}
 )LFX"
-R"LFX(vec2 LiberaMathSin2(vec2 x) { return vec2(LiberaMathSin(x.x), LiberaMathSin(x.y)); }
+R"LFX(    return (uint(reduced.y) & 1u) != 0u ? -c / s : s / c;
+}
+vec2 LiberaMathSin2(vec2 x) { return vec2(LiberaMathSin(x.x), LiberaMathSin(x.y)); }
 vec2 LiberaMathCos2(vec2 x) { return vec2(LiberaMathCos(x.x), LiberaMathCos(x.y)); }
 vec3 LiberaMathSin3(vec3 x) { return vec3(LiberaMathSin(x.x), LiberaMathSin(x.y), LiberaMathSin(x.z)); }
 vec3 LiberaMathCos3(vec3 x) { return vec3(LiberaMathCos(x.x), LiberaMathCos(x.y), LiberaMathCos(x.z)); }
@@ -26300,10 +26588,10 @@ vec4 LiberaGpuFbmDerivative3D(vec3 p, uint seed, int octaves, float gain)
     return vec4(value / weight, gradient / weight);
 }
 float LiberaGpuFbm(vec3 p, uint seed, int octaves, float gain) { return clamp(LiberaGpuFbmDerivative3D(p, seed, octaves, gain).x, -1.0, 1.0); }
-float LiberaGpuTurbulence(vec3 p, uint seed, int octaves, float gain)
-{
 )LFX"
-R"LFX(    if (!LiberaGpuFractalDomain(p, octaves, gain)) return 0.0;
+R"LFX(float LiberaGpuTurbulence(vec3 p, uint seed, int octaves, float gain)
+{
+    if (!LiberaGpuFractalDomain(p, octaves, gain)) return 0.0;
     float value = 0.0;
     float amplitude = 1.0;
     float frequency = 1.0;
@@ -26565,9 +26853,9 @@ vec2 LiberaWorldFieldUnpackDensity(uint word)
 // read trilinearly at a world position; xyz the world velocity, w the density (-1 outside its box). Adds its temperature.
 vec4 LiberaWorldFieldFluid(uint header, vec3 p, inout float temperature)
 {
-    vec4 r0 = vec4(LiberaWorldFieldFloat3(header), LiberaWorldFieldFloat(header + 3u));
 )LFX"
-R"LFX(    vec4 r1 = vec4(LiberaWorldFieldFloat3(header + 4u), LiberaWorldFieldFloat(header + 7u));
+R"LFX(    vec4 r0 = vec4(LiberaWorldFieldFloat3(header), LiberaWorldFieldFloat(header + 3u));
+    vec4 r1 = vec4(LiberaWorldFieldFloat3(header + 4u), LiberaWorldFieldFloat(header + 7u));
     vec4 r2 = vec4(LiberaWorldFieldFloat3(header + 8u), LiberaWorldFieldFloat(header + 11u));
     ivec3 dims = ivec3(int(LiberaWorldFieldWord(header + 12u)), int(LiberaWorldFieldWord(header + 13u)),
         int(LiberaWorldFieldWord(header + 14u)));
@@ -26816,9 +27104,9 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
                 for (uint item = LiberaWorldFieldWord(cellStart + c); item < end && visited < 65536u; ++item)
                 {
                     visited += 1u;
-                    uint index = LiberaWorldFieldWord(cellItems + item);
 )LFX"
-R"LFX(                    vec3 q = LiberaWorldFieldFloat3(data + index * 4u);
+R"LFX(                    uint index = LiberaWorldFieldWord(cellItems + item);
+                    vec3 q = LiberaWorldFieldFloat3(data + index * 4u);
                     vec3 delta = q - p;
                     float squared = dot(delta, delta);
                     if (squared > radius * radius) continue;
@@ -27445,8 +27733,22 @@ float LiberaFluidSourceWeight(ivec2 cell)
 {
     vec2 uv = (vec2(cell) + vec2(0.5, 0.5)) / pc.Grid.xy;
     float distanceFromSource = length((uv - pc.Source.xy) * pc.Domain.xy);
-    float weight = clamp(1.0 - distanceFromSource / pc.Source.z, 0.0, 1.0);
+    float weight = clamp(1.0 - abs(distanceFromSource - pc.SourceRing) / pc.Source.z, 0.0, 1.0);
     return weight * weight * LiberaFluidSourceOn();
+}
+// The drain (docs/design/fluid-sources.md section 9): how much of the fluid goes away in a second here.
+float LiberaFluidDrainRate(ivec2 cell)
+{
+    if (pc.Drain.w <= 0.0) return 0.0;
+    vec2 uv = (vec2(cell) + vec2(0.5, 0.5)) / pc.Grid.xy;
+    float weight = clamp(1.0 - length((uv - pc.Drain.xy) * pc.Domain.xy) / pc.Drain.z, 0.0, 1.0);
+    return weight * weight * pc.Drain.w;
+}
+// The part of the water in a cell that this step takes away.
+float LiberaFluidDrained(ivec2 cell)
+{
+    float rate = LiberaFluidDrainRate(cell);
+    return rate > 0.0 ? 1.0 - LiberaMathExp(-rate * pc.Grid.z) : 0.0;
 }
 
 int LiberaFluidModelId() { return int(pc.Model.x + 0.5); }
@@ -27506,7 +27808,7 @@ float LiberaFluidWaterEnter(float amount, ivec2 to)
 {
     return LiberaFluidWaterWhole(min(amount, max(2.0 - LiberaFluidLoad0(to).w, 0.0) * 0.25));
 }
-// The middle of the circle of the source, where its water comes out.
+// The middle of the circle of the source, or of the line of its ring, where its water comes out.
 float LiberaFluidPourRadius()
 {
     vec2 h = LiberaFluidCellSize();
@@ -27517,14 +27819,17 @@ float LiberaFluidPourShare(vec2 position)
     vec2 h = LiberaFluidCellSize();
     vec2 uv = position / pc.Grid.xy;
     float away = length((uv - pc.Source.xy) * pc.Domain.xy);
-    return saturate(0.5 + (LiberaFluidPourRadius() - away) / min(h.x, h.y)) * LiberaFluidSourceOn();
+    return saturate(0.5 + (LiberaFluidPourRadius() - abs(away - pc.SourceRing)) / min(h.x, h.y)) * LiberaFluidSourceOn();
 }
 // How fast the source fills a cell. All of its water goes into the middle of its circle, as much as the soft edge of the circle would give: poured
 // over the whole circle it would be spray.
 float LiberaFluidPourWeight(ivec2 cell)
 {
     float radius = pc.Source.z, core = LiberaFluidPourRadius();
-    return LiberaFluidPourShare(vec2(cell) + vec2(0.5, 0.5)) * radius * radius / (6.0 * core * core);
+    float circle = radius * radius / (6.0 * core * core);
+    // The same for a ring: its soft edge gives a third of its width.
+    if (pc.SourceRing > 0.0) circle = mix(circle, radius / (3.0 * core), saturate(pc.SourceRing / radius));
+    return LiberaFluidPourShare(vec2(cell) + vec2(0.5, 0.5)) * circle;
 }
 // 1 over the way from the centre of a water cell to the surface, in cells, where its neighbour is air; 1 between two water cells.
 float LiberaFluidWaterNear(float a, float b)
@@ -27553,7 +27858,8 @@ float LiberaFluidWaterGather(vec4 a, vec4 b, int axis, float reach, float streng
     if (moved > 0.0) moved = min(moved, 0.25 * min(fa, 1.0 - fb));
     else moved = -min(-moved, 0.25 * min(fb, 1.0 - fa));
     moved = moved * reach + 0.25 * (max(a.w - 1.0, 0.0) - max(b.w - 1.0, 0.0));
-    return moved > 0.0 ? LiberaFluidWaterWhole(moved) : -LiberaFluidWaterWhole(-moved);
+)LFX"
+R"LFX(    return moved > 0.0 ? LiberaFluidWaterWhole(moved) : -LiberaFluidWaterWhole(-moved);
 }
 vec3 LiberaShallowLoad(ivec2 cell)
 {
@@ -27578,8 +27884,7 @@ vec3 LiberaShallowHll(vec3 left, vec3 right, int axis)
     float vl = (axis == 0 ? left.y : left.z) / max(left.x, 0.000001);
     float vr = (axis == 0 ? right.y : right.z) / max(right.x, 0.000001);
     float cl = sqrt(max(pc.Model.y * left.x, 0.0));
-)LFX"
-R"LFX(    float cr = sqrt(max(pc.Model.y * right.x, 0.0));
+    float cr = sqrt(max(pc.Model.y * right.x, 0.0));
     float plus = max(0.0, max(vl + cl, vr + cr));
     float minus = min(0.0, min(vl - cl, vr - cr));
     return (plus * LiberaShallowFlux(left, axis) - minus * LiberaShallowFlux(right, axis) +
@@ -27762,6 +28067,11 @@ void DivergenceMain(uvec3 id)
             inverseCell.y * inverseCell.y *
             (LiberaFluidWaterNear(volume, LiberaFluidLoad1(cell + ivec2(0, -1)).w) + LiberaFluidWaterNear(volume, LiberaFluidLoad1(cell + ivec2(0, 1)).w));
     }
+    else
+    {
+        // What the drain takes has to come from around it: the pressure lets the flow run together there.
+        divergence += LiberaFluidDrainRate(cell);
+    }
     _Write0[index]=vec4(divergence, solved, 0, 0);
 }
 
@@ -27788,7 +28098,8 @@ void ProjectVelocityMain(uvec3 id)
     uint index = LiberaFluidIndex(cell);
     vec2 inverseCell = vec2(1, 1) / LiberaFluidCellSize();
     vec2 gradient = 0.5 * vec2(
-        LiberaFluidLoad1(cell + ivec2(1, 0)).x - LiberaFluidLoad1(cell - ivec2(1, 0)).x,
+)LFX"
+R"LFX(        LiberaFluidLoad1(cell + ivec2(1, 0)).x - LiberaFluidLoad1(cell - ivec2(1, 0)).x,
         LiberaFluidLoad1(cell + ivec2(0, 1)).x - LiberaFluidLoad1(cell - ivec2(0, 1)).x) * inverseCell;
     vec2 velocity = LiberaFluidLoad0(cell).xy - gradient;
     if (LiberaFluidModelId() == 1)
@@ -27804,8 +28115,7 @@ void ProjectVelocityMain(uvec3 id)
             ivec2 down = cell + ivec2(0, -1), beside = cell + ivec2(1, -1);
             float under = LiberaFluidLoad0(down).w, underBeside = LiberaFluidLoad0(beside).w;
             if (under >= 0.5 && LiberaFluidLoad0(cell + ivec2(0, 1)).w < 0.5)
-)LFX"
-R"LFX(                gradient.y = -LiberaFluidLoad1(down).x * LiberaFluidWaterNear(volume, under) * inverseCell.y;
+                gradient.y = -LiberaFluidLoad1(down).x * LiberaFluidWaterNear(volume, under) * inverseCell.y;
             if (max(under, underBeside) >= 0.5 && LiberaFluidLoad0(cell + ivec2(1, 0)).w < 0.5)
                 gradient.x = (LiberaFluidLoad1(beside).x - LiberaFluidLoad1(down).x) * LiberaFluidWaterNear(under, underBeside) * inverseCell.x;
         }
@@ -27862,6 +28172,7 @@ void MoveWaterMain(uvec3 id)
     if (LiberaFluidInside(right)) next += LiberaFluidWaterEnter(LiberaFluidWaterOutflow(right).x * max(LiberaFluidLoad0(right).w, 0.0), cell);
     if (LiberaFluidInside(down)) next += LiberaFluidWaterEnter(LiberaFluidWaterOutflow(down).w * max(LiberaFluidLoad0(down).w, 0.0), cell);
     if (LiberaFluidInside(up)) next += LiberaFluidWaterEnter(LiberaFluidWaterOutflow(up).z * max(LiberaFluidLoad0(up).w, 0.0), cell);
+    next -= LiberaFluidWaterWhole(next * LiberaFluidDrained(cell));
     next += LiberaFluidWaterWhole(min(max(1.0 - next, 0.0), pc.Source.w * LiberaFluidPourWeight(cell) * pc.Grid.z));
     _Write0[LiberaFluidIndex(cell)]=vec4(0, 0, 0, max(next, 0.0));
 }
@@ -27986,6 +28297,7 @@ void ShallowWaterMain(uvec3 id)
     float guarded = LiberaFluidLoad0(cell).w;
     if (q.x < -0.000001 || q.x > maximumDepth) guarded = 1.0;
     q.x = clamp(q.x, 0.0, maximumDepth);
+    q = q * (1.0 - LiberaFluidDrained(cell)); // the water that goes takes its speed with it
     float source = LiberaFluidSourceWeight(cell);
     q.x += min(maximumDepth - q.x, pc.Grid.z * pc.Source.w * source);
     q.yz += q.x * pc.Grid.z * LiberaFluidAuthoredForce(cell, center.x, 0.0);
@@ -28014,7 +28326,8 @@ vec4 LiberaFluidFieldValue(ivec2 cell)
 
 void RenderFieldsMain(uvec3 id)
 {
-    if (id.x >= uint(pc.Grid.x) || id.y >= uint(pc.Grid.y)) return;
+)LFX"
+R"LFX(    if (id.x >= uint(pc.Grid.x) || id.y >= uint(pc.Grid.y)) return;
     ivec2 cell = ivec2(id.xy);
     vec4 outputColor = LiberaFluidFieldValue(cell);
     imageStore(_Output,ivec2(cell),outputColor);
@@ -28048,8 +28361,7 @@ void LiberaFluidReduce(uvec3 id, int axisCells, int cells)
         for (int x = 0; x < f; ++x)
         {
             ivec2 cell = c * f + ivec2(x, y);
-)LFX"
-R"LFX(            if (cell.x >= n.x || cell.y >= n.y) continue;
+            if (cell.x >= n.x || cell.y >= n.y) continue;
             sum += LiberaFluidFieldValue(cell);
             count += 1.0;
         }
@@ -28203,7 +28515,9 @@ layout(set=0,binding=7,std140) uniform Parameters
     vec4 Reaction;
     vec4 ForceNodes[25];
     vec4 Placement[5];
+    vec4 Drain;
     uint WorldFieldWordCount;
+    float SourceRing;
 } pc;
 #ifndef LIBERA_IMPORT_LIBERAMATH
 #define LIBERA_IMPORT_LIBERAMATH
@@ -28407,10 +28721,10 @@ float LiberaMathTan(float x)
     vec2 reduced = LiberaMathReduce(x);
     float s = LiberaMathKernelSin(reduced.x);
     float c = LiberaMathKernelCos(reduced.x);
-    return (uint(reduced.y) & 1u) != 0u ? -c / s : s / c;
-}
 )LFX"
-R"LFX(vec2 LiberaMathSin2(vec2 x) { return vec2(LiberaMathSin(x.x), LiberaMathSin(x.y)); }
+R"LFX(    return (uint(reduced.y) & 1u) != 0u ? -c / s : s / c;
+}
+vec2 LiberaMathSin2(vec2 x) { return vec2(LiberaMathSin(x.x), LiberaMathSin(x.y)); }
 vec2 LiberaMathCos2(vec2 x) { return vec2(LiberaMathCos(x.x), LiberaMathCos(x.y)); }
 vec3 LiberaMathSin3(vec3 x) { return vec3(LiberaMathSin(x.x), LiberaMathSin(x.y), LiberaMathSin(x.z)); }
 vec3 LiberaMathCos3(vec3 x) { return vec3(LiberaMathCos(x.x), LiberaMathCos(x.y), LiberaMathCos(x.z)); }
@@ -28643,10 +28957,10 @@ vec4 LiberaGpuFbmDerivative3D(vec3 p, uint seed, int octaves, float gain)
     return vec4(value / weight, gradient / weight);
 }
 float LiberaGpuFbm(vec3 p, uint seed, int octaves, float gain) { return clamp(LiberaGpuFbmDerivative3D(p, seed, octaves, gain).x, -1.0, 1.0); }
-float LiberaGpuTurbulence(vec3 p, uint seed, int octaves, float gain)
-{
 )LFX"
-R"LFX(    if (!LiberaGpuFractalDomain(p, octaves, gain)) return 0.0;
+R"LFX(float LiberaGpuTurbulence(vec3 p, uint seed, int octaves, float gain)
+{
+    if (!LiberaGpuFractalDomain(p, octaves, gain)) return 0.0;
     float value = 0.0;
     float amplitude = 1.0;
     float frequency = 1.0;
@@ -28908,9 +29222,9 @@ vec2 LiberaWorldFieldUnpackDensity(uint word)
 // read trilinearly at a world position; xyz the world velocity, w the density (-1 outside its box). Adds its temperature.
 vec4 LiberaWorldFieldFluid(uint header, vec3 p, inout float temperature)
 {
-    vec4 r0 = vec4(LiberaWorldFieldFloat3(header), LiberaWorldFieldFloat(header + 3u));
 )LFX"
-R"LFX(    vec4 r1 = vec4(LiberaWorldFieldFloat3(header + 4u), LiberaWorldFieldFloat(header + 7u));
+R"LFX(    vec4 r0 = vec4(LiberaWorldFieldFloat3(header), LiberaWorldFieldFloat(header + 3u));
+    vec4 r1 = vec4(LiberaWorldFieldFloat3(header + 4u), LiberaWorldFieldFloat(header + 7u));
     vec4 r2 = vec4(LiberaWorldFieldFloat3(header + 8u), LiberaWorldFieldFloat(header + 11u));
     ivec3 dims = ivec3(int(LiberaWorldFieldWord(header + 12u)), int(LiberaWorldFieldWord(header + 13u)),
         int(LiberaWorldFieldWord(header + 14u)));
@@ -29159,9 +29473,9 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
                 for (uint item = LiberaWorldFieldWord(cellStart + c); item < end && visited < 65536u; ++item)
                 {
                     visited += 1u;
-                    uint index = LiberaWorldFieldWord(cellItems + item);
 )LFX"
-R"LFX(                    vec3 q = LiberaWorldFieldFloat3(data + index * 4u);
+R"LFX(                    uint index = LiberaWorldFieldWord(cellItems + item);
+                    vec3 q = LiberaWorldFieldFloat3(data + index * 4u);
                     vec3 delta = q - p;
                     float squared = dot(delta, delta);
                     if (squared > radius * radius) continue;
@@ -29788,8 +30102,22 @@ float LiberaFluidSourceWeight(ivec2 cell)
 {
     vec2 uv = (vec2(cell) + vec2(0.5, 0.5)) / pc.Grid.xy;
     float distanceFromSource = length((uv - pc.Source.xy) * pc.Domain.xy);
-    float weight = clamp(1.0 - distanceFromSource / pc.Source.z, 0.0, 1.0);
+    float weight = clamp(1.0 - abs(distanceFromSource - pc.SourceRing) / pc.Source.z, 0.0, 1.0);
     return weight * weight * LiberaFluidSourceOn();
+}
+// The drain (docs/design/fluid-sources.md section 9): how much of the fluid goes away in a second here.
+float LiberaFluidDrainRate(ivec2 cell)
+{
+    if (pc.Drain.w <= 0.0) return 0.0;
+    vec2 uv = (vec2(cell) + vec2(0.5, 0.5)) / pc.Grid.xy;
+    float weight = clamp(1.0 - length((uv - pc.Drain.xy) * pc.Domain.xy) / pc.Drain.z, 0.0, 1.0);
+    return weight * weight * pc.Drain.w;
+}
+// The part of the water in a cell that this step takes away.
+float LiberaFluidDrained(ivec2 cell)
+{
+    float rate = LiberaFluidDrainRate(cell);
+    return rate > 0.0 ? 1.0 - LiberaMathExp(-rate * pc.Grid.z) : 0.0;
 }
 
 int LiberaFluidModelId() { return int(pc.Model.x + 0.5); }
@@ -29849,7 +30177,7 @@ float LiberaFluidWaterEnter(float amount, ivec2 to)
 {
     return LiberaFluidWaterWhole(min(amount, max(2.0 - LiberaFluidLoad0(to).w, 0.0) * 0.25));
 }
-// The middle of the circle of the source, where its water comes out.
+// The middle of the circle of the source, or of the line of its ring, where its water comes out.
 float LiberaFluidPourRadius()
 {
     vec2 h = LiberaFluidCellSize();
@@ -29860,14 +30188,17 @@ float LiberaFluidPourShare(vec2 position)
     vec2 h = LiberaFluidCellSize();
     vec2 uv = position / pc.Grid.xy;
     float away = length((uv - pc.Source.xy) * pc.Domain.xy);
-    return saturate(0.5 + (LiberaFluidPourRadius() - away) / min(h.x, h.y)) * LiberaFluidSourceOn();
+    return saturate(0.5 + (LiberaFluidPourRadius() - abs(away - pc.SourceRing)) / min(h.x, h.y)) * LiberaFluidSourceOn();
 }
 // How fast the source fills a cell. All of its water goes into the middle of its circle, as much as the soft edge of the circle would give: poured
 // over the whole circle it would be spray.
 float LiberaFluidPourWeight(ivec2 cell)
 {
     float radius = pc.Source.z, core = LiberaFluidPourRadius();
-    return LiberaFluidPourShare(vec2(cell) + vec2(0.5, 0.5)) * radius * radius / (6.0 * core * core);
+    float circle = radius * radius / (6.0 * core * core);
+    // The same for a ring: its soft edge gives a third of its width.
+    if (pc.SourceRing > 0.0) circle = mix(circle, radius / (3.0 * core), saturate(pc.SourceRing / radius));
+    return LiberaFluidPourShare(vec2(cell) + vec2(0.5, 0.5)) * circle;
 }
 // 1 over the way from the centre of a water cell to the surface, in cells, where its neighbour is air; 1 between two water cells.
 float LiberaFluidWaterNear(float a, float b)
@@ -29896,7 +30227,8 @@ float LiberaFluidWaterGather(vec4 a, vec4 b, int axis, float reach, float streng
     if (moved > 0.0) moved = min(moved, 0.25 * min(fa, 1.0 - fb));
     else moved = -min(-moved, 0.25 * min(fb, 1.0 - fa));
     moved = moved * reach + 0.25 * (max(a.w - 1.0, 0.0) - max(b.w - 1.0, 0.0));
-    return moved > 0.0 ? LiberaFluidWaterWhole(moved) : -LiberaFluidWaterWhole(-moved);
+)LFX"
+R"LFX(    return moved > 0.0 ? LiberaFluidWaterWhole(moved) : -LiberaFluidWaterWhole(-moved);
 }
 vec3 LiberaShallowLoad(ivec2 cell)
 {
@@ -29921,8 +30253,7 @@ vec3 LiberaShallowHll(vec3 left, vec3 right, int axis)
     float vl = (axis == 0 ? left.y : left.z) / max(left.x, 0.000001);
     float vr = (axis == 0 ? right.y : right.z) / max(right.x, 0.000001);
     float cl = sqrt(max(pc.Model.y * left.x, 0.0));
-)LFX"
-R"LFX(    float cr = sqrt(max(pc.Model.y * right.x, 0.0));
+    float cr = sqrt(max(pc.Model.y * right.x, 0.0));
     float plus = max(0.0, max(vl + cl, vr + cr));
     float minus = min(0.0, min(vl - cl, vr - cr));
     return (plus * LiberaShallowFlux(left, axis) - minus * LiberaShallowFlux(right, axis) +
@@ -30105,6 +30436,11 @@ void DivergenceMain(uvec3 id)
             inverseCell.y * inverseCell.y *
             (LiberaFluidWaterNear(volume, LiberaFluidLoad1(cell + ivec2(0, -1)).w) + LiberaFluidWaterNear(volume, LiberaFluidLoad1(cell + ivec2(0, 1)).w));
     }
+    else
+    {
+        // What the drain takes has to come from around it: the pressure lets the flow run together there.
+        divergence += LiberaFluidDrainRate(cell);
+    }
     _Write0[index]=vec4(divergence, solved, 0, 0);
 }
 
@@ -30131,7 +30467,8 @@ void ProjectVelocityMain(uvec3 id)
     uint index = LiberaFluidIndex(cell);
     vec2 inverseCell = vec2(1, 1) / LiberaFluidCellSize();
     vec2 gradient = 0.5 * vec2(
-        LiberaFluidLoad1(cell + ivec2(1, 0)).x - LiberaFluidLoad1(cell - ivec2(1, 0)).x,
+)LFX"
+R"LFX(        LiberaFluidLoad1(cell + ivec2(1, 0)).x - LiberaFluidLoad1(cell - ivec2(1, 0)).x,
         LiberaFluidLoad1(cell + ivec2(0, 1)).x - LiberaFluidLoad1(cell - ivec2(0, 1)).x) * inverseCell;
     vec2 velocity = LiberaFluidLoad0(cell).xy - gradient;
     if (LiberaFluidModelId() == 1)
@@ -30147,8 +30484,7 @@ void ProjectVelocityMain(uvec3 id)
             ivec2 down = cell + ivec2(0, -1), beside = cell + ivec2(1, -1);
             float under = LiberaFluidLoad0(down).w, underBeside = LiberaFluidLoad0(beside).w;
             if (under >= 0.5 && LiberaFluidLoad0(cell + ivec2(0, 1)).w < 0.5)
-)LFX"
-R"LFX(                gradient.y = -LiberaFluidLoad1(down).x * LiberaFluidWaterNear(volume, under) * inverseCell.y;
+                gradient.y = -LiberaFluidLoad1(down).x * LiberaFluidWaterNear(volume, under) * inverseCell.y;
             if (max(under, underBeside) >= 0.5 && LiberaFluidLoad0(cell + ivec2(1, 0)).w < 0.5)
                 gradient.x = (LiberaFluidLoad1(beside).x - LiberaFluidLoad1(down).x) * LiberaFluidWaterNear(under, underBeside) * inverseCell.x;
         }
@@ -30205,6 +30541,7 @@ void MoveWaterMain(uvec3 id)
     if (LiberaFluidInside(right)) next += LiberaFluidWaterEnter(LiberaFluidWaterOutflow(right).x * max(LiberaFluidLoad0(right).w, 0.0), cell);
     if (LiberaFluidInside(down)) next += LiberaFluidWaterEnter(LiberaFluidWaterOutflow(down).w * max(LiberaFluidLoad0(down).w, 0.0), cell);
     if (LiberaFluidInside(up)) next += LiberaFluidWaterEnter(LiberaFluidWaterOutflow(up).z * max(LiberaFluidLoad0(up).w, 0.0), cell);
+    next -= LiberaFluidWaterWhole(next * LiberaFluidDrained(cell));
     next += LiberaFluidWaterWhole(min(max(1.0 - next, 0.0), pc.Source.w * LiberaFluidPourWeight(cell) * pc.Grid.z));
     _Write0[LiberaFluidIndex(cell)]=vec4(0, 0, 0, max(next, 0.0));
 }
@@ -30329,6 +30666,7 @@ void ShallowWaterMain(uvec3 id)
     float guarded = LiberaFluidLoad0(cell).w;
     if (q.x < -0.000001 || q.x > maximumDepth) guarded = 1.0;
     q.x = clamp(q.x, 0.0, maximumDepth);
+    q = q * (1.0 - LiberaFluidDrained(cell)); // the water that goes takes its speed with it
     float source = LiberaFluidSourceWeight(cell);
     q.x += min(maximumDepth - q.x, pc.Grid.z * pc.Source.w * source);
     q.yz += q.x * pc.Grid.z * LiberaFluidAuthoredForce(cell, center.x, 0.0);
@@ -30357,7 +30695,8 @@ vec4 LiberaFluidFieldValue(ivec2 cell)
 
 void RenderFieldsMain(uvec3 id)
 {
-    if (id.x >= uint(pc.Grid.x) || id.y >= uint(pc.Grid.y)) return;
+)LFX"
+R"LFX(    if (id.x >= uint(pc.Grid.x) || id.y >= uint(pc.Grid.y)) return;
     ivec2 cell = ivec2(id.xy);
     vec4 outputColor = LiberaFluidFieldValue(cell);
     imageStore(_Output,ivec2(cell),outputColor);
@@ -30391,8 +30730,7 @@ void LiberaFluidReduce(uvec3 id, int axisCells, int cells)
         for (int x = 0; x < f; ++x)
         {
             ivec2 cell = c * f + ivec2(x, y);
-)LFX"
-R"LFX(            if (cell.x >= n.x || cell.y >= n.y) continue;
+            if (cell.x >= n.x || cell.y >= n.y) continue;
             sum += LiberaFluidFieldValue(cell);
             count += 1.0;
         }
@@ -30546,7 +30884,9 @@ layout(set=0,binding=7,std140) uniform Parameters
     vec4 Reaction;
     vec4 ForceNodes[25];
     vec4 Placement[5];
+    vec4 Drain;
     uint WorldFieldWordCount;
+    float SourceRing;
 } pc;
 #ifndef LIBERA_IMPORT_LIBERAMATH
 #define LIBERA_IMPORT_LIBERAMATH
@@ -30750,10 +31090,10 @@ float LiberaMathTan(float x)
     vec2 reduced = LiberaMathReduce(x);
     float s = LiberaMathKernelSin(reduced.x);
     float c = LiberaMathKernelCos(reduced.x);
-    return (uint(reduced.y) & 1u) != 0u ? -c / s : s / c;
-}
 )LFX"
-R"LFX(vec2 LiberaMathSin2(vec2 x) { return vec2(LiberaMathSin(x.x), LiberaMathSin(x.y)); }
+R"LFX(    return (uint(reduced.y) & 1u) != 0u ? -c / s : s / c;
+}
+vec2 LiberaMathSin2(vec2 x) { return vec2(LiberaMathSin(x.x), LiberaMathSin(x.y)); }
 vec2 LiberaMathCos2(vec2 x) { return vec2(LiberaMathCos(x.x), LiberaMathCos(x.y)); }
 vec3 LiberaMathSin3(vec3 x) { return vec3(LiberaMathSin(x.x), LiberaMathSin(x.y), LiberaMathSin(x.z)); }
 vec3 LiberaMathCos3(vec3 x) { return vec3(LiberaMathCos(x.x), LiberaMathCos(x.y), LiberaMathCos(x.z)); }
@@ -30986,10 +31326,10 @@ vec4 LiberaGpuFbmDerivative3D(vec3 p, uint seed, int octaves, float gain)
     return vec4(value / weight, gradient / weight);
 }
 float LiberaGpuFbm(vec3 p, uint seed, int octaves, float gain) { return clamp(LiberaGpuFbmDerivative3D(p, seed, octaves, gain).x, -1.0, 1.0); }
-float LiberaGpuTurbulence(vec3 p, uint seed, int octaves, float gain)
-{
 )LFX"
-R"LFX(    if (!LiberaGpuFractalDomain(p, octaves, gain)) return 0.0;
+R"LFX(float LiberaGpuTurbulence(vec3 p, uint seed, int octaves, float gain)
+{
+    if (!LiberaGpuFractalDomain(p, octaves, gain)) return 0.0;
     float value = 0.0;
     float amplitude = 1.0;
     float frequency = 1.0;
@@ -31251,9 +31591,9 @@ vec2 LiberaWorldFieldUnpackDensity(uint word)
 // read trilinearly at a world position; xyz the world velocity, w the density (-1 outside its box). Adds its temperature.
 vec4 LiberaWorldFieldFluid(uint header, vec3 p, inout float temperature)
 {
-    vec4 r0 = vec4(LiberaWorldFieldFloat3(header), LiberaWorldFieldFloat(header + 3u));
 )LFX"
-R"LFX(    vec4 r1 = vec4(LiberaWorldFieldFloat3(header + 4u), LiberaWorldFieldFloat(header + 7u));
+R"LFX(    vec4 r0 = vec4(LiberaWorldFieldFloat3(header), LiberaWorldFieldFloat(header + 3u));
+    vec4 r1 = vec4(LiberaWorldFieldFloat3(header + 4u), LiberaWorldFieldFloat(header + 7u));
     vec4 r2 = vec4(LiberaWorldFieldFloat3(header + 8u), LiberaWorldFieldFloat(header + 11u));
     ivec3 dims = ivec3(int(LiberaWorldFieldWord(header + 12u)), int(LiberaWorldFieldWord(header + 13u)),
         int(LiberaWorldFieldWord(header + 14u)));
@@ -31502,9 +31842,9 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
                 for (uint item = LiberaWorldFieldWord(cellStart + c); item < end && visited < 65536u; ++item)
                 {
                     visited += 1u;
-                    uint index = LiberaWorldFieldWord(cellItems + item);
 )LFX"
-R"LFX(                    vec3 q = LiberaWorldFieldFloat3(data + index * 4u);
+R"LFX(                    uint index = LiberaWorldFieldWord(cellItems + item);
+                    vec3 q = LiberaWorldFieldFloat3(data + index * 4u);
                     vec3 delta = q - p;
                     float squared = dot(delta, delta);
                     if (squared > radius * radius) continue;
@@ -32131,8 +32471,22 @@ float LiberaFluidSourceWeight(ivec2 cell)
 {
     vec2 uv = (vec2(cell) + vec2(0.5, 0.5)) / pc.Grid.xy;
     float distanceFromSource = length((uv - pc.Source.xy) * pc.Domain.xy);
-    float weight = clamp(1.0 - distanceFromSource / pc.Source.z, 0.0, 1.0);
+    float weight = clamp(1.0 - abs(distanceFromSource - pc.SourceRing) / pc.Source.z, 0.0, 1.0);
     return weight * weight * LiberaFluidSourceOn();
+}
+// The drain (docs/design/fluid-sources.md section 9): how much of the fluid goes away in a second here.
+float LiberaFluidDrainRate(ivec2 cell)
+{
+    if (pc.Drain.w <= 0.0) return 0.0;
+    vec2 uv = (vec2(cell) + vec2(0.5, 0.5)) / pc.Grid.xy;
+    float weight = clamp(1.0 - length((uv - pc.Drain.xy) * pc.Domain.xy) / pc.Drain.z, 0.0, 1.0);
+    return weight * weight * pc.Drain.w;
+}
+// The part of the water in a cell that this step takes away.
+float LiberaFluidDrained(ivec2 cell)
+{
+    float rate = LiberaFluidDrainRate(cell);
+    return rate > 0.0 ? 1.0 - LiberaMathExp(-rate * pc.Grid.z) : 0.0;
 }
 
 int LiberaFluidModelId() { return int(pc.Model.x + 0.5); }
@@ -32192,7 +32546,7 @@ float LiberaFluidWaterEnter(float amount, ivec2 to)
 {
     return LiberaFluidWaterWhole(min(amount, max(2.0 - LiberaFluidLoad0(to).w, 0.0) * 0.25));
 }
-// The middle of the circle of the source, where its water comes out.
+// The middle of the circle of the source, or of the line of its ring, where its water comes out.
 float LiberaFluidPourRadius()
 {
     vec2 h = LiberaFluidCellSize();
@@ -32203,14 +32557,17 @@ float LiberaFluidPourShare(vec2 position)
     vec2 h = LiberaFluidCellSize();
     vec2 uv = position / pc.Grid.xy;
     float away = length((uv - pc.Source.xy) * pc.Domain.xy);
-    return saturate(0.5 + (LiberaFluidPourRadius() - away) / min(h.x, h.y)) * LiberaFluidSourceOn();
+    return saturate(0.5 + (LiberaFluidPourRadius() - abs(away - pc.SourceRing)) / min(h.x, h.y)) * LiberaFluidSourceOn();
 }
 // How fast the source fills a cell. All of its water goes into the middle of its circle, as much as the soft edge of the circle would give: poured
 // over the whole circle it would be spray.
 float LiberaFluidPourWeight(ivec2 cell)
 {
     float radius = pc.Source.z, core = LiberaFluidPourRadius();
-    return LiberaFluidPourShare(vec2(cell) + vec2(0.5, 0.5)) * radius * radius / (6.0 * core * core);
+    float circle = radius * radius / (6.0 * core * core);
+    // The same for a ring: its soft edge gives a third of its width.
+    if (pc.SourceRing > 0.0) circle = mix(circle, radius / (3.0 * core), saturate(pc.SourceRing / radius));
+    return LiberaFluidPourShare(vec2(cell) + vec2(0.5, 0.5)) * circle;
 }
 // 1 over the way from the centre of a water cell to the surface, in cells, where its neighbour is air; 1 between two water cells.
 float LiberaFluidWaterNear(float a, float b)
@@ -32239,7 +32596,8 @@ float LiberaFluidWaterGather(vec4 a, vec4 b, int axis, float reach, float streng
     if (moved > 0.0) moved = min(moved, 0.25 * min(fa, 1.0 - fb));
     else moved = -min(-moved, 0.25 * min(fb, 1.0 - fa));
     moved = moved * reach + 0.25 * (max(a.w - 1.0, 0.0) - max(b.w - 1.0, 0.0));
-    return moved > 0.0 ? LiberaFluidWaterWhole(moved) : -LiberaFluidWaterWhole(-moved);
+)LFX"
+R"LFX(    return moved > 0.0 ? LiberaFluidWaterWhole(moved) : -LiberaFluidWaterWhole(-moved);
 }
 vec3 LiberaShallowLoad(ivec2 cell)
 {
@@ -32264,8 +32622,7 @@ vec3 LiberaShallowHll(vec3 left, vec3 right, int axis)
     float vl = (axis == 0 ? left.y : left.z) / max(left.x, 0.000001);
     float vr = (axis == 0 ? right.y : right.z) / max(right.x, 0.000001);
     float cl = sqrt(max(pc.Model.y * left.x, 0.0));
-)LFX"
-R"LFX(    float cr = sqrt(max(pc.Model.y * right.x, 0.0));
+    float cr = sqrt(max(pc.Model.y * right.x, 0.0));
     float plus = max(0.0, max(vl + cl, vr + cr));
     float minus = min(0.0, min(vl - cl, vr - cr));
     return (plus * LiberaShallowFlux(left, axis) - minus * LiberaShallowFlux(right, axis) +
@@ -32448,6 +32805,11 @@ void DivergenceMain(uvec3 id)
             inverseCell.y * inverseCell.y *
             (LiberaFluidWaterNear(volume, LiberaFluidLoad1(cell + ivec2(0, -1)).w) + LiberaFluidWaterNear(volume, LiberaFluidLoad1(cell + ivec2(0, 1)).w));
     }
+    else
+    {
+        // What the drain takes has to come from around it: the pressure lets the flow run together there.
+        divergence += LiberaFluidDrainRate(cell);
+    }
     _Write0[index]=vec4(divergence, solved, 0, 0);
 }
 
@@ -32474,7 +32836,8 @@ void ProjectVelocityMain(uvec3 id)
     uint index = LiberaFluidIndex(cell);
     vec2 inverseCell = vec2(1, 1) / LiberaFluidCellSize();
     vec2 gradient = 0.5 * vec2(
-        LiberaFluidLoad1(cell + ivec2(1, 0)).x - LiberaFluidLoad1(cell - ivec2(1, 0)).x,
+)LFX"
+R"LFX(        LiberaFluidLoad1(cell + ivec2(1, 0)).x - LiberaFluidLoad1(cell - ivec2(1, 0)).x,
         LiberaFluidLoad1(cell + ivec2(0, 1)).x - LiberaFluidLoad1(cell - ivec2(0, 1)).x) * inverseCell;
     vec2 velocity = LiberaFluidLoad0(cell).xy - gradient;
     if (LiberaFluidModelId() == 1)
@@ -32490,8 +32853,7 @@ void ProjectVelocityMain(uvec3 id)
             ivec2 down = cell + ivec2(0, -1), beside = cell + ivec2(1, -1);
             float under = LiberaFluidLoad0(down).w, underBeside = LiberaFluidLoad0(beside).w;
             if (under >= 0.5 && LiberaFluidLoad0(cell + ivec2(0, 1)).w < 0.5)
-)LFX"
-R"LFX(                gradient.y = -LiberaFluidLoad1(down).x * LiberaFluidWaterNear(volume, under) * inverseCell.y;
+                gradient.y = -LiberaFluidLoad1(down).x * LiberaFluidWaterNear(volume, under) * inverseCell.y;
             if (max(under, underBeside) >= 0.5 && LiberaFluidLoad0(cell + ivec2(1, 0)).w < 0.5)
                 gradient.x = (LiberaFluidLoad1(beside).x - LiberaFluidLoad1(down).x) * LiberaFluidWaterNear(under, underBeside) * inverseCell.x;
         }
@@ -32548,6 +32910,7 @@ void MoveWaterMain(uvec3 id)
     if (LiberaFluidInside(right)) next += LiberaFluidWaterEnter(LiberaFluidWaterOutflow(right).x * max(LiberaFluidLoad0(right).w, 0.0), cell);
     if (LiberaFluidInside(down)) next += LiberaFluidWaterEnter(LiberaFluidWaterOutflow(down).w * max(LiberaFluidLoad0(down).w, 0.0), cell);
     if (LiberaFluidInside(up)) next += LiberaFluidWaterEnter(LiberaFluidWaterOutflow(up).z * max(LiberaFluidLoad0(up).w, 0.0), cell);
+    next -= LiberaFluidWaterWhole(next * LiberaFluidDrained(cell));
     next += LiberaFluidWaterWhole(min(max(1.0 - next, 0.0), pc.Source.w * LiberaFluidPourWeight(cell) * pc.Grid.z));
     _Write0[LiberaFluidIndex(cell)]=vec4(0, 0, 0, max(next, 0.0));
 }
@@ -32672,6 +33035,7 @@ void ShallowWaterMain(uvec3 id)
     float guarded = LiberaFluidLoad0(cell).w;
     if (q.x < -0.000001 || q.x > maximumDepth) guarded = 1.0;
     q.x = clamp(q.x, 0.0, maximumDepth);
+    q = q * (1.0 - LiberaFluidDrained(cell)); // the water that goes takes its speed with it
     float source = LiberaFluidSourceWeight(cell);
     q.x += min(maximumDepth - q.x, pc.Grid.z * pc.Source.w * source);
     q.yz += q.x * pc.Grid.z * LiberaFluidAuthoredForce(cell, center.x, 0.0);
@@ -32700,7 +33064,8 @@ vec4 LiberaFluidFieldValue(ivec2 cell)
 
 void RenderFieldsMain(uvec3 id)
 {
-    if (id.x >= uint(pc.Grid.x) || id.y >= uint(pc.Grid.y)) return;
+)LFX"
+R"LFX(    if (id.x >= uint(pc.Grid.x) || id.y >= uint(pc.Grid.y)) return;
     ivec2 cell = ivec2(id.xy);
     vec4 outputColor = LiberaFluidFieldValue(cell);
     imageStore(_Output,ivec2(cell),outputColor);
@@ -32734,8 +33099,7 @@ void LiberaFluidReduce(uvec3 id, int axisCells, int cells)
         for (int x = 0; x < f; ++x)
         {
             ivec2 cell = c * f + ivec2(x, y);
-)LFX"
-R"LFX(            if (cell.x >= n.x || cell.y >= n.y) continue;
+            if (cell.x >= n.x || cell.y >= n.y) continue;
             sum += LiberaFluidFieldValue(cell);
             count += 1.0;
         }
@@ -32889,7 +33253,9 @@ layout(set=0,binding=7,std140) uniform Parameters
     vec4 Reaction;
     vec4 ForceNodes[25];
     vec4 Placement[5];
+    vec4 Drain;
     uint WorldFieldWordCount;
+    float SourceRing;
 } pc;
 #ifndef LIBERA_IMPORT_LIBERAMATH
 #define LIBERA_IMPORT_LIBERAMATH
@@ -33093,10 +33459,10 @@ float LiberaMathTan(float x)
     vec2 reduced = LiberaMathReduce(x);
     float s = LiberaMathKernelSin(reduced.x);
     float c = LiberaMathKernelCos(reduced.x);
-    return (uint(reduced.y) & 1u) != 0u ? -c / s : s / c;
-}
 )LFX"
-R"LFX(vec2 LiberaMathSin2(vec2 x) { return vec2(LiberaMathSin(x.x), LiberaMathSin(x.y)); }
+R"LFX(    return (uint(reduced.y) & 1u) != 0u ? -c / s : s / c;
+}
+vec2 LiberaMathSin2(vec2 x) { return vec2(LiberaMathSin(x.x), LiberaMathSin(x.y)); }
 vec2 LiberaMathCos2(vec2 x) { return vec2(LiberaMathCos(x.x), LiberaMathCos(x.y)); }
 vec3 LiberaMathSin3(vec3 x) { return vec3(LiberaMathSin(x.x), LiberaMathSin(x.y), LiberaMathSin(x.z)); }
 vec3 LiberaMathCos3(vec3 x) { return vec3(LiberaMathCos(x.x), LiberaMathCos(x.y), LiberaMathCos(x.z)); }
@@ -33329,10 +33695,10 @@ vec4 LiberaGpuFbmDerivative3D(vec3 p, uint seed, int octaves, float gain)
     return vec4(value / weight, gradient / weight);
 }
 float LiberaGpuFbm(vec3 p, uint seed, int octaves, float gain) { return clamp(LiberaGpuFbmDerivative3D(p, seed, octaves, gain).x, -1.0, 1.0); }
-float LiberaGpuTurbulence(vec3 p, uint seed, int octaves, float gain)
-{
 )LFX"
-R"LFX(    if (!LiberaGpuFractalDomain(p, octaves, gain)) return 0.0;
+R"LFX(float LiberaGpuTurbulence(vec3 p, uint seed, int octaves, float gain)
+{
+    if (!LiberaGpuFractalDomain(p, octaves, gain)) return 0.0;
     float value = 0.0;
     float amplitude = 1.0;
     float frequency = 1.0;
@@ -33594,9 +33960,9 @@ vec2 LiberaWorldFieldUnpackDensity(uint word)
 // read trilinearly at a world position; xyz the world velocity, w the density (-1 outside its box). Adds its temperature.
 vec4 LiberaWorldFieldFluid(uint header, vec3 p, inout float temperature)
 {
-    vec4 r0 = vec4(LiberaWorldFieldFloat3(header), LiberaWorldFieldFloat(header + 3u));
 )LFX"
-R"LFX(    vec4 r1 = vec4(LiberaWorldFieldFloat3(header + 4u), LiberaWorldFieldFloat(header + 7u));
+R"LFX(    vec4 r0 = vec4(LiberaWorldFieldFloat3(header), LiberaWorldFieldFloat(header + 3u));
+    vec4 r1 = vec4(LiberaWorldFieldFloat3(header + 4u), LiberaWorldFieldFloat(header + 7u));
     vec4 r2 = vec4(LiberaWorldFieldFloat3(header + 8u), LiberaWorldFieldFloat(header + 11u));
     ivec3 dims = ivec3(int(LiberaWorldFieldWord(header + 12u)), int(LiberaWorldFieldWord(header + 13u)),
         int(LiberaWorldFieldWord(header + 14u)));
@@ -33845,9 +34211,9 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
                 for (uint item = LiberaWorldFieldWord(cellStart + c); item < end && visited < 65536u; ++item)
                 {
                     visited += 1u;
-                    uint index = LiberaWorldFieldWord(cellItems + item);
 )LFX"
-R"LFX(                    vec3 q = LiberaWorldFieldFloat3(data + index * 4u);
+R"LFX(                    uint index = LiberaWorldFieldWord(cellItems + item);
+                    vec3 q = LiberaWorldFieldFloat3(data + index * 4u);
                     vec3 delta = q - p;
                     float squared = dot(delta, delta);
                     if (squared > radius * radius) continue;
@@ -34474,8 +34840,22 @@ float LiberaFluidSourceWeight(ivec2 cell)
 {
     vec2 uv = (vec2(cell) + vec2(0.5, 0.5)) / pc.Grid.xy;
     float distanceFromSource = length((uv - pc.Source.xy) * pc.Domain.xy);
-    float weight = clamp(1.0 - distanceFromSource / pc.Source.z, 0.0, 1.0);
+    float weight = clamp(1.0 - abs(distanceFromSource - pc.SourceRing) / pc.Source.z, 0.0, 1.0);
     return weight * weight * LiberaFluidSourceOn();
+}
+// The drain (docs/design/fluid-sources.md section 9): how much of the fluid goes away in a second here.
+float LiberaFluidDrainRate(ivec2 cell)
+{
+    if (pc.Drain.w <= 0.0) return 0.0;
+    vec2 uv = (vec2(cell) + vec2(0.5, 0.5)) / pc.Grid.xy;
+    float weight = clamp(1.0 - length((uv - pc.Drain.xy) * pc.Domain.xy) / pc.Drain.z, 0.0, 1.0);
+    return weight * weight * pc.Drain.w;
+}
+// The part of the water in a cell that this step takes away.
+float LiberaFluidDrained(ivec2 cell)
+{
+    float rate = LiberaFluidDrainRate(cell);
+    return rate > 0.0 ? 1.0 - LiberaMathExp(-rate * pc.Grid.z) : 0.0;
 }
 
 int LiberaFluidModelId() { return int(pc.Model.x + 0.5); }
@@ -34535,7 +34915,7 @@ float LiberaFluidWaterEnter(float amount, ivec2 to)
 {
     return LiberaFluidWaterWhole(min(amount, max(2.0 - LiberaFluidLoad0(to).w, 0.0) * 0.25));
 }
-// The middle of the circle of the source, where its water comes out.
+// The middle of the circle of the source, or of the line of its ring, where its water comes out.
 float LiberaFluidPourRadius()
 {
     vec2 h = LiberaFluidCellSize();
@@ -34546,14 +34926,17 @@ float LiberaFluidPourShare(vec2 position)
     vec2 h = LiberaFluidCellSize();
     vec2 uv = position / pc.Grid.xy;
     float away = length((uv - pc.Source.xy) * pc.Domain.xy);
-    return saturate(0.5 + (LiberaFluidPourRadius() - away) / min(h.x, h.y)) * LiberaFluidSourceOn();
+    return saturate(0.5 + (LiberaFluidPourRadius() - abs(away - pc.SourceRing)) / min(h.x, h.y)) * LiberaFluidSourceOn();
 }
 // How fast the source fills a cell. All of its water goes into the middle of its circle, as much as the soft edge of the circle would give: poured
 // over the whole circle it would be spray.
 float LiberaFluidPourWeight(ivec2 cell)
 {
     float radius = pc.Source.z, core = LiberaFluidPourRadius();
-    return LiberaFluidPourShare(vec2(cell) + vec2(0.5, 0.5)) * radius * radius / (6.0 * core * core);
+    float circle = radius * radius / (6.0 * core * core);
+    // The same for a ring: its soft edge gives a third of its width.
+    if (pc.SourceRing > 0.0) circle = mix(circle, radius / (3.0 * core), saturate(pc.SourceRing / radius));
+    return LiberaFluidPourShare(vec2(cell) + vec2(0.5, 0.5)) * circle;
 }
 // 1 over the way from the centre of a water cell to the surface, in cells, where its neighbour is air; 1 between two water cells.
 float LiberaFluidWaterNear(float a, float b)
@@ -34582,7 +34965,8 @@ float LiberaFluidWaterGather(vec4 a, vec4 b, int axis, float reach, float streng
     if (moved > 0.0) moved = min(moved, 0.25 * min(fa, 1.0 - fb));
     else moved = -min(-moved, 0.25 * min(fb, 1.0 - fa));
     moved = moved * reach + 0.25 * (max(a.w - 1.0, 0.0) - max(b.w - 1.0, 0.0));
-    return moved > 0.0 ? LiberaFluidWaterWhole(moved) : -LiberaFluidWaterWhole(-moved);
+)LFX"
+R"LFX(    return moved > 0.0 ? LiberaFluidWaterWhole(moved) : -LiberaFluidWaterWhole(-moved);
 }
 vec3 LiberaShallowLoad(ivec2 cell)
 {
@@ -34607,8 +34991,7 @@ vec3 LiberaShallowHll(vec3 left, vec3 right, int axis)
     float vl = (axis == 0 ? left.y : left.z) / max(left.x, 0.000001);
     float vr = (axis == 0 ? right.y : right.z) / max(right.x, 0.000001);
     float cl = sqrt(max(pc.Model.y * left.x, 0.0));
-)LFX"
-R"LFX(    float cr = sqrt(max(pc.Model.y * right.x, 0.0));
+    float cr = sqrt(max(pc.Model.y * right.x, 0.0));
     float plus = max(0.0, max(vl + cl, vr + cr));
     float minus = min(0.0, min(vl - cl, vr - cr));
     return (plus * LiberaShallowFlux(left, axis) - minus * LiberaShallowFlux(right, axis) +
@@ -34791,6 +35174,11 @@ void DivergenceMain(uvec3 id)
             inverseCell.y * inverseCell.y *
             (LiberaFluidWaterNear(volume, LiberaFluidLoad1(cell + ivec2(0, -1)).w) + LiberaFluidWaterNear(volume, LiberaFluidLoad1(cell + ivec2(0, 1)).w));
     }
+    else
+    {
+        // What the drain takes has to come from around it: the pressure lets the flow run together there.
+        divergence += LiberaFluidDrainRate(cell);
+    }
     _Write0[index]=vec4(divergence, solved, 0, 0);
 }
 
@@ -34817,7 +35205,8 @@ void ProjectVelocityMain(uvec3 id)
     uint index = LiberaFluidIndex(cell);
     vec2 inverseCell = vec2(1, 1) / LiberaFluidCellSize();
     vec2 gradient = 0.5 * vec2(
-        LiberaFluidLoad1(cell + ivec2(1, 0)).x - LiberaFluidLoad1(cell - ivec2(1, 0)).x,
+)LFX"
+R"LFX(        LiberaFluidLoad1(cell + ivec2(1, 0)).x - LiberaFluidLoad1(cell - ivec2(1, 0)).x,
         LiberaFluidLoad1(cell + ivec2(0, 1)).x - LiberaFluidLoad1(cell - ivec2(0, 1)).x) * inverseCell;
     vec2 velocity = LiberaFluidLoad0(cell).xy - gradient;
     if (LiberaFluidModelId() == 1)
@@ -34833,8 +35222,7 @@ void ProjectVelocityMain(uvec3 id)
             ivec2 down = cell + ivec2(0, -1), beside = cell + ivec2(1, -1);
             float under = LiberaFluidLoad0(down).w, underBeside = LiberaFluidLoad0(beside).w;
             if (under >= 0.5 && LiberaFluidLoad0(cell + ivec2(0, 1)).w < 0.5)
-)LFX"
-R"LFX(                gradient.y = -LiberaFluidLoad1(down).x * LiberaFluidWaterNear(volume, under) * inverseCell.y;
+                gradient.y = -LiberaFluidLoad1(down).x * LiberaFluidWaterNear(volume, under) * inverseCell.y;
             if (max(under, underBeside) >= 0.5 && LiberaFluidLoad0(cell + ivec2(1, 0)).w < 0.5)
                 gradient.x = (LiberaFluidLoad1(beside).x - LiberaFluidLoad1(down).x) * LiberaFluidWaterNear(under, underBeside) * inverseCell.x;
         }
@@ -34891,6 +35279,7 @@ void MoveWaterMain(uvec3 id)
     if (LiberaFluidInside(right)) next += LiberaFluidWaterEnter(LiberaFluidWaterOutflow(right).x * max(LiberaFluidLoad0(right).w, 0.0), cell);
     if (LiberaFluidInside(down)) next += LiberaFluidWaterEnter(LiberaFluidWaterOutflow(down).w * max(LiberaFluidLoad0(down).w, 0.0), cell);
     if (LiberaFluidInside(up)) next += LiberaFluidWaterEnter(LiberaFluidWaterOutflow(up).z * max(LiberaFluidLoad0(up).w, 0.0), cell);
+    next -= LiberaFluidWaterWhole(next * LiberaFluidDrained(cell));
     next += LiberaFluidWaterWhole(min(max(1.0 - next, 0.0), pc.Source.w * LiberaFluidPourWeight(cell) * pc.Grid.z));
     _Write0[LiberaFluidIndex(cell)]=vec4(0, 0, 0, max(next, 0.0));
 }
@@ -35015,6 +35404,7 @@ void ShallowWaterMain(uvec3 id)
     float guarded = LiberaFluidLoad0(cell).w;
     if (q.x < -0.000001 || q.x > maximumDepth) guarded = 1.0;
     q.x = clamp(q.x, 0.0, maximumDepth);
+    q = q * (1.0 - LiberaFluidDrained(cell)); // the water that goes takes its speed with it
     float source = LiberaFluidSourceWeight(cell);
     q.x += min(maximumDepth - q.x, pc.Grid.z * pc.Source.w * source);
     q.yz += q.x * pc.Grid.z * LiberaFluidAuthoredForce(cell, center.x, 0.0);
@@ -35043,7 +35433,8 @@ vec4 LiberaFluidFieldValue(ivec2 cell)
 
 void RenderFieldsMain(uvec3 id)
 {
-    if (id.x >= uint(pc.Grid.x) || id.y >= uint(pc.Grid.y)) return;
+)LFX"
+R"LFX(    if (id.x >= uint(pc.Grid.x) || id.y >= uint(pc.Grid.y)) return;
     ivec2 cell = ivec2(id.xy);
     vec4 outputColor = LiberaFluidFieldValue(cell);
     imageStore(_Output,ivec2(cell),outputColor);
@@ -35077,8 +35468,7 @@ void LiberaFluidReduce(uvec3 id, int axisCells, int cells)
         for (int x = 0; x < f; ++x)
         {
             ivec2 cell = c * f + ivec2(x, y);
-)LFX"
-R"LFX(            if (cell.x >= n.x || cell.y >= n.y) continue;
+            if (cell.x >= n.x || cell.y >= n.y) continue;
             sum += LiberaFluidFieldValue(cell);
             count += 1.0;
         }
@@ -35232,7 +35622,9 @@ layout(set=0,binding=7,std140) uniform Parameters
     vec4 Reaction;
     vec4 ForceNodes[25];
     vec4 Placement[5];
+    vec4 Drain;
     uint WorldFieldWordCount;
+    float SourceRing;
 } pc;
 #ifndef LIBERA_IMPORT_LIBERAMATH
 #define LIBERA_IMPORT_LIBERAMATH
@@ -35436,10 +35828,10 @@ float LiberaMathTan(float x)
     vec2 reduced = LiberaMathReduce(x);
     float s = LiberaMathKernelSin(reduced.x);
     float c = LiberaMathKernelCos(reduced.x);
-    return (uint(reduced.y) & 1u) != 0u ? -c / s : s / c;
-}
 )LFX"
-R"LFX(vec2 LiberaMathSin2(vec2 x) { return vec2(LiberaMathSin(x.x), LiberaMathSin(x.y)); }
+R"LFX(    return (uint(reduced.y) & 1u) != 0u ? -c / s : s / c;
+}
+vec2 LiberaMathSin2(vec2 x) { return vec2(LiberaMathSin(x.x), LiberaMathSin(x.y)); }
 vec2 LiberaMathCos2(vec2 x) { return vec2(LiberaMathCos(x.x), LiberaMathCos(x.y)); }
 vec3 LiberaMathSin3(vec3 x) { return vec3(LiberaMathSin(x.x), LiberaMathSin(x.y), LiberaMathSin(x.z)); }
 vec3 LiberaMathCos3(vec3 x) { return vec3(LiberaMathCos(x.x), LiberaMathCos(x.y), LiberaMathCos(x.z)); }
@@ -35672,10 +36064,10 @@ vec4 LiberaGpuFbmDerivative3D(vec3 p, uint seed, int octaves, float gain)
     return vec4(value / weight, gradient / weight);
 }
 float LiberaGpuFbm(vec3 p, uint seed, int octaves, float gain) { return clamp(LiberaGpuFbmDerivative3D(p, seed, octaves, gain).x, -1.0, 1.0); }
-float LiberaGpuTurbulence(vec3 p, uint seed, int octaves, float gain)
-{
 )LFX"
-R"LFX(    if (!LiberaGpuFractalDomain(p, octaves, gain)) return 0.0;
+R"LFX(float LiberaGpuTurbulence(vec3 p, uint seed, int octaves, float gain)
+{
+    if (!LiberaGpuFractalDomain(p, octaves, gain)) return 0.0;
     float value = 0.0;
     float amplitude = 1.0;
     float frequency = 1.0;
@@ -35937,9 +36329,9 @@ vec2 LiberaWorldFieldUnpackDensity(uint word)
 // read trilinearly at a world position; xyz the world velocity, w the density (-1 outside its box). Adds its temperature.
 vec4 LiberaWorldFieldFluid(uint header, vec3 p, inout float temperature)
 {
-    vec4 r0 = vec4(LiberaWorldFieldFloat3(header), LiberaWorldFieldFloat(header + 3u));
 )LFX"
-R"LFX(    vec4 r1 = vec4(LiberaWorldFieldFloat3(header + 4u), LiberaWorldFieldFloat(header + 7u));
+R"LFX(    vec4 r0 = vec4(LiberaWorldFieldFloat3(header), LiberaWorldFieldFloat(header + 3u));
+    vec4 r1 = vec4(LiberaWorldFieldFloat3(header + 4u), LiberaWorldFieldFloat(header + 7u));
     vec4 r2 = vec4(LiberaWorldFieldFloat3(header + 8u), LiberaWorldFieldFloat(header + 11u));
     ivec3 dims = ivec3(int(LiberaWorldFieldWord(header + 12u)), int(LiberaWorldFieldWord(header + 13u)),
         int(LiberaWorldFieldWord(header + 14u)));
@@ -36188,9 +36580,9 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
                 for (uint item = LiberaWorldFieldWord(cellStart + c); item < end && visited < 65536u; ++item)
                 {
                     visited += 1u;
-                    uint index = LiberaWorldFieldWord(cellItems + item);
 )LFX"
-R"LFX(                    vec3 q = LiberaWorldFieldFloat3(data + index * 4u);
+R"LFX(                    uint index = LiberaWorldFieldWord(cellItems + item);
+                    vec3 q = LiberaWorldFieldFloat3(data + index * 4u);
                     vec3 delta = q - p;
                     float squared = dot(delta, delta);
                     if (squared > radius * radius) continue;
@@ -36817,8 +37209,22 @@ float LiberaFluidSourceWeight(ivec2 cell)
 {
     vec2 uv = (vec2(cell) + vec2(0.5, 0.5)) / pc.Grid.xy;
     float distanceFromSource = length((uv - pc.Source.xy) * pc.Domain.xy);
-    float weight = clamp(1.0 - distanceFromSource / pc.Source.z, 0.0, 1.0);
+    float weight = clamp(1.0 - abs(distanceFromSource - pc.SourceRing) / pc.Source.z, 0.0, 1.0);
     return weight * weight * LiberaFluidSourceOn();
+}
+// The drain (docs/design/fluid-sources.md section 9): how much of the fluid goes away in a second here.
+float LiberaFluidDrainRate(ivec2 cell)
+{
+    if (pc.Drain.w <= 0.0) return 0.0;
+    vec2 uv = (vec2(cell) + vec2(0.5, 0.5)) / pc.Grid.xy;
+    float weight = clamp(1.0 - length((uv - pc.Drain.xy) * pc.Domain.xy) / pc.Drain.z, 0.0, 1.0);
+    return weight * weight * pc.Drain.w;
+}
+// The part of the water in a cell that this step takes away.
+float LiberaFluidDrained(ivec2 cell)
+{
+    float rate = LiberaFluidDrainRate(cell);
+    return rate > 0.0 ? 1.0 - LiberaMathExp(-rate * pc.Grid.z) : 0.0;
 }
 
 int LiberaFluidModelId() { return int(pc.Model.x + 0.5); }
@@ -36878,7 +37284,7 @@ float LiberaFluidWaterEnter(float amount, ivec2 to)
 {
     return LiberaFluidWaterWhole(min(amount, max(2.0 - LiberaFluidLoad0(to).w, 0.0) * 0.25));
 }
-// The middle of the circle of the source, where its water comes out.
+// The middle of the circle of the source, or of the line of its ring, where its water comes out.
 float LiberaFluidPourRadius()
 {
     vec2 h = LiberaFluidCellSize();
@@ -36889,14 +37295,17 @@ float LiberaFluidPourShare(vec2 position)
     vec2 h = LiberaFluidCellSize();
     vec2 uv = position / pc.Grid.xy;
     float away = length((uv - pc.Source.xy) * pc.Domain.xy);
-    return saturate(0.5 + (LiberaFluidPourRadius() - away) / min(h.x, h.y)) * LiberaFluidSourceOn();
+    return saturate(0.5 + (LiberaFluidPourRadius() - abs(away - pc.SourceRing)) / min(h.x, h.y)) * LiberaFluidSourceOn();
 }
 // How fast the source fills a cell. All of its water goes into the middle of its circle, as much as the soft edge of the circle would give: poured
 // over the whole circle it would be spray.
 float LiberaFluidPourWeight(ivec2 cell)
 {
     float radius = pc.Source.z, core = LiberaFluidPourRadius();
-    return LiberaFluidPourShare(vec2(cell) + vec2(0.5, 0.5)) * radius * radius / (6.0 * core * core);
+    float circle = radius * radius / (6.0 * core * core);
+    // The same for a ring: its soft edge gives a third of its width.
+    if (pc.SourceRing > 0.0) circle = mix(circle, radius / (3.0 * core), saturate(pc.SourceRing / radius));
+    return LiberaFluidPourShare(vec2(cell) + vec2(0.5, 0.5)) * circle;
 }
 // 1 over the way from the centre of a water cell to the surface, in cells, where its neighbour is air; 1 between two water cells.
 float LiberaFluidWaterNear(float a, float b)
@@ -36925,7 +37334,8 @@ float LiberaFluidWaterGather(vec4 a, vec4 b, int axis, float reach, float streng
     if (moved > 0.0) moved = min(moved, 0.25 * min(fa, 1.0 - fb));
     else moved = -min(-moved, 0.25 * min(fb, 1.0 - fa));
     moved = moved * reach + 0.25 * (max(a.w - 1.0, 0.0) - max(b.w - 1.0, 0.0));
-    return moved > 0.0 ? LiberaFluidWaterWhole(moved) : -LiberaFluidWaterWhole(-moved);
+)LFX"
+R"LFX(    return moved > 0.0 ? LiberaFluidWaterWhole(moved) : -LiberaFluidWaterWhole(-moved);
 }
 vec3 LiberaShallowLoad(ivec2 cell)
 {
@@ -36950,8 +37360,7 @@ vec3 LiberaShallowHll(vec3 left, vec3 right, int axis)
     float vl = (axis == 0 ? left.y : left.z) / max(left.x, 0.000001);
     float vr = (axis == 0 ? right.y : right.z) / max(right.x, 0.000001);
     float cl = sqrt(max(pc.Model.y * left.x, 0.0));
-)LFX"
-R"LFX(    float cr = sqrt(max(pc.Model.y * right.x, 0.0));
+    float cr = sqrt(max(pc.Model.y * right.x, 0.0));
     float plus = max(0.0, max(vl + cl, vr + cr));
     float minus = min(0.0, min(vl - cl, vr - cr));
     return (plus * LiberaShallowFlux(left, axis) - minus * LiberaShallowFlux(right, axis) +
@@ -37134,6 +37543,11 @@ void DivergenceMain(uvec3 id)
             inverseCell.y * inverseCell.y *
             (LiberaFluidWaterNear(volume, LiberaFluidLoad1(cell + ivec2(0, -1)).w) + LiberaFluidWaterNear(volume, LiberaFluidLoad1(cell + ivec2(0, 1)).w));
     }
+    else
+    {
+        // What the drain takes has to come from around it: the pressure lets the flow run together there.
+        divergence += LiberaFluidDrainRate(cell);
+    }
     _Write0[index]=vec4(divergence, solved, 0, 0);
 }
 
@@ -37160,7 +37574,8 @@ void ProjectVelocityMain(uvec3 id)
     uint index = LiberaFluidIndex(cell);
     vec2 inverseCell = vec2(1, 1) / LiberaFluidCellSize();
     vec2 gradient = 0.5 * vec2(
-        LiberaFluidLoad1(cell + ivec2(1, 0)).x - LiberaFluidLoad1(cell - ivec2(1, 0)).x,
+)LFX"
+R"LFX(        LiberaFluidLoad1(cell + ivec2(1, 0)).x - LiberaFluidLoad1(cell - ivec2(1, 0)).x,
         LiberaFluidLoad1(cell + ivec2(0, 1)).x - LiberaFluidLoad1(cell - ivec2(0, 1)).x) * inverseCell;
     vec2 velocity = LiberaFluidLoad0(cell).xy - gradient;
     if (LiberaFluidModelId() == 1)
@@ -37176,8 +37591,7 @@ void ProjectVelocityMain(uvec3 id)
             ivec2 down = cell + ivec2(0, -1), beside = cell + ivec2(1, -1);
             float under = LiberaFluidLoad0(down).w, underBeside = LiberaFluidLoad0(beside).w;
             if (under >= 0.5 && LiberaFluidLoad0(cell + ivec2(0, 1)).w < 0.5)
-)LFX"
-R"LFX(                gradient.y = -LiberaFluidLoad1(down).x * LiberaFluidWaterNear(volume, under) * inverseCell.y;
+                gradient.y = -LiberaFluidLoad1(down).x * LiberaFluidWaterNear(volume, under) * inverseCell.y;
             if (max(under, underBeside) >= 0.5 && LiberaFluidLoad0(cell + ivec2(1, 0)).w < 0.5)
                 gradient.x = (LiberaFluidLoad1(beside).x - LiberaFluidLoad1(down).x) * LiberaFluidWaterNear(under, underBeside) * inverseCell.x;
         }
@@ -37234,6 +37648,7 @@ void MoveWaterMain(uvec3 id)
     if (LiberaFluidInside(right)) next += LiberaFluidWaterEnter(LiberaFluidWaterOutflow(right).x * max(LiberaFluidLoad0(right).w, 0.0), cell);
     if (LiberaFluidInside(down)) next += LiberaFluidWaterEnter(LiberaFluidWaterOutflow(down).w * max(LiberaFluidLoad0(down).w, 0.0), cell);
     if (LiberaFluidInside(up)) next += LiberaFluidWaterEnter(LiberaFluidWaterOutflow(up).z * max(LiberaFluidLoad0(up).w, 0.0), cell);
+    next -= LiberaFluidWaterWhole(next * LiberaFluidDrained(cell));
     next += LiberaFluidWaterWhole(min(max(1.0 - next, 0.0), pc.Source.w * LiberaFluidPourWeight(cell) * pc.Grid.z));
     _Write0[LiberaFluidIndex(cell)]=vec4(0, 0, 0, max(next, 0.0));
 }
@@ -37358,6 +37773,7 @@ void ShallowWaterMain(uvec3 id)
     float guarded = LiberaFluidLoad0(cell).w;
     if (q.x < -0.000001 || q.x > maximumDepth) guarded = 1.0;
     q.x = clamp(q.x, 0.0, maximumDepth);
+    q = q * (1.0 - LiberaFluidDrained(cell)); // the water that goes takes its speed with it
     float source = LiberaFluidSourceWeight(cell);
     q.x += min(maximumDepth - q.x, pc.Grid.z * pc.Source.w * source);
     q.yz += q.x * pc.Grid.z * LiberaFluidAuthoredForce(cell, center.x, 0.0);
@@ -37386,7 +37802,8 @@ vec4 LiberaFluidFieldValue(ivec2 cell)
 
 void RenderFieldsMain(uvec3 id)
 {
-    if (id.x >= uint(pc.Grid.x) || id.y >= uint(pc.Grid.y)) return;
+)LFX"
+R"LFX(    if (id.x >= uint(pc.Grid.x) || id.y >= uint(pc.Grid.y)) return;
     ivec2 cell = ivec2(id.xy);
     vec4 outputColor = LiberaFluidFieldValue(cell);
     imageStore(_Output,ivec2(cell),outputColor);
@@ -37420,8 +37837,7 @@ void LiberaFluidReduce(uvec3 id, int axisCells, int cells)
         for (int x = 0; x < f; ++x)
         {
             ivec2 cell = c * f + ivec2(x, y);
-)LFX"
-R"LFX(            if (cell.x >= n.x || cell.y >= n.y) continue;
+            if (cell.x >= n.x || cell.y >= n.y) continue;
             sum += LiberaFluidFieldValue(cell);
             count += 1.0;
         }
@@ -37575,7 +37991,9 @@ layout(set=0,binding=7,std140) uniform Parameters
     vec4 Reaction;
     vec4 ForceNodes[25];
     vec4 Placement[5];
+    vec4 Drain;
     uint WorldFieldWordCount;
+    float SourceRing;
 } pc;
 #ifndef LIBERA_IMPORT_LIBERAMATH
 #define LIBERA_IMPORT_LIBERAMATH
@@ -37779,10 +38197,10 @@ float LiberaMathTan(float x)
     vec2 reduced = LiberaMathReduce(x);
     float s = LiberaMathKernelSin(reduced.x);
     float c = LiberaMathKernelCos(reduced.x);
-    return (uint(reduced.y) & 1u) != 0u ? -c / s : s / c;
-}
 )LFX"
-R"LFX(vec2 LiberaMathSin2(vec2 x) { return vec2(LiberaMathSin(x.x), LiberaMathSin(x.y)); }
+R"LFX(    return (uint(reduced.y) & 1u) != 0u ? -c / s : s / c;
+}
+vec2 LiberaMathSin2(vec2 x) { return vec2(LiberaMathSin(x.x), LiberaMathSin(x.y)); }
 vec2 LiberaMathCos2(vec2 x) { return vec2(LiberaMathCos(x.x), LiberaMathCos(x.y)); }
 vec3 LiberaMathSin3(vec3 x) { return vec3(LiberaMathSin(x.x), LiberaMathSin(x.y), LiberaMathSin(x.z)); }
 vec3 LiberaMathCos3(vec3 x) { return vec3(LiberaMathCos(x.x), LiberaMathCos(x.y), LiberaMathCos(x.z)); }
@@ -38015,10 +38433,10 @@ vec4 LiberaGpuFbmDerivative3D(vec3 p, uint seed, int octaves, float gain)
     return vec4(value / weight, gradient / weight);
 }
 float LiberaGpuFbm(vec3 p, uint seed, int octaves, float gain) { return clamp(LiberaGpuFbmDerivative3D(p, seed, octaves, gain).x, -1.0, 1.0); }
-float LiberaGpuTurbulence(vec3 p, uint seed, int octaves, float gain)
-{
 )LFX"
-R"LFX(    if (!LiberaGpuFractalDomain(p, octaves, gain)) return 0.0;
+R"LFX(float LiberaGpuTurbulence(vec3 p, uint seed, int octaves, float gain)
+{
+    if (!LiberaGpuFractalDomain(p, octaves, gain)) return 0.0;
     float value = 0.0;
     float amplitude = 1.0;
     float frequency = 1.0;
@@ -38280,9 +38698,9 @@ vec2 LiberaWorldFieldUnpackDensity(uint word)
 // read trilinearly at a world position; xyz the world velocity, w the density (-1 outside its box). Adds its temperature.
 vec4 LiberaWorldFieldFluid(uint header, vec3 p, inout float temperature)
 {
-    vec4 r0 = vec4(LiberaWorldFieldFloat3(header), LiberaWorldFieldFloat(header + 3u));
 )LFX"
-R"LFX(    vec4 r1 = vec4(LiberaWorldFieldFloat3(header + 4u), LiberaWorldFieldFloat(header + 7u));
+R"LFX(    vec4 r0 = vec4(LiberaWorldFieldFloat3(header), LiberaWorldFieldFloat(header + 3u));
+    vec4 r1 = vec4(LiberaWorldFieldFloat3(header + 4u), LiberaWorldFieldFloat(header + 7u));
     vec4 r2 = vec4(LiberaWorldFieldFloat3(header + 8u), LiberaWorldFieldFloat(header + 11u));
     ivec3 dims = ivec3(int(LiberaWorldFieldWord(header + 12u)), int(LiberaWorldFieldWord(header + 13u)),
         int(LiberaWorldFieldWord(header + 14u)));
@@ -38531,9 +38949,9 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
                 for (uint item = LiberaWorldFieldWord(cellStart + c); item < end && visited < 65536u; ++item)
                 {
                     visited += 1u;
-                    uint index = LiberaWorldFieldWord(cellItems + item);
 )LFX"
-R"LFX(                    vec3 q = LiberaWorldFieldFloat3(data + index * 4u);
+R"LFX(                    uint index = LiberaWorldFieldWord(cellItems + item);
+                    vec3 q = LiberaWorldFieldFloat3(data + index * 4u);
                     vec3 delta = q - p;
                     float squared = dot(delta, delta);
                     if (squared > radius * radius) continue;
@@ -39160,8 +39578,22 @@ float LiberaFluidSourceWeight(ivec2 cell)
 {
     vec2 uv = (vec2(cell) + vec2(0.5, 0.5)) / pc.Grid.xy;
     float distanceFromSource = length((uv - pc.Source.xy) * pc.Domain.xy);
-    float weight = clamp(1.0 - distanceFromSource / pc.Source.z, 0.0, 1.0);
+    float weight = clamp(1.0 - abs(distanceFromSource - pc.SourceRing) / pc.Source.z, 0.0, 1.0);
     return weight * weight * LiberaFluidSourceOn();
+}
+// The drain (docs/design/fluid-sources.md section 9): how much of the fluid goes away in a second here.
+float LiberaFluidDrainRate(ivec2 cell)
+{
+    if (pc.Drain.w <= 0.0) return 0.0;
+    vec2 uv = (vec2(cell) + vec2(0.5, 0.5)) / pc.Grid.xy;
+    float weight = clamp(1.0 - length((uv - pc.Drain.xy) * pc.Domain.xy) / pc.Drain.z, 0.0, 1.0);
+    return weight * weight * pc.Drain.w;
+}
+// The part of the water in a cell that this step takes away.
+float LiberaFluidDrained(ivec2 cell)
+{
+    float rate = LiberaFluidDrainRate(cell);
+    return rate > 0.0 ? 1.0 - LiberaMathExp(-rate * pc.Grid.z) : 0.0;
 }
 
 int LiberaFluidModelId() { return int(pc.Model.x + 0.5); }
@@ -39221,7 +39653,7 @@ float LiberaFluidWaterEnter(float amount, ivec2 to)
 {
     return LiberaFluidWaterWhole(min(amount, max(2.0 - LiberaFluidLoad0(to).w, 0.0) * 0.25));
 }
-// The middle of the circle of the source, where its water comes out.
+// The middle of the circle of the source, or of the line of its ring, where its water comes out.
 float LiberaFluidPourRadius()
 {
     vec2 h = LiberaFluidCellSize();
@@ -39232,14 +39664,17 @@ float LiberaFluidPourShare(vec2 position)
     vec2 h = LiberaFluidCellSize();
     vec2 uv = position / pc.Grid.xy;
     float away = length((uv - pc.Source.xy) * pc.Domain.xy);
-    return saturate(0.5 + (LiberaFluidPourRadius() - away) / min(h.x, h.y)) * LiberaFluidSourceOn();
+    return saturate(0.5 + (LiberaFluidPourRadius() - abs(away - pc.SourceRing)) / min(h.x, h.y)) * LiberaFluidSourceOn();
 }
 // How fast the source fills a cell. All of its water goes into the middle of its circle, as much as the soft edge of the circle would give: poured
 // over the whole circle it would be spray.
 float LiberaFluidPourWeight(ivec2 cell)
 {
     float radius = pc.Source.z, core = LiberaFluidPourRadius();
-    return LiberaFluidPourShare(vec2(cell) + vec2(0.5, 0.5)) * radius * radius / (6.0 * core * core);
+    float circle = radius * radius / (6.0 * core * core);
+    // The same for a ring: its soft edge gives a third of its width.
+    if (pc.SourceRing > 0.0) circle = mix(circle, radius / (3.0 * core), saturate(pc.SourceRing / radius));
+    return LiberaFluidPourShare(vec2(cell) + vec2(0.5, 0.5)) * circle;
 }
 // 1 over the way from the centre of a water cell to the surface, in cells, where its neighbour is air; 1 between two water cells.
 float LiberaFluidWaterNear(float a, float b)
@@ -39268,7 +39703,8 @@ float LiberaFluidWaterGather(vec4 a, vec4 b, int axis, float reach, float streng
     if (moved > 0.0) moved = min(moved, 0.25 * min(fa, 1.0 - fb));
     else moved = -min(-moved, 0.25 * min(fb, 1.0 - fa));
     moved = moved * reach + 0.25 * (max(a.w - 1.0, 0.0) - max(b.w - 1.0, 0.0));
-    return moved > 0.0 ? LiberaFluidWaterWhole(moved) : -LiberaFluidWaterWhole(-moved);
+)LFX"
+R"LFX(    return moved > 0.0 ? LiberaFluidWaterWhole(moved) : -LiberaFluidWaterWhole(-moved);
 }
 vec3 LiberaShallowLoad(ivec2 cell)
 {
@@ -39293,8 +39729,7 @@ vec3 LiberaShallowHll(vec3 left, vec3 right, int axis)
     float vl = (axis == 0 ? left.y : left.z) / max(left.x, 0.000001);
     float vr = (axis == 0 ? right.y : right.z) / max(right.x, 0.000001);
     float cl = sqrt(max(pc.Model.y * left.x, 0.0));
-)LFX"
-R"LFX(    float cr = sqrt(max(pc.Model.y * right.x, 0.0));
+    float cr = sqrt(max(pc.Model.y * right.x, 0.0));
     float plus = max(0.0, max(vl + cl, vr + cr));
     float minus = min(0.0, min(vl - cl, vr - cr));
     return (plus * LiberaShallowFlux(left, axis) - minus * LiberaShallowFlux(right, axis) +
@@ -39477,6 +39912,11 @@ void DivergenceMain(uvec3 id)
             inverseCell.y * inverseCell.y *
             (LiberaFluidWaterNear(volume, LiberaFluidLoad1(cell + ivec2(0, -1)).w) + LiberaFluidWaterNear(volume, LiberaFluidLoad1(cell + ivec2(0, 1)).w));
     }
+    else
+    {
+        // What the drain takes has to come from around it: the pressure lets the flow run together there.
+        divergence += LiberaFluidDrainRate(cell);
+    }
     _Write0[index]=vec4(divergence, solved, 0, 0);
 }
 
@@ -39503,7 +39943,8 @@ void ProjectVelocityMain(uvec3 id)
     uint index = LiberaFluidIndex(cell);
     vec2 inverseCell = vec2(1, 1) / LiberaFluidCellSize();
     vec2 gradient = 0.5 * vec2(
-        LiberaFluidLoad1(cell + ivec2(1, 0)).x - LiberaFluidLoad1(cell - ivec2(1, 0)).x,
+)LFX"
+R"LFX(        LiberaFluidLoad1(cell + ivec2(1, 0)).x - LiberaFluidLoad1(cell - ivec2(1, 0)).x,
         LiberaFluidLoad1(cell + ivec2(0, 1)).x - LiberaFluidLoad1(cell - ivec2(0, 1)).x) * inverseCell;
     vec2 velocity = LiberaFluidLoad0(cell).xy - gradient;
     if (LiberaFluidModelId() == 1)
@@ -39519,8 +39960,7 @@ void ProjectVelocityMain(uvec3 id)
             ivec2 down = cell + ivec2(0, -1), beside = cell + ivec2(1, -1);
             float under = LiberaFluidLoad0(down).w, underBeside = LiberaFluidLoad0(beside).w;
             if (under >= 0.5 && LiberaFluidLoad0(cell + ivec2(0, 1)).w < 0.5)
-)LFX"
-R"LFX(                gradient.y = -LiberaFluidLoad1(down).x * LiberaFluidWaterNear(volume, under) * inverseCell.y;
+                gradient.y = -LiberaFluidLoad1(down).x * LiberaFluidWaterNear(volume, under) * inverseCell.y;
             if (max(under, underBeside) >= 0.5 && LiberaFluidLoad0(cell + ivec2(1, 0)).w < 0.5)
                 gradient.x = (LiberaFluidLoad1(beside).x - LiberaFluidLoad1(down).x) * LiberaFluidWaterNear(under, underBeside) * inverseCell.x;
         }
@@ -39577,6 +40017,7 @@ void MoveWaterMain(uvec3 id)
     if (LiberaFluidInside(right)) next += LiberaFluidWaterEnter(LiberaFluidWaterOutflow(right).x * max(LiberaFluidLoad0(right).w, 0.0), cell);
     if (LiberaFluidInside(down)) next += LiberaFluidWaterEnter(LiberaFluidWaterOutflow(down).w * max(LiberaFluidLoad0(down).w, 0.0), cell);
     if (LiberaFluidInside(up)) next += LiberaFluidWaterEnter(LiberaFluidWaterOutflow(up).z * max(LiberaFluidLoad0(up).w, 0.0), cell);
+    next -= LiberaFluidWaterWhole(next * LiberaFluidDrained(cell));
     next += LiberaFluidWaterWhole(min(max(1.0 - next, 0.0), pc.Source.w * LiberaFluidPourWeight(cell) * pc.Grid.z));
     _Write0[LiberaFluidIndex(cell)]=vec4(0, 0, 0, max(next, 0.0));
 }
@@ -39701,6 +40142,7 @@ void ShallowWaterMain(uvec3 id)
     float guarded = LiberaFluidLoad0(cell).w;
     if (q.x < -0.000001 || q.x > maximumDepth) guarded = 1.0;
     q.x = clamp(q.x, 0.0, maximumDepth);
+    q = q * (1.0 - LiberaFluidDrained(cell)); // the water that goes takes its speed with it
     float source = LiberaFluidSourceWeight(cell);
     q.x += min(maximumDepth - q.x, pc.Grid.z * pc.Source.w * source);
     q.yz += q.x * pc.Grid.z * LiberaFluidAuthoredForce(cell, center.x, 0.0);
@@ -39729,7 +40171,8 @@ vec4 LiberaFluidFieldValue(ivec2 cell)
 
 void RenderFieldsMain(uvec3 id)
 {
-    if (id.x >= uint(pc.Grid.x) || id.y >= uint(pc.Grid.y)) return;
+)LFX"
+R"LFX(    if (id.x >= uint(pc.Grid.x) || id.y >= uint(pc.Grid.y)) return;
     ivec2 cell = ivec2(id.xy);
     vec4 outputColor = LiberaFluidFieldValue(cell);
     imageStore(_Output,ivec2(cell),outputColor);
@@ -39763,8 +40206,7 @@ void LiberaFluidReduce(uvec3 id, int axisCells, int cells)
         for (int x = 0; x < f; ++x)
         {
             ivec2 cell = c * f + ivec2(x, y);
-)LFX"
-R"LFX(            if (cell.x >= n.x || cell.y >= n.y) continue;
+            if (cell.x >= n.x || cell.y >= n.y) continue;
             sum += LiberaFluidFieldValue(cell);
             count += 1.0;
         }
@@ -39918,7 +40360,9 @@ layout(set=0,binding=7,std140) uniform Parameters
     vec4 Reaction;
     vec4 ForceNodes[25];
     vec4 Placement[5];
+    vec4 Drain;
     uint WorldFieldWordCount;
+    float SourceRing;
 } pc;
 #ifndef LIBERA_IMPORT_LIBERAMATH
 #define LIBERA_IMPORT_LIBERAMATH
@@ -40122,10 +40566,10 @@ float LiberaMathTan(float x)
     vec2 reduced = LiberaMathReduce(x);
     float s = LiberaMathKernelSin(reduced.x);
     float c = LiberaMathKernelCos(reduced.x);
-    return (uint(reduced.y) & 1u) != 0u ? -c / s : s / c;
-}
 )LFX"
-R"LFX(vec2 LiberaMathSin2(vec2 x) { return vec2(LiberaMathSin(x.x), LiberaMathSin(x.y)); }
+R"LFX(    return (uint(reduced.y) & 1u) != 0u ? -c / s : s / c;
+}
+vec2 LiberaMathSin2(vec2 x) { return vec2(LiberaMathSin(x.x), LiberaMathSin(x.y)); }
 vec2 LiberaMathCos2(vec2 x) { return vec2(LiberaMathCos(x.x), LiberaMathCos(x.y)); }
 vec3 LiberaMathSin3(vec3 x) { return vec3(LiberaMathSin(x.x), LiberaMathSin(x.y), LiberaMathSin(x.z)); }
 vec3 LiberaMathCos3(vec3 x) { return vec3(LiberaMathCos(x.x), LiberaMathCos(x.y), LiberaMathCos(x.z)); }
@@ -40358,10 +40802,10 @@ vec4 LiberaGpuFbmDerivative3D(vec3 p, uint seed, int octaves, float gain)
     return vec4(value / weight, gradient / weight);
 }
 float LiberaGpuFbm(vec3 p, uint seed, int octaves, float gain) { return clamp(LiberaGpuFbmDerivative3D(p, seed, octaves, gain).x, -1.0, 1.0); }
-float LiberaGpuTurbulence(vec3 p, uint seed, int octaves, float gain)
-{
 )LFX"
-R"LFX(    if (!LiberaGpuFractalDomain(p, octaves, gain)) return 0.0;
+R"LFX(float LiberaGpuTurbulence(vec3 p, uint seed, int octaves, float gain)
+{
+    if (!LiberaGpuFractalDomain(p, octaves, gain)) return 0.0;
     float value = 0.0;
     float amplitude = 1.0;
     float frequency = 1.0;
@@ -40623,9 +41067,9 @@ vec2 LiberaWorldFieldUnpackDensity(uint word)
 // read trilinearly at a world position; xyz the world velocity, w the density (-1 outside its box). Adds its temperature.
 vec4 LiberaWorldFieldFluid(uint header, vec3 p, inout float temperature)
 {
-    vec4 r0 = vec4(LiberaWorldFieldFloat3(header), LiberaWorldFieldFloat(header + 3u));
 )LFX"
-R"LFX(    vec4 r1 = vec4(LiberaWorldFieldFloat3(header + 4u), LiberaWorldFieldFloat(header + 7u));
+R"LFX(    vec4 r0 = vec4(LiberaWorldFieldFloat3(header), LiberaWorldFieldFloat(header + 3u));
+    vec4 r1 = vec4(LiberaWorldFieldFloat3(header + 4u), LiberaWorldFieldFloat(header + 7u));
     vec4 r2 = vec4(LiberaWorldFieldFloat3(header + 8u), LiberaWorldFieldFloat(header + 11u));
     ivec3 dims = ivec3(int(LiberaWorldFieldWord(header + 12u)), int(LiberaWorldFieldWord(header + 13u)),
         int(LiberaWorldFieldWord(header + 14u)));
@@ -40874,9 +41318,9 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
                 for (uint item = LiberaWorldFieldWord(cellStart + c); item < end && visited < 65536u; ++item)
                 {
                     visited += 1u;
-                    uint index = LiberaWorldFieldWord(cellItems + item);
 )LFX"
-R"LFX(                    vec3 q = LiberaWorldFieldFloat3(data + index * 4u);
+R"LFX(                    uint index = LiberaWorldFieldWord(cellItems + item);
+                    vec3 q = LiberaWorldFieldFloat3(data + index * 4u);
                     vec3 delta = q - p;
                     float squared = dot(delta, delta);
                     if (squared > radius * radius) continue;
@@ -41503,8 +41947,22 @@ float LiberaFluidSourceWeight(ivec2 cell)
 {
     vec2 uv = (vec2(cell) + vec2(0.5, 0.5)) / pc.Grid.xy;
     float distanceFromSource = length((uv - pc.Source.xy) * pc.Domain.xy);
-    float weight = clamp(1.0 - distanceFromSource / pc.Source.z, 0.0, 1.0);
+    float weight = clamp(1.0 - abs(distanceFromSource - pc.SourceRing) / pc.Source.z, 0.0, 1.0);
     return weight * weight * LiberaFluidSourceOn();
+}
+// The drain (docs/design/fluid-sources.md section 9): how much of the fluid goes away in a second here.
+float LiberaFluidDrainRate(ivec2 cell)
+{
+    if (pc.Drain.w <= 0.0) return 0.0;
+    vec2 uv = (vec2(cell) + vec2(0.5, 0.5)) / pc.Grid.xy;
+    float weight = clamp(1.0 - length((uv - pc.Drain.xy) * pc.Domain.xy) / pc.Drain.z, 0.0, 1.0);
+    return weight * weight * pc.Drain.w;
+}
+// The part of the water in a cell that this step takes away.
+float LiberaFluidDrained(ivec2 cell)
+{
+    float rate = LiberaFluidDrainRate(cell);
+    return rate > 0.0 ? 1.0 - LiberaMathExp(-rate * pc.Grid.z) : 0.0;
 }
 
 int LiberaFluidModelId() { return int(pc.Model.x + 0.5); }
@@ -41564,7 +42022,7 @@ float LiberaFluidWaterEnter(float amount, ivec2 to)
 {
     return LiberaFluidWaterWhole(min(amount, max(2.0 - LiberaFluidLoad0(to).w, 0.0) * 0.25));
 }
-// The middle of the circle of the source, where its water comes out.
+// The middle of the circle of the source, or of the line of its ring, where its water comes out.
 float LiberaFluidPourRadius()
 {
     vec2 h = LiberaFluidCellSize();
@@ -41575,14 +42033,17 @@ float LiberaFluidPourShare(vec2 position)
     vec2 h = LiberaFluidCellSize();
     vec2 uv = position / pc.Grid.xy;
     float away = length((uv - pc.Source.xy) * pc.Domain.xy);
-    return saturate(0.5 + (LiberaFluidPourRadius() - away) / min(h.x, h.y)) * LiberaFluidSourceOn();
+    return saturate(0.5 + (LiberaFluidPourRadius() - abs(away - pc.SourceRing)) / min(h.x, h.y)) * LiberaFluidSourceOn();
 }
 // How fast the source fills a cell. All of its water goes into the middle of its circle, as much as the soft edge of the circle would give: poured
 // over the whole circle it would be spray.
 float LiberaFluidPourWeight(ivec2 cell)
 {
     float radius = pc.Source.z, core = LiberaFluidPourRadius();
-    return LiberaFluidPourShare(vec2(cell) + vec2(0.5, 0.5)) * radius * radius / (6.0 * core * core);
+    float circle = radius * radius / (6.0 * core * core);
+    // The same for a ring: its soft edge gives a third of its width.
+    if (pc.SourceRing > 0.0) circle = mix(circle, radius / (3.0 * core), saturate(pc.SourceRing / radius));
+    return LiberaFluidPourShare(vec2(cell) + vec2(0.5, 0.5)) * circle;
 }
 // 1 over the way from the centre of a water cell to the surface, in cells, where its neighbour is air; 1 between two water cells.
 float LiberaFluidWaterNear(float a, float b)
@@ -41611,7 +42072,8 @@ float LiberaFluidWaterGather(vec4 a, vec4 b, int axis, float reach, float streng
     if (moved > 0.0) moved = min(moved, 0.25 * min(fa, 1.0 - fb));
     else moved = -min(-moved, 0.25 * min(fb, 1.0 - fa));
     moved = moved * reach + 0.25 * (max(a.w - 1.0, 0.0) - max(b.w - 1.0, 0.0));
-    return moved > 0.0 ? LiberaFluidWaterWhole(moved) : -LiberaFluidWaterWhole(-moved);
+)LFX"
+R"LFX(    return moved > 0.0 ? LiberaFluidWaterWhole(moved) : -LiberaFluidWaterWhole(-moved);
 }
 vec3 LiberaShallowLoad(ivec2 cell)
 {
@@ -41636,8 +42098,7 @@ vec3 LiberaShallowHll(vec3 left, vec3 right, int axis)
     float vl = (axis == 0 ? left.y : left.z) / max(left.x, 0.000001);
     float vr = (axis == 0 ? right.y : right.z) / max(right.x, 0.000001);
     float cl = sqrt(max(pc.Model.y * left.x, 0.0));
-)LFX"
-R"LFX(    float cr = sqrt(max(pc.Model.y * right.x, 0.0));
+    float cr = sqrt(max(pc.Model.y * right.x, 0.0));
     float plus = max(0.0, max(vl + cl, vr + cr));
     float minus = min(0.0, min(vl - cl, vr - cr));
     return (plus * LiberaShallowFlux(left, axis) - minus * LiberaShallowFlux(right, axis) +
@@ -41820,6 +42281,11 @@ void DivergenceMain(uvec3 id)
             inverseCell.y * inverseCell.y *
             (LiberaFluidWaterNear(volume, LiberaFluidLoad1(cell + ivec2(0, -1)).w) + LiberaFluidWaterNear(volume, LiberaFluidLoad1(cell + ivec2(0, 1)).w));
     }
+    else
+    {
+        // What the drain takes has to come from around it: the pressure lets the flow run together there.
+        divergence += LiberaFluidDrainRate(cell);
+    }
     _Write0[index]=vec4(divergence, solved, 0, 0);
 }
 
@@ -41846,7 +42312,8 @@ void ProjectVelocityMain(uvec3 id)
     uint index = LiberaFluidIndex(cell);
     vec2 inverseCell = vec2(1, 1) / LiberaFluidCellSize();
     vec2 gradient = 0.5 * vec2(
-        LiberaFluidLoad1(cell + ivec2(1, 0)).x - LiberaFluidLoad1(cell - ivec2(1, 0)).x,
+)LFX"
+R"LFX(        LiberaFluidLoad1(cell + ivec2(1, 0)).x - LiberaFluidLoad1(cell - ivec2(1, 0)).x,
         LiberaFluidLoad1(cell + ivec2(0, 1)).x - LiberaFluidLoad1(cell - ivec2(0, 1)).x) * inverseCell;
     vec2 velocity = LiberaFluidLoad0(cell).xy - gradient;
     if (LiberaFluidModelId() == 1)
@@ -41862,8 +42329,7 @@ void ProjectVelocityMain(uvec3 id)
             ivec2 down = cell + ivec2(0, -1), beside = cell + ivec2(1, -1);
             float under = LiberaFluidLoad0(down).w, underBeside = LiberaFluidLoad0(beside).w;
             if (under >= 0.5 && LiberaFluidLoad0(cell + ivec2(0, 1)).w < 0.5)
-)LFX"
-R"LFX(                gradient.y = -LiberaFluidLoad1(down).x * LiberaFluidWaterNear(volume, under) * inverseCell.y;
+                gradient.y = -LiberaFluidLoad1(down).x * LiberaFluidWaterNear(volume, under) * inverseCell.y;
             if (max(under, underBeside) >= 0.5 && LiberaFluidLoad0(cell + ivec2(1, 0)).w < 0.5)
                 gradient.x = (LiberaFluidLoad1(beside).x - LiberaFluidLoad1(down).x) * LiberaFluidWaterNear(under, underBeside) * inverseCell.x;
         }
@@ -41920,6 +42386,7 @@ void MoveWaterMain(uvec3 id)
     if (LiberaFluidInside(right)) next += LiberaFluidWaterEnter(LiberaFluidWaterOutflow(right).x * max(LiberaFluidLoad0(right).w, 0.0), cell);
     if (LiberaFluidInside(down)) next += LiberaFluidWaterEnter(LiberaFluidWaterOutflow(down).w * max(LiberaFluidLoad0(down).w, 0.0), cell);
     if (LiberaFluidInside(up)) next += LiberaFluidWaterEnter(LiberaFluidWaterOutflow(up).z * max(LiberaFluidLoad0(up).w, 0.0), cell);
+    next -= LiberaFluidWaterWhole(next * LiberaFluidDrained(cell));
     next += LiberaFluidWaterWhole(min(max(1.0 - next, 0.0), pc.Source.w * LiberaFluidPourWeight(cell) * pc.Grid.z));
     _Write0[LiberaFluidIndex(cell)]=vec4(0, 0, 0, max(next, 0.0));
 }
@@ -42044,6 +42511,7 @@ void ShallowWaterMain(uvec3 id)
     float guarded = LiberaFluidLoad0(cell).w;
     if (q.x < -0.000001 || q.x > maximumDepth) guarded = 1.0;
     q.x = clamp(q.x, 0.0, maximumDepth);
+    q = q * (1.0 - LiberaFluidDrained(cell)); // the water that goes takes its speed with it
     float source = LiberaFluidSourceWeight(cell);
     q.x += min(maximumDepth - q.x, pc.Grid.z * pc.Source.w * source);
     q.yz += q.x * pc.Grid.z * LiberaFluidAuthoredForce(cell, center.x, 0.0);
@@ -42072,7 +42540,8 @@ vec4 LiberaFluidFieldValue(ivec2 cell)
 
 void RenderFieldsMain(uvec3 id)
 {
-    if (id.x >= uint(pc.Grid.x) || id.y >= uint(pc.Grid.y)) return;
+)LFX"
+R"LFX(    if (id.x >= uint(pc.Grid.x) || id.y >= uint(pc.Grid.y)) return;
     ivec2 cell = ivec2(id.xy);
     vec4 outputColor = LiberaFluidFieldValue(cell);
     imageStore(_Output,ivec2(cell),outputColor);
@@ -42106,8 +42575,7 @@ void LiberaFluidReduce(uvec3 id, int axisCells, int cells)
         for (int x = 0; x < f; ++x)
         {
             ivec2 cell = c * f + ivec2(x, y);
-)LFX"
-R"LFX(            if (cell.x >= n.x || cell.y >= n.y) continue;
+            if (cell.x >= n.x || cell.y >= n.y) continue;
             sum += LiberaFluidFieldValue(cell);
             count += 1.0;
         }
@@ -42261,7 +42729,9 @@ layout(set=0,binding=7,std140) uniform Parameters
     vec4 Reaction;
     vec4 ForceNodes[25];
     vec4 Placement[5];
+    vec4 Drain;
     uint WorldFieldWordCount;
+    float SourceRing;
 } pc;
 #ifndef LIBERA_IMPORT_LIBERAMATH
 #define LIBERA_IMPORT_LIBERAMATH
@@ -42465,10 +42935,10 @@ float LiberaMathTan(float x)
     vec2 reduced = LiberaMathReduce(x);
     float s = LiberaMathKernelSin(reduced.x);
     float c = LiberaMathKernelCos(reduced.x);
-    return (uint(reduced.y) & 1u) != 0u ? -c / s : s / c;
-}
 )LFX"
-R"LFX(vec2 LiberaMathSin2(vec2 x) { return vec2(LiberaMathSin(x.x), LiberaMathSin(x.y)); }
+R"LFX(    return (uint(reduced.y) & 1u) != 0u ? -c / s : s / c;
+}
+vec2 LiberaMathSin2(vec2 x) { return vec2(LiberaMathSin(x.x), LiberaMathSin(x.y)); }
 vec2 LiberaMathCos2(vec2 x) { return vec2(LiberaMathCos(x.x), LiberaMathCos(x.y)); }
 vec3 LiberaMathSin3(vec3 x) { return vec3(LiberaMathSin(x.x), LiberaMathSin(x.y), LiberaMathSin(x.z)); }
 vec3 LiberaMathCos3(vec3 x) { return vec3(LiberaMathCos(x.x), LiberaMathCos(x.y), LiberaMathCos(x.z)); }
@@ -42701,10 +43171,10 @@ vec4 LiberaGpuFbmDerivative3D(vec3 p, uint seed, int octaves, float gain)
     return vec4(value / weight, gradient / weight);
 }
 float LiberaGpuFbm(vec3 p, uint seed, int octaves, float gain) { return clamp(LiberaGpuFbmDerivative3D(p, seed, octaves, gain).x, -1.0, 1.0); }
-float LiberaGpuTurbulence(vec3 p, uint seed, int octaves, float gain)
-{
 )LFX"
-R"LFX(    if (!LiberaGpuFractalDomain(p, octaves, gain)) return 0.0;
+R"LFX(float LiberaGpuTurbulence(vec3 p, uint seed, int octaves, float gain)
+{
+    if (!LiberaGpuFractalDomain(p, octaves, gain)) return 0.0;
     float value = 0.0;
     float amplitude = 1.0;
     float frequency = 1.0;
@@ -42966,9 +43436,9 @@ vec2 LiberaWorldFieldUnpackDensity(uint word)
 // read trilinearly at a world position; xyz the world velocity, w the density (-1 outside its box). Adds its temperature.
 vec4 LiberaWorldFieldFluid(uint header, vec3 p, inout float temperature)
 {
-    vec4 r0 = vec4(LiberaWorldFieldFloat3(header), LiberaWorldFieldFloat(header + 3u));
 )LFX"
-R"LFX(    vec4 r1 = vec4(LiberaWorldFieldFloat3(header + 4u), LiberaWorldFieldFloat(header + 7u));
+R"LFX(    vec4 r0 = vec4(LiberaWorldFieldFloat3(header), LiberaWorldFieldFloat(header + 3u));
+    vec4 r1 = vec4(LiberaWorldFieldFloat3(header + 4u), LiberaWorldFieldFloat(header + 7u));
     vec4 r2 = vec4(LiberaWorldFieldFloat3(header + 8u), LiberaWorldFieldFloat(header + 11u));
     ivec3 dims = ivec3(int(LiberaWorldFieldWord(header + 12u)), int(LiberaWorldFieldWord(header + 13u)),
         int(LiberaWorldFieldWord(header + 14u)));
@@ -43217,9 +43687,9 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
                 for (uint item = LiberaWorldFieldWord(cellStart + c); item < end && visited < 65536u; ++item)
                 {
                     visited += 1u;
-                    uint index = LiberaWorldFieldWord(cellItems + item);
 )LFX"
-R"LFX(                    vec3 q = LiberaWorldFieldFloat3(data + index * 4u);
+R"LFX(                    uint index = LiberaWorldFieldWord(cellItems + item);
+                    vec3 q = LiberaWorldFieldFloat3(data + index * 4u);
                     vec3 delta = q - p;
                     float squared = dot(delta, delta);
                     if (squared > radius * radius) continue;
@@ -43846,8 +44316,22 @@ float LiberaFluidSourceWeight(ivec2 cell)
 {
     vec2 uv = (vec2(cell) + vec2(0.5, 0.5)) / pc.Grid.xy;
     float distanceFromSource = length((uv - pc.Source.xy) * pc.Domain.xy);
-    float weight = clamp(1.0 - distanceFromSource / pc.Source.z, 0.0, 1.0);
+    float weight = clamp(1.0 - abs(distanceFromSource - pc.SourceRing) / pc.Source.z, 0.0, 1.0);
     return weight * weight * LiberaFluidSourceOn();
+}
+// The drain (docs/design/fluid-sources.md section 9): how much of the fluid goes away in a second here.
+float LiberaFluidDrainRate(ivec2 cell)
+{
+    if (pc.Drain.w <= 0.0) return 0.0;
+    vec2 uv = (vec2(cell) + vec2(0.5, 0.5)) / pc.Grid.xy;
+    float weight = clamp(1.0 - length((uv - pc.Drain.xy) * pc.Domain.xy) / pc.Drain.z, 0.0, 1.0);
+    return weight * weight * pc.Drain.w;
+}
+// The part of the water in a cell that this step takes away.
+float LiberaFluidDrained(ivec2 cell)
+{
+    float rate = LiberaFluidDrainRate(cell);
+    return rate > 0.0 ? 1.0 - LiberaMathExp(-rate * pc.Grid.z) : 0.0;
 }
 
 int LiberaFluidModelId() { return int(pc.Model.x + 0.5); }
@@ -43907,7 +44391,7 @@ float LiberaFluidWaterEnter(float amount, ivec2 to)
 {
     return LiberaFluidWaterWhole(min(amount, max(2.0 - LiberaFluidLoad0(to).w, 0.0) * 0.25));
 }
-// The middle of the circle of the source, where its water comes out.
+// The middle of the circle of the source, or of the line of its ring, where its water comes out.
 float LiberaFluidPourRadius()
 {
     vec2 h = LiberaFluidCellSize();
@@ -43918,14 +44402,17 @@ float LiberaFluidPourShare(vec2 position)
     vec2 h = LiberaFluidCellSize();
     vec2 uv = position / pc.Grid.xy;
     float away = length((uv - pc.Source.xy) * pc.Domain.xy);
-    return saturate(0.5 + (LiberaFluidPourRadius() - away) / min(h.x, h.y)) * LiberaFluidSourceOn();
+    return saturate(0.5 + (LiberaFluidPourRadius() - abs(away - pc.SourceRing)) / min(h.x, h.y)) * LiberaFluidSourceOn();
 }
 // How fast the source fills a cell. All of its water goes into the middle of its circle, as much as the soft edge of the circle would give: poured
 // over the whole circle it would be spray.
 float LiberaFluidPourWeight(ivec2 cell)
 {
     float radius = pc.Source.z, core = LiberaFluidPourRadius();
-    return LiberaFluidPourShare(vec2(cell) + vec2(0.5, 0.5)) * radius * radius / (6.0 * core * core);
+    float circle = radius * radius / (6.0 * core * core);
+    // The same for a ring: its soft edge gives a third of its width.
+    if (pc.SourceRing > 0.0) circle = mix(circle, radius / (3.0 * core), saturate(pc.SourceRing / radius));
+    return LiberaFluidPourShare(vec2(cell) + vec2(0.5, 0.5)) * circle;
 }
 // 1 over the way from the centre of a water cell to the surface, in cells, where its neighbour is air; 1 between two water cells.
 float LiberaFluidWaterNear(float a, float b)
@@ -43954,7 +44441,8 @@ float LiberaFluidWaterGather(vec4 a, vec4 b, int axis, float reach, float streng
     if (moved > 0.0) moved = min(moved, 0.25 * min(fa, 1.0 - fb));
     else moved = -min(-moved, 0.25 * min(fb, 1.0 - fa));
     moved = moved * reach + 0.25 * (max(a.w - 1.0, 0.0) - max(b.w - 1.0, 0.0));
-    return moved > 0.0 ? LiberaFluidWaterWhole(moved) : -LiberaFluidWaterWhole(-moved);
+)LFX"
+R"LFX(    return moved > 0.0 ? LiberaFluidWaterWhole(moved) : -LiberaFluidWaterWhole(-moved);
 }
 vec3 LiberaShallowLoad(ivec2 cell)
 {
@@ -43979,8 +44467,7 @@ vec3 LiberaShallowHll(vec3 left, vec3 right, int axis)
     float vl = (axis == 0 ? left.y : left.z) / max(left.x, 0.000001);
     float vr = (axis == 0 ? right.y : right.z) / max(right.x, 0.000001);
     float cl = sqrt(max(pc.Model.y * left.x, 0.0));
-)LFX"
-R"LFX(    float cr = sqrt(max(pc.Model.y * right.x, 0.0));
+    float cr = sqrt(max(pc.Model.y * right.x, 0.0));
     float plus = max(0.0, max(vl + cl, vr + cr));
     float minus = min(0.0, min(vl - cl, vr - cr));
     return (plus * LiberaShallowFlux(left, axis) - minus * LiberaShallowFlux(right, axis) +
@@ -44163,6 +44650,11 @@ void DivergenceMain(uvec3 id)
             inverseCell.y * inverseCell.y *
             (LiberaFluidWaterNear(volume, LiberaFluidLoad1(cell + ivec2(0, -1)).w) + LiberaFluidWaterNear(volume, LiberaFluidLoad1(cell + ivec2(0, 1)).w));
     }
+    else
+    {
+        // What the drain takes has to come from around it: the pressure lets the flow run together there.
+        divergence += LiberaFluidDrainRate(cell);
+    }
     _Write0[index]=vec4(divergence, solved, 0, 0);
 }
 
@@ -44189,7 +44681,8 @@ void ProjectVelocityMain(uvec3 id)
     uint index = LiberaFluidIndex(cell);
     vec2 inverseCell = vec2(1, 1) / LiberaFluidCellSize();
     vec2 gradient = 0.5 * vec2(
-        LiberaFluidLoad1(cell + ivec2(1, 0)).x - LiberaFluidLoad1(cell - ivec2(1, 0)).x,
+)LFX"
+R"LFX(        LiberaFluidLoad1(cell + ivec2(1, 0)).x - LiberaFluidLoad1(cell - ivec2(1, 0)).x,
         LiberaFluidLoad1(cell + ivec2(0, 1)).x - LiberaFluidLoad1(cell - ivec2(0, 1)).x) * inverseCell;
     vec2 velocity = LiberaFluidLoad0(cell).xy - gradient;
     if (LiberaFluidModelId() == 1)
@@ -44205,8 +44698,7 @@ void ProjectVelocityMain(uvec3 id)
             ivec2 down = cell + ivec2(0, -1), beside = cell + ivec2(1, -1);
             float under = LiberaFluidLoad0(down).w, underBeside = LiberaFluidLoad0(beside).w;
             if (under >= 0.5 && LiberaFluidLoad0(cell + ivec2(0, 1)).w < 0.5)
-)LFX"
-R"LFX(                gradient.y = -LiberaFluidLoad1(down).x * LiberaFluidWaterNear(volume, under) * inverseCell.y;
+                gradient.y = -LiberaFluidLoad1(down).x * LiberaFluidWaterNear(volume, under) * inverseCell.y;
             if (max(under, underBeside) >= 0.5 && LiberaFluidLoad0(cell + ivec2(1, 0)).w < 0.5)
                 gradient.x = (LiberaFluidLoad1(beside).x - LiberaFluidLoad1(down).x) * LiberaFluidWaterNear(under, underBeside) * inverseCell.x;
         }
@@ -44263,6 +44755,7 @@ void MoveWaterMain(uvec3 id)
     if (LiberaFluidInside(right)) next += LiberaFluidWaterEnter(LiberaFluidWaterOutflow(right).x * max(LiberaFluidLoad0(right).w, 0.0), cell);
     if (LiberaFluidInside(down)) next += LiberaFluidWaterEnter(LiberaFluidWaterOutflow(down).w * max(LiberaFluidLoad0(down).w, 0.0), cell);
     if (LiberaFluidInside(up)) next += LiberaFluidWaterEnter(LiberaFluidWaterOutflow(up).z * max(LiberaFluidLoad0(up).w, 0.0), cell);
+    next -= LiberaFluidWaterWhole(next * LiberaFluidDrained(cell));
     next += LiberaFluidWaterWhole(min(max(1.0 - next, 0.0), pc.Source.w * LiberaFluidPourWeight(cell) * pc.Grid.z));
     _Write0[LiberaFluidIndex(cell)]=vec4(0, 0, 0, max(next, 0.0));
 }
@@ -44387,6 +44880,7 @@ void ShallowWaterMain(uvec3 id)
     float guarded = LiberaFluidLoad0(cell).w;
     if (q.x < -0.000001 || q.x > maximumDepth) guarded = 1.0;
     q.x = clamp(q.x, 0.0, maximumDepth);
+    q = q * (1.0 - LiberaFluidDrained(cell)); // the water that goes takes its speed with it
     float source = LiberaFluidSourceWeight(cell);
     q.x += min(maximumDepth - q.x, pc.Grid.z * pc.Source.w * source);
     q.yz += q.x * pc.Grid.z * LiberaFluidAuthoredForce(cell, center.x, 0.0);
@@ -44415,7 +44909,8 @@ vec4 LiberaFluidFieldValue(ivec2 cell)
 
 void RenderFieldsMain(uvec3 id)
 {
-    if (id.x >= uint(pc.Grid.x) || id.y >= uint(pc.Grid.y)) return;
+)LFX"
+R"LFX(    if (id.x >= uint(pc.Grid.x) || id.y >= uint(pc.Grid.y)) return;
     ivec2 cell = ivec2(id.xy);
     vec4 outputColor = LiberaFluidFieldValue(cell);
     imageStore(_Output,ivec2(cell),outputColor);
@@ -44449,8 +44944,7 @@ void LiberaFluidReduce(uvec3 id, int axisCells, int cells)
         for (int x = 0; x < f; ++x)
         {
             ivec2 cell = c * f + ivec2(x, y);
-)LFX"
-R"LFX(            if (cell.x >= n.x || cell.y >= n.y) continue;
+            if (cell.x >= n.x || cell.y >= n.y) continue;
             sum += LiberaFluidFieldValue(cell);
             count += 1.0;
         }

@@ -14,7 +14,7 @@ using LiberaFx.Views.Graph;
 
 namespace LiberaFx.Tests;
 
-/// <summary>#399 Add spray: the right click on a water, what it adds, the waters it refuses, and the MCP tool.</summary>
+/// <summary>#399 Add spray and Add foam: the right click on a water, what it adds, the waters it refuses, and the MCP tool.</summary>
 internal static class WaterSprayTests
 {
     public static void Run()
@@ -32,6 +32,13 @@ internal static class WaterSprayTests
         Require(plain.Nodes.All(node => once.Nodes.Any(other => other.Id == node.Id)), "Nothing of the effect is lost.");
         // Two sprays of one water stand beside each other.
         Check(WaterSpray.Add(once, water.Id, out _), 2);
+        // Foam beside the spray: its own points and its own particle, which floats by the module.
+        var both = WaterSpray.Add(once, water.Id, out var patches, foam: true);
+        Check(both, 1, 1);
+        var foam = both.Nodes.Single(node => node.Id == patches);
+        Require(foam.Name == WaterSpray.FoamName && foam.ChildGraph!.Nodes.Any(node => node.ChildGraph?.Nodes.Any(inner => inner.GroupAsset?.Id == StandardModules.StayOnWaterId) == true),
+            "The foam floats by the module Stay on Water.");
+        Check(WaterSpray.Add(Renamed(plain, water.Id, "Wasser \"1\": {a}"), water.Id, out _, foam: true), 0, 1);
         // A name with letters that mean something in the text of a kernel.
         var odd = Renamed(plain, water.Id, "Wasser \"1\": {a}");
         Check(WaterSpray.Add(odd, water.Id, out _), 1);
@@ -48,12 +55,13 @@ internal static class WaterSprayTests
         Console.WriteLine("Add spray: the cards, a second spray, odd names, the refused waters, the menu, undo and the MCP tool passed.");
     }
 
-    private static void Check(GraphSnapshot graph, int sprays)
+    private static void Check(GraphSnapshot graph, int sprays, int foams = 0)
     {
         var table = PointSetTable.Extract(RunsOnLowering.Lower(graph));
-        Require(table.Sets.Count(set => set is { Events: PointSetTable.SprayEvents, CpuRead: false }) == sprays, $"{sprays} Event Points of the water.");
+        foreach (var (foam, count) in new[] { (false, sprays), (true, foams) })
+            Require(table.Sets.Count(set => set is { Events: PointSetTable.SprayEvents, CpuRead: false } && set.Spray!.Foam == foam) == count, $"{count} Event Points of the water, foam {foam}.");
         var package = SpawnableGroupPackage.Compile(graph);
-        Require(System.Text.Encoding.UTF8.GetString(package.RootGpuPrograms).Contains("\"perEvent\":30", StringComparison.Ordinal), "The drops are born at the points, on the GPU.");
+        Require(System.Text.Encoding.UTF8.GetString(package.RootGpuPrograms).Contains(sprays > 0 ? "\"perEvent\":30" : "\"perEvent\":1", StringComparison.Ordinal), "The drops and the patches are born at the points, on the GPU.");
         Require(FluidSprayTests.Load(SpawnableGroupPackageBinary.Serialize(package)).Length == 0, "Core loads the effect.");
     }
 
@@ -75,7 +83,9 @@ internal static class WaterSprayTests
             Pump(window);
             var view = window.GetLogicalDescendants().OfType<LocalFieldView>().Single();
             var card = view.GetLogicalDescendants().OfType<Border>().Single(item => item.Name == "LocalField_" + water.ToString("N"));
-            var item = ((MenuFlyout)card.ContextFlyout!).Items.OfType<MenuItem>().First();
+            var items = ((MenuFlyout)card.ContextFlyout!).Items.OfType<MenuItem>().ToArray();
+            var item = items.Single(entry => entry.Name == "AddSpray");
+            var foam = items.Single(entry => entry.Name == "AddFoam");
             Require(item is { Name: "AddSpray", IsEnabled: true } && (string?)item.Header == LocalizationService.Shared.Get("Fluid3D.AddSpray"), "A right click on the water offers Add spray.");
             var before = graph.CreateSnapshot();
             item.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(MenuItem.ClickEvent));
@@ -84,14 +94,23 @@ internal static class WaterSprayTests
             Check(graph.CreateSnapshot(), 1);
             Require(history.Undo() && GraphSnapshot.ContentEquals(before, graph.CreateSnapshot()), "One undo step takes everything back.");
 
-            Task<string> Tool(string id)
+            foam.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(MenuItem.ClickEvent));
+            Pump(window);
+            Require(graph.SelectedNodes is [{ Name: WaterSpray.FoamName }], "Add foam selects the new particle.");
+            Check(graph.CreateSnapshot(), 0, 1);
+            Require(history.Undo() && GraphSnapshot.ContentEquals(before, graph.CreateSnapshot()), "One undo step takes the foam back.");
+
+            Task<string> Tool(string id, bool foam = false)
             {
-                var task = SprayMcpTools.AddSpray(new ActiveGraphProvider(graph), id);
+                var task = SprayMcpTools.AddSpray(new ActiveGraphProvider(graph), id, foam);
                 while (!task.IsCompleted) Dispatcher.UIThread.RunJobs();
                 return task;
             }
             var answer = System.Text.Json.JsonDocument.Parse(Tool(water.ToString()).Result).RootElement;
             Require(graph.CreateSnapshot().Nodes.Any(node => node.Id == answer.GetProperty("gpuParticleNodeId").GetGuid()), "The tool names the particle that it made.");
+            Check(graph.CreateSnapshot(), 1);
+            Require(Tool(water.ToString(), foam: true).Result.Length > 0, "The tool answers for foam.");
+            Check(graph.CreateSnapshot(), 1, 1);
             Require(Tool(Guid.NewGuid().ToString()).Exception?.InnerException?.Message.Contains("not a Fluid 3D with water", StringComparison.Ordinal) == true, "The tool refuses another node.");
         }
         finally { window.Close(); }

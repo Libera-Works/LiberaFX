@@ -467,7 +467,7 @@ namespace LiberaFx
         internal float domainWidth, domainHeight, maximumStep, velocityDissipation, densityDissipation, sourceX, sourceY, sourceRadius;
         internal float sourceDensity, sourceVelocityX, sourceVelocityY, buoyancy, vorticity, gravity, initialWaterDepth, maximumWaterSpeed;
         internal float fuelBurnRate, ignitionTemperature, heatYield, coolingRate, sourceTemperature, colorR, colorG, colorB, colorA;
-        internal float exposureCompensation, fieldDepth;
+        internal float exposureCompensation, fieldDepth, sourceRing, drainX, drainY, drainRadius, drainStrength;
         internal uint forceCount;
         internal int pushedBy;
         internal uint stepOrder, inLoop;
@@ -498,6 +498,9 @@ namespace LiberaFx
         internal NativeGpuFluidForce forces0, forces1, forces2, forces3, forces4, forces5, forces6, forces7;
         internal NativeFluid3DLight light;
         internal float sourceSeconds;
+        internal int filledBy;
+        internal float fillAmount, fillErosion, fillErosionSize;
+        internal uint still;
     }
 
     [StructLayout(LayoutKind.Sequential, Pack = 8)]
@@ -929,7 +932,8 @@ namespace LiberaFx
         internal NativeFluid2DForceNode forces0, forces1, forces2, forces3, forces4, forces5, forces6, forces7;
         internal int pushedBy;
         internal uint stepOrder, inLoop;
-        internal float colorR, colorG, colorB, colorA, exposureCompensation, fieldDepth;
+        internal float colorR, colorG, colorB, colorA, exposureCompensation, fieldDepth, sourceRing, drainX, drainY, drainRadius;
+        internal float drainStrength;
     }
 
     [StructLayout(LayoutKind.Sequential, Pack = 8)]
@@ -963,6 +967,9 @@ namespace LiberaFx
         internal uint stepOrder, inLoop;
         internal NativeFluid3DLight light;
         internal float sourceSeconds;
+        internal int filledBy;
+        internal float fillAmount, fillErosion, fillErosionSize;
+        internal uint still;
     }
 
     [StructLayout(LayoutKind.Sequential, Pack = 8)]
@@ -1819,7 +1826,7 @@ namespace LiberaFx
     [StructLayout(LayoutKind.Sequential, Pack = 8)]
     internal unsafe partial struct NativeGpuWorkFluid3DState
     {
-        internal uint started, steppedFrames, sprayed, reserved;
+        internal uint started, steppedFrames, sprayed, filled;
         internal double time, discarded, owed;
         internal ulong ticket;
     }
@@ -1829,7 +1836,7 @@ namespace LiberaFx
     {
         internal uint set;
         internal float amount, fromSpeed;
-        internal uint records;
+        internal uint foam, records;
     }
 
     [StructLayout(LayoutKind.Sequential, Pack = 8)]
@@ -4440,6 +4447,8 @@ namespace LiberaFx
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern void libera_fluids_finished();
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern NativeResult libera_gpu_work_fluid3d_needs_step(NativeFluid3DSettings* settings, uint* words, uint wordCount, float* domainToEffect, ref ulong inOutShape, out uint outNeeds);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern NativeResult libera_gpu_work_create(out ulong outWork);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern NativeResult libera_gpu_work_release(ulong work);
@@ -4804,7 +4813,7 @@ namespace LiberaFx
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern NativeResult libera_gpu_payload_point_set_publish(IntPtr payload, uint program, uint index, ref NativeGpuPointSetPublish outPublish);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
-        internal static extern NativeResult libera_gpu_payload_fluid3d_events(IntPtr payload, uint fluid, uint index, ref NativeGpuPointSetPublish outPublish, out float outAmount, out float outFromSpeed);
+        internal static extern NativeResult libera_gpu_payload_fluid3d_events(IntPtr payload, uint fluid, uint index, ref NativeGpuPointSetPublish outPublish, out float outAmount, out float outFromSpeed, out uint outFoam);
 
         // liberafx/renderer/DrawBatches.h
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]

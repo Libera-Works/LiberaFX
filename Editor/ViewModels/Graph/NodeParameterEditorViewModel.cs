@@ -140,9 +140,9 @@ public sealed partial class NodeParameterEditorViewModel : ObservableObject, IDi
     private bool IsTopologyChoice => _exposed is null && (RibbonRendererSchema.Is(_node.Definition.Kind) && Id == TopologyLayer.DrawParameter ||
         _node.Definition.TypeName is "CpuParticleConstraintSolver" or "PointSetConstrain" && Id is "stretchTopology" or "bendTopology");
 
-    // The Field that pushes a Constrain Points card's points (#193) or a fluid (#455): none, or one its graph can read.
+    // The Field that pushes a Constrain Points card's points (#193) or a fluid (#455), or fills one (#528): none, or one its graph can read.
     private bool IsFieldChoice => _exposed is null && (_node.Definition.TypeName is "PointSetConstrain" or "CollideField" && Id == "field" ||
-        _node.Definition.TypeName is "Fluid2D" or "Fluid3D" && Id == LiberaFx.Converter.Cpu.FluidPushes.Pin);
+        _node.Definition.TypeName is "Fluid2D" or "Fluid3D" && LiberaFx.Converter.Cpu.FluidPushes.Pins.Contains(Id));
 
     /// <summary>The names to choose from may be others now, though this parameter is the same.</summary>
     internal void RefreshNameChoices()
@@ -209,7 +209,7 @@ public sealed partial class NodeParameterEditorViewModel : ObservableObject, IDi
         return [new NodeParameterChoice("", LocalizationService.Shared.Get("PointSet.None")), .. names.Select(name => new NodeParameterChoice(name, "▲ " + name))];
     }
 
-    // Event Points' source: a particle system, for Broken links (#193) also a Point Set with Constrain Points, for Spray (#399) a water.
+    // Event Points' source: a particle system, for Broken links (#193) also a Point Set with Constrain Points, for spray and foam (#399) a water.
     private bool IsEventSourceChoice => _exposed is null && _node.Definition.TypeName == "PointSetEvents" && Id == "system";
 
     private IReadOnlyList<NodeParameterChoice> EventSourceChoices()

@@ -39,6 +39,7 @@ internal static class StandardModules
     public static readonly Guid CameraOffsetId = new("29000000-0000-4000-8000-000000000029");
     public static readonly Guid OneByOneId = new("29000000-0000-4000-8000-00000000002b");
     public static readonly Guid EndInWaterId = new("29000000-0000-4000-8000-00000000002c");
+    public static readonly Guid StayOnWaterId = new("39900000-0000-4000-8000-000000000001");
     public static readonly Guid KeepHeightId = new("29000000-0000-4000-8000-00000000002d");
     public static readonly Guid FadeByDistanceId = new("29000000-0000-4000-8000-00000000002e");
     public static readonly Guid TwinkleId = new("29000000-0000-4000-8000-00000000002f");
@@ -49,6 +50,7 @@ internal static class StandardModules
     public static readonly Guid BillboardId = new("b17b0000-0000-4000-8000-000000000004");
     public static readonly Guid SnowCrystalId = new("54200000-0000-4000-8000-000000000001");
     public static readonly Guid SnowCrystalLookId = new("54200000-0000-4000-8000-000000000002");
+    public static readonly Guid ToonShadingId = new("34600000-0000-4000-8000-000000000001");
 
     /// <summary>The enum WaveShape (Editor/Assets/Enums/WaveShape.json): Sine, Triangle, Square, Saw.</summary>
     public static readonly Guid WaveShapeType = new("e9778c40-209b-4ce8-918d-35c000000160");
@@ -66,7 +68,7 @@ internal static class StandardModules
         InitializeParticleId, AddVelocityId, AddVelocityFromPointId, SizeOverLifeId, ColorOverLifeId, AlphaOverLifeId, VelocityOverLifeId,
         RotationOverLifeId, RotationRateId, SizeBySpeedId, ColorBySpeedId, LimitVelocityId, InheritVelocityId, SpawnPerUnitDistanceId,
         PointAttractionForceId, KillInSphereId, KillInBoxId, CameraOffsetId, OneByOneId, EndInWaterId, FlatOnGroundId, StretchBySpeedId,
-        ModelLookAtId, KeepHeightId, FadeByDistanceId, TwinkleId
+        ModelLookAtId, KeepHeightId, FadeByDistanceId, TwinkleId, StayOnWaterId
     ];
 
     public static GroupAsset Load(Guid id) => new StandardGroupAssetLibrary().Load(id);

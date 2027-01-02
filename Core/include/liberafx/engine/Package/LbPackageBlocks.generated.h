@@ -1129,8 +1129,13 @@ struct GpuFluid2DSettingsRecord final
     float colorA;
     float exposureCompensation;
     float fieldDepth;
+    float sourceRing;
+    float drainX;
+    float drainY;
+    float drainRadius;
+    float drainStrength;
 };
-static_assert(sizeof(GpuFluid2DSettingsRecord) == 144 && alignof(GpuFluid2DSettingsRecord) == 4 && std::is_trivially_copyable_v<GpuFluid2DSettingsRecord>);
+static_assert(sizeof(GpuFluid2DSettingsRecord) == 164 && alignof(GpuFluid2DSettingsRecord) == 4 && std::is_trivially_copyable_v<GpuFluid2DSettingsRecord>);
 static_assert(offsetof(GpuFluid2DSettingsRecord, width) == 0);
 static_assert(offsetof(GpuFluid2DSettingsRecord, height) == 4);
 static_assert(offsetof(GpuFluid2DSettingsRecord, domainWidth) == 8);
@@ -1166,6 +1171,11 @@ static_assert(offsetof(GpuFluid2DSettingsRecord, colorB) == 128);
 static_assert(offsetof(GpuFluid2DSettingsRecord, colorA) == 132);
 static_assert(offsetof(GpuFluid2DSettingsRecord, exposureCompensation) == 136);
 static_assert(offsetof(GpuFluid2DSettingsRecord, fieldDepth) == 140);
+static_assert(offsetof(GpuFluid2DSettingsRecord, sourceRing) == 144);
+static_assert(offsetof(GpuFluid2DSettingsRecord, drainX) == 148);
+static_assert(offsetof(GpuFluid2DSettingsRecord, drainY) == 152);
+static_assert(offsetof(GpuFluid2DSettingsRecord, drainRadius) == 156);
+static_assert(offsetof(GpuFluid2DSettingsRecord, drainStrength) == 160);
 inline constexpr FieldInfo kLbGpuFluid2DSettingsFields[] = {
     {"width", FieldType::U32, false, 1u, 0u, 0u, 0u},
     {"height", FieldType::U32, false, 1u, 4u, 0u, 0u},
@@ -1202,6 +1212,11 @@ inline constexpr FieldInfo kLbGpuFluid2DSettingsFields[] = {
     {"colorA", FieldType::F32, false, 1u, 132u, 0u, 0u},
     {"exposureCompensation", FieldType::F32, false, 1u, 136u, 0u, 0u},
     {"fieldDepth", FieldType::F32, false, 1u, 140u, 0u, 0u},
+    {"sourceRing", FieldType::F32, false, 1u, 144u, 0u, 0u},
+    {"drainX", FieldType::F32, false, 1u, 148u, 0u, 0u},
+    {"drainY", FieldType::F32, false, 1u, 152u, 0u, 0u},
+    {"drainRadius", FieldType::F32, false, 1u, 156u, 0u, 0u},
+    {"drainStrength", FieldType::F32, false, 1u, 160u, 0u, 0u},
 };
 
 // How the plane of a Fluid 2D is drawn.
@@ -1227,30 +1242,33 @@ struct GpuFluid3DRecord final
     Id nodeId;
     Rows<GpuFluid3DSettingsRecord> settings;
     std::int32_t pushedBy;
+    std::int32_t filledBy;
     std::uint32_t stepOrder;
     std::uint32_t inLoop;
     Rows<GpuFieldSourceRecord> fieldSource;
     Rows<GpuFluidGridRecord> fieldGrid;
     Rows<GpuSurfaceEventsRecord> surfaceEvents;
 };
-static_assert(sizeof(GpuFluid3DRecord) == 60 && alignof(GpuFluid3DRecord) == 4 && std::is_trivially_copyable_v<GpuFluid3DRecord>);
+static_assert(sizeof(GpuFluid3DRecord) == 64 && alignof(GpuFluid3DRecord) == 4 && std::is_trivially_copyable_v<GpuFluid3DRecord>);
 static_assert(offsetof(GpuFluid3DRecord, nodeId) == 0);
 static_assert(offsetof(GpuFluid3DRecord, settings) == 16);
 static_assert(offsetof(GpuFluid3DRecord, pushedBy) == 24);
-static_assert(offsetof(GpuFluid3DRecord, stepOrder) == 28);
-static_assert(offsetof(GpuFluid3DRecord, inLoop) == 32);
-static_assert(offsetof(GpuFluid3DRecord, fieldSource) == 36);
-static_assert(offsetof(GpuFluid3DRecord, fieldGrid) == 44);
-static_assert(offsetof(GpuFluid3DRecord, surfaceEvents) == 52);
+static_assert(offsetof(GpuFluid3DRecord, filledBy) == 28);
+static_assert(offsetof(GpuFluid3DRecord, stepOrder) == 32);
+static_assert(offsetof(GpuFluid3DRecord, inLoop) == 36);
+static_assert(offsetof(GpuFluid3DRecord, fieldSource) == 40);
+static_assert(offsetof(GpuFluid3DRecord, fieldGrid) == 48);
+static_assert(offsetof(GpuFluid3DRecord, surfaceEvents) == 56);
 inline constexpr FieldInfo kLbGpuFluid3DFields[] = {
     {"nodeId", FieldType::Id, false, 1u, 0u, 0u, 0u},
     {"settings", FieldType::Row, false, 1u, 16u, 38u, 1u},
     {"pushedBy", FieldType::I32, false, 1u, 24u, 0u, 0u},
-    {"stepOrder", FieldType::U32, false, 1u, 28u, 0u, 0u},
-    {"inLoop", FieldType::Bool, false, 1u, 32u, 0u, 0u},
-    {"fieldSource", FieldType::Row, true, 1u, 36u, 37u, 1u},
-    {"fieldGrid", FieldType::Row, true, 1u, 44u, 41u, 1u},
-    {"surfaceEvents", FieldType::Rows, true, 1u, 52u, 42u, 8u},
+    {"filledBy", FieldType::I32, false, 1u, 28u, 0u, 0u},
+    {"stepOrder", FieldType::U32, false, 1u, 32u, 0u, 0u},
+    {"inLoop", FieldType::Bool, false, 1u, 36u, 0u, 0u},
+    {"fieldSource", FieldType::Row, true, 1u, 40u, 37u, 1u},
+    {"fieldGrid", FieldType::Row, true, 1u, 48u, 41u, 1u},
+    {"surfaceEvents", FieldType::Rows, true, 1u, 56u, 42u, 8u},
 };
 
 // Tags under which particles or dense cells are a World Field.
@@ -1319,10 +1337,14 @@ struct GpuFluid3DSettingsRecord final
     float foam;
     float exposureCompensation;
     float publishThreshold;
+    float fillAmount;
+    float fillErosion;
+    float fillErosionSize;
+    std::uint32_t still;
     Rows<GpuForceRecord> forces;
     Rows<GpuFluidLightRecord> light;
 };
-static_assert(sizeof(GpuFluid3DSettingsRecord) == 188 && alignof(GpuFluid3DSettingsRecord) == 4 && std::is_trivially_copyable_v<GpuFluid3DSettingsRecord>);
+static_assert(sizeof(GpuFluid3DSettingsRecord) == 204 && alignof(GpuFluid3DSettingsRecord) == 4 && std::is_trivially_copyable_v<GpuFluid3DSettingsRecord>);
 static_assert(offsetof(GpuFluid3DSettingsRecord, model) == 0);
 static_assert(offsetof(GpuFluid3DSettingsRecord, width) == 4);
 static_assert(offsetof(GpuFluid3DSettingsRecord, height) == 8);
@@ -1366,8 +1388,12 @@ static_assert(offsetof(GpuFluid3DSettingsRecord, emission) == 156);
 static_assert(offsetof(GpuFluid3DSettingsRecord, foam) == 160);
 static_assert(offsetof(GpuFluid3DSettingsRecord, exposureCompensation) == 164);
 static_assert(offsetof(GpuFluid3DSettingsRecord, publishThreshold) == 168);
-static_assert(offsetof(GpuFluid3DSettingsRecord, forces) == 172);
-static_assert(offsetof(GpuFluid3DSettingsRecord, light) == 180);
+static_assert(offsetof(GpuFluid3DSettingsRecord, fillAmount) == 172);
+static_assert(offsetof(GpuFluid3DSettingsRecord, fillErosion) == 176);
+static_assert(offsetof(GpuFluid3DSettingsRecord, fillErosionSize) == 180);
+static_assert(offsetof(GpuFluid3DSettingsRecord, still) == 184);
+static_assert(offsetof(GpuFluid3DSettingsRecord, forces) == 188);
+static_assert(offsetof(GpuFluid3DSettingsRecord, light) == 196);
 inline constexpr FieldInfo kLbGpuFluid3DSettingsFields[] = {
     {"model", FieldType::Enum, false, 1u, 0u, 3u, 0u},
     {"width", FieldType::U32, false, 1u, 4u, 0u, 0u},
@@ -1412,8 +1438,12 @@ inline constexpr FieldInfo kLbGpuFluid3DSettingsFields[] = {
     {"foam", FieldType::F32, false, 1u, 160u, 0u, 0u},
     {"exposureCompensation", FieldType::F32, false, 1u, 164u, 0u, 0u},
     {"publishThreshold", FieldType::F32, false, 1u, 168u, 0u, 0u},
-    {"forces", FieldType::Rows, true, 1u, 172u, 40u, 8u},
-    {"light", FieldType::Row, true, 1u, 180u, 39u, 1u},
+    {"fillAmount", FieldType::F32, false, 1u, 172u, 0u, 0u},
+    {"fillErosion", FieldType::F32, false, 1u, 176u, 0u, 0u},
+    {"fillErosionSize", FieldType::F32, false, 1u, 180u, 0u, 0u},
+    {"still", FieldType::Bool, false, 1u, 184u, 0u, 0u},
+    {"forces", FieldType::Rows, true, 1u, 188u, 40u, 8u},
+    {"light", FieldType::Row, true, 1u, 196u, 39u, 1u},
 };
 
 // The light on smoke and fire.
@@ -1565,17 +1595,20 @@ struct GpuSurfaceEventsRecord final
     std::uint32_t points;
     float amount;
     float fromSpeed;
+    std::uint32_t foam;
 };
-static_assert(sizeof(GpuSurfaceEventsRecord) == 16 && alignof(GpuSurfaceEventsRecord) == 4 && std::is_trivially_copyable_v<GpuSurfaceEventsRecord>);
+static_assert(sizeof(GpuSurfaceEventsRecord) == 20 && alignof(GpuSurfaceEventsRecord) == 4 && std::is_trivially_copyable_v<GpuSurfaceEventsRecord>);
 static_assert(offsetof(GpuSurfaceEventsRecord, set) == 0);
 static_assert(offsetof(GpuSurfaceEventsRecord, points) == 4);
 static_assert(offsetof(GpuSurfaceEventsRecord, amount) == 8);
 static_assert(offsetof(GpuSurfaceEventsRecord, fromSpeed) == 12);
+static_assert(offsetof(GpuSurfaceEventsRecord, foam) == 16);
 inline constexpr FieldInfo kLbGpuSurfaceEventsFields[] = {
     {"set", FieldType::U32, false, 1u, 0u, 0u, 0u},
     {"points", FieldType::U32, false, 1u, 4u, 0u, 0u},
     {"amount", FieldType::F32, false, 1u, 8u, 0u, 0u},
     {"fromSpeed", FieldType::F32, false, 1u, 12u, 0u, 0u},
+    {"foam", FieldType::Bool, false, 1u, 16u, 0u, 0u},
 };
 
 // A tag.
@@ -1649,15 +1682,15 @@ inline constexpr RecordInfo kLbGpuBlockRecords[] = {
     {"GpuPublishedValue", 4u, 0u, 1u, kLbGpuPublishedValueFields},
     {"GpuEventSpawn", 8u, 0u, 2u, kLbGpuEventSpawnFields},
     {"GpuFluid2D", 60u, 0u, 9u, kLbGpuFluid2DFields},
-    {"GpuFluid2DSettings", 144u, 0u, 35u, kLbGpuFluid2DSettingsFields},
+    {"GpuFluid2DSettings", 164u, 0u, 40u, kLbGpuFluid2DSettingsFields},
     {"GpuFluidLook", 16u, 4u, 2u, kLbGpuFluidLookFields},
-    {"GpuFluid3D", 60u, 0u, 8u, kLbGpuFluid3DFields},
+    {"GpuFluid3D", 64u, 0u, 9u, kLbGpuFluid3DFields},
     {"GpuFieldSource", 24u, 4u, 3u, kLbGpuFieldSourceFields},
-    {"GpuFluid3DSettings", 188u, 0u, 45u, kLbGpuFluid3DSettingsFields},
+    {"GpuFluid3DSettings", 204u, 0u, 49u, kLbGpuFluid3DSettingsFields},
     {"GpuFluidLight", 88u, 0u, 22u, kLbGpuFluidLightFields},
     {"GpuForce", 88u, 0u, 13u, kLbGpuForceFields},
     {"GpuFluidGrid", 24u, 0u, 3u, kLbGpuFluidGridFields},
-    {"GpuSurfaceEvents", 16u, 0u, 4u, kLbGpuSurfaceEventsFields},
+    {"GpuSurfaceEvents", 20u, 0u, 5u, kLbGpuSurfaceEventsFields},
     {"GpuTag", 4u, 0u, 1u, kLbGpuTagFields},
     {"GpuGeneratedDrawBinding", 44u, 0u, 5u, kLbGpuGeneratedDrawBindingFields},
 };

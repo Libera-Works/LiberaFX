@@ -260,7 +260,7 @@ Point Order then draws one line per strip. Sort Points is CPU work done once whe
 
 **Event Points** (Attribute Graph) is like Particle Points, but it holds only the particles of a CPU or GPU system that **had an event in the last frame**. Use it to start a burst where a rocket dies or a splash where a drop hits the ground.
 
-* **Events**: **Deaths** (Life ran out, or the graph set Life to 0) or **Emit Event** (the **Emit Event** node in the system's Spawn or Update graph records the particle as it is at that moment), or both. **Broken links** holds the links a Constraint broke instead ([below](#broken-links)), and **Spray of water** the drops that the water of a Fluid 3D throws ([below](#spray-of-water)).
+* **Events**: **Deaths** (Life ran out, or the graph set Life to 0) or **Emit Event** (the **Emit Event** node in the system's Spawn or Update graph records the particle as it is at that moment), or both. **Broken links** holds the links a Constraint broke instead ([below](#broken-links)), and **Spray of water** the drops that the water of a Fluid 3D throws ([below](#spray-of-water)), and **Foam of water** the places where it is churned ([below](#foam-of-water)).
 * Each event is one point with the same attributes as Particle Points (Position, Normal = direction of travel, Color, UV0, UV1), taken at the moment of the event.
 * To take over the speed, not only the direction, read **Velocity** with **Read Point Attribute** (Attribute `Velocity`, Type **Float3**), for example `Velocity × 0.5 + a random direction`. Particle Points and Event Points of particles have it, on the CPU and the GPU. It costs nothing when nothing reads it.
 * **Event name** tells the events of one system apart. Write a name (for example `Glitter`) into **Event name** of an **Emit Event**, and pick it in **Event name** of the Event Points. **(any)** holds the events of all names. A system has at most 8 names (`event-names` in [Limits and costs](limits-and-costs.md)), an Emit Event without a name counts as one. When a particle fires several Emit Events in one step it makes one point, which is in the set of each of its names and once in a set of any name.
@@ -345,6 +345,19 @@ This is **experimental, a first stage**.
 * Each block of 4 × 4 × 4 cells of the fluid's grid gives at most one point a frame, so a grid of 64 × 64 × 64 gives at most 4096.
 * It works in Unreal, Unity and Godot (Forward+ and Mobile), like every GPU particle.
 * The same seed gives the same first drops everywhere, and the same drops on each play with the same engine, graphics card and frame rate. Between engines or cards the drops part after a moment: tiny rounding differences grow in wild water. The amount and the look stay alike.
+
+### Foam of water {#foam-of-water}
+
+With Events **Foam of water**, the points are the places where the surface of a [Fluid 3D](fluid.md) with water is churned: the water beside them has another speed on many sides, as around the place where a jet falls into a pool. Spray looks for the hardest hit on one side, and foam for the mean of all sides. Water that flows as one, and calm water, have no foam.
+
+The quick way: right-click the card of the Fluid 3D and choose **Add foam**. You get the Event Points here and a GPU Particle, **Foam patches**, in the Effect Graph: patches that lie flat on the water and go with it. They are white and dense at birth, and round holes open in them with their age. One water can have spray and foam.
+
+**Amount**, **From speed** and the attributes are those of [spray](#spray-of-water), with two differences:
+
+* **Normal × UV1.x** is the velocity of the water at the point, so foam starts with the water and is not thrown up.
+* The mean of all sides is lower than the hardest hit, so foam needs a lower **From speed**. Add foam sets 0.3 m/s, and 3000 for Amount.
+
+**Keep the foam on the surface** with the standard module **Stay on Water** in Update: wire the **Velocity** and the **Density** of the World Field that reads the water at the patch's Position, and move the patch by the module's Velocity × the time of the step. Foam that leaves the box of the fluid has no water under it: wire **Inside** of the same node × Life into Life to end it there, as Add foam does.
 
 ### GPU particles as the source {#gpu-event-points}
 

@@ -50,8 +50,26 @@ internal static partial class Program
         {
             var uniforms = Fluid2DCompiler.Uniforms(new Fluid2DSettings(), 0, 0, pushedBy: 7);
             Check(uniforms.Length * 4 == Fluid2DCompiler.UniformBytes && uniforms[28 + 2] == 8 && Fluid2DCompiler.Uniforms(new Fluid2DSettings(), 0)[28 + 2] == 0 &&
-                uniforms[128] == 1 && uniforms[133] == 1 && uniforms[138] == 1 && uniforms[140] == 1 && uniforms[145] == 1 && uniforms[148] == 0,
+                uniforms[128] == 1 && uniforms[133] == 1 && uniforms[138] == 1 && uniforms[140] == 1 && uniforms[145] == 1 && uniforms[152] == 0,
                 "Pushed by: the Field plus one in ForceNodes[0].z, identity placement, word count.");
+        });
+        Run("fluid ring and drain", () =>
+        {
+            var plain = new Fluid2DSettings();
+            var settings = plain with { SourceRing = .3f, DrainX = 0, DrainRadius = .2f, DrainStrength = 4 };
+            var uniforms = Fluid2DCompiler.Uniforms(settings, 0);
+            Check(uniforms[148] == 0 && uniforms[149] == .5f && uniforms[150] == .2f && uniforms[151] == 4 && uniforms[153] == .3f &&
+                Fluid2DCompiler.Uniforms(plain, 0) is var none && none[151] == 0 && none[153] == 0, "The drain and the ring are at their place in the constants; a new fluid has neither.");
+            var json = Fluid2DCompiler.Serialize(plain);
+            Check(Fluid2DCompiler.Parse(Fluid2DCompiler.Serialize(settings)) == settings && !json.Contains("drain", StringComparison.Ordinal) && !json.Contains("sourceRing", StringComparison.Ordinal),
+                "A drain at X 0 stays there; a fluid without a ring and a drain saves neither.");
+            foreach (var wrong in new[] { plain with { SourceRing = -1 }, plain with { DrainX = 2 }, plain with { DrainRadius = 0 }, plain with { DrainStrength = 101 } })
+            {
+                var refused = false;
+                try { Fluid2DCompiler.Validate(wrong); }
+                catch (ArgumentException) { refused = true; }
+                Check(refused, "A ring or a drain out of range is refused.");
+            }
         });
         Run("fluid settings validation and persistence", () =>
         {
@@ -140,7 +158,7 @@ internal static partial class Program
                 Check(Fluid2DCompiler.Parse(Fluid2DCompiler.Serialize(settings)) == settings,
                     "The distinct simulation model must survive canonical settings persistence.");
                 var metadata = Fluid2DCompiler.Metadata(settings);
-                Check(metadata.UniformBufferBytes == 608 && metadata.ResourcePlan is not null,
+                Check(metadata.UniformBufferBytes == 624 && metadata.ResourcePlan is not null,
                     "Every model must declare its complete uniform and resource contract.");
                 Check(Fluid2DCompiler.Uniforms(settings, 0)[20] == (float)model,
                     "The GPU model selector must be separate from vorticity.");

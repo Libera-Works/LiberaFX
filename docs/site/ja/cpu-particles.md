@@ -204,6 +204,7 @@ Warmup はエフェクト全体の設定です。パーティクルごとの設�
 | Update | **点への引力**（Point Attraction Force） | Point の方へ Strength（m/s²）で引き寄せます。Radius が 0 より大きいと Radius で 0 になります |
 | Update | **球の中で消す**（Kill in Sphere） / **箱の中で消す**（Kill in Box） | 範囲の中（Invert 1 なら外）で Life を 0 にして消します |
 | Update | **水に入ったら消す**（End in Water） | Fluid 3D の水の中に入ると Life を 0 にして消します。水を読む World Field の **Density** をつなぎます。[水のしぶき](point-sets.md#spray-of-water) を参照 |
+| Update | **水面に浮かべる**（Stay on Water） | パーティクルを水に浮かべます。Fluid 3D の水と一緒に流れ、水面へ上がるか下がるかします。水を読む World Field の **Velocity** と **Density** をつなぎます。[水の泡](point-sets.md#foam-of-water) を参照 |
 | Emission | **距離で発生**（Spawn per Unit Distance） | エミッターが 1 m 動くごとに Per Metre 個（1 秒に最大 Max Rate 個）。Emitted Total を Spawn requests に足します |
 | Render Graph | **カメラ方向へずらす**（Camera Offset） | 描く Position をカメラの方へずらします。[Render Graph](render-graph.md) を参照 |
 | Update | **高さを保つ**（Keep Height） | 速度から上下の分を抜きます。低く広がる煙に使い、力のあとに置きます |

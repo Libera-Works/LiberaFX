@@ -193,7 +193,7 @@ internal static class Fluid2DAuthoringTests
     {
         RequireNewDirectory(directory);
         foreach (var mode in new[] { "fluid-only", "mixed", "nested", "odd-grid", "draw-matrix", "owner-matrix", "vorticity",
-            "free-surface", "free-surface-source", "shallow-water", "shallow-water-source", "combustion", "cold-fuel", "combustion-oracle", "force-acceleration", "force-noise", "force-curl", "force-masked", "force-masked-empty",
+            "free-surface", "free-surface-source", "shallow-water", "shallow-water-source", "combustion", "cold-fuel", "combustion-oracle", "force-acceleration", "force-noise", "force-curl", "force-masked", "force-masked-empty", "ring-drain",
             "generated-ribbon", "generated-ribbon-tile", "generated-material", "generated-material-dye", "generated-material-fields", "generated-material-metaball", "generated-material-decal", "generated-fields", "generated-mask" })
         {
             var graph = new GraphWorkspaceViewModel(new UndoRedoManager());
@@ -244,6 +244,17 @@ internal static class Fluid2DAuthoringTests
                         Gravity = 9.81f, MaximumWaterSpeed = 4,
                         VelocityDissipation = 0, DensityDissipation = 0,
                         ColorR = .1f, ColorG = .4f, ColorB = 1
+                    }
+                }], requireValid: true);
+            }
+            if (mode == "ring-drain")
+            {
+                FluidEditing.Apply(fluidGraph, fluid.Id, [new()
+                {
+                    Action = "fluid-settings", Fluid2D = GpuParticleEditorService.ReadState(fluid).Fluid2D! with
+                    {
+                        Width = 48, Height = 48, SourceY = .5f, SourceRing = .3f, SourceSetsSpeed = false, Buoyancy = 0,
+                        DrainRadius = .2f, DrainStrength = 20
                     }
                 }], requireValid: true);
             }
@@ -378,6 +389,7 @@ internal static class Fluid2DAuthoringTests
         }
         LocalFieldTests.WriteFixture(directory);
         Fluid2DPlaceFixtures.Write(directory);
+        ToonShadingTests.WriteFixture(directory);
     }
 
     private static void VerifyModelsAndDrawBindings()

@@ -7,14 +7,14 @@ using LiberaFx.Services.Assets;
 
 // #399 spray (docs/design/fluid-spray.md), for the checks of Core and the engines: "Water" is a Fluid 3D of 32³ cells in a box
 // of 2 m whose source pours down into a pool; "Spray" are the points that its surface throws; "Drops" are GPU particles, two for
-// each point, that keep the place and the velocity of their birth. Without `pour` the pool stands still and throws
+// each point, that keep the place and the velocity of their birth. With `foam` the points are the foam of the same water. Without `pour` the pool stands still and throws
 // nothing. `capacity`: of the drops.
 internal static partial class TestGraphs
 {
     public const string FluidSprayWater = "Water", FluidSprayPoints = "Spray", FluidSprayDrops = "Drops";
     public const int FluidSprayPerPoint = 2;
 
-    public static GraphSnapshot FluidSpray(bool pour = true, int capacity = 8192)
+    public static GraphSnapshot FluidSpray(bool pour = true, int capacity = 8192, bool foam = false)
     {
         var fields = new GraphBuilder();
         var settings = Fluid3DPresets.Create(Fluid3DModel.Water, 32) with
@@ -39,7 +39,7 @@ internal static partial class TestGraphs
                 """), GpuParticleEditorService.Json)));
         var attributes = new GraphBuilder();
         var points = attributes.Add(PointSetTable.EventsKind, FluidSprayPoints, ("system", "string", FluidSprayWater),
-            ("events", "string", PointSetTable.SprayEventsValue), ("amount", "float", 5000d), ("fromSpeed", "float", 1.25));
+            ("events", "string", foam ? PointSetTable.FoamEventsValue : PointSetTable.SprayEventsValue), ("amount", "float", 5000d), ("fromSpeed", "float", foam ? .3 : 1.25));
         var output = attributes.Add(PointSetTable.OutputKind, "Point Set", ("name", "string", FluidSprayPoints));
         attributes.Wire(points, output, "model", "points");
         root.AddChild(GraphLayers.AttributeLayerKind, "Attribute Graph", attributes.Graph);

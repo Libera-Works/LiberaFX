@@ -75,7 +75,7 @@ void fluid3DAsCore(LiberaGpuWorkHandle work)
     native.forces[1].inputA = 1;
     auto settings = settingsOf<LiberaFluid3DSettings>(native);
     auto state = LiberaGpuWorkFluid3DState{};
-    const LiberaGpuWorkFluid3DSpray sprays[2] = {{2, 5000, 1.25f, 9}, {3, 5000, 0, 10}}; // the second: From speed 0, which nobody can use
+    const LiberaGpuWorkFluid3DSpray sprays[2] = {{2, 5000, 1.25f, 1, 9}, {3, 5000, 0, 0, 10}}; // the second: From speed 0, which nobody can use
     auto fluid = LiberaGpuWorkFluid3D{};
     fluid.structSize = sizeof fluid;
     fluid.settings = &settings;
@@ -114,7 +114,7 @@ void fluid3DAsCore(LiberaGpuWorkHandle work)
         auto constants = gpu::Fluid3DEventConstants{};
         LIBERAFX_CHECK(spray.module == LIBERA_GPU_WORK_MODULE_FLUID3D_SURFACE_EVENTS && spray.constantsSize == sizeof constants);
         std::memcpy(&constants, list.data + spray.constants, sizeof constants);
-        LIBERAFX_CHECK(std::memcmp(&constants, columns.data(), sizeof columns) == 0 && (constants.rule[0] > 0) == throws);
+        LIBERAFX_CHECK(std::memcmp(&constants, columns.data(), sizeof columns) == 0 && (constants.rule[0] > 0) == throws && constants.rule[2] == 1);
         LIBERAFX_CHECK(constants.cells[0] == native.width && constants.cells[1] == native.height && constants.cells[2] == native.depth);
         const auto blocks = gpu::fluid3DEventBlocks(native);
         for (auto axis = 0u; axis < 3; ++axis) LIBERAFX_CHECK(spray.groups[axis] == (blocks[axis] + 3) / 4 && blocks[axis] > 0);
@@ -802,7 +802,7 @@ int main()
         std::memset(settings.reserved0, 0, sizeof settings.reserved0); // padding in Core
         LIBERAFX_CHECK(libera_fluid3d_validate(&settings) == LIBERA_OK);
         auto state = LiberaGpuWorkFluid3DState{};
-        const auto spray = LiberaGpuWorkFluid3DSpray{3, 5000, 1.25f, 9};
+        const auto spray = LiberaGpuWorkFluid3DSpray{3, 5000, 1.25f, 0, 9};
         auto fluid = LiberaGpuWorkFluid3D{};
         fluid.structSize = sizeof fluid;
         fluid.owner = 4;
@@ -830,11 +830,11 @@ int main()
         LIBERAFX_CHECK(libera_gpu_work_make(work, &inputs, &list) == LIBERA_OK && fluid.valid == 1 && fluid.recorded == 1 && fluid.substeps > 1);
         LIBERAFX_CHECK(state.started == 1 && state.sprayed == 1 && state.steppedFrames == 1 && state.time > 0 && state.time + state.discarded > 0.0299 &&
             state.time + state.discarded < 0.0301);
-        LIBERAFX_CHECK(list.repeatCount == 1 && list.repeats[0].rounds == fluid.substeps && list.repeats[0].constantsStride == 288);
+        LIBERAFX_CHECK(list.repeatCount == 1 && list.repeats[0].rounds == fluid.substeps && list.repeats[0].constantsStride == 304);
         LIBERAFX_CHECK(list.readbackCount == 2 && list.readbacks[0].tag == 21 && list.readbacks[1].tag == 22);
         LIBERAFX_CHECK(list.resources[list.readbacks[0].resource].external == 10 && list.resources[list.readbacks[0].resource].owner == 4);
         const auto& step = list.dispatches[list.repeats[0].first];
-        LIBERAFX_CHECK(step.module == LIBERA_GPU_WORK_MODULE_FLUID3D && real(step, 48) == 7); // the matrix column by column
+        LIBERAFX_CHECK(step.module == LIBERA_GPU_WORK_MODULE_FLUID3D && real(step, 52) == 7); // the matrix column by column
         const auto& copied = list.dispatches[list.dispatchCount - 1];
         LIBERAFX_CHECK(copied.module == LIBERA_GPU_WORK_MODULE_FLUID3D_VOLUME_TEXTURE && list.resources[list.bindings[copied.bindings + 1]].kind == 1);
         const auto& thrown = list.dispatches[list.repeats[0].first + list.repeats[0].count];
@@ -853,6 +853,23 @@ int main()
         fluid.volumeHeat = LIBERA_GPU_WORK_UNBOUND; // only one of the two textures
         LIBERAFX_CHECK(libera_gpu_work_make(work, &inputs, &list) == LIBERA_INVALID_ARGUMENT);
         fluid.volumeHeat = 12;
+        // #528: a smoke that stands still needs one list, until its shape changes. It has no Field here, so only its place counts.
+        {
+            auto cloud = settings;
+            cloud.model = 0;
+            auto needs = uint32_t{};
+            auto shape = uint64_t{};
+            const auto asks = [&] { return libera_gpu_work_fluid3d_needs_step(&cloud, nullptr, 0, fluid.domainToEffect, &shape, &needs); };
+            LIBERAFX_CHECK(asks() == LIBERA_OK && needs == 1 && shape == 0 && asks() == LIBERA_OK && needs == 1); // it moves
+            cloud.still = 1;
+            LIBERAFX_CHECK(asks() == LIBERA_OK && needs == 1 && shape != 0 && asks() == LIBERA_OK && needs == 0);
+            fluid.domainToEffect[3] += 1;
+            LIBERAFX_CHECK(asks() == LIBERA_OK && needs == 1 && asks() == LIBERA_OK && needs == 0);
+            fluid.domainToEffect[3] -= 1;
+            LIBERAFX_CHECK(libera_gpu_work_fluid3d_needs_step(&cloud, nullptr, 3, fluid.domainToEffect, &shape, &needs) == LIBERA_INVALID_ARGUMENT);
+            LIBERAFX_CHECK(libera_gpu_work_fluid3d_needs_step(&cloud, nullptr, 0, nullptr, &shape, &needs) == LIBERA_INVALID_ARGUMENT);
+            LIBERAFX_CHECK(libera_gpu_work_fluid3d_needs_step(&cloud, nullptr, 0, fluid.domainToEffect, nullptr, &needs) == LIBERA_INVALID_ARGUMENT);
+        }
         fluid.structSize = 0; // a record of another version
         LIBERAFX_CHECK(libera_gpu_work_make(work, &inputs, &list) == LIBERA_INVALID_ARGUMENT);
         inputs.fluid3DCount = 0;
@@ -887,7 +904,7 @@ int main()
         inputs.fluid2Ds = &fluid;
         LIBERAFX_CHECK(libera_gpu_work_make(work, &inputs, &list) == LIBERA_OK && fluid.valid == 1 && fluid.recorded == 1 && fluid.substeps > 1);
         LIBERAFX_CHECK(state.started == 1 && state.time > 0 && list.resources[0].owner == 5 && list.resources[0].clear == 1);
-        LIBERAFX_CHECK(list.repeatCount == 1 && list.repeats[0].rounds == fluid.substeps && list.repeats[0].constantsStride == 608);
+        LIBERAFX_CHECK(list.repeatCount == 1 && list.repeats[0].rounds == fluid.substeps && list.repeats[0].constantsStride == 624);
         LIBERAFX_CHECK(list.readbackCount == 1 && list.readbacks[0].tag == 23);
         LIBERAFX_CHECK(list.dispatches[0].module == LIBERA_GPU_WORK_MODULE_FLUID2D && list.resources[7].external == 7 && list.resources[7].kind == 1);
         fluid.state = nullptr;
