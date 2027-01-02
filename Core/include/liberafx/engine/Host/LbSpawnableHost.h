@@ -783,6 +783,9 @@ public:
     // #394: the arrays of a scope's CPU particles for a draw on the GPU (CpuParticleWorld::readSprites).
     Result cpuParticleReadSprites(const SpawnableScope& scope, const std::uint8_t systemId[16], std::size_t first, std::size_t count,
         const CpuSpriteUpload& upload, std::size_t& written) const noexcept;
+    // #573: which particles they are, in the order of the readers above, so that an engine finds each one's place of the frame before.
+    Result cpuParticlePlaces(const SpawnableScope& scope, const std::uint8_t systemId[16], std::size_t first, std::size_t count,
+        CpuParticlePlace* places, std::size_t& written) const noexcept;
     Result cpuParticleCount(const SpawnableScope& scope,
                             const std::uint8_t systemId[16],
                             std::size_t& out) const noexcept;

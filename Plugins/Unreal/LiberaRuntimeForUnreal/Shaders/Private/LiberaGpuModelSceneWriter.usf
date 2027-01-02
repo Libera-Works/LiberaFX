@@ -67,9 +67,46 @@ RWStructuredBuffer<uint> LiberaMirrored; // set when a model mirrors its mesh (#
 #elif LIBERA_SHARE == 2
 uint LiberaShowsMirrored; // 1: only the models that mirror their mesh, 0: only the others
 #endif
+#if LIBERA_PLACES
+// #573: where each model was drawn in the frame before, by particle slot: LiberaPlace_ROWS of uint4 (the three rows of the instance; mark,
+// age, drawn). The rule is that of LbDrawnPlaces.h: the same mark, not younger, and a table of the frame directly before.
+#define LiberaPlace_ROWS 4u
+StructuredBuffer<uint4> LiberaPlaceParticles; // the drawn particles, rows of 16 bytes
+uint LiberaPlaceParticleBase;
+uint LiberaPlaceParticleLayout;
+StructuredBuffer<uint2> LiberaPlaceOrder; // the particle of an instance, when they are sorted
+uint LiberaPlaceSorted;
+// CPU particles: entry in the table before, entry in the new one, mark. GPU particles have their slot and their Seed.
+StructuredBuffer<uint4> LiberaPlaceOf;
+uint LiberaPlaceHasOf;
+StructuredBuffer<uint4> LiberaPlacesBefore;
+uint LiberaPlacesBeforeCount;
+RWStructuredBuffer<uint4> LiberaPlacesNow;
+float3 LiberaBeforeOriginHigh;
+float3 LiberaBeforeOriginLow;
+
+LiberaParticle LiberaPlaceParticle(uint Index)
+{
+    LiberaParticle_LOAD(LiberaPlaceParticles, Index, LiberaPlaceParticleLayout);
+}
+#endif
 // #144 stage 5: the instance origin O (double-float); the rows are relative to it.
 float3 LiberaOriginHigh;
 float3 LiberaOriginLow;
+
+// Row-major column-vector rows, relative to an origin, to Unreal's row-vector matrix in the world.
+FDFMatrix LiberaToWorld(float4 Row0, float4 Row1, float4 Row2, float3 OriginHigh, float3 OriginLow)
+{
+    float4x4 LocalToWorld;
+    LocalToWorld[0] = Row0;
+    LocalToWorld[1] = Row1;
+    LocalToWorld[2] = Row2;
+    LocalToWorld[3] = float4(0.0f, 0.0f, 0.0f, 1.0f);
+    LocalToWorld = transpose(LocalToWorld);
+    // World = O + relative: the low part joins the small relative translation, the high part stays exact.
+    LocalToWorld[3].xyz += OriginLow;
+    return MakeDFMatrix(OriginHigh, LocalToWorld);
+}
 
 [numthreads(64, 1, 1)]
 void WriteInstances(const uint3 GroupId : SV_GroupID, const uint GroupIndex : SV_GroupIndex)
@@ -91,6 +128,29 @@ void WriteInstances(const uint3 GroupId : SV_GroupID, const uint GroupIndex : SV
         WriteInstancePrimitiveIdAndFlags(InstanceId, LiberaPrimitiveId, INSTANCE_SCENE_DATA_FLAG_HIDDEN);
         return;
     }
+#if LIBERA_PLACES
+    // Before the share is looked at: a model that begins to mirror its mesh has moved from where the other primitive drew it.
+    const uint Drawn = LiberaPlaceSorted != 0u ? LiberaPlaceOrder[LocalInstanceId].y : LocalInstanceId;
+    const LiberaParticle Particle = LiberaPlaceParticle(LiberaPlaceParticleBase + Drawn);
+    const float Age = LiberaParticleGetAge(Particle);
+    const uint3 Place = LiberaPlaceHasOf != 0u ? LiberaPlaceOf[Drawn].xyz : uint3(Drawn, Drawn, LiberaParticleGetSeed(Particle));
+    const uint PlaceRow = Place.y * LiberaPlace_ROWS;
+    LiberaPlacesNow[PlaceRow] = asuint(Row0);
+    LiberaPlacesNow[PlaceRow + 1u] = asuint(Row1);
+    LiberaPlacesNow[PlaceRow + 2u] = asuint(Row2);
+    LiberaPlacesNow[PlaceRow + 3u] = uint4(Place.z, asuint(Age), 1u, 0u);
+    FDFMatrix Before = LiberaToWorld(Row0, Row1, Row2, LiberaOriginHigh, LiberaOriginLow);
+    if (Place.x < LiberaPlacesBeforeCount)
+    {
+        const uint BeforeRow = Place.x * LiberaPlace_ROWS;
+        const uint4 Who = LiberaPlacesBefore[BeforeRow + 3u];
+        if (Who.z != 0u && Who.x == Place.z && asfloat(Who.y) <= Age)
+        {
+            Before = LiberaToWorld(asfloat(LiberaPlacesBefore[BeforeRow]), asfloat(LiberaPlacesBefore[BeforeRow + 1u]),
+                asfloat(LiberaPlacesBefore[BeforeRow + 2u]), LiberaBeforeOriginHigh, LiberaBeforeOriginLow);
+        }
+    }
+#endif
 #if LIBERA_SHARE
     const bool Mirrors = dot(cross(Row0.xyz, Row1.xyz), Row2.xyz) < 0.0f;
 #if LIBERA_SHARE == 1
@@ -103,17 +163,12 @@ void WriteInstances(const uint3 GroupId : SV_GroupID, const uint GroupIndex : SV
     }
 #endif
 #endif
-    // Row-major column-vector rows to Unreal's row-vector LocalToWorld.
-    float4x4 LocalToWorld;
-    LocalToWorld[0] = Row0;
-    LocalToWorld[1] = Row1;
-    LocalToWorld[2] = Row2;
-    LocalToWorld[3] = float4(0.0f, 0.0f, 0.0f, 1.0f);
-    LocalToWorld = transpose(LocalToWorld);
-    // World = O + relative: the low part joins the small relative translation, the high part stays exact.
-    LocalToWorld[3].xyz += LiberaOriginLow;
     InitializeInstanceSceneDataWS(InstanceId, LiberaPrimitiveId, LocalInstanceId, LiberaPayloadDataFlags,
-        LiberaCustomDataCount, 0.0f, MakeDFMatrix(LiberaOriginHigh, LocalToWorld));
+        LiberaCustomDataCount, 0.0f, LiberaToWorld(Row0, Row1, Row2, LiberaOriginHigh, LiberaOriginLow));
+#if LIBERA_PLACES
+    WriteInstanceDynamicDataWS(GetInstancePayloadDataOffsets(LiberaPrimitiveId, LiberaPayloadDataFlags, LocalInstanceId),
+        LiberaPrimitiveId, Before);
+#endif
     if (LiberaCustomDataCount >= 4u)
     {
         const FInstancePayloadDataOffsets PayloadOffsets = GetInstancePayloadDataOffsets(LiberaPrimitiveId,

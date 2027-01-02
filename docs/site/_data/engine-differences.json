@@ -63,6 +63,13 @@
       "Unreal": {"is": "limited", "check": "unreal:Libera.Runtime.LodViews"},
       "Unity": {"is": "limited", "check": "unity:LiberaFx.Unity.Editor.LiberaLodViewVerification.Run"},
       "Godot": {"is": "limited", "check": "godot:lod_view_smoke"}
+    },
+    {
+      "en": "Movement of opaque and masked model particles for temporal anti-aliasing and motion blur",
+      "ja": "不透明・マスクのモデルのパーティクルの動き（テンポラルアンチエイリアスとモーションブラー用）",
+      "Unreal": {"is": "unknown"},
+      "Unity": {"is": "no", "from": "code"},
+      "Godot": {"is": "limited", "from": "code"}
     }
   ]
 }

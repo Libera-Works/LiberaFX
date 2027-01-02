@@ -25,6 +25,7 @@ struct SpawnablePackage;
 class CpuParticleWorld;
 namespace world_field { class Frame; struct EffectId; }
 struct CpuSpriteUpload;
+struct CpuParticlePlace;
 
 // #144 stage 4: particle values are float (binary32), as the simulation stores them.
 struct CpuParticleSnapshot final {
@@ -264,6 +265,9 @@ public:
     // (liberafx/engine/Renderer/LbCpuSpriteGpu.h).
     Result readSprites(const std::uint8_t systemId[16], std::size_t first, std::size_t count, const CpuSpriteUpload& upload,
         std::size_t& written, double blend = 1) const noexcept;
+    // #573: which particles count of them from first on are (same order; liberafx/engine/Renderer/LbDrawnPlaces.h).
+    Result readPlaces(const std::uint8_t systemId[16], std::size_t first, std::size_t count, CpuParticlePlace* places,
+        std::size_t& written) const noexcept;
     // Caller owns capacity * slotCount floats, in active-particle-major order.
     Result readMaterialCustom(const std::uint8_t systemId[16], std::size_t first,
         const std::uint32_t* slots, std::size_t slotCount, float* values,

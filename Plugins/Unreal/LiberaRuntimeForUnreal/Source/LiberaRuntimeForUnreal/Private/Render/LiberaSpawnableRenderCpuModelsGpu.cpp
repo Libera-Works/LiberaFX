@@ -62,7 +62,10 @@ bool FLiberaSpawnableRenderState::FImpl::MakeCpuGpuFrame(const FInstance& instan
     {
         // #388: the arrays that the render thread has read go back to the draw; everything else starts anew.
         auto particles = MoveTemp(frame.Particles);
+        auto places = MoveTemp(frame.Places);
         frame = FLiberaGpuCpuSpriteFrame{};
+        places.Reset();
+        frame.Places = MoveTemp(places);
         frame.Particles = MoveTemp(packed.Particles);
         packed.Particles = MoveTemp(particles);
         packed.Particles.Reset();
@@ -111,6 +114,28 @@ bool FLiberaSpawnableRenderState::FImpl::MakeCpuGpuFrame(const FInstance& instan
     return true;
 }
 
+bool FLiberaSpawnableRenderState::FImpl::ReadPlaces(const FInstance& instance, const FCpuParticleDraw& system, int32 count,
+    TArray<liberafx::CpuParticlePlace>& places) const
+{
+    places.SetNumUninitialized(count, EAllowShrinking::No);
+    if (count == 0) return true;
+    auto scope = liberafx::SpawnableScope{};
+    if (instance.Container.IsValid())
+    {
+        scope.kind = liberafx::SpawnableScopeKind::Instance;
+        LiberaNodeIdBytes(instance.Container, scope.containerId);
+        scope.instanceId = static_cast<liberafx::GeneratorInstanceId>(instance.Id);
+    }
+    uint8 id[16]{};
+    LiberaNodeIdBytes(system.SystemId, id);
+    const auto* host = Owner.RenderHost();
+    auto written = std::size_t{};
+    if (host && host->cpuParticlePlaces(scope, id, 0, static_cast<std::size_t>(count), places.GetData(), written) == liberafx::Result::Ok &&
+        written == static_cast<std::size_t>(count)) return true;
+    places.Reset();
+    return false;
+}
+
 bool FLiberaSpawnableRenderState::FImpl::CheckInstancedUsage(FDraw& draw, const TCHAR* what)
 {
     for (const auto& material : draw.Materials)
@@ -153,6 +178,13 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateCpuModelOnGpu(FInstance& instance
     const auto mesh = batch.ModelMesh->GetBounds(); // a Procedural Model's mesh is the batch's, not the definition's
     frame->MeshCentre = mesh.Origin;
     frame->MeshExtent = mesh.BoxExtent;
+    if (FLiberaNativeInstancedMeshPrimitive::HasSolid(batch.ModelMaterials) && ReadPlaces(instance, system, count, frame->Places)) // #573
+    {
+        static auto draws = uint32{};
+        if (batch.PlaceSalt == 0) batch.PlaceSalt = ++draws;
+        frame->PlaceSalt = batch.PlaceSalt;
+        for (const auto& place : frame->Places) frame->PlaceRows = FMath::Max(frame->PlaceRows, int32(place.slot) + 1);
+    }
     // The CPU path's primitive and instances are not drawn meanwhile.
     batch.Primitive.Reset();
     batch.Transforms.Reset();

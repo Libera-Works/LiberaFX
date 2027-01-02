@@ -2,6 +2,7 @@
 // particles"): one pass, only the columns the draw reads, no copy in between. LbCpuSpriteUpload.h says what is written.
 #include "../Host/LbSpawnableHostInternal.h"
 #include "../Renderer/Sprite/LbCpuSpriteUpload.h"
+#include "liberafx/engine/Renderer/LbDrawnPlaces.h"
 #include "LbCpuParticlesInternal.h"
 
 #include <algorithm>
@@ -105,6 +106,40 @@ auto SpawnableHost::cpuParticleReadSprites(const SpawnableScope& scope, const st
     const auto state = impl_->findTemplate(scope.containerId);
     const auto instance = state ? impl_->findInstance(*state, scope.instanceId) : nullptr;
     return instance && instance->cpuParticles ? instance->cpuParticles->readSprites(id, first, count, upload, written, impl_->renderBlend())
+                                              : Result::InvalidHandle;
+}
+
+auto CpuParticleWorld::readPlaces(const std::uint8_t systemId[16], std::size_t first, std::size_t count, CpuParticlePlace* places,
+    std::size_t& written) const noexcept -> Result
+{
+    written = 0;
+    if (!systemId || count == 0 || !places) return Result::InvalidArgument;
+    const auto found = std::find_if(impl_->systems.begin(), impl_->systems.end(),
+        [&](const auto& item) { return std::memcmp(systemId, item->id.data(), 16) == 0; });
+    if (found == impl_->systems.end()) return Result::InvalidHandle;
+    const auto& system = **found;
+    if (first > system.live) return Result::InvalidArgument;
+    count = std::min(count, system.live - first);
+    for (auto index = std::size_t{}; index < count; ++index) {
+        const auto slot = system.activeIndices[first + index];
+        places[index] = {slot, static_cast<std::uint32_t>(system.particleData.id[slot])};
+    }
+    written = count;
+    return Result::Ok;
+}
+
+auto SpawnableHost::cpuParticlePlaces(const SpawnableScope& scope, const std::uint8_t id[16], std::size_t first, std::size_t count,
+    CpuParticlePlace* places, std::size_t& written) const noexcept -> Result
+{
+    written = 0;
+    if (!spawnable_host_detail::validScope(scope)) return Result::InvalidArgument;
+    if (impl_->operationActive) return Result::Busy;
+    if (impl_->failure != Result::Ok) return impl_->failure;
+    if (scope.kind == SpawnableScopeKind::Effect)
+        return impl_->cpuParticles ? impl_->cpuParticles->readPlaces(id, first, count, places, written) : Result::InvalidHandle;
+    const auto state = impl_->findTemplate(scope.containerId);
+    const auto instance = state ? impl_->findInstance(*state, scope.instanceId) : nullptr;
+    return instance && instance->cpuParticles ? instance->cpuParticles->readPlaces(id, first, count, places, written)
                                               : Result::InvalidHandle;
 }
 
