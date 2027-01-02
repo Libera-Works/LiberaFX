@@ -4297,6 +4297,8 @@
         "Plugins/Godot/shaders/**",
         "Plugins/Unity/Runtime/LiberaParticleSprite.hlsl",
         "Plugins/Unity/Runtime/LiberaSprite.hlsl",
+        "Plugins/Unity/Runtime/Renderer/LiberaFxEyes.cs", "Tools/Test-StereoShaders.py",
+        "Plugins/Unity/Editor/Tests/Renderer/LiberaStereoShaderVerification.cs",
         "Plugins/Unity/Runtime/LiberaSpriteMaterial.hlsl",
         "Plugins/Unity/Runtime/Renderer/Sprite/LiberaFxSpriteMaterial.cs",
         "Plugins/Unity/Runtime/Renderer/Sprite/LiberaFxParticleSpriteAnimation.cs",
@@ -4326,6 +4328,11 @@
           "unity": ["LiberaFx.Unity.Editor.LiberaVisibilitySkipVerification.Run"],
           "unreal": ["Libera.Runtime.VisibilitySkip", "Libera.Runtime.VisibilityLateRender"],
           "byHand": "it counts the work and reads the buffers of each engine; the picture is the same"
+        },
+        "both_eyes_in_one_pass": {
+          "unity": ["LiberaFx.Unity.Editor.LiberaStereoShaderVerification.Run"],
+          "byHand": "it compiles the programs of one engine's shaders; no picture without a headset",
+          "open": {"godot": "XR with multiview", "unreal": "instanced stereo"}
         },
         "cpu_sprites_on_gpu": {
           "godot": ["cpu_sprite_gpu_parity_smoke"],

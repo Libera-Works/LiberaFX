@@ -434,10 +434,11 @@ reads the depth:
   pipeline LIBERA FX turns on the camera's depth texture once a material with
   Depth Fade is bound. In URP turn on **Depth Texture** on the URP asset (or the
   camera); without it Depth Fade is 1. URP's Render Scale works (checked at
-  0.5). XR single-pass instanced is not supported yet: the depth is read
-  from URP's per-eye texture, but the sprite and Procedural Material passes
-  do not pick the eye yet. It is not checked, because batch runs have no XR
-  device.
+  0.5). In XR with single-pass instanced, sprites, Procedural Materials, models
+  and Fluid 2D are made for both eyes, and Depth Fade reads the depth of its eye.
+  This is not checked on a headset yet. Some things show in one eye only or at the
+  same place for both eyes: GPU ribbons without a material, Fluid 3D, lights,
+  distortion and radial blur. Use **Multi-pass** for those.
 * **Godot:** the depth texture (`hint_depth_texture`) in Forward+, Mobile and
   Compatibility, converted with the inverse projection.
 * **No scene:** the editor's preview, texture bakes and passes that draw into a

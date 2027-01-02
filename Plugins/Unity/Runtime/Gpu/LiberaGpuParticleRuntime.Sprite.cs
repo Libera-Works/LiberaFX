@@ -77,8 +77,8 @@ namespace LiberaFx.Unity
             {
                 next.SetData(data);
                 nextQuad = CreateQuad();
-                nextArgs = new ComputeBuffer(1, 5 * sizeof(uint), ComputeBufferType.IndirectArguments);
-                nextArgs.SetData(new uint[] { nextQuad.GetIndexCount(0), (uint)instanceCount, nextQuad.GetIndexStart(0), nextQuad.GetBaseVertex(0), 0 });
+                nextArgs = new ComputeBuffer(2, 5 * sizeof(uint), ComputeBufferType.IndirectArguments);
+                nextArgs.SetData(LiberaFxEyes.Arguments(nextQuad.GetIndexCount(0), (uint)instanceCount, nextQuad.GetIndexStart(0), nextQuad.GetBaseVertex(0), 0));
                 if (!gpuProgram.IsModel)
                 {
                     LiberaGpuModules.Sprite.Load(); // here, not in the first frame that draws
@@ -172,9 +172,8 @@ namespace LiberaFx.Unity
                 ? TransformBounds(new Bounds(Vector3.zero, boundsSize), effectToWorld * drawRows)
                 : new Bounds(emitterPosition, boundsSize);
             LiberaFxLodFade.Apply(properties, material, camera, drawSort, transform); // #285
-            Graphics.DrawMeshInstancedIndirect(presentation.quad, 0, drawSort.Prioritized(material),
-                SortedBounds(drawSort, bounds, camera, material), presentation.args, 0, properties,
-                ShadowCastingMode.Off, true, gameObject.layer, camera);
+            LiberaFxEyes.Draw(presentation.quad, 0, drawSort.Prioritized(material), SortedBounds(drawSort, bounds, camera, material),
+                presentation.args, 0, properties, ShadowCastingMode.Off, gameObject.layer, camera);
             DrawCount++;
         }
 

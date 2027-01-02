@@ -62,8 +62,9 @@ The rule is **no fade, never a guess**: an unknown depth counts as far (65504) a
 
 ## Not done
 
-- Unity XR single-pass instanced. Under URP the depth read now uses `DeclareDepthTexture.hlsl`
-  (`TEXTURE2D_X`, `LoadSceneDepth` at the fragment's own pixel), which picks the slice by `unity_StereoEyeIndex`. The
-  sprite and procedural passes do not set the eye index yet (no `UNITY_VERTEX_OUTPUT_STEREO`), and procedural
-  instancing does not double the instances per eye. It is not verified, because batch runs have no XR device.
+- Unity XR single-pass instanced (#220): the shaders written by hand pick the eye with Unity's macros (`Tools/Test-StereoShaders.py`
+  refuses one that does not), and the depth is the eye's own in both pipelines. Unity doubles the instances of a draw itself, but not those in a
+  buffer of arguments: such a buffer has its commands twice (`LiberaFxEyes`). Not seen on a device. Open: the shaders that
+  the Shader SDK generates have one view matrix (a GPU ribbon without a material, Fluid 3D, lights, radial blur), and the water of a
+  Fluid 3D and the distortion have one picture for both eyes.
   URP Render Scale is done: the pixel load needs no uv scaling, and the visual check passes at 0.5.

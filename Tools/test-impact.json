@@ -174,6 +174,7 @@
         { "run": ["{python}", "Tools/Test-UnityGuids.py"] },
         { "run": ["{python}", "Tools/Test-Solution.py"] },
         { "run": ["{python}", "Tools/Test-JsonReaders.py"] },
+        { "run": ["{python}", "Tools/Test-StereoShaders.py"] },
         { "run": ["{python}", "Tools/Test-PluginParts.py"] }
       ]
     },

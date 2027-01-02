@@ -59,6 +59,8 @@ jobs:
           python3 Tools/Write-FeatureGraph.py --check
       - name: No new place in a game reads JSON (#589)
         run: python3 Tools/Test-JsonReaders.py
+      - name: Every shader for Unity that draws into a camera picks the eye (#220)
+        run: python3 Tools/Test-StereoShaders.py
       - name: No English sentence in the code of the editor goes to the user without a translation
         run: python3 Tools/Test-UntranslatedTexts.py
       - name: The runtime of a plugin names nothing of the editor, the live game or the tests (#574)
