@@ -101,14 +101,19 @@ internal static class GeometryPlanWriter
     {
         var sets = ProceduralGeometryGraph.PointSetRows(rows).Select(row => row.PointSet).ToArray();
         uint Slot(GeometryRow row) => row.PointSet is null ? 0u : (uint)Array.IndexOf(sets, row.PointSet);
-        return [.. rows.Select(row =>
+        var selected = GeometryPart.Selected(rows);
+        return [.. rows.Select((row, index) =>
         {
             var inputs = row.Inputs.Select(input => (uint)input).ToArray();
             if (row.Shape is { } shape) return new GeometryStep(GeometryOperation.Shape) { Shape = shape };
             if (row.Modifier is { } modifier) return new GeometryStep(GeometryOperation.Modifier, inputs)
             {
-                Modifier = wired(row.Id) != 0 ? modifier with { Flags = modifier.Flags | AnimatedModifier } : modifier
+                Modifier = wired(row.Id) != 0 ? modifier with { Flags = modifier.Flags | AnimatedModifier } : modifier,
+                // One that is off goes past the part: it may be one that adds points.
+                Group = GeometryBudget.Enabled(modifier) ? GroupOf(rows, selected[index]) : -1
             };
+            if (row.Part is { } part) return new GeometryStep(GeometryOperation.Group, inputs) { Group = part.OnTriangles ? 1 : 0, Rule = Rule(part) };
+            if (row.Keeps) return new GeometryStep(GeometryOperation.Keep, inputs) { Group = GroupOf(rows, selected[row.Inputs[0]]), InvertGroup = row.Rest };
             if (row.Sweep is { } sweep) return new GeometryStep(GeometryOperation.Sweep)
             {
                 Sweep = new GeometrySweepRule
@@ -132,6 +137,20 @@ internal static class GeometryPlanWriter
             };
         })];
     }
+
+    // A part is selected up to the next one, so two groups are enough: one of points and one of triangles. A group never has both, which a Merge refuses.
+    private static int GroupOf(IReadOnlyList<GeometryRow> rows, int part) => part < 0 ? -1 : rows[part].Part!.OnTriangles ? 1 : 0;
+
+    private static GeometryGroupRule Rule(GeometryPart part) => new()
+    {
+        Domain = part.OnTriangles ? 1u : 0u, Invert = part.Rest,
+        Test = part.By switch { GeometryPart.Box => 0u, GeometryPart.ByDirection => 1u, GeometryPart.Uv => 2u, _ => 3u },
+        Minimum = part.By == GeometryPart.Uv ? [.. part.UvFrom, 0] : [.. part.Center.Zip(part.Size, (center, size) => center - size / 2)],
+        Maximum = part.By == GeometryPart.Uv ? [.. part.UvTo, 0] : [.. part.Center.Zip(part.Size, (center, size) => center + size / 2)],
+        Direction = part.Direction, AngleDegrees = part.Angle,
+        First = part.By == GeometryPart.EveryFew ? (uint)part.First : 0, Every = part.By == GeometryPart.EveryFew ? (uint)part.Every : 1,
+        Run = part.By == GeometryPart.EveryFew ? (uint)part.Run : 1
+    };
 
     // Core reads no curve: it goes straight between these.
     private static float[] Samples(GpuCurveData curve) => [.. Enumerable.Range(0, GeometrySweepRule.CurveSamples)

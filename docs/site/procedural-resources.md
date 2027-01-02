@@ -187,6 +187,29 @@ The sample `DirectPetals.lfxproj` is one model: a bent Leaf repeated around a mi
 merged with a Sphere, and copied to the points of a larger Sphere. The angle of its
 Bend is a pin, so **Instance Age** opens and closes all flowers.
 
+## Change only a part of a model {#part}
+
+A modifier changes the whole model. To change only a part, add a **Part** before it. Every step after the Part changes only
+what the Part selects, until the next Part. A Merge, a Copy to Points and a Keep Part also end it.
+
+| Select by | What is in the part |
+| --- | --- |
+| **Box** | The points in a box with a **Center** and a **Size** in metres |
+| **Face direction** | The triangles that face along **Direction**, up to **Angle** degrees away from it. The top of a model: 0, 1, 0 |
+| **UV** | The points between **UV from** and **UV to** |
+| **Every few triangles** | **How many** triangles out of each **Out of**, from number **First** on |
+| **Everything** | The whole model again: ends the part before it |
+
+* **The rest instead** selects what the rule leaves out.
+* **Keep Part** removes the triangles that are not in the part. For example, a Box, a Part by **Face direction** and a Keep Part
+  leave only the lid. Use Part by **Every few triangles** and Keep Part to make a model that falls to pieces.
+* A modifier that adds points (Array, Subdivide, Solidify, and a Mirror that keeps the original) cannot change only a part.
+  The error says so. Put a Keep Part before it: then the part is a model of its own, which a **Merge** joins to the rest.
+* When the points move before the Part, a part by Box or Face direction follows them from frame to frame. A Keep Part cannot
+  follow it, because the number of triangles would change; the error says what to do instead.
+
+In Nodes, the two are called **Geometry Part** and **Geometry Keep Part**.
+
 ## Sweep a section along a path {#sweep}
 
 **Sweep** moves a section along a path and makes one skin from it: a tornado, a
@@ -870,6 +893,17 @@ vertices. Static model output is bounded at
 65,536 vertices / 131,072 triangles; animated output is bounded at 16,384
 vertices / 32,768 triangles. The model pivot resolves against the undeformed
 source shape and remains stable while modifiers animate.
+
+### How often a model is made again {#rebuild}
+
+A model that does not change is made once, and all effects that play share it. A model that can change is made again
+only in a frame where one of its values is another than before, and only from the first node that changed.
+
+There is no limit on how many models change in one frame, and nothing waits for the next frame: the model that you see is
+always the one of this frame, the same in every engine. Each model is limited instead, to 16,384 vertices. So the cost of
+a frame is the sum of the models that change in it. On a desktop processor a Plane with a Wave took about 0.01 ms, and a
+Cylinder with 200 × 70 segments and five modifiers about 3 ms. Ten effects with that cylinder are 30 ms, too much for a
+frame: take fewer segments, or move the model in its material.
 
 Procedural Texture defaults to 256×256; its size is a power of two from 16 to
 8,192. The Inspector shows the graphics memory next to each size:

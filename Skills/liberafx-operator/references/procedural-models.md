@@ -27,6 +27,12 @@
   `precision` in metres; `innerPoints` with `distance` for a surface that bends. A `GeometrySolidify` after it gives thickness.
   Letters of a Text are filled one by one: UV1 is the place in the letter, and the faces carry `Letter`, `Line`, `LetterPlace`
   and `LetterCenter`. For particles from the faces make the model a Point Set and emit from its `surface`.
+- **Geometry Part** (`GeometryPart`) selects a part, and every modifier after it changes only that part, up to the next Part,
+  a Merge, a Copy to Points or a Keep Part: `by` `box` (`center`, `size`), `direction` (`direction`, `angle`), `uv`, `every`
+  (`first`, `run` out of `every` triangles) or `everything` (ends the part); `rest` takes the others. **Geometry Keep Part**
+  (`GeometryKeepPart`) removes what is not in the part. Array, Subdivide, Solidify and a Mirror with its original are refused on a part.
+- The shape `RoundedBox` is a box with round edges: `tubeRadius` 0 to 0.5 of its shortest side, `segmentsU` on the flat part,
+  `segmentsV` on half an edge.
 - A model that moves by itself (#351: a flag, a breaking box): add a **Vertex Animation** node, wire it to the Model
   input of a CPU Model Renderer or a Direct Draw and call `libera_vertex_animation` (nodeId, file). It reads an
   animated .glb (parts, bones, morph targets) and plays by itself; `start: random` gives each particle its own beat.

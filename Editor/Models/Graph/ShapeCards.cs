@@ -23,6 +23,7 @@ public static class ShapeCards
     private static (uint U, uint V) Segments(string shape) => shape switch
     {
         "Box" => (1, 1),
+        "RoundedBox" => (1, 4), // the flat part, and half of a rounded edge
         "Disk" or "Cylinder" or "Cone" => (DefaultSegmentsU, 4),
         "Plane" => (8, 8),
         "EvenSphere" or "EvenHemisphere" => (8, DefaultSegmentsV),

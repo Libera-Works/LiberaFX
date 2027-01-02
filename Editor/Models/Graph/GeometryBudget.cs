@@ -25,6 +25,7 @@ public static class GeometryBudget
     {
         var counts = new Counts[rows.Count];
         var changes = Changing(rows, wired);
+        GeometryPart.Check(rows, changes);
         var bytes = 0ul;
         for (var index = 0; index < rows.Count; index++)
         {
@@ -53,8 +54,8 @@ public static class GeometryBudget
                     Limit(row, counts[index], changes[index]);
                 }
             Limit(row, counts[index], changes[index]);
-            // A disabled modifier and a Merge of one geometry hand on what they get.
-            var passes = row.Modifier is { } modifier ? !Enabled(modifier) : row.Copies is null && row.Inputs.Count == 1;
+            // A disabled modifier, a Part and a Merge of one geometry hand on what they get.
+            var passes = row.Modifier is { } modifier ? !Enabled(modifier) : row.Copies is null && !row.Keeps && row.Inputs.Count == 1;
             bytes += StepBytes + (changes[index] && !passes ? counts[index].Vertices * MovingVertexBytes : 0);
         }
         if (bytes > MemoryBytes)
@@ -77,7 +78,7 @@ public static class GeometryBudget
         return changes;
     }
 
-    private static bool Enabled(ProceduralModifier modifier) => (modifier.Flags & 1) != 0;
+    internal static bool Enabled(ProceduralModifier modifier) => (modifier.Flags & 1) != 0;
     private static bool Changes(ProceduralModifier modifier) => (modifier.Flags & 16) != 0 || (modifier.Kind is 3 or 5 && modifier.Values[3] != 0) ||
         (modifier.Kind == 0 && modifier.Values[1] != 0);
 
@@ -114,8 +115,10 @@ public static class GeometryBudget
     {
         var name = ProceduralResourceSchema.ShapeNames[shape.Shape];
         if (ShapeCards.IsEven(name)) return Even(shape.SegmentsU, name == "EvenHemisphere", shape.Capped);
-        ulong u = shape.SegmentsU, v = name == "Box" ? u : shape.SegmentsV;
-        var patches = name == "Box" ? 6ul : name is "Cross" or "DoubleHelix" ? 2ul : 1ul;
+        ulong u = shape.SegmentsU, v = shape.SegmentsV;
+        var box = name is "Box" or "RoundedBox"; // boxSegments in ProceduralModelBaseTopology.cpp
+        if (box) u = v = name == "Box" ? u : u + 2 * v;
+        var patches = box ? 6ul : name is "Cross" or "DoubleHelix" ? 2ul : 1ul;
         var tube = name is "DoubleHelix" or "Coil";
         var caps = !shape.Capped ? 0ul : tube || name is "Cylinder" or "Cone" or "Flare" or "Spike" ? 2 * patches : name == "Hemisphere" ? 1ul : 0ul;
         var round = tube ? v : u;
@@ -136,7 +139,7 @@ public static class GeometryBudget
     // shapePlaces in ProceduralModelBaseTopology.cpp.
     private static ulong Places(string name, ulong u, ulong v, bool capped)
     {
-        if (name == "Box") return 6 * u * u + 2;
+        if (name is "Box" or "RoundedBox") return 6 * u * u + 2;
         var columns = name is "Ring" or "Disk" or "Torus" or "Cylinder" or "Cone" or "Flare" or "Sphere" or "Hemisphere" or "Capsule" or
             "Spike" or "FlameRing" or "Knot" ? u : u + 1;
         var rows = name is "Torus" or "Coil" or "DoubleHelix" or "Knot" ? v : v + 1;

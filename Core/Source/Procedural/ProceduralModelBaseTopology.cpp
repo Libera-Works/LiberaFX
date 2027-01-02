@@ -17,22 +17,27 @@ static auto periodicV(std::uint32_t shape) -> bool
         shape == LIBERA_SHAPE_DOUBLE_HELIX || shape == LIBERA_SHAPE_KNOT;
 }
 
+auto boxSegments(const LiberaProceduralModelDescriptor& d) -> std::uint32_t
+{
+    return d.shape == LIBERA_SHAPE_BOX ? d.segmentsU : d.shape == LIBERA_SHAPE_ROUNDED_BOX ? d.segmentsU + 2 * d.segmentsV : 0;
+}
+
 static auto gridWeld(const LiberaProceduralModelDescriptor& d, std::uint32_t patch,
     std::uint32_t x, std::uint32_t y, std::uint32_t v) -> std::uint64_t
 {
-    if (d.shape == LIBERA_SHAPE_BOX)
+    if (const auto box = boxSegments(d); box != 0)
     {
         std::uint64_t px = 0, py = 0, pz = 0;
         switch (patch)
         {
-        case 0: px = d.segmentsU; py = y; pz = x; break;
+        case 0: px = box; py = y; pz = x; break;
         case 1: px = 0; py = y; pz = x; break;
-        case 2: px = x; py = d.segmentsU; pz = y; break;
+        case 2: px = x; py = box; pz = y; break;
         case 3: px = x; py = 0; pz = y; break;
-        case 4: px = x; py = y; pz = d.segmentsU; break;
+        case 4: px = x; py = y; pz = box; break;
         default: px = x; py = y; pz = 0; break;
         }
-        const auto stride = static_cast<std::uint64_t>(d.segmentsU + 1);
+        const auto stride = static_cast<std::uint64_t>(box + 1);
         return px + stride * (py + stride * pz);
     }
     if (periodicU(d.shape) && x == d.segmentsU)
@@ -68,9 +73,9 @@ auto shapePlaces(const LiberaProceduralModelDescriptor& d) -> std::uint64_t
 {
     if (evenSphere(d.shape)) return evenSphereCounts(d).places;
     const auto u = static_cast<std::uint64_t>(d.segmentsU), v = static_cast<std::uint64_t>(d.segmentsV);
-    if (d.shape == LIBERA_SHAPE_BOX)
+    if (const auto box = static_cast<std::uint64_t>(boxSegments(d)); box != 0)
     {
-        return 6 * u * u + 2;
+        return 6 * box * box + 2;
     }
     const auto columns = periodicU(d.shape) ? u : u + 1, rows = periodicV(d.shape) ? v : v + 1;
     auto places = columns * rows;
@@ -97,7 +102,7 @@ auto shapePlaces(const LiberaProceduralModelDescriptor& d) -> std::uint64_t
 
 static auto reverseGrid(std::uint32_t shape, std::uint32_t patch) -> bool
 {
-    if (shape == LIBERA_SHAPE_BOX)
+    if (shape == LIBERA_SHAPE_BOX || shape == LIBERA_SHAPE_ROUNDED_BOX)
     {
         return patch == 0 || patch == 2 || patch == 5;
     }
@@ -117,9 +122,10 @@ auto buildBase(const LiberaProceduralModelDescriptor& d) -> Base
     auto topology = std::make_shared<Topology>();
     auto welds = std::unordered_map<std::uint64_t, std::uint32_t>{};
     auto normalGroups = std::unordered_map<std::uint64_t, std::uint32_t>{};
-    const auto u = d.segmentsU;
-    const auto v = d.shape == LIBERA_SHAPE_BOX ? u : d.segmentsV;
-    const auto patches = d.shape == LIBERA_SHAPE_BOX ? 6u :
+    const auto box = boxSegments(d);
+    const auto u = box != 0 ? box : d.segmentsU;
+    const auto v = box != 0 ? box : d.segmentsV;
+    const auto patches = box != 0 ? 6u :
         d.shape == LIBERA_SHAPE_CROSS || d.shape == LIBERA_SHAPE_DOUBLE_HELIX ? 2u : 1u;
     const auto counts = shapeCounts(d);
     topology->indices.reserve(counts.triangles * 3);

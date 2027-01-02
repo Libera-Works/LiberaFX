@@ -27,12 +27,17 @@ public sealed record GeometryMesh(string PointSet)
 /// <summary>
 /// One geometry node that reaches the result. <paramref name="Inputs"/> are indices of earlier rows. One of
 /// <paramref name="Shape"/>, <paramref name="Modifier"/>, <paramref name="Copies"/>, <paramref name="Sweep"/> and
-/// <paramref name="Mesh"/> is set; a Merge has none.
+/// <paramref name="Mesh"/> is set, or <see cref="Part"/> or <see cref="Keeps"/>; a Merge has none.
 /// </summary>
 public sealed record GeometryRow(Guid Id, GraphNodeKind Kind, string Name, IReadOnlyList<int> Inputs, ProceduralRecipe? Shape = null,
     ProceduralModifier? Modifier = null, GeometryCopies? Copies = null, GeometrySweep? Sweep = null,
     GeometryMesh? Mesh = null)
 {
+    /// <summary>What a Part node selects, or null.</summary>
+    public GeometryPart? Part { get; init; }
+    /// <summary>A Keep Part node: only the selected part stays, or with <see cref="Rest"/> only the other one.</summary>
+    public bool Keeps { get; init; }
+    public bool Rest { get; init; }
     /// <summary>The values that can be pins of the Model, or null.</summary>
     public ProceduralModifier? Pins => Modifier ?? Sweep?.Pins(Id, CustomName);
     /// <summary>The Point Set that the node reads, or null.</summary>
@@ -51,9 +56,9 @@ public static class ProceduralGeometryGraph
 {
     public const string OperatorPrefix = "libera.nodes.geometry/";
     public const string ResultKind = "GeometryResult";
-    public const string ShapeKind = "GeometryShape", MergeKind = "GeometryMerge", CopyKind = "GeometryCopyToPoints", SweepKind = "GeometrySweep", RevolveKind = "GeometryRevolve", MeshKind = "GeometryPointSet", FillKind = "GeometryFill";
+    public const string ShapeKind = "GeometryShape", MergeKind = "GeometryMerge", CopyKind = "GeometryCopyToPoints", SweepKind = "GeometrySweep", RevolveKind = "GeometryRevolve", MeshKind = "GeometryPointSet", FillKind = "GeometryFill", PartKind = "GeometryPart", KeepKind = "GeometryKeepPart";
     internal const string PointsPort = "points", PointsFrom = "pointsFrom", PointSet = "pointSet", PointSetIndex = "set", FromPointSet = "pointSet", Path = "path", Follows = "follows", PathCurves = "pathCurves", PathCorners = "pathCorners", CopyColumn = "copyColumn", CenterColumn = "centerColumn";
-    private const string ShapeOperator = "Shape", MergeOperator = "Merge", CopyOperator = "CopyToPoints", SweepOperator = "Sweep", RevolveOperator = "Revolve", MeshOperator = "PointSet", FillOperator = "Fill";
+    private const string ShapeOperator = "Shape", MergeOperator = "Merge", CopyOperator = "CopyToPoints", SweepOperator = "Sweep", RevolveOperator = "Revolve", MeshOperator = "PointSet", FillOperator = "Fill", PartOperator = "Part", KeepOperator = "KeepPart";
     internal const double ColumnWidth = 300, ShapeWidth = 400, RowHeight = 280;
     private static readonly Guid ShapeStage = new("89e9b18d-9ea2-48c0-bb26-a890000000fe"), ResultStage = new("89e9b18d-9ea2-48c0-bb26-a890000000ff");
     private static readonly string[] Pivots = ["Center", "Base", "Tip", "Origin", "Custom", "Start", "End", "Vertex"];
@@ -261,6 +266,13 @@ public static class ProceduralGeometryGraph
         ]
         : row.Sweep is { } sweep ? sweep.Revolves ? RevolveValues(sweep, row.Kind) : Values(sweep, row.Kind)
         : row.Mesh is { } mesh ? [Value(PointSet, "string", mesh.PointSet), .. mesh.Fill?.Values() ?? []]
+        : row.Part is { } part ?
+        [
+            Value("by", "string", GeometryPart.Rules[part.By]), Value("center", "vector3", part.Center), Value("size", "vector3", part.Size),
+            Value("direction", "vector3", part.Direction), Value("angle", "float", part.Angle), Value("uvFrom", "vector2", part.UvFrom), Value("uvTo", "vector2", part.UvTo),
+            Value("first", "int", part.First), Value("run", "int", part.Run), Value("every", "int", part.Every), Value("rest", "bool", part.Rest)
+        ]
+        : row.Keeps ? [Value("rest", "bool", row.Rest)]
         : [];
 
     private static NodeParameterSnapshot[] RevolveValues(GeometrySweep sweep, GraphNodeKind kind) =>
@@ -365,6 +377,8 @@ public static class ProceduralGeometryGraph
             case CopyOperator: return row with { Copies = Copies(values) };
             case MeshOperator: return row with { Mesh = Mesh(values) };
             case FillOperator: return row with { Mesh = Mesh(values) with { Fill = Fill(values) } };
+            case PartOperator: return row with { Part = Part(values) };
+            case KeepOperator: return row with { Keeps = true, Rest = values.Flag("rest") };
             case SweepOperator or RevolveOperator:
                 var sweep = Swept(values);
                 sweep.Validate(node.Name);
@@ -408,6 +422,18 @@ public static class ProceduralGeometryGraph
         };
         fill.Validate(values.Node.Name);
         return fill;
+    }
+
+    private static GeometryPart Part(NodeValues values)
+    {
+        var part = new GeometryPart
+        {
+            By = values.Choice("by", GeometryPart.Rules), Center = values.Vector("center"), Size = values.Vector("size"),
+            Direction = values.Vector("direction"), Angle = values.Number("angle"), UvFrom = values.Vector("uvFrom"), UvTo = values.Vector("uvTo"),
+            First = values.Whole("first"), Run = values.Whole("run"), Every = values.Whole("every"), Rest = values.Flag("rest")
+        };
+        part.Validate(values.Node.Name);
+        return part;
     }
 
     private static GeometryCopies Copies(NodeValues values)

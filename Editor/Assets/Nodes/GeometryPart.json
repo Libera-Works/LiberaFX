@@ -1,0 +1,35 @@
+{
+  "schemaVersion": 1,
+  "typeId": "89e9b18d-9ea2-48c0-bb26-a89200000026",
+  "namespace": "LiberaFx",
+  "kind": "GeometryPart",
+  "name": "Geometry Part",
+  "displayNameKey": "Procedural.Modifier.Part",
+  "descriptionKey": "Procedural.ModifierDesc.Part",
+  "group": "Procedural",
+  "groupNameKey": "Procedural.Group",
+  "portType": "Geometry",
+  "portCategory": "Parameter",
+  "places": {"proceduralModel": "usable"},
+  "geometryOperator": "libera.nodes.geometry/Part",
+  "inputPorts": [
+    {"id": "geometry", "name": "Geometry", "displayNameKey": "Procedural.Geometry", "portType": "Geometry"}
+  ],
+  "outputPorts": [
+    {"id": "value", "name": "Value", "displayNameKey": "Procedural.Geometry", "portType": "Geometry"}
+  ],
+  "parameters": [
+    {"id": "by", "name": "Select by", "displayNameKey": "Procedural.PartBy", "type": "string", "defaultValue": "box",
+      "editor": {"kind": "choices", "choices": [{"value": "box", "name": "Box", "displayNameKey": "Procedural.PartBy.Box"}, {"value": "direction", "name": "Face direction", "displayNameKey": "Procedural.PartBy.Direction"}, {"value": "uv", "name": "UV", "displayNameKey": "Procedural.PartBy.Uv"}, {"value": "every", "name": "Every few triangles", "displayNameKey": "Procedural.PartBy.Every"}, {"value": "everything", "name": "Everything", "displayNameKey": "Procedural.PartBy.Everything"}]}},
+    {"id": "center", "name": "Center", "displayNameKey": "Procedural.PartCenter", "type": "vector3", "defaultValue": [0, 0.5, 0], "enabledWhen": {"parameter": "by", "equals": "box"}},
+    {"id": "size", "name": "Size", "displayNameKey": "Procedural.PartSize", "type": "vector3", "defaultValue": [10, 1, 10], "enabledWhen": {"parameter": "by", "equals": "box"}},
+    {"id": "direction", "name": "Direction", "displayNameKey": "Procedural.PartDirection", "type": "vector3", "defaultValue": [0, 1, 0], "enabledWhen": {"parameter": "by", "equals": "direction"}},
+    {"id": "angle", "name": "Angle", "displayNameKey": "Procedural.PartAngle", "type": "float", "defaultValue": 45, "enabledWhen": {"parameter": "by", "equals": "direction"}},
+    {"id": "uvFrom", "name": "UV from", "displayNameKey": "Procedural.PartUvFrom", "type": "vector2", "defaultValue": [0, 0], "enabledWhen": {"parameter": "by", "equals": "uv"}},
+    {"id": "uvTo", "name": "UV to", "displayNameKey": "Procedural.PartUvTo", "type": "vector2", "defaultValue": [1, 0.5], "enabledWhen": {"parameter": "by", "equals": "uv"}},
+    {"id": "first", "name": "First", "displayNameKey": "Procedural.PartFirst", "type": "int", "defaultValue": 0, "enabledWhen": {"parameter": "by", "equals": "every"}},
+    {"id": "run", "name": "How many", "displayNameKey": "Procedural.PartRun", "type": "int", "defaultValue": 1, "enabledWhen": {"parameter": "by", "equals": "every"}},
+    {"id": "every", "name": "Out of", "displayNameKey": "Procedural.PartEvery", "type": "int", "defaultValue": 2, "enabledWhen": {"parameter": "by", "equals": "every"}},
+    {"id": "rest", "name": "The rest instead", "displayNameKey": "Procedural.PartRest", "type": "bool", "defaultValue": false}
+  ]
+}

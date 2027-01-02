@@ -12,7 +12,7 @@ namespace LiberaFx.Views.Procedural;
 // (GeometryGraphEdits): branches and the nodes that the stack does not show stay as they are.
 public sealed partial class ProceduralWorkspaceView
 {
-    private static readonly string[] GeometryChoices = [.. ProceduralResourceSchema.ModifierNames, "Merge", "CopyToPoints"];
+    private static readonly string[] GeometryChoices = [.. ProceduralResourceSchema.ModifierNames, "Merge", "CopyToPoints", "Part", "KeepPart"];
 
     private int StageCount(ProceduralRecipe r) => Model ? _rows.Count - 1 : r.Operations.Length;
     private Guid StageId(ProceduralRecipe r, int index) => Model ? _rows[index + 1].Id : r.Operations[index].Id;
@@ -107,6 +107,40 @@ public sealed partial class ProceduralWorkspaceView
         if (current.Sweep is { } sweep) SweepInspector(parent, index, sweep);
         if (current.Modifier is { } modifier) ModifierInspector(parent, index - 1, modifier);
         if (current.Copies is { } copies) CopiesInspector(parent, index, copies);
+        if (current.Part is { } part) PartInspector(parent, index, part);
+        if (current.Keeps) Toggle(parent, "PartRest", current.Rest, b => EditRow(index, row => row with { Rest = b }));
+    }
+
+    private void PartInspector(Panel parent, int index, GeometryPart part)
+    {
+        void Edit(Func<GeometryPart, GeometryPart> edit) => EditRow(index, row => row with { Part = edit(row.Part!) });
+        void Uv(string key, float[] value, Func<GeometryPart, float[], GeometryPart> set)
+        {
+            Number(parent, T(key) + " U", value[0], v => Edit(x => set(x, [v, value[1]])));
+            Number(parent, T(key) + " V", value[1], v => Edit(x => set(x, [value[0], v])));
+        }
+        Choice(parent, "PartBy", [.. GeometryPart.Rules.Select(rule => T("PartBy." + Capital(rule)))], part.By, by => Edit(x => x with { By = by }));
+        switch (part.By)
+        {
+            case GeometryPart.Box:
+                Vector(parent, "PartCenter", part.Center, v => Edit(x => x with { Center = v }));
+                Vector(parent, "PartSize", part.Size, v => Edit(x => x with { Size = v }));
+                break;
+            case GeometryPart.ByDirection:
+                Vector(parent, "PartDirection", part.Direction, v => Edit(x => x with { Direction = v }));
+                Number(parent, T("PartAngle"), part.Angle, v => Edit(x => x with { Angle = v }));
+                break;
+            case GeometryPart.Uv:
+                Uv("PartUvFrom", part.UvFrom, (x, v) => x with { UvFrom = v });
+                Uv("PartUvTo", part.UvTo, (x, v) => x with { UvTo = v });
+                break;
+            case GeometryPart.EveryFew:
+                Number(parent, T("PartFirst"), part.First, v => Edit(x => x with { First = (int)v }), whole: (0, 1000000));
+                Number(parent, T("PartRun"), part.Run, v => Edit(x => x with { Run = (int)v }), whole: (1, 1000000));
+                Number(parent, T("PartEvery"), part.Every, v => Edit(x => x with { Every = (int)v }), whole: (1, 1000000));
+                break;
+        }
+        if (part.By != GeometryPart.Everything) Toggle(parent, "PartRest", part.Rest, b => Edit(x => x with { Rest = b }));
     }
 
     private void FillInspector(Panel parent, int index, GeometryFill fill)
@@ -249,7 +283,7 @@ public sealed partial class ProceduralWorkspaceView
         Number(parent, T("InnerRadius"), shape.InnerRadius, v => Edit(shape => shape with { InnerRadius = v }));
         Number(parent, T("Sweep"), shape.SweepDegrees, v => Edit(shape => shape with { SweepDegrees = v }));
         Number(parent, T("Turns"), shape.Turns, v => Edit(shape => shape with { Turns = v }));
-        Number(parent, T("TubeRadius"), shape.TubeRadius, v => Edit(shape => shape with { TubeRadius = v }));
+        Number(parent, T(ProceduralResourceSchema.ShapeNames[shape.Shape] == "RoundedBox" ? "CornerRadius" : "TubeRadius"), shape.TubeRadius, v => Edit(shape => shape with { TubeRadius = v }));
         Toggle(parent, "Capped", shape.Capped, b => Edit(shape => shape with { Capped = b }));
         Choice(parent, "Pivot", new[] { "Center", "Base", "Tip", "Origin", "Custom", "Start", "End", "Vertex" }.Select(n => T("Pivot." + n)),
             (int)shape.PivotMode, i => Edit(shape => shape with { PivotMode = (uint)i }));

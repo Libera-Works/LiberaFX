@@ -5114,12 +5114,14 @@
         "Editor/Models/Graph/GeometryGraphEdits.cs",
         "Editor/Models/Graph/GeometrySweep.cs",
         "Editor/Models/Graph/GeometryFill.cs",
+        "Editor/Models/Graph/GeometryPart.cs",
         "Editor/Services/PointSets/SurfaceFillNotes.cs",
         "Editor/ViewModels/Graph/GraphWorkspaceViewModel.FillNotes.cs",
         "Converter/Cpu/GeometryRules.cs",
         "Converter/Cpu/GeometryCopyAttributes.cs",
         "Converter/Cpu/GeometryValueLowering.cs",
         "Tests/FillNodeTests.cs",
+        "Tests/GeometryPartTests.cs",
         "Tests/GeometryValueTests.cs",
         "docs/design/fill.md",
         "docs/design/letters-as-shapes.md",
@@ -5136,7 +5138,7 @@
       },
       "smoke": {
         "dotnet": ["--geometry-plan-writer", "--fill-node", "--geometry-values"],
-        "ctest": ["liberafx_geometry_plan_tests", "liberafx_geometry_plan_packet_tests", "liberafx_geometry_plan_sweep_tests", "liberafx_geometry_plan_sweep_corner_tests", "liberafx_geometry_plan_revolve_tests", "liberafx_geometry_plan_point_set_tests", "liberafx_geometry_plan_normal_tests", "liberafx_geometry_plan_even_sphere_tests", "liberafx_geometry_plan_fill_tests", "liberafx_geometry_plan_rows_tests", "liberafx_surface_fill_tests"]
+        "ctest": ["liberafx_geometry_plan_tests", "liberafx_geometry_plan_packet_tests", "liberafx_geometry_plan_sweep_tests", "liberafx_geometry_plan_sweep_corner_tests", "liberafx_geometry_plan_revolve_tests", "liberafx_geometry_plan_point_set_tests", "liberafx_geometry_plan_normal_tests", "liberafx_geometry_plan_even_sphere_tests", "liberafx_geometry_plan_rounded_box_tests", "liberafx_geometry_plan_fill_tests", "liberafx_geometry_plan_rows_tests", "liberafx_surface_fill_tests"]
       }
     },
     {
