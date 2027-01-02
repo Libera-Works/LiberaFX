@@ -137,7 +137,7 @@ internal static class CurveInputTests
                     time.Text = "3";
                     time.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Enter });
                     Pump();
-                    Require(Says("CurveNote") == T("KeyOutside", "3") && time.Text == "1" && editor.Curve.Keys[1].Time == 1, $"3 becomes 1, and the editor says why: {Says("CurveNote")}, {time.Text}.");
+                    Require(Says("CurveNote") == T("KeyOutside", "3.0") && time.Text == "1.0" && editor.Curve.Keys[1].Time == 1, $"3 becomes 1, and the editor says why: {Says("CurveNote")}, {time.Text}.");
                     Save("typed");
                     editor.Canvas.SelectedIndex = 0;
                     Require(Says("CurveNote") == T("Range.Repeat"), "With another key the usual note is back.");
