@@ -436,6 +436,20 @@ Draw each renderer kind with your engine's pipeline:
 - **Order and culling**: pass Core's draw order keys and per-view rules (`LbRenderViews.h`, `LbDrawVisibility.h`, [Draw order](draw-order.md)) to your engine's sorter and culler, and skip unseen draws with the visibility API.
 - **Instance anchor**: the root sorts, measures LOD and centres bounds at the owner; each Spawnable instance uses its group's Instance Matrix anchor ([Groups](groups.md)). Query it each frame with `libera_spawnable_host_instance_position(host, container, instanceId, out[3])` (host coordinates, origin added) or `libera_spawnable_host_instance_matrix(host, container, instanceId, out[16])` (effect space; identity when unconnected).
 
+#### A renderer of your own project {#project-renderers}
+
+A project can add a renderer card with a JSON file, and your engine draws it with your own code. Core gives that code all living particles once a frame as arrays, already in your axes and units.
+
+1. **The card**: a node file with `renderer` (`<owner>.renderers.<area>/<name>`, where the owner is the one in the project's settings), its `typeId`, and the outputs of its Render Graph. Each output has a `space`: `Position`, `Direction`, `Vector` or `Length` is converted to your axes and units, anything else stays as the graph gives it. The output `position` is required.
+2. **The code**: register a callback under the same name and `typeId` with `libera_renderers_register`, once when the game starts.
+3. **Each playing effect**: a draw with the kind `LIBERA_DRAW_PROJECT` is one of these. Find its code with `libera_renderers_find`, call it with `BEGIN`, then once a frame with `DRAW` after `libera_renderer_frame_update`, and with `END` when the effect ends.
+
+When nobody registered the name, leave that draw out, warn once and count `LIBERA_STATISTICS_RENDERER_MISSING`: the rest of the effect plays.
+
+`Core/examples/MinimalAdapter/ProjectRenderer.c` is the whole of it in C, and a test runs it (`liberafx_project_renderer <package.lfxp>`).
+
+**Limits**: for the cards of a CPU Particle and a Direct Draw. A card for GPU particles is an error when the effect is converted. The Unreal, Unity and Godot plugins do not draw such a card yet; they leave it out.
+
 ### Engine data {#engine-data}
 
 Supply scene data Core cannot see when the package asks for it:

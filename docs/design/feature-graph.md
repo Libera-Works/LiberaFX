@@ -2194,13 +2194,13 @@ Also asks: `soft_sprites`
 
 - Depends on: `spawnable-package`, `limits-and-costs`
 - Used by: `lights`
-- Files: `Core/include/liberafx/engine/Renderer/LbRendererFrame.h`, `Core/Source/Renderer/LbRendererFrame.cpp`, `Core/Source/Renderer/LbDrawDescriptionProject.cpp`, `Core/include/liberafx/renderer/Project.h`, `Core/Source/Interop/LbInteropRenderers.cpp`, `Tests/ProjectRendererFixture.cs`, `Tests/ProjectRendererTests.cs`, `Editor/Models/Graph/ProjectRenderers.cs`, `Converter/Cpu/CpuParticleCompilation.ProjectDraws.cs`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaSpawnableRenderProject.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaTests/Private/Runtime/LiberaProjectRendererTests.cpp`, `Plugins/Unity/Editor/Tests/Renderer/LiberaProjectRendererVerification.cs`, `Plugins/Godot/Tests/project_renderer_smoke.gd`, `Core/tests/cmake/project-renderers.cmake`, `Core/tests/Renderer/RendererFrameTests.cpp`, `Core/tests/Interop/InteropRenderersTests.cpp`
+- Files: `Core/include/liberafx/engine/Renderer/LbRendererFrame.h`, `Core/Source/Renderer/LbRendererFrame.cpp`, `Core/Source/Renderer/LbDrawDescriptionProject.cpp`, `Core/include/liberafx/renderer/Project.h`, `Core/Source/Interop/LbInteropRenderers.cpp`, `Core/examples/MinimalAdapter/ProjectRenderer.c`, `Tests/ProjectRendererFixture.cs`, `Tests/ProjectRendererTests.cs`, `Editor/Models/Graph/ProjectRenderers.cs`, `Converter/Cpu/CpuParticleCompilation.ProjectDraws.cs`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaSpawnableRenderProject.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaTests/Private/Runtime/LiberaProjectRendererTests.cpp`, `Plugins/Unity/Editor/Tests/Renderer/LiberaProjectRendererVerification.cs`, `Plugins/Godot/Tests/project_renderer_smoke.gd`, `Core/tests/cmake/project-renderers.cmake`, `Core/tests/Renderer/RendererFrameTests.cpp`, `Core/tests/Interop/InteropRenderersTests.cpp`
 - Translations: `ProjectRenderer.*`
 
 | Layer | Kind | Tests |
 | --- | --- | --- |
 | Logic | .NET | `--project-renderers` (smoke) |
-| Native | ctest | `liberafx_renderer_frame_tests` (smoke), `liberafx_interop_renderers_tests` |
+| Native | ctest | `liberafx_renderer_frame_tests` (smoke), `liberafx_project_renderer` (smoke), `liberafx_interop_renderers_tests` (smoke) |
 
 | Asked in the engines | Godot | Unity | Unreal | Written |
 | --- | --- | --- | --- | --- |

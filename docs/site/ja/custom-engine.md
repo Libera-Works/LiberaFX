@@ -436,6 +436,20 @@ Renderer の種類ごとにエンジンの描画経路へ渡します。
 - **順番とカリング**：Core の描画順キーとビューごとの規則（`LbRenderViews.h`、`LbDrawVisibility.h`、[Draw Order](draw-order.md)）をエンジンのソーターとカラーへ渡し、見えない描画は可視性 API で省きます。
 - **インスタンスの基準位置**：ルートは持ち主の位置で、Spawnable インスタンスはグループの Instance Matrix の位置（[Group](groups.md)）でソート・LOD 距離・バウンズ中心を決めます。毎フレーム `libera_spawnable_host_instance_position(host, container, instanceId, out[3])`（ホスト座標、原点加算済み）または `libera_spawnable_host_instance_matrix(host, container, instanceId, out[16])`（エフェクト空間、未接続なら単位行列）で取得します。
 
+#### 自分のプロジェクトの Renderer {#project-renderers}
+
+プロジェクトは JSON ファイルで Renderer のカードを足せます。描くのは、あなたのエンジンのコードです。Core は 1 フレームに 1 回、生きている粒をすべて、エンジンの軸と単位に直した配列で渡します。
+
+1. **カード**：`renderer`（`<owner>.renderers.<area>/<name>`。owner はプロジェクト設定のもの）、`typeId`、Render Graph の出力を書いたノードのファイルです。出力の `space` が `Position`・`Direction`・`Vector`・`Length` ならエンジンの軸と単位に直し、それ以外はグラフの値のまま渡します。出力 `position` は必須です。
+2. **コード**：ゲームの開始時に 1 回、同じ名前と `typeId` で `libera_renderers_register` にコールバックを登録します。
+3. **再生中のエフェクトごと**：種類が `LIBERA_DRAW_PROJECT` の描画がこれです。`libera_renderers_find` でコードを探し、`BEGIN` で呼び、毎フレーム `libera_renderer_frame_update` のあとに `DRAW` で、エフェクトの終わりに `END` で呼びます。
+
+名前が登録されていないときは、その描画だけを省き、警告を 1 回出して `LIBERA_STATISTICS_RENDERER_MISSING` を数えてください。残りのエフェクトは再生されます。
+
+`Core/examples/MinimalAdapter/ProjectRenderer.c` に C で全部の手順があり、テストで動かしています（`liberafx_project_renderer <package.lfxp>`）。
+
+**できないこと**：使えるのは CPU Particle と Direct Draw のカードだけです。GPU パーティクル用のカードは変換時にエラーになります。Unreal・Unity・Godot のプラグインはまだこのカードを描かず、省きます。
+
 ### エンジンのデータ {#engine-data}
 
 Core から見えないシーンのデータは、パッケージが求めたときにホストへ渡します。
