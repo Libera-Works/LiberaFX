@@ -102,13 +102,18 @@ internal static class IrOwnerTests
             // Some nodes have no instruction of their own in every graph, such as Compose Vector3, which only says where its numbers are. So the same lines have one as by hand.
             var other = lines.Where(node => Owns(node.Id) != OwnsIn(byHand, node.Id)).Select(node => $"{owners[node.Id].CardName}/{owners[node.Id].Line}").ToArray();
             Require(other.Length == 0, $"{name}: not as by hand, where a line has an instruction: {string.Join(", ", other)}");
-            // A kernel has names of its own for its nodes.
+            // A kernel has names of its own for its nodes, and the card beside them. Echo only hands its value on, by hand too.
+            if (name.Contains("ContentInGpuParticles", StringComparison.Ordinal))
+            {
+                var without = owners.Values.DistinctBy(line => line.Card).Where(line => !line.Where.StartsWith("Echo,", StringComparison.Ordinal) && !seen.InStages.Contains(line.Card)).Select(line => line.CardName).ToArray();
+                Require(without.Length == 0 && byHand.InStages.Count == 0, $"{name}: no instruction of the kernel has the card of {string.Join(", ", without)}; by hand {byHand.InStages.Count} have one.");
+            }
             var owned = lines.Count(node => Owns(node.Id));
             Require(owned > 20 || name.Contains("Gpu", StringComparison.Ordinal), $"{name}: only {owned} of {lines.Length} lines have an instruction.");
         }
     }
 
-    /// <summary>#648, step 9: no instruction of a node of the trial is without an owner, and its lines are among the owners.</summary>
+    /// <summary>#648, step 9: no instruction of a node of the trial is without an owner, and its lines are among the owners. In a Spawn or Update kernel the card is named beside the stage.</summary>
     private static void NodesOfTheTrial() => TrialNodeTests.EachGraph((name, graph) =>
     {
         var lines = new Dictionary<Guid, NodeContent.Owner>();
@@ -119,14 +124,15 @@ internal static class IrOwnerTests
         finally { (VfxProgram.Watch, GpuIr.Watch) = (null, null); }
         Require(watch.Faults.Count == 0, $"{name}: " + string.Join("\n  ", watch.Faults));
         foreach (var card in lines.GroupBy(line => line.Value.Card))
-            Require(card.Any(line => watch.Owners.Any(owner => owner.Contains(line.Key.ToString("D"), StringComparison.OrdinalIgnoreCase) || owner.Contains(line.Key.ToString("N"), StringComparison.OrdinalIgnoreCase))),
-                $"{name}: no line of '{card.First().Value.CardName}' owns an instruction.");
+            Require(watch.InStages.Contains(card.Key) || card.Any(line => watch.Owners.Any(owner => owner.Contains(line.Key.ToString("D"), StringComparison.OrdinalIgnoreCase) || owner.Contains(line.Key.ToString("N"), StringComparison.OrdinalIgnoreCase))),
+                $"{name}: no line of '{card.First().Value.CardName}' owns an instruction, and no instruction of a kernel has the card.");
     });
 
-    /// <summary>The two watches, and the names of all owners.</summary>
+    /// <summary>The two watches, and the names of all owners. <see cref="InStages"/>: the cards whose lines the instructions of a Spawn or Update kernel are. There the stage is the owner, and the card stands beside it.</summary>
     private sealed class OwnersSeen(CpuIrWatch cpu, Watch gpu) : ICpuIrWatch, IGpuIrWatch
     {
         public HashSet<string> Owners { get; } = new(StringComparer.Ordinal);
+        public HashSet<Guid> InStages { get; } = [];
         public IReadOnlyList<string> Faults => [.. cpu.Faults, .. gpu.Faults];
         public void Translated(VfxProgram program, IReadOnlyList<GraphNodeSnapshot> nodes, IReadOnlyList<GraphConnectionSnapshot> wires,
             Func<IReadOnlyList<GraphNodeSnapshot>, IReadOnlyList<GraphConnectionSnapshot>, VfxProgram> compile) => cpu.Translated(program, nodes, wires, compile);
@@ -140,6 +146,7 @@ internal static class IrOwnerTests
         public void Compiled(GpuIrTrace trace)
         {
             Owners.UnionWith((trace.Graph.Declared ?? []).Concat(trace.After.Instructions.Select(item => item.Node)).Select(node => node.ToString()));
+            if (trace.Graph.Stage != KernelStage.Render) InStages.UnionWith(trace.After.Instructions.SelectMany(item => item.Node.Cards).Where(card => card.Length > 0).Select(Guid.Parse));
             gpu.Compiled(trace);
         }
     }

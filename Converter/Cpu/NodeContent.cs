@@ -45,7 +45,8 @@ public static class NodeContent
 
     /// <summary>A mistake at one of the nodes that were made, said at the card of the author; null for any other one.</summary>
     internal static InvalidDataException? Said(Exception error, Dictionary<Guid, Owner> owners) =>
-        (NodeAvailability.TryGetNode(error, out var id, out _) ? id : NodeAvailability.Marked(error)) is { } node && owners.TryGetValue(node, out var owner) ? At(owner, error.Message) : null;
+        NodeAvailability.TryGetNode(error, out var id, out _) && owners.TryGetValue(id, out var owner) ||
+        NodeAvailability.Marked(error) is { } node && owners.TryGetValue(node, out owner) ? At(owner, error.Message) : null; // a step may say it at the Particle: the node that failed is the marked one
 
     private static InvalidDataException At(Owner owner, string message) =>
         NodeAvailability.NodeError($"'{owner.CardName}' ({owner.Where}): {message}", owner.Card, owner.Path);
