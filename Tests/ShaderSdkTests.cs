@@ -355,7 +355,7 @@ internal static partial class ShaderSdkTests
                             // #470: with Godot's reader of the water's picture, as a material uses it.
                             "water-fade" => "\nvoid fragment()\n{\n    ALBEDO=vec3(LIBERA_WATER);\n}\n",
                             // #526: every module of the screen, as a material of the canvas calls it.
-                            "post-modules" => "\nvoid fragment()\n{\n    COLOR=LiberaPostDistortion(SCREEN_UV,vec2(0.01))+LiberaPostRadialBlurAlong(SCREEN_UV,FRAGCOORD.xy,vec4(0.1,0.1,2.0,1.0),1.0,24.0,vec3(1.0,0.0,1.0))+LiberaPostChromaticAberration(SCREEN_UV,0.01)+\n" +
+                            "post-modules" => "\nvoid fragment()\n{\n    COLOR=LiberaPostDistortion(SCREEN_UV,LiberaPostDistortionFrom(SCREEN_UV,vec2(0.01)),0.0,0.5)+LiberaPostRadialBlurAlong(SCREEN_UV,FRAGCOORD.xy,vec4(0.1,0.1,2.0,1.0),1.0,24.0,vec3(1.0,0.0,1.0))+LiberaPostChromaticAberration(SCREEN_UV,0.01)+\n" +
                                 "        LiberaPostNegative(SCREEN_UV,1.0,1.0)+LiberaPostVignette(SCREEN_UV,1.0)+LiberaPostFlash(SCREEN_UV,vec3(1.0),1.0);\n}\n",
                             "sdk-dialect-fixture" => "\nvoid fragment()\n{\n    ALBEDO=LiberaDialectShape(vec3(UV,0.0));\n}\n",
                             "gpu-topology-strip" => "\nvoid vertex()\n{\n    LiberaTopologyCorner corner=LiberaTopologyCornerAt(uint(VERTEX_ID),vec3(0.0),MODEL_MATRIX,vec4(CAMERA_POSITION_WORLD,1.0));\n" +
@@ -849,7 +849,7 @@ ParticleMaterialValues MakeParticle()
                 else if (shader.Module.Id == "post-modules")
                 {
                     // #526: every module of the screen. What reads the picture is the engine's: a stand-in for it.
-                    const string entry = "float4 Main(float2 uv : TEXCOORD0) : SV_Target { return LiberaPostDistortion(uv, float2(0.01, 0)) + LiberaPostRadialBlurAlong(uv, uv * 1000, float4(0.1, 0.1, 2, 1), 1, 24, float3(1, 0, 1)) +" +
+                    const string entry = "float4 Main(float2 uv : TEXCOORD0) : SV_Target { return LiberaPostDistortion(uv, LiberaPostDistortionFrom(uv, float2(0.01, 0)), 0, 0.5) + LiberaPostRadialBlurAlong(uv, uv * 1000, float4(0.1, 0.1, 2, 1), 1, 24, float3(1, 0, 1)) +" +
                         " LiberaPostChromaticAberration(uv, 0.01) + LiberaPostNegative(uv, 1, 1) + LiberaPostVignette(uv, 1) + LiberaPostFlash(uv, float3(1, 1, 1), 1); }\n";
                     var engine = shader.Backend.Id == "unity"
                         ? "Texture2D _BlitTexture; SamplerState sampler_LinearClamp;\n#define LIBERA_SCENE_DEPTH(uv) _BlitTexture.SampleLevel(sampler_LinearClamp, uv, 0).x\n#define SAMPLE_TEXTURE2D_X_LOD(name, s, uv, level) name.SampleLevel(s, uv, level)\n"

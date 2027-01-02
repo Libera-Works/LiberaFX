@@ -5,10 +5,20 @@
 // Portable Libera shader source: see docs/design/shader-sdk.md.
 LIBERA_DECLARATIONS
 
-// offset is what the buffer Distortion holds at uv.
-float4 LiberaPostDistortion(float2 uv, float2 offset)
+// Where the picture at uv comes from. offset: R and G of the buffer Distortion at uv, times the strength.
+float2 LiberaPostDistortionFrom(float2 uv, float2 offset)
 {
-    return LIBERA_SAMPLE_LEVEL(Screen, clamp(uv - offset, float2(0.0, 0.0), float2(1.0, 1.0)), 0);
+    return clamp(uv - offset, float2(0.0, 0.0), float2(1.0, 1.0));
+}
+
+// #525: front is how much stands in front of the distortion, B of the buffer Distortion: here at uv, there at the place `from`. What is in
+// front stays where it is, and none of it gets into the bent picture beside it. A buffer without B gives 0.
+float4 LiberaPostDistortion(float2 uv, float2 from, float here, float there)
+{
+    float4 bent = LIBERA_SAMPLE_LEVEL(Screen, from, 0);
+    float front = saturate(max(here, there));
+    if (front <= 0.0) return bent;
+    return lerp(bent, LIBERA_SAMPLE_LEVEL(Screen, uv, 0), front);
 }
 
 // #556: along the vector that the places of the blur left in the buffer Radial Blur (sum, read at uv). pixel: where on the screen, in pixels.
