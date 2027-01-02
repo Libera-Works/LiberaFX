@@ -47,6 +47,8 @@ internal static partial class WorldFieldTests
         foreach (var rate in new[] { 24, 144 }) Near(Read(graph with { FixedStepRate = 60 }, rate), [2, 4, 1], $"With a fixed step at {rate} frames a second");
         Near(Read(graph, 60, teleport: true), [2, 4, 1], "A jump of the effect");
 
+        MovingRibbon();
+
         // The numbers that the GPU dust of every engine is compared with (Tests/Engines/line_velocity.py).
         var (slow, fast) = LineCarryOnCpu();
         Require(Math.Abs(slow - 1.69) < .03 && Math.Abs(fast - 2.89) < .03, $"The slow line carries its dust 1.69 m, the fast one 2.89 m: {slow}, {fast}.");
@@ -87,6 +89,35 @@ internal static partial class WorldFieldTests
             return [speed[0], speed[BakeHost.SampleStride], native.Sample(host, (uint)table.Find("Carry"), [1, 5.5, 0])[0]];
         }
         finally { native.Release(host); NativeLibrary.Free(library); }
+    }
+
+    // #84: a Derived Field of a topology follows its ribbon: what the ribbon has reached is inside, and what it has left is not.
+    // One head at x = 2 x age, whose Trail keeps a quarter of a second: half a metre, which ends at the head.
+    private static void MovingRibbon()
+    {
+        var close = Kind("WorldFieldDerived", "Close", ("source", 1d), ("topology", LineTopology), ("radius", .2));
+        var fields = Fields([close]);
+        fields = fields with { Nodes = [.. fields.Nodes, TrailHeads("Heads", LineTopology, 1, [0, 0, 0], [0, 5, 0], [2, 0, 0], fasterById: true, [0, 0, 0], maxAge: .25)] };
+        var graph = Staying(Reader("Leaf", fields, "Close", ("force", "x"), ("force", "y"), ("influence", null), ("count", null)));
+        var field = (uint)WorldFieldTable.Extract(graph).Find("Close");
+        using var native = new BakeHost(PreviewNativeLibrary.ResolveLibraryPath());
+        var host = native.Create(SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(graph)));
+        try
+        {
+            for (var frame = 0; frame <= 120; ++frame)
+            {
+                native.Check(native.Advance(host, frame / 60d, frame == 0 ? 0 : 1 / 60d), "step");
+                if (frame is not (30 or 60 or 120)) continue;
+                var head = frame / 30d;
+                // In its middle, beside it at half the radius, in front of it, and where it was before.
+                double[] read = [Reaches(head - .25, 5), Reaches(head - .25, 5.1), Reaches(head + .3, 5), Reaches(head - .9, 5), Reaches(head - .25, 5.3)];
+                Require(read[0] > .95 && read[1] > .05 && read[1] < read[0] && read.Skip(2).All(value => value == 0),
+                    $"The Field is where the ribbon is at frame {frame}: {string.Join(", ", read)}.");
+            }
+        }
+        finally { native.Release(host); }
+
+        double Reaches(double x, double y) => native.Sample(host, field, [x, y, 0])[3];
     }
 
     // Two heads (ids 1 and 2) set by their Position: x = 2 × age × id, y = 5 × id. Their Velocity attribute stays 0.
