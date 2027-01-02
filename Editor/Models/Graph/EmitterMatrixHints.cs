@@ -30,7 +30,7 @@ internal static class EmitterMatrixHints
                     yield return (node.Id, node);
             }
             else if ((node.Kind == GraphNodeKind.GraphGroup || node.Kind == GraphNodeKind.SpawnableGroup) &&
-                     EffectNodeSchema.TryRead(node) is null && node.ChildGraph is { } child)
+                     EffectNodeSchema.Read(node) is null && node.ChildGraph is { } child)
                 foreach (var (_, system) in Of(child, root)) yield return (node.Id, system);
         }
     }

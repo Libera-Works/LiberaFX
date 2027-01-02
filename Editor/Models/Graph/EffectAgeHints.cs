@@ -12,7 +12,7 @@ internal static class EffectAgeHints
     /// <param name="level">The graph that is shown.</param>
     /// <param name="root">Whether it is the effect's own graph. The On Start of a Spawnable Group comes later than the effect's.</param>
     public static IEnumerable<Guid> Of(GraphSnapshot level, bool root) =>
-        level.Nodes.Where(node => EffectNodeSchema.TryRead(node) is not null && node.ChildGraph is { } effect && Reads(effect) && !(root && AtOnce(level, node.Id))).Select(node => node.Id);
+        level.Nodes.Where(node => EffectNodeSchema.Read(node) is not null && node.ChildGraph is { } effect && Reads(effect) && !(root && AtOnce(level, node.Id))).Select(node => node.Id);
 
     private static bool Reads(GraphSnapshot graph) => graph.Nodes.Any(node => node.Kind.Value == "EffectAge" ||
         node.Kind.Value == "CpuParticleEmitterInput" && graph.Connections.Any(edge => edge.SourceNodeId == node.Id && edge.SourcePortId == "time") ||
