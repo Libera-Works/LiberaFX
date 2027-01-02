@@ -110,6 +110,7 @@ Bytes worldBytes(double breakStretch, bool events = false, std::uint32_t brokenO
     raw(table, shapes.spatialRadius);
     u32(table, shapes.spatialRadius > 0 ? 4u : 0u); raw(table, 0.0f); u32(table, 0); u32(table, 0); u32(table, 0); u32(table, 0); raw(table, 0.0f);
     u32(table, 0); raw(table, 0.0f); u32(table, 0);
+    if (shapes.rule == LIBERA_RIBBON_TOPOLOGY_SPATIAL) u32(table, 0); // no Join Group (#524)
     u32(table, 0); // no custom rule
     plainSuffix();
     table.push_back(0);

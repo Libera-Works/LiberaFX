@@ -459,6 +459,17 @@ int main()
         LIBERAFX_CHECK(word(list, list.dispatches[5], 2) == 5 && word(list, list.dispatches[5], 3) == 200 && word(list, list.dispatches[5], 5) == (1u | 256u | 2u << 9));
         LIBERAFX_CHECK(number(list.dispatches[5], 8) == 1.5f && number(list.dispatches[5], 27) == 9 && number(list.dispatches[5], 28) == 0.5f);
         LIBERAFX_CHECK(external(list.dispatches[5], 0) == 0 && external(list.dispatches[5], 1) == 3 && external(list.dispatches[5], 6) == 2 && external(list.dispatches[5], 7) == 1);
+        {
+            // #524: Min Distance and the Join Group are constants of the rules that look for neighbours, in the word that a Trail has for its reset.
+            LIBERAFX_CHECK(word(list, list.dispatches[0], 7) == 0);
+            auto grouped = strip;
+            grouped.minDistance = 0.25f;
+            grouped.joinGroup = liberafx::gpu::gpuJoinGroup(1, 14, 1);
+            auto other = work::Builder{};
+            work::addTopology(other, grouped, joins);
+            const auto asked = other.view();
+            LIBERAFX_CHECK(asked.dispatchCount == 104 && word(asked, asked.dispatches[0], 7) == (14u | 1u << 16 | 1u << 18) && word(asked, asked.dispatches[0], 10) == 0x3e800000u); // 0.25
+        }
         auto sizes = work::topologySizes(strip);
         LIBERAFX_CHECK(sizes.history == 1800 && sizes.meta == 100 && sizes.points == 1000 && sizes.segments == 200 && sizes.counters == 216 && sizes.starts == 0 && sizes.ranks == 0);
         {

@@ -909,6 +909,26 @@ void rendererRules()
         for (const auto* bad : {"-0.1", "1.1", "\"1\""})
             rejects(withPrograms(R"("filterLength":0}])", std::string(R"("filterLength":0,"exposureCompensation":)") + bad + "}]"));
     }
+    {
+        // #524: the Join Group of a neighbour rule: a scalar attribute of the particle and how it joins; only whole ones are accepted.
+        const auto rule = [](const std::string& more) {
+            auto own = withPrograms(R"("rule":"trail","trailPoints":8,"maxAge":1)", R"("rule":"spatial","trailPoints":0,"maxAge":0)");
+            own.programs = replace(own.programs, R"("minDistance":0)", R"("minDistance":0.5)");
+            own.programs = replace(own.programs, R"("sizeScale":1,"radius":0,"maxNeighbors":0)", R"("sizeScale":1,"radius":2,"maxNeighbors":3)" + more);
+            return own;
+        };
+        auto payload = ScopePayload{};
+        require(read(rule(""), payload) == Result::Ok && payload.programs[0].topologyDraws[0].joinGroup == 0 &&
+            payload.programs[0].topologyDraws[0].minDistance == 0.5f);
+        // The Seed is a fixed scalar attribute of every particle, 65535 one that nothing writes.
+        const auto type = std::to_string(gpu::kLbGpuAttributeTypes[gpu::kLbGpuParticleSeedSlot]), seed = std::to_string(gpu::kLbGpuParticleSeedSlot);
+        require(read(rule(R"(,"joinGroup":1,"joinSlot":)" + seed + R"(,"joinType":)" + type), payload) == Result::Ok &&
+            payload.programs[0].topologyDraws[0].joinGroup == gpu::gpuJoinGroup(1, gpu::kLbGpuParticleSeedSlot, gpu::kLbGpuAttributeTypes[gpu::kLbGpuParticleSeedSlot]));
+        require(read(rule(R"(,"joinGroup":2,"joinSlot":65535,"joinType":0)"), payload) == Result::Ok);
+        for (const auto* bad : {R"(,"joinGroup":3,"joinSlot":65535,"joinType":0)", R"(,"joinGroup":1,"joinSlot":4000,"joinType":0)", R"(,"joinGroup":1,"joinSlot":65535,"joinType":4)"})
+            rejects(rule(bad), "joinGroup");
+        rejects(withPrograms(R"("filterLength":0}])", R"("filterLength":0,"joinGroup":1,"joinSlot":65535,"joinType":0}])"), "joinGroup"); // a Trail
+    }
     rejects(withPrograms(R"("uvMode":0)", R"("uvMode":4)"));
     rejects(withPrograms(R"("sizeScale":1,"radius")", R"("sizeScale":0,"radius")"));
 

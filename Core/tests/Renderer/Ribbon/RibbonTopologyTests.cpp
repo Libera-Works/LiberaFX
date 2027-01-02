@@ -213,10 +213,13 @@ auto neighbourDesc(uint32_t rule, float radius) -> LiberaRibbonTopologyDesc
     return desc;
 }
 
-auto strips(LiberaRibbonTopologyDesc desc, const std::vector<LiberaCpuParticleSnapshot>& particles, Mesh* out = nullptr) -> std::size_t
+auto strips(LiberaRibbonTopologyDesc desc, const std::vector<LiberaCpuParticleSnapshot>& particles, Mesh* out = nullptr,
+    const std::vector<float>& groups = {}) -> std::size_t
 {
     auto topology = LiberaRibbonTopologyHandle{};
     LIBERAFX_CHECK(libera_ribbon_topology_create(&desc, &topology) == LIBERA_OK);
+    if (desc.joinGroup != 0)
+        LIBERAFX_CHECK(libera_ribbon_topology_set_groups(topology, groups.data(), static_cast<uint32_t>(groups.size())) == LIBERA_OK);
     LIBERAFX_CHECK(libera_ribbon_topology_update(topology, 0, particles.data(), static_cast<uint32_t>(particles.size())) == LIBERA_OK);
     auto mesh = generate(topology);
     libera_ribbon_topology_destroy(topology);
@@ -273,6 +276,66 @@ void neighbours()
     bad = neighbourDesc(LIBERA_RIBBON_TOPOLOGY_SPATIAL, 1);
     bad.passes = 1;
     LIBERAFX_CHECK(libera_ribbon_topology_create(&bad, &topology) == LIBERA_INVALID_ARGUMENT);
+}
+
+// #524: no links between what is too near, or between particles that the Join Group keeps apart.
+void nearAndGroups()
+{
+    const auto line = std::vector<LiberaCpuParticleSnapshot>{particle(3, 2), particle(1, 0), particle(2, 1), particle(4, 10)}; // x 0, 1, 2, 10
+    constexpr auto spatial = LIBERA_RIBBON_TOPOLOGY_SPATIAL, path = LIBERA_RIBBON_TOPOLOGY_SHORTEST_PATH, spread = LIBERA_RIBBON_TOPOLOGY_PROPAGATION;
+    const auto apart = [](uint32_t rule, float radius, float minimum, uint32_t neighbours = 4) {
+        auto desc = neighbourDesc(rule, radius);
+        desc.minDistance = minimum;
+        desc.maxNeighbors = neighbours;
+        return desc;
+    };
+    for (const auto rule : {spatial, spread})
+    {
+        LIBERAFX_CHECK(strips(apart(rule, 20, 1.5f), line) == 4); // all but 0-1 and 1-2
+        LIBERAFX_CHECK(strips(apart(rule, 20, 1), line) == 6);    // as near as the distance is not too near
+        LIBERAFX_CHECK(strips(apart(rule, 1.5f, 1.2f), line) == 0);
+        LIBERAFX_CHECK(strips(apart(rule, 20, 1.5f, 1), line) == 3); // the near ones take no place: 0-2, 1-10, 2-10
+    }
+    LIBERAFX_CHECK(strips(apart(path, 20, 1.5f), line) == 3 && strips(apart(path, 2.5f, 1.5f), line) == 1);
+
+    const auto joined = [](uint32_t rule, uint32_t join, uint32_t neighbours = 4) {
+        auto desc = neighbourDesc(rule, 20);
+        desc.joinGroup = join;
+        desc.maxNeighbors = neighbours;
+        return desc;
+    };
+    constexpr auto other = LIBERA_RIBBON_JOIN_OTHER_GROUP, same = LIBERA_RIBBON_JOIN_SAME_GROUP;
+    const auto groups = std::vector<float>{7, 0, -0.0f, 7}; // in the order of the particles: x 0 and 1, x 2 and 10
+    for (const auto rule : {spatial, spread})
+    {
+        LIBERAFX_CHECK(strips(joined(rule, other), line, nullptr, groups) == 4);
+        LIBERAFX_CHECK(strips(joined(rule, same), line, nullptr, groups) == 2);
+        LIBERAFX_CHECK(strips(joined(rule, other, 1), line, nullptr, groups) == 3); // the nearest of another group: 0-2, 1-2, 1-10
+        LIBERAFX_CHECK(strips(joined(rule, other), line, nullptr, {3, 3, 3, 3}) == 0);
+        LIBERAFX_CHECK(strips(joined(rule, same), line, nullptr, {3, 3, 3, 3}) == 6);
+    }
+    LIBERAFX_CHECK(strips(joined(path, other), line, nullptr, groups) == 3 && strips(joined(path, same), line, nullptr, groups) == 1);
+    auto both = joined(spatial, other);
+    both.minDistance = 1.5f;
+    LIBERAFX_CHECK(strips(both, line, nullptr, groups) == 3); // 0-2, 0-10, 1-10
+
+    // The settings belong to these rules, and the groups to a topology that compares them.
+    auto topology = LiberaRibbonTopologyHandle{};
+    const auto refused = [&](LiberaRibbonTopologyDesc desc) { return libera_ribbon_topology_create(&desc, &topology) == LIBERA_INVALID_ARGUMENT; };
+    LIBERAFX_CHECK(refused(joined(spatial, 3)) && refused(apart(spatial, 20, -1)) && refused(apart(spatial, 20, std::numeric_limits<float>::infinity())));
+    auto chain = LiberaRibbonTopologyDesc{LIBERA_RIBBON_TOPOLOGY_CHAIN, 0, 0, 0, 16, 1, 1, 0, 1};
+    chain.joinGroup = other;
+    LIBERAFX_CHECK(refused(chain));
+    auto desc = joined(spatial, other);
+    LIBERAFX_CHECK(libera_ribbon_topology_create(&desc, &topology) == LIBERA_OK);
+    LIBERAFX_CHECK(libera_ribbon_topology_update(topology, 0, line.data(), 4) == LIBERA_INVALID_ARGUMENT); // without groups
+    LIBERAFX_CHECK(libera_ribbon_topology_set_groups(topology, groups.data(), 3) == LIBERA_OK);
+    LIBERAFX_CHECK(libera_ribbon_topology_update(topology, 0, line.data(), 4) == LIBERA_INVALID_ARGUMENT); // too few
+    libera_ribbon_topology_destroy(topology);
+    desc.joinGroup = 0;
+    LIBERAFX_CHECK(libera_ribbon_topology_create(&desc, &topology) == LIBERA_OK);
+    LIBERAFX_CHECK(libera_ribbon_topology_set_groups(topology, groups.data(), 4) == LIBERA_INVALID_ARGUMENT);
+    libera_ribbon_topology_destroy(topology);
 }
 
 } // namespace
@@ -501,6 +564,7 @@ int main()
     validation();
     radial();
     neighbours();
+    nearAndGroups();
     particleValues();
     return 0;
 }
