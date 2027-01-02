@@ -116,7 +116,7 @@ internal static class Fluid2DAuthoringTests
                 Fluid2DCompiler.Parse(GpuParticleEditorService.Export(vm.State, "json")).Width == 24,
                 "Source exports must describe the selected simulation, not the dormant particle graph.");
             Require(GpuParticleEditorService.ExportMetadata(vm.State, "json") is Fluid2DExportMetadata
-                { Kind: "Fluid2D", ShaderModule: "fluid-2d", UniformBufferBytes: 608, RuntimeExecuted: false } &&
+                { Kind: "Fluid2D", ShaderModule: "fluid-2d", UniformBufferBytes: 624, RuntimeExecuted: false } &&
                 ResourceAssignment.Targets(graph.GetNode(node.Id),
                     new EngineAsset("builtin:white", "White", "texture", "Core")).Count == 0,
                 "Fluid source metadata and resource assignment must not expose dormant particle resources.");

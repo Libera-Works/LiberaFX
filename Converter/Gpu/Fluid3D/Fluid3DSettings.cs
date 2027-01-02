@@ -181,7 +181,7 @@ public static class Fluid3DCompiler
     public const int MaximumForceNodes = 8;
     // Nodes buffer: four float4 per force node.
     public const int NodeVectors = MaximumForceNodes * 4;
-    public const int ConstantFloats = 9 * 4 + 2 * 16;
+    public const int ConstantFloats = 10 * 4 + 2 * 16;
 
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
     {

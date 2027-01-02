@@ -346,7 +346,7 @@ public sealed partial class PreviewAssetStore(PreviewTelemetryStore telemetry)
     {
         if (json.Length is 0 or > CompiledPreviewProtocol.MaxSceneBytes ||
             !Supports(peer) && !Supports(peer, "gpuParticles") && !Supports(peer, "resourceIdentity") &&
-            !Supports(peer, PicturesCapability)) return false;
+            !DrawsPictures(peer)) return false;
         try
         {
             _ = new System.Text.UTF8Encoding(false, true).GetString(json.Span);
@@ -388,7 +388,7 @@ public sealed partial class PreviewAssetStore(PreviewTelemetryStore telemetry)
             }
             else if (type is PicturesResult or PicturesPart)
             {
-                if (!Supports(peer, PicturesCapability)) return false;
+                if (!DrawsPictures(peer)) return false; // which of the two the request needs is asked below
             }
             else if (!Supports(peer)) return false;
             if (type == "render_status")
