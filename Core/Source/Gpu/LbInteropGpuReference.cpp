@@ -7,6 +7,7 @@
 #include "liberafx/LiberaFX.h"
 
 #include <cstdint>
+#include <type_traits>
 
 namespace liberafx::gpu_reference
 {
@@ -19,6 +20,7 @@ struct ReferencePacket final
 };
 
 thread_local ReferencePacket gPacket{};
+static_assert(std::is_trivially_destructible_v<decltype(gPacket)>);
 
 inline auto loadInstructions(uint row) noexcept -> uint4
 {

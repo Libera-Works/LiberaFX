@@ -94,7 +94,7 @@ auto recordTopologyRender(RenderingDevice& device, const GpuTopologyPipelines& p
     std::copy(frame.clock.begin(), frame.clock.end(), input.clock);
     std::copy(frame.viewRows.begin(), frame.viewRows.end(), &input.view[0][0]);
     std::copy(frame.projection.begin(), frame.projection.end(), input.projection);
-    static thread_local auto builder = gpu_work::Builder{};
+    auto& builder = perThread<gpu_work::Builder>([] {});
     builder.reset();
     gpu_work::addTopologyRender(builder, input, 0, 1);
     const RID given[]{points, topology.counters, topology.renderProgram};

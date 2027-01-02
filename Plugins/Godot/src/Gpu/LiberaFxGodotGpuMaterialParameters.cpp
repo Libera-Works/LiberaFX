@@ -185,7 +185,7 @@ auto recordMaterialParameters(RenderingDevice& device, GpuParameterPass& pass, c
         from.ordered = draw.ordered;
         from.effectToHost = draw.axes.data();
         from.effectToHostStride = 3;
-        static thread_local auto builder = gpu_work::Builder{};
+        auto& builder = perThread<gpu_work::Builder>([] {});
         builder.reset();
         const auto live = draw.live && draw.live->enabled;
         const auto made = gpu_work::addInstanceParameters(builder, from, 0, 1,

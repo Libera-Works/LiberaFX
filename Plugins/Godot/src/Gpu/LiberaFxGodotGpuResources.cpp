@@ -505,7 +505,7 @@ auto recordParticleStep(RenderingDevice& device, std::int64_t& list, const GpuSt
     const gpu_work::ParticleStepInput& input, gpu_work::ParticleStepPart part) -> bool
 {
     auto& resources = emitter.particleResources();
-    static thread_local auto builder = gpu_work::Builder{};
+    auto& builder = perThread<gpu_work::Builder>([] {});
     builder.reset();
     gpu_work::addParticleStep(builder, input, kLbStepBuffers, part);
     const auto work = builder.view();

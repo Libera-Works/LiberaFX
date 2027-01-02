@@ -233,7 +233,7 @@ auto recordTopologies(RenderingDevice& device, const GpuTopologyPipelines& pipel
 {
     if (resources.empty()) return true;
     if (resources.size() != draws.size() || !pipelines.ready()) return false;
-    static thread_local auto builder = gpu_work::Builder{};
+    auto& builder = perThread<gpu_work::Builder>([] {});
     auto publishPush = PackedByteArray{};
     if (publishPush.resize(publishPushBytes) != OK) return false;
     for (auto index = std::size_t{}; index < draws.size(); ++index)

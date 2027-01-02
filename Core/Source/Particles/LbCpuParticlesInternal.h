@@ -26,6 +26,7 @@
 #include <limits>
 #include <memory>
 #include <new>
+#include <type_traits>
 #include <unordered_map>
 #include <utility>
 #include <vector>
@@ -791,6 +792,7 @@ struct System final : ProgramTraits, SystemSettings, SystemRun {
         std::uint32_t slot;
     };
     static inline thread_local CurrentParticle currentParticle{nullptr, UINT32_MAX};
+    static_assert(std::is_trivially_destructible_v<decltype(currentParticle)>);
     std::unique_ptr<EventQueues> queues; // null: it publishes nothing and receives no Signal
     // A Signal from the graph around the system: for its next step. The second is what that graph calls (SignalInput).
     void receive(const Callback& input) noexcept;

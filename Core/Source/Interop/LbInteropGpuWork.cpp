@@ -151,6 +151,7 @@ std::mutex& makersMutex()
 struct Maker {
     work::Builder builder;
     work::PooledSteps pooled;
+    std::vector<work::LightRowsCard> lightCards; // of one item of the lights; keeps its memory from frame to frame
 };
 
 std::unordered_map<LiberaGpuWorkHandle, std::unique_ptr<Maker>>& makers()
@@ -822,9 +823,8 @@ bool lightsReadable(const LiberaGpuWorkInputs& inputs)
     return true;
 }
 
-void addLights(work::Builder& builder, const LiberaGpuWorkLights& item)
+void addLights(work::Builder& builder, std::vector<work::LightRowsCard>& cards, const LiberaGpuWorkLights& item)
 {
-    static thread_local auto cards = std::vector<work::LightRowsCard>{}; // keeps its memory
     cards.clear();
     for (auto index = 0u; index < item.cardCount; ++index)
     {
@@ -978,7 +978,7 @@ LiberaResult LIBERA_INTEROP_CALL libera_gpu_work_make(LiberaGpuWorkHandle handle
         for (auto index = 0u; index < inputs->topologySurfaceCount; ++index) addTopologySurface(*builder, inputs->topologySurfaces[index]);
         for (auto index = 0u; index < inputs->boxCount; ++index) addBox(*builder, inputs->boxes[index]);
         for (auto index = 0u; index < inputs->reachCount; ++index) addReach(*builder, *inputs, inputs->reaches[index]);
-        for (auto index = 0u; index < inputs->lightsCount; ++index) addLights(*builder, inputs->lights[index]);
+        for (auto index = 0u; index < inputs->lightsCount; ++index) addLights(*builder, maker->lightCards, inputs->lights[index]);
         for (auto index = 0u; index < inputs->fluid3DLightCount; ++index) addFluid3DLight(*builder, inputs->fluid3DLights[index]);
         for (auto index = 0u; index < inputs->proceduralCount; ++index) addProcedural(*builder, inputs->procedurals[index]);
     }

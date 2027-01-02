@@ -78,7 +78,7 @@ auto setupPointSetPublishes(RenderingDevice& device, const GpuPointSetPipelines&
 
 auto recordPointSetSnapshot(RenderingDevice& device, const GpuPointSetPipelines& pipelines, GpuPointSetSnapshot& snapshot, bool last) -> bool
 {
-    static thread_local auto builder = gpu_work::Builder{};
+    auto& builder = perThread<gpu_work::Builder>([] {});
     builder.reset();
     const auto particles = snapshot.particles();
     if (particles) snapshot.source->addPointSet(builder, gpu_work::PointSetParticlesBuffers{0, 3, 4}, snapshot.particleLayout, last);
@@ -119,8 +119,8 @@ auto recordPointSetPublishes(RenderingDevice& device, GpuPointSetPipelines& pipe
     }
     if (!any) return true;
     // Installs: every GPU system of the source's scope instance that has World Field data (it may be the source itself).
-    static thread_local auto builder = gpu_work::Builder{};
-    static thread_local auto given = std::vector<RID>{};
+    auto& builder = perThread<gpu_work::Builder>([] {});
+    auto& given = perThread<std::vector<RID>>([] {});
     builder.reset();
     given.clear();
     const auto installAll = [&](const GpuPointSetSnapshot& snapshot, const auto& source) {

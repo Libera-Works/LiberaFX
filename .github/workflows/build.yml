@@ -59,6 +59,8 @@ jobs:
           python3 Tools/Write-FeatureGraph.py --check
       - name: No new place in a game reads JSON (#589)
         run: python3 Tools/Test-JsonReaders.py
+      - name: No thread_local of Core or a plugin has a destructor
+        run: python3 Tools/Test-ThreadLocals.py
       - name: No English sentence in the code of the editor goes to the user without a translation
         run: python3 Tools/Test-UntranslatedTexts.py
       - name: The runtime of a plugin names nothing of the editor, the live game or the tests (#574)
