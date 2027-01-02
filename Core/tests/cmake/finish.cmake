@@ -18,5 +18,7 @@ target_link_libraries(liberafx_long_play_memory_tests PRIVATE liberafx_runtime)
 add_test(NAME liberafx_long_play_memory_tests COMMAND liberafx_long_play_memory_tests)
 if(LIBERAFX_RUNTIME_FIXTURE_ROOT)
     add_test(NAME liberafx_long_play_samples_tests COMMAND liberafx_long_play_memory_tests "${LIBERAFX_RUNTIME_FIXTURE_ROOT}/samples")
+    # Plays every sample for long: 23 s here, more than 300 s under AddressSanitizer on GitHub's two cores.
+    set_tests_properties(liberafx_long_play_samples_tests PROPERTIES TIMEOUT 1200)
 endif()
 liberafx_fixture_tests(liberafx_long_play_samples_tests)
