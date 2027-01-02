@@ -20,6 +20,8 @@ namespace LiberaFx.Unity
         Material[] ownedModelMaterials;
         MaterialPropertyBlock[] modelProperties;
         ComputeBuffer modelInstances, modelArgs;
+        LiberaModelVelocityViews modelVelocity; // #573: of each camera that draws motion vectors
+        internal bool PutElsewhere { get; set; }   // the game put the effect somewhere else in this frame
 
         internal int ModelDrawCount { get; private set; }
 
@@ -213,6 +215,10 @@ namespace LiberaFx.Unity
                     SortedBounds(drawSort, bounds, camera, modelMaterials[slot]), modelArgs,
                     slot * 5 * sizeof(uint), modelProperties[slot], ShadowMode, true, gameObject.layer, camera);
             }
+            if (modelVelocity?.Current(camera) is { } velocity)
+                for (var slot = 0; slot < modelMaterials.Length; ++slot)
+                    if (LiberaModelVelocity.Solid(modelMaterials[slot]))
+                        velocity.Draw(camera, modelMesh, slot, modelProperties[slot], SortedBounds(drawSort, bounds, camera, modelMaterials[slot]), gameObject.layer);
             DrawCount++;
             ModelDrawCount++;
         }
@@ -249,8 +255,25 @@ namespace LiberaFx.Unity
             item.color = gpuProgram.modelSlots[5];
             item.SetRows(0, effectToWorld);
             item.SetRows(3, basisInverse);
+            AddModelVelocity(state);
             AddParameters(1);
             state.MarkSubmitted();
+        }
+
+        // #573: only for a camera that draws motion vectors, never into a Render Texture and never for materials that all blend.
+        void AddModelVelocity(LiberaGpuParticleResources state)
+        {
+            var asks = slotRenderer == null && !ModelIsEmpty && LiberaModelVelocity.Asks(graphCamera) && LiberaModelVelocity.AnySolid(modelMaterials);
+            if (!asks && modelVelocity == null) return;
+            modelVelocity ??= new LiberaModelVelocityViews();
+            if (!asks)
+            {
+                modelVelocity.Rest();
+                return;
+            }
+            ref var item = ref modelVelocity.For(graphCamera, modelMovement).Add(work, DrawParticles(state), modelInstances, program.capacity, program.capacity, PutElsewhere);
+            item.particleBase = (uint)DrawBase(state);
+            item.particleLayout = program.particleLayout;
         }
 
         // After LiberaGpuWork.Run.
@@ -277,6 +300,8 @@ namespace LiberaFx.Unity
             modelInstances?.Release();
             modelArgs?.Release();
             modelInstances = modelArgs = null;
+            modelVelocity?.Dispose();
+            modelVelocity = null;
             parameterRows?.Dispose();
             parameterRows = null;
             foreach (var material in ownedModelMaterials ?? Array.Empty<Material>())

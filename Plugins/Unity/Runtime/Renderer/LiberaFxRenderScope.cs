@@ -305,6 +305,7 @@ namespace LiberaFx.Unity
             foreach (var gpu in gpuPrograms)
             {
                 gpu.SkipUnseenDraws = skipUnseenDraws; // #135
+                gpu.PutElsewhere = host.PutElsewhere; // #573
                 if (gpu.FrameSystem.now != null) gpu.TakeFrame(frame, gpu.FrameSystem.now, effectToHost);
                 ReadDrivenModelInputs(host, gpu);
             }

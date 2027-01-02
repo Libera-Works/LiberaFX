@@ -94,6 +94,9 @@ namespace LiberaFx.Unity
                 firstLocal.m33 = 1;
                 worldMatrix = effectToWorld * firstLocal * meshToEffect;
             }
+            var moving = Velocity(host, containerId, instanceId, total);
+            gpu.Velocity = moving;
+            gpu.PutElsewhere = host.PutElsewhere;
             if (total > 0)
             {
                 var clock = renderGraph.ClockOf(host, containerId, instanceId);
@@ -130,6 +133,11 @@ namespace LiberaFx.Unity
                 bounds = new Bounds(Vector3.zero, 2 * new Vector3(extent, extent, extent));
             }
             expansion.Expand(gpu.Instances, total, bounds);
+            if (moving != null)
+            {
+                moving.Submit(parent, definition.sort, mesh, materials, gpu.Instances, bounds, effectToWorld);
+                moving.ViewGroup = viewGroup;
+            }
             ReadDrivenInputs(host, containerId, instanceId);
             AcquireGpuSubmissions();
             liveSubmissions.Clear();

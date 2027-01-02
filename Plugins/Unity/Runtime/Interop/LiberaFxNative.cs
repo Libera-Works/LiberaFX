@@ -94,6 +94,9 @@ namespace LiberaFx.Unity
                 // Scalability / Quality Tier follow the same tier as the simulation (LiberaFxRenderGraph.SetQuality).
                 internal HostQualitySnapshot HostQuality { get; private set; }
 
+                /// <summary>#573: the game put the effect somewhere else in this frame: what is drawn has not moved.</summary>
+                internal bool PutElsewhere { get; set; }
+
                 /// <summary>#290: what the effect's Finish State nodes read, as of the last advance.</summary>
                 public HostFinishState FinishState
                 {
@@ -589,6 +592,20 @@ namespace LiberaFx.Unity
                     fixed (double* values = custom)
                         return LiberaNative.libera_spawnable_host_scoped_cpu_particle_read_render(Alive, container, instance, system, first,
                             output + offset, (uint)capacity, out written, customStride == 0 ? null : values + (long)offset * customStride, customStride);
+                }
+                // #573: which particles the reads give, for what was drawn in the frame before. written may be less than capacity.
+                internal NativeResult CpuParticlePlaces(byte[] containerId, ulong instance, byte[] systemId, uint first,
+                    NativeCpuParticlePlace[] places, int offset, int capacity, out uint written)
+                {
+                    written = 0;
+                    var scope = containerId ?? RootScope;
+                    if (scope.Length != 16 || systemId == null || systemId.Length != 16 || capacity < 1 || offset + capacity > places.Length)
+                        return NativeResult.InvalidArgument;
+                    fixed (byte* container = scope)
+                    fixed (byte* system = systemId)
+                    fixed (NativeCpuParticlePlace* output = places)
+                        return LiberaNative.libera_spawnable_host_scoped_cpu_particle_places(Alive, container, instance, system, first, output + offset,
+                            (uint)capacity, out written);
                 }
                 internal NativeResult CpuParticleRead(byte[] containerId, ulong instance, byte[] systemId, uint first,
                     NativeCpuParticleSnapshot[] snapshots, NativeCpuParticleTiming[] timings, out uint written)
