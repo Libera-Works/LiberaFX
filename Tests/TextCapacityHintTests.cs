@@ -225,12 +225,17 @@ internal static class TextCapacityHintTests
             var workspace = new GraphWorkspaceViewModel(new UndoRedoManager());
             workspace.InitializeFromSnapshot(wrapped);
             var shown = workspace.Nodes.Single(n => n.Id == group.Id);
-            if (workspace.TypeProblems.Count != 1 || !shown.HasDiagnostics || workspace.TypeProblems[0].Node.Id != group.Id)
+            // A Spawnable Group with one burst and no Life Time is left empty: it has that note too, and neither takes the other's place.
+            var emptyNote = LocalizationService.Shared.Get(IdleEndHints.LeftEmptyKey, group.Name);
+            var others = workspace.TypeProblems.Where(problem => problem.Message != emptyNote).ToArray();
+            if (workspace.TypeProblems.Count - others.Length != (kind == GraphNodeKind.SpawnableGroup ? 1 : 0))
+                wrong.Add($"Grouped notice ({kind.Value}): the note of a group that is left empty is there {workspace.TypeProblems.Count - others.Length} times.");
+            if (others is not [var notice] || notice.Node.Id != group.Id || !shown.HasDiagnostics || !shown.DiagnosticToolTip!.Contains(notice.Message, StringComparison.Ordinal))
             {
                 wrong.Add($"Grouped notice ({kind.Value}) missing on parent card.");
                 continue;
             }
-            workspace.TypeProblems[0].SelectCommand.Execute(null);
+            notice.SelectCommand.Execute(null);
             if (workspace.SelectedNode?.Id != cpu.Id)
                 wrong.Add($"Selecting grouped notice ({kind.Value}) did not navigate to {cpu.Name}.");
         }
