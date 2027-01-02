@@ -273,6 +273,7 @@ struct FPlayer
                 one.transform.SetScale3D(scale);
                 one.actor->SetActorTransform(one.transform);
             }
+            else if (what == TEXT("giveMeshes")) BindMeshes(*effect, step.GetArrayField(TEXT("meshes")));
             else if (what == TEXT("reportJump")) effect->ReportOwnerJump(step.GetIntegerField(TEXT("kind")));
             else if (what == TEXT("reportDiscontinuity"))
             {
@@ -528,6 +529,21 @@ struct FPlayer
         root->RegisterComponent();
         actor->SetActorTransform(at);
         return actor;
+    }
+
+    void BindMeshes(ULiberaEffectComponent &effect, const TArray<TSharedPtr<FJsonValue>> &meshes)
+    {
+        for (const auto &mesh : meshes)
+        {
+            const auto identity = mesh->AsObject()->GetStringField(TEXT("identity")), shape = mesh->AsObject()->GetStringField(TEXT("shape"));
+            if (shape == TEXT("painted"))
+            {
+                effect.AssetBindings.Add({identity, Painted(effect)});
+                continue;
+            }
+            const auto path = shape == TEXT("plane") ? TEXT("/Engine/BasicShapes/Plane.Plane") : shape == TEXT("cone") ? TEXT("/Engine/BasicShapes/Cone.Cone") : TEXT("/Engine/BasicShapes/Cube.Cube");
+            if (identity != path) effect.AssetBindings.Add({identity, LoadObject<UStaticMesh>(nullptr, path)});
+        }
     }
 
     // The first row is on top. An identity that is a path is found like an asset of the project, another one is bound.
@@ -902,17 +918,7 @@ struct FPlayer
         effect->OnError.AddDynamic(listener, &ULiberaFinishTestListener::HearError);
         for (const auto &texture : wanted.GetArrayField(TEXT("textures")))
             AddTexture(*effect, texture->AsObject()->GetStringField(TEXT("identity")), texture->AsObject()->GetIntegerField(TEXT("width")), texture->AsObject()->GetArrayField(TEXT("texels")), texture->AsObject()->GetBoolField(TEXT("mips")), texture->AsObject()->GetBoolField(TEXT("painted")));
-        for (const auto &mesh : wanted.GetArrayField(TEXT("meshes")))
-        {
-            const auto identity = mesh->AsObject()->GetStringField(TEXT("identity")), shape = mesh->AsObject()->GetStringField(TEXT("shape"));
-            if (shape == TEXT("painted"))
-            {
-                effect->AssetBindings.Add({identity, Painted(*effect)});
-                continue;
-            }
-            const auto path = shape == TEXT("plane") ? TEXT("/Engine/BasicShapes/Plane.Plane") : shape == TEXT("cone") ? TEXT("/Engine/BasicShapes/Cone.Cone") : TEXT("/Engine/BasicShapes/Cube.Cube");
-            if (identity != path) effect->AssetBindings.Add({identity, LoadObject<UStaticMesh>(nullptr, path)});
-        }
+        BindMeshes(*effect, wanted.GetArrayField(TEXT("meshes")));
         for (const auto &identity : wanted.GetArrayField(TEXT("colored"))) effect->AssetBindings.Add({identity->AsString(), Colored(*effect)});
         for (const auto &identity : wanted.GetArrayField(TEXT("glowing"))) effect->AssetBindings.Add({identity->AsString(), Glowing(*effect)});
         for (const auto &identity : wanted.GetArrayField(TEXT("lit"))) effect->AssetBindings.Add({identity->AsString(), Lit(*effect)});

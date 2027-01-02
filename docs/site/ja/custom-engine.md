@@ -440,7 +440,7 @@ Renderer の種類ごとにエンジンの描画経路へ渡します。
 
 Core から見えないシーンのデータは、パッケージが求めたときにホストへ渡します。
 
-- **エンジンのメッシュ（Point Set）**：`pointSetMeshIdentities` で必要なメッシュを確認し、`setPointSetMesh`（頂点 18 float：位置・法線・接線・UV0・UV1・色、32 ビットインデックス）、必要に応じて `setPointSetMeshSections`（先頭三角形とマテリアルスロット名）、`setPointSetMeshSkin`（頂点あたり 4 ボーンと重み、ボーン名）、`setPointSetMeshMorphs` を渡します。スキン付きメッシュには毎フレーム `setPointSetMeshPose` と `setPointSetMeshMorphWeights` を送ります。
+- **エンジンのメッシュ（Point Set）**：`pointSetMeshIdentities` は、必要でまだ渡していないメッシュを返します。ゲームにないものは渡さなくてかまいません。その Point Set は空のままエフェクトが再生し、`nextPointSetMessage` が両方の名前を 1 回だけ知らせます。各ステップの前に `takePointSetAssetsTurn` を呼び、true のときは一覧をもう一度取って、用意できたものを渡します。テクスチャ（`pointSetTextureIdentities`、`setPointSetTexture`）も同じです。メッシュは `setPointSetMesh`（頂点 18 float：位置・法線・接線・UV0・UV1・色、32 ビットインデックス）、必要に応じて `setPointSetMeshSections`（先頭三角形とマテリアルスロット名）、`setPointSetMeshSkin`（頂点あたり 4 ボーンと重み、ボーン名）、`setPointSetMeshMorphs` を渡します。スキン付きメッシュには毎フレーム `setPointSetMeshPose` と `setPointSetMeshMorphWeights` を送ります。
 - **スプラインとゲームの点**：スロットごとに `setPointSetCurve`、`setPointSetPoints`。
 - **CPU 衝突用のシーン深度**：`libera_spawnable_host_uses_scene_depth` が 0 でないとき、縮小した線形深度画像を `libera_effect_world_set_scene_depth`（`Collision.h`）へ渡します。
 - **描画用のマテリアル・テクスチャ・メッシュ**：描画記述の不透明な識別子文字列から解決します。

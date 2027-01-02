@@ -233,7 +233,6 @@ namespace LiberaFx.Unity
                 public NativeResult SystemSeed(byte[] systemId, uint instanceSeed, out uint seed) => Core.SystemSeed(systemId, instanceSeed, out seed);
                 public NativeResult InstanceSeed(out uint seed) => Core.InstanceSeed(out seed);
 
-                // #103 Engine Mesh Point Sets: the mesh identities the package's Point Sets need.
                 // #192: why a Point Set is empty: the next text, given once; false when there is none.
                 public bool NextPointSetMessage(out string text)
                 {
@@ -242,6 +241,10 @@ namespace LiberaFx.Unity
                     return given;
                 }
 
+                /// <summary>#581: whether to try again, before this step, to give the meshes and textures that are still missing.</summary>
+                public bool TakePointSetAssetsTurn() => Core.TakePointSetAssetsTurn(out var now) == NativeResult.Ok && now != 0;
+
+                // #103 Engine Mesh Point Sets: the mesh identities the package's Point Sets need and have no mesh for yet.
                 public NativeResult GetPointSetMeshIdentities(out string[] identities) => Names(Core.PointSetMeshIdentities(out var bytes, out _), bytes, out identities);
                 public NativeResult GetPointSetSkinnedMeshIdentities(out string[] identities) =>
                     Names(Core.PointSetSkinnedMeshIdentities(out var bytes, out _), bytes, out identities);

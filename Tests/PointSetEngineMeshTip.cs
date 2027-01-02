@@ -42,6 +42,14 @@ internal static class PointSetEngineMeshTip
         File.WriteAllText(Path.Combine(directory, "painted-mesh.system.txt"), graph.Nodes.Single(node => node.Kind.Value == "CpuParticle").Id.ToString("D"));
     }
 
+    /// <summary>missing-mesh.lfxp: 60 particles a second on a mesh that no engine has until the game binds one (#581).</summary>
+    public static void WriteMissing(string directory)
+    {
+        var graph = Still(PointSetCompilationTests.WithRate(PointSetGpuTests.EngineMesh(LiberaFx.Tests.MeshSurfaceFixture.Create(), "/Game/FX/Rock"), 60));
+        File.WriteAllBytes(Path.Combine(directory, "missing-mesh.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(graph)));
+        File.WriteAllText(Path.Combine(directory, "missing-mesh.system.txt"), graph.Nodes.Single(node => node.Kind.Value == "CpuParticle").Id.ToString("D"));
+    }
+
     // Launch the particles at 0 m/s without gravity, so each engine reads them where they were born. The tip picks mesh points
     // rather than places on the surface: a weighted triangle that touches the tip would spread them down the cone's side.
     internal static GraphSnapshot Still(GraphSnapshot graph, string? domain = null) => graph with

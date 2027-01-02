@@ -140,13 +140,16 @@ Result SpawnableHost::Impl::resetUserInputsForPoolReuse() noexcept
     host.ownerJumped = host.ownerRested = host.gpuRested = host.resumed = false;
     host.rootGpuBirthTracks.clear();
     host.gpuBirthRows.clear();
-    if (!host.pointSetMeshes->sets.empty())
+    host.pointSetAssetsAt = Impl::kLbPointSetAssetSeconds;
+    host.toldPointSetAssets = false;
+    if (!host.pointSetMeshes->sets.empty() || !host.pointSetMeshes->textures.empty())
     {
         try
         {
             // A new, empty set with a newer revision: CPU worlds that built from the old one rebuild.
             auto empty = std::make_shared<PointSetMeshes>();
             empty->revision = host.pointSetMeshes->revision + 1;
+            empty->textureRevision = host.pointSetMeshes->textureRevision + 1;
             host.pointSetMeshes = std::move(empty);
         }
         catch (const std::bad_alloc&) { return Result::InsufficientWork; }

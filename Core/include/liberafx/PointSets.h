@@ -60,7 +60,7 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_point_
    effect-space position, white, size 1. written < capacity ends the read.
    A zero container UUID and instanceId=0 select the root effect. */
 /* #103 Engine Mesh Point Sets. point_set_mesh_identities writes the asset identities the
-   package's Point Sets need as NUL-terminated UTF-8 strings one after another (outBytes = the
+   package's Point Sets need and have no mesh for yet as NUL-terminated UTF-8 strings one after another (outBytes = the
    total size, count = how many); with too small a capacity it writes nothing and returns
    LIBERA_INSUFFICIENT_WORK with outBytes and outCount set. set_point_set_mesh supplies one mesh in
    host space (the mesh's units and axes; the host's coordinate basis converts it; triangles as
@@ -75,8 +75,13 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_set_po
    With too small a capacity the text stays and the answer is LIBERA_INSUFFICIENT_WORK with bytes set. Read after each advance. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_point_set_message(
     LiberaSpawnableHostHandle host, char* buffer, uint32_t capacity, uint32_t* outBytes);
+/* #581: a mesh or texture that the game does not have is left out: its Point Set is empty (of a texture: reads 0), the effect
+   plays, and point_set_message names both once. Ask this before each step: *outNow is 1, at most twice a second, while one is
+   missing. Then ask the identities again and give what has come in the meantime. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_take_point_set_assets_turn(
+    LiberaSpawnableHostHandle host, uint32_t* outNow);
 /* #102 Engine Textures read by Point Texture (docs/design/morph-colors.md). point_set_texture_identities lists the asset
-   identities the package's Point Attributes read (buffer rules as point_set_mesh_identities). set_point_set_texture sends
+   identities the package's Point Attributes read and have no texture for yet (buffer rules as point_set_mesh_identities). set_point_set_texture sends
    one texture once: width x height RGBA8 texels (4 bytes each, no row padding), row 0 at UV v = 0 of the engine's own
    meshes; srgb 1 when R, G and B are sRGB-encoded (read back as linear). At most 2048 a side; width or height 0
    clears it. The sets that read it are coloured again at the next step. */

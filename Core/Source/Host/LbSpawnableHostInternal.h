@@ -614,6 +614,12 @@ struct SpawnableHost::Impl final {
   SpawnableHost *startsAlone = nullptr; // in its first step alone: startRoot captures its Fields, once its graph has values
   // #103 Engine Mesh Point Sets: every CPU world of this host reads this slot (usePointSetMeshes).
   std::shared_ptr<const PointSetMeshes> pointSetMeshes = std::make_shared<PointSetMeshes>();
+  // #581: a Point Set without its mesh or texture stops nothing. The start has asked the engine for them; while one is missing it is asked again.
+  static constexpr double kLbPointSetAssetSeconds = .5;
+  double pointSetAssetsAt = kLbPointSetAssetSeconds; // realElapsed of the next time
+  bool toldPointSetAssets = false;
+  template <class Takes> auto pointSetAssets(const Takes& takes) const -> std::vector<PointSetAsset>;
+  auto lacks(const PointSetAsset& asset) const -> bool;
   std::vector<bone_points::Slot> boneSlots; // #165: External Points slots that bones fill (setPointSetBones)
   std::array<double, 16> boneOwner{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1}; // #165: the owner in the world, metres
   bool boneOwnerJumped = false;

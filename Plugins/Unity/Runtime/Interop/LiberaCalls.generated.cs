@@ -1023,6 +1023,11 @@ namespace LiberaFx.Unity
             return result;
         }
 
+        internal NativeResult TakePointSetAssetsTurn(out uint now)
+        {
+            return LiberaNative.libera_spawnable_host_take_point_set_assets_turn(Host, out now);
+        }
+
         internal NativeResult PointSetTextureIdentities(out byte[] values, out uint count)
         {
             values = Array.Empty<byte>();

@@ -24,7 +24,7 @@ To add a feature, add it to `Tools/test-features.json` with its files, dependenc
 run `python Tools/Write-FeatureGraph.py`.
 
 What the engines are asked is a table in each feature: a question is written once and every engine plays it, or it says why not
-([engine-tests.md](engine-tests.md)). 268 questions to the engines about 87 features: 144 written once for all, 124 by hand with a reason, 0 still to be shared; 44 time(s) an engine is not asked yet.
+([engine-tests.md](engine-tests.md)). 269 questions to the engines about 87 features: 145 written once for all, 124 by hand with a reason, 0 still to be shared; 44 time(s) an engine is not asked yet.
 
 ```mermaid
 flowchart LR
@@ -1875,6 +1875,7 @@ Point Sets from meshes, skeletal meshes, particles and procedural shapes, point 
 | Asked in the engines | Godot | Unity | Unreal | Written |
 | --- | --- | --- | --- | --- |
 | `point_sets` | the same test | the same test | the same test | [Tests/Engines/point_sets.py](../../Tests/Engines/point_sets.py) |
+| `missing_points` | the same test | the same test | the same test | [Tests/Engines/missing_points.py](../../Tests/Engines/missing_points.py) |
 | `gpu_point_set_source` | the same test | the same test | the same test | [Tests/Engines/gpu_point_set_source.py](../../Tests/Engines/gpu_point_set_source.py) |
 | `painted_mesh` | the same test | the same test | the same test | [Tests/Engines/painted_mesh.py](../../Tests/Engines/painted_mesh.py) |
 | `engine_mesh_preview` | `engine_mesh_preview_smoke` | `LiberaEngineMeshPreviewVerification.Run` | `EngineMeshPreview` | by hand: it is the preview in the editor of each engine |

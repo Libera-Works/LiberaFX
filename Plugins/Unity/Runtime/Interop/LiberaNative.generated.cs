@@ -4728,6 +4728,8 @@ namespace LiberaFx
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern NativeResult libera_spawnable_host_point_set_message(ulong host, byte* buffer, uint capacity, out uint outBytes);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern NativeResult libera_spawnable_host_take_point_set_assets_turn(ulong host, out uint outNow);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern NativeResult libera_spawnable_host_point_set_texture_identities(ulong host, byte* buffer, uint capacity, out uint outBytes, out uint outCount);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern NativeResult libera_spawnable_host_set_point_set_texture(ulong host, byte* identity, uint width, uint height, byte* rgba, uint srgb);

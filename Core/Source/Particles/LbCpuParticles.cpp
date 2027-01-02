@@ -446,22 +446,18 @@ void CpuParticleWorld::usePointSetMeshes(const std::shared_ptr<const PointSetMes
     impl_->ownPointSets->messages = messages;
 }
 
-std::vector<std::string> CpuParticleWorld::pointSetMeshIdentities() const
+std::vector<PointSetAsset> CpuParticleWorld::pointSetAssets() const
 {
-    auto identities = std::vector<std::string>{};
+    using Kind = PointSetAsset::Kind;
+    auto assets = std::vector<PointSetAsset>{};
     for (const auto& source : impl_->pointSets->sources)
-        if (source->engineMesh && !source->external) identities.push_back(source->meshIdentity);
-    return identities;
-}
-
-std::vector<std::string> CpuParticleWorld::pointSetTextureIdentities() const
-{
-    auto identities = std::vector<std::string>{};
-    for (const auto& source : impl_->pointSets->sources)
-        if (source->rule)
-            for (auto& identity : point_rule::textureIdentities(*source->rule))
-                if (std::find(identities.begin(), identities.end(), identity) == identities.end()) identities.push_back(std::move(identity));
-    return identities;
+    {
+        if (source->engineMesh && !source->external)
+            assets.push_back({source->skinned ? Kind::SkinnedMesh : Kind::Mesh, source->meshIdentity, source->name});
+        if (source->engineTextures)
+            for (auto& identity : point_rule::textureIdentities(*source->rule)) assets.push_back({Kind::Texture, std::move(identity), source->name});
+    }
+    return assets;
 }
 
 std::vector<PointSetCurveSlot> CpuParticleWorld::pointSetCurveSlots() const
@@ -516,14 +512,6 @@ auto CpuParticleWorld::pointSet(std::size_t index, point_set::PointSet& out) con
     if (!set || set->count(point_set::Domain::Point) == 0) return Result::NotReady;
     out = *set;
     return Result::Ok;
-}
-
-std::vector<std::string> CpuParticleWorld::pointSetSkinnedMeshIdentities() const
-{
-    auto identities = std::vector<std::string>{};
-    for (const auto& source : impl_->pointSets->sources)
-        if (source->skinned) identities.push_back(source->meshIdentity);
-    return identities;
 }
 
 CpuParticleWorld::~CpuParticleWorld() = default;

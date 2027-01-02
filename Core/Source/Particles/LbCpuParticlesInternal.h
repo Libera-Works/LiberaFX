@@ -410,6 +410,7 @@ struct PointSetSource final {
     std::string slot;
     std::uint32_t slotIndex = 0, slotCount = 1;
     std::string meshIdentity; // of a mesh
+    std::string name;         // of the set, for messages; the table has it when a set needs an asset of the engine
     PointSetKey key;          // of what the host supplies
     std::uint64_t meshRevision = ~std::uint64_t{};
     // Tagged sets publish their points into the World Field (effect world, ids = index + 1).

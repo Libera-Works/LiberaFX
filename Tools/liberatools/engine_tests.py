@@ -328,6 +328,10 @@ class Scene:
     def play(self, of: int = 0, answer: str = '') -> 'Scene':
         return self._add('play', of=of, answer=answer)
 
+    def give_meshes(self, meshes: dict[str, str], of: int = 0) -> 'Scene':
+        """The game binds these meshes only now, while the effect plays: identity -> shape, as the meshes of Effect."""
+        return self._add('giveMeshes', meshes=[{'identity': identity, 'shape': shape} for identity, shape in meshes.items()], of=of)
+
     def profile(self, text: str, of: int = 0) -> 'Scene':
         """The component or node brings this platform profile from the next start on, or none."""
         return self._add('profile', source=text, of=of)

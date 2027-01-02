@@ -3690,6 +3690,7 @@
       },
       "questions": {
         "point_sets": {},
+        "missing_points": {},
         "gpu_point_set_source": {},
         "painted_mesh": {},
         "engine_mesh_preview": {

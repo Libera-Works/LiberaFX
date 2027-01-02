@@ -224,7 +224,8 @@ void storeSharedSet(const std::string& key, const std::shared_ptr<const point_se
 } // namespace cpu_particle_point_sets_detail
 using namespace cpu_particle_point_sets_detail;
 
-// The table: "LFPS", u32 count, u8 flags (1: GPU particles read them), then per Point Set a
+// The table: "LFPS", u32 count, u8 flags (1: GPU particles read them; 2: the 64 bytes of the Owner Matrix rows follow; 4: after
+// the sets comes the name of each, u32 length and UTF-8), then per Point Set a
 // u8 source: 0 a u32-length procedural model definition, 1 the 16-byte id of a CPU particle
 // system of the scope (Particle Points), 11 (#152 Event Points) a u8 event kind mask and that id, 3 an Engine Mesh (a u32-length asset identity the host
 // supplies the mesh for), 2 a topology (Topology Points): u8 source kind (0 a
@@ -247,10 +248,11 @@ auto PointSetLibrary::load(const std::vector<std::uint8_t>& table) -> Result {
     if (left < 4 || std::memcmp(cursor, "LFPS", 4) != 0) return Result::InvalidBinary;
     cursor += 4;
     left -= 4;
-    if (!readU32(cursor, left, count) || count == 0 || count > kMaxPointSets || left < 1 || *cursor > 3)
+    if (!readU32(cursor, left, count) || count == 0 || count > kMaxPointSets || left < 1 || *cursor > 7)
         return Result::InvalidBinary;
     gpu = (*cursor & 1) != 0;
     placed = (*cursor & 2) != 0;
+    const auto named = (*cursor & 4) != 0;
     ++cursor;
     --left;
     if (placed) {
@@ -747,6 +749,14 @@ auto PointSetLibrary::load(const std::vector<std::uint8_t>& table) -> Result {
         }
         if (const auto status = readEntry(kind, cursor, left, cursor, left); status != Result::Ok) return status;
     }
+    if (named)
+        for (const auto& source : sources) {
+            auto length = std::uint32_t{};
+            if (!readU32(cursor, left, length) || length > left) return Result::InvalidBinary;
+            source->name.assign(reinterpret_cast<const char*>(cursor), length);
+            cursor += length;
+            left -= length;
+        }
     for (const auto& source : sources) {
         hasConstrained = hasConstrained || source->constrained != nullptr;
         if (source->constrained) addMovingShapes(source->constrained->core.shapes);
@@ -815,7 +825,7 @@ auto PointSetLibrary::refreshReader(PointSetSource& source, double time) -> Resu
     };
     auto dirty = false;
     if (const auto status = source.reader->update({}, time, dirty, read); status != LIBERA_OK) return static_cast<Result>(status);
-    // Only why it cannot be built: an engine tells itself about a mesh that is missing.
+    // Only why it cannot be built: the host tells about a mesh that is missing.
     if (auto text = source.reader->takeMessage(); messages && source.reader->refused() && !text.empty()) messages->add(std::move(text));
     if (!dirty && !replaced) return Result::Ok;
     auto view = LiberaProceduralModelView{};

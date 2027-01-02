@@ -3044,6 +3044,7 @@ FUNCTION(libera_spawnable_host_point_set_freeze, LiberaResult, LiberaSpawnableHo
 FUNCTION(libera_spawnable_host_point_set_mesh_identities, LiberaResult, LiberaSpawnableHostHandle, char*, uint32_t, uint32_t*, uint32_t*);
 FUNCTION(libera_spawnable_host_set_point_set_mesh, LiberaResult, LiberaSpawnableHostHandle, const char*, const LiberaProceduralModelVertex*, uint32_t, const uint32_t*, uint32_t);
 FUNCTION(libera_spawnable_host_point_set_message, LiberaResult, LiberaSpawnableHostHandle, char*, uint32_t, uint32_t*);
+FUNCTION(libera_spawnable_host_take_point_set_assets_turn, LiberaResult, LiberaSpawnableHostHandle, uint32_t*);
 FUNCTION(libera_spawnable_host_point_set_texture_identities, LiberaResult, LiberaSpawnableHostHandle, char*, uint32_t, uint32_t*, uint32_t*);
 FUNCTION(libera_spawnable_host_set_point_set_texture, LiberaResult, LiberaSpawnableHostHandle, const char*, uint32_t, uint32_t, const uint8_t*, uint32_t);
 FUNCTION(libera_point_set_curve_preview, LiberaResult, const float*, uint32_t, uint32_t, uint32_t, float*, uint32_t, uint32_t*);

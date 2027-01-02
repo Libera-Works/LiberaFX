@@ -681,6 +681,7 @@ hand_l, hand_r; foot_l, foot_r    2 つのグループ：1 本の線が両手を
 ## エンジンのメッシュを使う
 
 * **Engine Mesh** はエンジンのスタティックメッシュを指定します。ほかのエンジンアセットと同じようにバインドし、再生時にエンジンがメッシュを渡します。エディターでは、エンジン接続でエンジンがつながっている間、Point Set ビューアーに表示されます。
+* **メッシュがないとき**：エフェクトはそのまま再生します。その Point Set は空になり、エンジンのログに、Point Set とメッシュの名前が 1 回だけ出ます。メッシュが用意できると（バインドしたとき。Skeletal Mesh では、エフェクトを置いたオブジェクトに付いたとき）、0.5 秒ほどで点が入ります。三角形のないメッシュや、CPU アクセスもベイクもなくて読めないメッシュも、ないものとして扱います。Point Attributes の **Engine texture** がないときは、点はそのままで、読んだ値が 0 になります。
 * **Skeletal Mesh** はスキンメッシュを指定します。エフェクトを置いたオブジェクトのスキンメッシュのポーズとモーフターゲット／ブレンドシェイプに追従します。面積による選び方と重みは基本ポーズで決まります。ビルド後のゲームで CPU アクセスできないメッシュの設定は [SDK・ランタイムの詳細](engine-integration.md) を参照してください。
 * **軸・単位・配置**：エンジンは頂点位置・法線・接線・ボーンポーズ・モーフ差分をそれぞれの座標系（Unreal：Z アップ・cm・左手系、Unity：Y アップ・m・左手系、Godot：Y アップ・m・右手系）で渡し、LIBERA FX が effect space（メートル、X 右・Y 上・Z 前）へ変換します。点は **メッシュ自身のローカル空間 → effect space** であり、レベル上に置かれたアクターのワールド位置・回転・スケールは入りません（エフェクトをそのアクターに付けるか、**親の行列**（Owner Matrix）ノードをつないでください）。
 * **ピボットと高さウェイト**：点はメッシュ自身の原点（ピボット）からの位置で、ピボットはアセットごとに違います（根元・中心など）。アセットの上端や先端からだけ出したいときは、**Point Set Weight** で **Position** の **Y / G / V** を使います。これは変換後の effect space での、ピボットからの高さ（メートル）です。Low と High は高さで、割合ではありません。根元にピボットがある 2 m の木なら Low = High = 1.8 で上の 20 cm、中心にピボットがあるなら 0.8 にします。先端をはっきり狙うときは、Point Set Sample で **Vertex**（点）を選んでください。面（Surface）で選ぶと、先端に触れている三角形の全体（ほかの角まで）からも出ます。
@@ -714,7 +715,7 @@ hand_l, hand_r; foot_l, foot_r    2 つのグループ：1 本の線が両手を
 
 * **ダブルクリックするとステータスバーに「…Procedural Model か Engine Mesh をつないでください」と出る**：Point Set Output の **ソース** に Procedural Model・Engine Mesh・Skeletal Mesh がつながっていません（パーティクルの点と Topology Points にはビューアーがありません）。
 * **「…names both a Field and a Point Set」**：Topology のソースは両方から名前を探します。どちらかの名前を変えてください。
-* **Engine Mesh からパーティクルが出ない**：エンジン側でアセットがバインドされているか確認します。Skeletal Mesh の場合は、そのアセットのスキンメッシュが、エンジンが探す場所（上記）にあるか確認します。
+* **Engine Mesh からパーティクルが出ない**：見つからない Point Set とメッシュの名前が、エンジンのログに出ます。エンジン側でアセットがバインドされているか確認します。Skeletal Mesh の場合は、そのアセットのスキンメッシュが、エンジンが探す場所（上記）にあるか確認します。
 * **Topology Points のエラー**：Topology Points が読めるのは、CPU / GPU パーティクル・覚える Field・メッシュの Point Set から作った Topology です。リボン点リスト / 点履歴の Topology、合成を含む Topology、別の Topology Points から作った Topology は読めません。
 * **「…comes from GPU particles: Point Set Weight runs on the CPU…」（または Point Attributes）**：GPU の元からそのカードを外してください。[GPU パーティクルを元にする](#gpu-particles-as-a-source) を参照。
 * **「…Merge Distance runs on the CPU…」「…a spline has only its knots」**：その Point Set Output の [1 点にまとめる距離](#merge-distance) を 0 にしてください。

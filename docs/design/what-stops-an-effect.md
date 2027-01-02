@@ -46,14 +46,15 @@ What does **not** stop an effect any more:
   effect is loaded: the converter still refuses a model that cannot be made at time 0.
 - 5, 10 and 11 are the reasons for which ending is right: there is nothing to go on with.
 
-## What the engines' plugins still refuse
+## What an engine does not have
 
-A Point Set of **bones and sockets** or of a **shared name** is empty when the game has none, the effect plays, and all three engines say why. A
-Point Set of a **mesh** is different: without the mesh the effect does not start. Core has no part in it. An empty Point Set and one warning
-would follow the rule, as for bones. What is needed:
+A Point Set of **bones and sockets**, of a **shared name**, of a **mesh** or of a **soft library** is empty when the game has none. The effect
+plays, and the log says why, once. A **texture** that Point Attributes read gives 0, and the points stay.
 
-| Plugin | Where | What |
-| --- | --- | --- |
-| Unreal | `SupplyPointSetMeshes`, `SupplySkeletalPointSet` and `SupplyPointSetTextures` (`LiberaEffectPlayPointSets.cpp`) | log the reason and go on with the next mesh or texture, instead of returning false, which makes the start of the effect fail |
-| Unity | `SupplyPointSetMeshes` and `SupplyPointSetTextures` (`LiberaFxEffect.PointSets.cs`) | `Debug.LogWarning` and go on with the next one, instead of `InvalidOperationException` |
-| Godot | the loop over `pointSetMeshIdentities` and `supplyPointSetTextures` (`LiberaFxGodotPlayerPointSets.cpp`) | `push_warning` and go on with the next one, instead of `Result::NodeNotFound` |
+Meshes and textures (#581): a plugin gives what it finds and leaves out the rest. Core does the rest of the work in one place
+(`LbCpuParticleHostPointSets.cpp`): `pointSetMeshIdentities` and `pointSetTextureIdentities` list what is still missing, `nextPointSetMessage`
+names the Point Set and the asset, and `takePointSetAssetsTurn` says twice a second that the plugin may try again. So it does not matter how the asset
+comes: by a binding, by a component that is added, or by a level that is loaded. A mesh that the engine cannot read, or whose skin Core refuses, counts
+as missing. `Tests/Engines/missing_points.py` asks all three engines.
+
+What a renderer draws is different: without the mesh or the material of a Model Renderer the effect does not start (`Tests/Engines/missing_assets.py`).
