@@ -263,7 +263,7 @@ internal static unsafe class PreviewLineTests
         var (bytes, root, id) = (Bytes(package), new byte[16], system.ToByteArray(bigEndian: true));
         var frames = new List<(NativeRenderParticle[], double[])>();
         ulong host;
-        fixed (byte* data = bytes) Require(LiberaNative.libera_spawnable_host_create(data, (ulong)bytes.Length, 32, 64 * 1024 * 1024, 4096, 1_000_000, out host) == 0, "The package plays.");
+        fixed (byte* data = bytes) Require(LiberaNative.libera_spawnable_host_create(data, (ulong)bytes.Length, 32, 64 * 1024 * 1024, 4096, 10000, out host) == 0, "The package plays.");
         try
         {
             for (var frame = 0; frame <= 90; frame++)
