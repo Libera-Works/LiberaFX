@@ -15,7 +15,7 @@ static_assert(sizeof(CopyRule) == sizeof(CopyRule::source) + sizeof(CopyRule::sl
     "CopyRule has padding or a member that is not in this sum");
 static_assert(sizeof(SweepRule) == sizeof(SweepRule::path) + sizeof(SweepRule::section) + sizeof(SweepRule::segments) +
     sizeof(SweepRule::sides) + sizeof(SweepRule::capped) + sizeof(SweepRule::tile) + sizeof(SweepRule::animated) +
-    sizeof(SweepRule::slot) + sizeof(SweepRule::strips) + sizeof(SweepRule::closed) + sizeof(SweepRule::corners) + sizeof(SweepRule::moving) +
+    sizeof(SweepRule::slot) + sizeof(SweepRule::strips) + sizeof(SweepRule::closed) + sizeof(SweepRule::corners) + sizeof(SweepRule::columns) + sizeof(SweepRule::moving) +
     sizeof(SweepRule::length) + sizeof(SweepRule::pathRadius) + sizeof(SweepRule::turns) + sizeof(SweepRule::sweepDegrees) +
     sizeof(SweepRule::tileLength) + sizeof(SweepRule::values) + sizeof(SweepRule::radiusCurve) + sizeof(SweepRule::twistCurve),
     "SweepRule has padding or a member that is not in this sum");
@@ -80,10 +80,17 @@ auto takesCurve(const Step& step, bool moving) -> bool
 
 auto takesMesh(const Step& step) -> bool { return step.operation == Operation::PointSet; }
 
-// Only a modifier that moves the points that are there can have other values from vertex to vertex.
+// Only a modifier that moves the points that are there can have other values from vertex to vertex, and a Sweep from curve to curve.
 static auto validRows(const Step& step) -> bool
 {
     const auto& m = step.modifier;
+    const auto& sweep = step.sweep;
+    if (step.operation == Operation::Sweep && step.varies != 0)
+    {
+        return step.varies < 1u << 4 && step.rowColumns != 0 && step.rowColumns < 1u << kLbRowUv0 && takesCurve(step, false) &&
+            sweep.section <= SweepSection::Strip && ((step.varies & 3u) == 0 || (sweep.animated & 1u) != 0) &&
+            ((step.varies & 12u) == 0 || (sweep.animated & 2u) != 0);
+    }
     return (step.varies == 0) == (step.rowColumns == 0) &&
         (step.varies == 0 || (step.varies < 1u << 15 && step.rowColumns < 1u << kLbRowColumns &&
             (m.flags & LIBERA_MOD_ANIMATED) != 0 && (m.kind < LIBERA_MOD_MIRROR)));
@@ -132,7 +139,9 @@ auto validParameters(const Step& step) -> bool
         break;
     case Operation::Sweep:
         expected.sweep = step.sweep;
-        valid = step.inputCount == 0 && validSweep(step.sweep);
+        expected.varies = step.varies;
+        expected.rowColumns = step.rowColumns;
+        valid = step.inputCount == 0 && validSweep(step.sweep) && validRows(step);
         break;
     case Operation::PointSet:
         expected.mesh = step.mesh;
@@ -307,6 +316,7 @@ static auto describe(const Step& step, const std::vector<Node>& nodes, Node& nod
         node.pivotShape = static_cast<std::uint32_t>(nodes.size());
         node.writesPositions = true;
         node.changesPositions = step.sweep.animated != 0 || step.sweep.moving != 0;
+        node.columnBytes = step.sweep.columns != 0 ? bytesOfColumns(step.sweep.columns) : 0;
         return Problem::None;
     case Operation::PointSet:
         node.mapping = Mapping::Source;
@@ -569,7 +579,7 @@ auto compileLayout(const Step* steps, std::uint32_t count, const Limits& limits,
     }
     for (auto i = 0u; i < count; ++i)
     {
-        layout.rings += steps[i].operation == Operation::Sweep ? sweepMovingRings(steps[i].sweep) : 0;
+        layout.rings += steps[i].operation == Operation::Sweep ? sweepMovingRings(steps[i]) : 0;
     }
     const auto& result = layout.nodes[layout.result];
     layout.counts.vertices = static_cast<std::uint32_t>(result.counts.vertices);

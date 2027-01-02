@@ -406,14 +406,43 @@ static void buildCopies(const PlanData& plan, const Node& node, const Step& step
         given ? step.copies.count : static_cast<std::uint32_t>(mesh.points.size()), false);
 }
 
-// Numbers the different rows of these columns, each by the first vertex that has it.
+void RowNumbers::add(std::vector<Rgba>& row)
+{
+    auto hash = std::uint64_t{14695981039346656037u};
+    for (auto& value : row)
+    {
+        for (auto& lane : value)
+        {
+            lane = lane == 0 ? 0.0f : lane; // no -0
+            auto word = std::uint32_t{};
+            std::memcpy(&word, &lane, sizeof(word));
+            hash = (hash ^ word) * 1099511628211u;
+        }
+    }
+    const auto width = row.size();
+    const auto [first, last] = known_.equal_range(hash);
+    const auto found = std::find_if(first, last, [&](const auto& item)
+    {
+        return std::memcmp(mesh_.rows.data() + std::size_t{item.second} * width, row.data(), width * sizeof(Rgba)) == 0;
+    });
+    if (found != last)
+    {
+        mesh_.rowOf.push_back(found->second);
+        return;
+    }
+    const auto number = static_cast<std::uint32_t>(mesh_.rows.size() / width);
+    mesh_.rows.insert(mesh_.rows.end(), row.begin(), row.end());
+    known_.emplace(hash, number);
+    mesh_.rowOf.push_back(number);
+}
+
 void buildRows(const Mesh& input, std::uint32_t columns, Mesh& mesh)
 {
     const auto vertices = input.topology->vertexCount;
     const auto width = columnCount(columns);
-    auto known = std::unordered_multimap<std::uint64_t, std::uint32_t>{};
+    auto numbers = RowNumbers{mesh};
     auto row = std::vector<Rgba>(width);
-    mesh.rowOf.resize(vertices);
+    mesh.rowOf.reserve(vertices);
     for (auto i = 0u; i < vertices; ++i)
     {
         auto next = row.begin();
@@ -438,36 +467,9 @@ void buildRows(const Mesh& input, std::uint32_t columns, Mesh& mesh)
             {
                 value = (*own.user[column])[i];
             }
-            for (auto& lane : value)
-            {
-                lane = lane == 0 ? 0.0f : lane; // no -0
-            }
             *next++ = value;
         }
-        auto hash = std::uint64_t{14695981039346656037u};
-        for (const auto& value : row)
-        {
-            for (const auto lane : value)
-            {
-                auto word = std::uint32_t{};
-                std::memcpy(&word, &lane, sizeof(word));
-                hash = (hash ^ word) * 1099511628211u;
-            }
-        }
-        const auto [first, last] = known.equal_range(hash);
-        const auto found = std::find_if(first, last, [&](const auto& item)
-        {
-            return std::memcmp(mesh.rows.data() + std::size_t{item.second} * width, row.data(), width * sizeof(Rgba)) == 0;
-        });
-        if (found != last)
-        {
-            mesh.rowOf[i] = found->second;
-            continue;
-        }
-        const auto number = static_cast<std::uint32_t>(mesh.rows.size() / width);
-        mesh.rows.insert(mesh.rows.end(), row.begin(), row.end());
-        known.emplace(hash, number);
-        mesh.rowOf[i] = number;
+        numbers.add(row);
     }
     mesh.rows.shrink_to_fit();
 }
@@ -480,9 +482,9 @@ auto buildMesh(const PlanData& plan, std::uint32_t index, const Step& step, Scra
         auto firstRing = 0u;
         for (auto before = 0u; before < node.step; ++before)
         {
-            firstRing += plan.steps[before].operation == Operation::Sweep ? sweepMovingRings(plan.steps[before].sweep) : 0;
+            firstRing += plan.steps[before].operation == Operation::Sweep ? sweepMovingRings(plan.steps[before]) : 0;
         }
-        return buildSweep(step.sweep, plan.given[index], node.step, firstRing, mesh);
+        return buildSweep(step, plan.given[index], node.step, firstRing, mesh);
     }
     if (step.operation == Operation::PointSet)
     {

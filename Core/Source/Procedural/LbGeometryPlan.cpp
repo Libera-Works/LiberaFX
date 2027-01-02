@@ -143,7 +143,7 @@ static auto checkPoints(const Step* steps, std::uint32_t count, bool moving, con
             auto found = steps[i].sweep;
             if (curve == nullptr || describeCurves(*curve, found) != Result::Ok ||
                 (!moving && (found.strips != steps[i].sweep.strips || found.closed != steps[i].sweep.closed ||
-                    found.corners != steps[i].sweep.corners)))
+                    found.corners != steps[i].sweep.corners || found.columns != steps[i].sweep.columns)))
             {
                 failure = {Problem::Points, i};
                 return Result::InvalidArgument;
@@ -196,15 +196,16 @@ static void copyPoints(const Points& points, GivenPoints& out)
 }
 
 // How often each Sweep step repeats its texture now, for Mesh::repeats, and V of the rings of Mesh::rings. `moving` holds the
-// curves of now.
-static auto repeatsOf(const PlanData& plan, const Step* steps, const std::vector<GivenPoints>& moving, Scratch& scratch) -> Repeats
+// curves of now, `rowValues` the numbers that differ from curve to curve (InstanceData).
+static auto repeatsOf(const PlanData& plan, const Step* steps, const std::vector<GivenPoints>& moving,
+    const std::vector<std::vector<float>>& rowValues, Scratch& scratch) -> Repeats
 {
     auto out = Repeats{};
     auto firstRings = std::array<std::uint32_t, kLbMaxGeometrySteps>{};
     for (auto i = std::size_t{1}; i < plan.steps.size(); ++i)
     {
         const auto& before = steps[i - 1];
-        firstRings[i] = firstRings[i - 1] + (before.operation == Operation::Sweep ? sweepMovingRings(before.sweep) : 0);
+        firstRings[i] = firstRings[i - 1] + (before.operation == Operation::Sweep ? sweepMovingRings(before) : 0);
     }
     for (auto i = std::size_t{}; i < plan.layout.nodes.size(); ++i)
     {
@@ -215,9 +216,10 @@ static auto repeatsOf(const PlanData& plan, const Step* steps, const std::vector
             const auto& given = i < moving.size() ? moving[i] : plan.given[i];
             const auto& path = given.curve ? *given.curve : *plan.meshes[i].path;
             out[node.step] = sweepRepeats(rule, path);
-            if (sweepMovingRings(rule) != 0)
+            if (sweepMovingRings(steps[node.step]) != 0)
             {
-                runRingV(rule, path, given, scratch.ringV.data() + firstRings[node.step]);
+                const auto* rows = node.step < rowValues.size() && !rowValues[node.step].empty() ? rowValues[node.step].data() : nullptr;
+                runRingV(rule, path, given, {steps[node.step].varies, rows, plan.meshes[i].rowOf.data()}, scratch.ringV.data() + firstRings[node.step]);
             }
         }
     }
@@ -300,7 +302,7 @@ static auto build(const Step* steps, std::uint32_t count, const Limits& limits, 
         }
     }
     publishFixed(plan->meshes[layout.result], plan->initial);
-    publish(layout, plan->meshes[layout.result], plan->values[layout.result], repeatsOf(*plan, steps, plan->given, scratch), true,
+    publish(layout, plan->meshes[layout.result], plan->values[layout.result], repeatsOf(*plan, steps, plan->given, {}, scratch), true,
         scratch, plan->initial);
     plan->initial.pivot = plan->values[layout.result].pivot;
     for (auto i = std::size_t{}; i < nodes; ++i)
@@ -655,7 +657,7 @@ static auto publishChanges(InstanceData& data, const Step* steps, const Changes&
     auto changed = std::uint32_t{};
     if (moved.positions || moved.flips)
     {
-        publish(layout, data.plan->meshes[layout.result], values, repeatsOf(*data.plan, steps, data.given, data.scratch), moved.flips,
+        publish(layout, data.plan->meshes[layout.result], values, repeatsOf(*data.plan, steps, data.given, data.rowValues, data.scratch), moved.flips,
             data.scratch, data.published);
         data.ownGeometry = true;
         ++data.vertexRevision;
@@ -826,7 +828,7 @@ Result Instance::evaluate(const Step* steps, std::uint32_t count, double time, s
     });
 }
 
-// The node of a step with `varies` that runs; a modifier is one node.
+// The node of a step with `varies` that runs; such a step is one node.
 static auto nodeWithRows(const InstanceData* data, std::uint32_t step) -> std::ptrdiff_t
 {
     if (data == nullptr || step >= data->rowValues.size() || data->plan->steps[step].varies == 0)
@@ -858,6 +860,7 @@ Result Instance::setRowValues(std::uint32_t step, const float* values, std::uint
         return Result::InvalidArgument;
     }
     const auto& planned = data_->plan->steps[step];
+    const auto sweeps = planned.operation == Operation::Sweep;
     auto modifier = planned.modifier;
     for (auto row = std::size_t{}; row < count; ++row)
     {
@@ -868,8 +871,12 @@ Result Instance::setRowValues(std::uint32_t step, const float* values, std::uint
             {
                 return Result::NonFinite;
             }
+            if (sweeps && std::abs(modifier.values[value]) > model::kLbMaximumCoordinate)
+            {
+                return Result::InvalidArgument;
+            }
         }
-        if (!model::validModifier(modifier))
+        if (!sweeps && !model::validModifier(modifier))
         {
             return Result::InvalidArgument;
         }

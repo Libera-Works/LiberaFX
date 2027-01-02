@@ -1,5 +1,5 @@
 // docs/design/values-from-attributes.md: a modifier whose values differ from vertex to vertex. Each row of the attributes has its
-// own values, and its vertices are those of a plan where the whole mesh has these values.
+// own values, and its vertices are those of a plan where the whole mesh has these values. A Sweep has them from curve to curve.
 #include "liberafx/engine/Procedural/LbGeometryPlan.h"
 #include "liberafx/engine/PointSets/LbPointSet.h"
 #include "../TestCheck.h"
@@ -377,6 +377,151 @@ static void refusals()
     evaluate(model, good);
 }
 
+
+// Four curves of two knots to a bent one, one of them without knots, each a part. User column 2 has the number of the part, column 4 its place.
+struct Lines {
+    std::vector<liberafx::point_set::CurveKnot> knots;
+    std::vector<std::uint32_t> counts{2, 3, 0, 4};
+    std::vector<std::uint8_t> closed{0, 0, 0, 1};
+};
+
+static auto lines() -> Lines
+{
+    auto out = Lines{};
+    const float places[9][3]{{0, 0, 0}, {0, 2, 0}, {1, 0, 0}, {2, 1, 0}, {3, 0, 1}, {5, 0, 0}, {6, 0, 0}, {6, 1, 0}, {5, 1, 0}};
+    for (const auto& place : places)
+    {
+        auto knot = liberafx::point_set::CurveKnot{};
+        std::copy_n(place, 3, knot.position);
+        std::fill_n(knot.scale, 3, 1.0f);
+        knot.up[2] = -1;
+        out.knots.push_back(knot);
+    }
+    return out;
+}
+
+static auto sweepOf(const PointSet& set) -> Step
+{
+    auto out = Step{};
+    out.operation = Operation::Sweep;
+    out.sweep.path = SweepPath::Given;
+    out.sweep.segments = 6;
+    out.sweep.sides = 5;
+    out.sweep.capped = 1;
+    out.sweep.tileLength = .5f;
+    out.sweep.animated = 3;
+    for (auto i = 0u; i < kLbSweepCurveSamples; ++i)
+    {
+        const auto part = static_cast<float>(i) / (kLbSweepCurveSamples - 1);
+        out.sweep.radiusCurve[i] = 1 - part / 2;
+        out.sweep.twistCurve[i] = part;
+    }
+    LIBERAFX_CHECK(describeCurves(set, out.sweep) == Result::Ok);
+    return out;
+}
+
+static auto create(const Step& step, const PointSet& set) -> Instance
+{
+    auto points = Points{};
+    points.curve = &set;
+    auto plan = Plan{};
+    auto counts = Counts{};
+    auto out = Instance{};
+    LIBERAFX_CHECK(Plan::create(&step, 1, {}, plan, nullptr, &points, 1) == Result::Ok && predict(&step, 1, {}, counts) == Result::Ok);
+    LIBERAFX_CHECK(Instance::create(plan, out) == Result::Ok);
+    LIBERAFX_CHECK(out.statistics().planBytes + out.statistics().instanceBytes <= counts.retainedBytes);
+    return out;
+}
+
+// A Sweep whose radius, twist, start and end differ from curve to curve: the skin of each is that of the curve alone with its numbers.
+static void curves()
+{
+    using liberafx::point_set::CurveParts;
+    using liberafx::point_set::CurveType;
+    const auto given = lines();
+    for (const auto type : {CurveType::CatmullRom, CurveType::Bezier}) // smooth, and with corners
+    {
+        auto all = PointSet{};
+        LIBERAFX_CHECK(all.configureCurves(given.knots.data(), given.counts.data(), given.closed.data(), 4, type) == Result::Ok);
+        auto parts = CurveParts{};
+        parts.first = {0, 1, 2, 3, 4};
+        parts.columns.push_back({2, false, {{0, 0, 0, 0}, {1, 0, 0, 0}, {2, 0, 0, 0}, {3, 0, 0, 0}}});
+        parts.columns.push_back({4, true, {{0, 0, 0, .5f}, {1, 0, .5f, 1}, {0, 0, 0, 0}, {5, 0, 1, 1}}});
+        LIBERAFX_CHECK(all.setCurveParts(parts) == Result::Ok);
+        for (const auto tile : {0u, 1u})
+        {
+            auto step = sweepOf(all);
+            LIBERAFX_CHECK(step.sweep.strips == 3 && step.sweep.columns == 5 && (step.sweep.corners != 0) == (type == CurveType::Bezier));
+            step.sweep.tile = tile;
+            step.varies = 15;
+            step.rowColumns = 1u << 2;
+            auto model = create(step, all);
+            const auto rows = model.rows(0);
+            LIBERAFX_CHECK(rows.count == 3 && rows.columns == 1 && rows.values[0] == 0 && rows.values[4] == 1 && rows.values[8] == 3);
+            const float numbers[3][4]{{.1f, 0, 0, 1}, {.2f, 90, .25f, .5f}, {.05f, -30, .5f, .9f}};
+            auto values = Values(3 * 16);
+            for (auto row = 0u; row < 3; ++row)
+            {
+                std::copy_n(numbers[row], 4, values.begin() + row * 16);
+            }
+            LIBERAFX_CHECK(model.setRowValues(0, values.data(), 3) == Result::Ok && evaluate(model, {step}) != 0);
+            const auto whole = model.view();
+            auto vertex = 0u, curve = 0u, knot = 0u;
+            for (auto strip = 0u; strip < 4; knot += given.counts[strip++])
+            {
+                if (given.counts[strip] == 0)
+                {
+                    continue;
+                }
+                auto one = PointSet{};
+                LIBERAFX_CHECK(one.configureCurve(given.knots.data() + knot, given.counts[strip], type, given.closed[strip] != 0) == Result::Ok);
+                auto alone = sweepOf(one);
+                alone.sweep.tile = tile;
+                std::copy_n(numbers[curve++], 4, alone.sweep.values);
+                const auto other = create(alone, one);
+                const auto expected = other.view();
+                for (auto i = 0u; i < expected.vertexCount; ++i)
+                {
+                    const auto &x = whole.vertices[vertex + i], &y = expected.vertices[i];
+                    LIBERAFX_CHECK(std::memcmp(x.position, y.position, sizeof(x.position)) == 0 && std::memcmp(x.normal, y.normal, sizeof(x.normal)) == 0);
+                    LIBERAFX_CHECK(x.uv[0] == y.uv[0] && std::abs(x.uv[1] - y.uv[1]) < 4.e-6f);
+                    // The skin has the attributes of its curve.
+                    LIBERAFX_CHECK(model.userColumn(2)[(vertex + i) * 4] == static_cast<float>(strip));
+                    LIBERAFX_CHECK(model.userColumn(4)[(vertex + i) * 4] >= 0 && model.userColumn(4)[(vertex + i) * 4] <= 1);
+                }
+                vertex += expected.vertexCount;
+            }
+            LIBERAFX_CHECK(vertex == whole.vertexCount && model.userColumn(3) == nullptr);
+            // The place of the second line goes from 0 at its first ring to 1 at its last one.
+            const auto second = create(sweepOf(all), all);
+            LIBERAFX_CHECK(std::any_of(second.userColumn(4), second.userColumn(4) + std::size_t{second.view().vertexCount} * 4, [](float value) { return value == 1; }));
+            const auto before = allocations.load();
+            for (auto frame = 1; frame <= 10; ++frame)
+            {
+                values[16 + 3] = .5f + static_cast<float>(frame) * .01f;
+                LIBERAFX_CHECK(model.setRowValues(0, values.data(), 3) == Result::Ok && evaluate(model, {step}) != 0);
+            }
+            LIBERAFX_CHECK(allocations.load() - before <= 10); // the list of steps of this test
+            values[16] = std::numeric_limits<float>::infinity();
+            LIBERAFX_CHECK(model.setRowValues(0, values.data(), 3) == Result::NonFinite);
+        }
+        // Only numbers that may change, only on curves that stay, and only by user columns.
+        const auto refused = [&](auto change)
+        {
+            auto step = sweepOf(all);
+            step.varies = 15;
+            step.rowColumns = 1u << 2;
+            change(step);
+            auto counts = Counts{};
+            return predict(&step, 1, {}, counts) == Result::InvalidArgument;
+        };
+        LIBERAFX_CHECK(!refused([](Step&) {}));
+        LIBERAFX_CHECK(refused([](Step& step) { step.sweep.animated = 1; }) && refused([](Step& step) { step.sweep.animated = 2; }));
+        LIBERAFX_CHECK(refused([](Step& step) { step.varies = 16; }) && refused([](Step& step) { step.rowColumns = 0; }));
+        LIBERAFX_CHECK(refused([](Step& step) { step.rowColumns = 1u << kLbRowUv0; }));
+        LIBERAFX_CHECK(refused([](Step& step) { step.sweep.path = SweepPath::Line; step.sweep.strips = 1; step.sweep.closed = step.sweep.corners = step.sweep.columns = 0; }));
+    }
+}
 }
 
 int main()
@@ -384,6 +529,7 @@ int main()
     rows_tests::eachPart();
     rows_tests::rowsAndWork();
     rows_tests::copies();
+    rows_tests::curves();
     rows_tests::refusals();
     std::cout << "geometry plan rows tests passed" << std::endl;
     return 0;
