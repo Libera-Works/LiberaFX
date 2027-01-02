@@ -501,6 +501,51 @@ void away(const std::filesystem::path& directory)
     std::cout << "PASS: births after a stop, a rest and a late start are at the emitter and do not fly away; a reported jump gives its way to Spawn\n";
 }
 
+// #632: a frame of one second has 4 fixed steps, the rest of its time is dropped, and the emitter goes on as fast as before. A birth in
+// it inherits that speed and not 15 times as much. The births lie along the whole way, and what follows the emitter goes the whole way.
+void longFrame(const std::filesystem::path& directory)
+{
+    constexpr auto kLbFps = 60;
+    constexpr auto kLbStep = kLbSpeed / kLbFps; // the way of one step, metres; the velocity of "inherit", in metres a second
+    const auto names = directory / "stopped-births.txt";
+    const auto cpu = readId(names, "cpu"), gpu = readId(names, "gpu"), follow = readId(names, "follow"), inherit = readId(names, "inherit");
+    for (const auto seconds : {0.1, 1.0}) {
+        auto player = Player(readFile(directory / "stopped-births-fixed.lfxp"));
+        player.drawLastStep();
+        const auto advance = [&](double time, double delta) { player.advance(time, delta, ownerAt(time, kLbSpeed, 0)); };
+        for (auto frame = 0; frame <= 20; ++frame) advance(static_cast<double>(frame) / kLbFps, frame ? 1.0 / kLbFps : 0);
+        const auto oldest = player.read(inherit).back().id, oldestPlaced = player.read(cpu).back().id;
+        const auto now = 20.0 / kLbFps + seconds, went = kLbSpeed * seconds;
+        advance(now, seconds);
+        const auto before = player.read(inherit), placed = player.read(cpu);
+        auto lowest = 1e9, highest = -1e9, last = -1e9;
+        for (const auto& particle : placed) {
+            if (particle.id <= oldestPlaced) continue;
+            lowest = std::min(lowest, particle.position[0]);
+            highest = std::max(highest, particle.position[0]);
+            if (last > -1e9) LIBERAFX_CHECK(particle.position[0] - last < went / 30); // no gap
+            last = particle.position[0];
+        }
+        LIBERAFX_CHECK(highest - lowest > went * 0.9);
+        for (const auto& particle : player.read(follow)) LIBERAFX_CHECK(std::fabs(particle.position[0] - kLbSpeed * now) < 1e-3);
+        auto rows = std::array<float, 32>{};
+        LIBERAFX_CHECK(player.gpu(gpu, 3, rows) && std::fabs(rows[19] - rows[7] - went / 4) < 1e-3);
+        advance(now + 1.0 / kLbFps, 1.0 / kLbFps);
+        const auto after = player.read(inherit);
+        auto births = 0;
+        for (const auto& old : before) {
+            const auto same = std::find_if(after.begin(), after.end(), [&](const Particle& particle) { return particle.id == old.id; });
+            LIBERAFX_CHECK(same != after.end());
+            births += old.id > oldest;
+            const auto speed = (same->position[0] - old.position[0]) * kLbFps;
+            if (std::fabs(speed - kLbStep) >= 2e-3) std::cout << "a particle flies " << speed << " m/s after a frame of " << seconds << " s, the emitter's is " << kLbStep << '\n';
+            LIBERAFX_CHECK(std::fabs(speed - kLbStep) < 2e-3);
+        }
+        LIBERAFX_CHECK(births > 30);
+    }
+    std::cout << "PASS: births of a frame that drops time inherit the speed of the emitter, along its whole way\n";
+}
+
 // The way itself: exact ends, scale, half a turn, matrices that cannot be inverted or are mirrored.
 void way()
 {
@@ -557,5 +602,6 @@ int main(int argc, char** argv)
     wholeSteps(directory);
     standing(fixture, directory);
     away(directory);
+    longFrame(directory);
     return 0;
 }
