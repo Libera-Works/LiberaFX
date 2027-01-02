@@ -48,24 +48,22 @@ namespace LiberaFx.Unity.Editor
 
         private static void WriteWorldShaders()
         {
-            var root = AssetDatabase.FindAssets("LiberaGpuModel").Select(AssetDatabase.GUIDToAssetPath)
-                .First(path => path.EndsWith("/Runtime/LiberaGpuModel.hlsl", StringComparison.Ordinal)).Replace("/LiberaGpuModel.hlsl", "");
-            foreach (var (name, include, setup) in new[] { ("Sprite", "LiberaSprite.hlsl", "LiberaSpriteSetup"),
-                ("Instances", "LiberaGpuModel.hlsl", "LiberaGpuModelSetup"), ("Mesh", null, null) })
+            var root = PluginRoot;
+            foreach (var (name, properties, pragmas, include) in ShaderKinds(true))
             {
-                var instancing = include == null ? "" : "#pragma multi_compile_instancing\n#pragma instancing_options procedural:" + setup + "\n";
                 var common = @"#include ""UnityCG.cginc""
-" + (include == null ? "" : "#include \"" + root + "/" + include + "\"\n") + "#include \"" + root + @"/LiberaParams/Parameters.hlsl""
+" + include + "#include \"" + root + @"/LiberaParams/Parameters.hlsl""
 float _LiberaCheckBend;
 float4 _LiberaCheckMarkers[4];
 struct appdata { float4 vertex : POSITION; float4 liberaRow : TEXCOORD6; UNITY_VERTEX_INPUT_INSTANCE_ID };
 ";
                 File.WriteAllText(Folder + "/World" + name + ".shader", @"Shader ""Hidden/LiberaFxCheck/World " + name + @""" {
-" + (include != null ? "" : "Properties { [HideInInspector] _LiberaReadsParameters(\"\", Float) = 1 }\n") + @"SubShader { Tags { ""RenderType""=""Opaque"" } Pass { Cull Off CGPROGRAM
+Properties { " + properties + @" }
+SubShader { Tags { ""RenderType""=""Opaque"" } Pass { Cull Off CGPROGRAM
 #pragma target 4.5
 #pragma vertex vert
 #pragma fragment frag
-" + instancing + common + @"struct v2f { float4 position : SV_POSITION; float3 offset : TEXCOORD0; float3 direction : TEXCOORD1; };
+" + pragmas + common + @"struct v2f { float4 position : SV_POSITION; float3 offset : TEXCOORD0; float3 direction : TEXCOORD1; };
 v2f vert(appdata v)
 {
     UNITY_SETUP_INSTANCE_ID(v);
@@ -99,7 +97,7 @@ ENDCG }
 #pragma vertex vert
 #pragma fragment frag
 #pragma multi_compile_shadowcaster
-" + instancing + common + @"float4 vert(appdata v) : SV_POSITION
+" + pragmas + common + @"float4 vert(appdata v) : SV_POSITION
 {
     UNITY_SETUP_INSTANCE_ID(v);
     float3 world = mul(unity_ObjectToWorld, float4(v.vertex.xyz, 1)).xyz;

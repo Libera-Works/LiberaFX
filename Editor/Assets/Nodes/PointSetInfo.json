@@ -7,6 +7,7 @@
   "displayNameKey": "PointSet.Node.Info",
   "descriptionKey": "PointSet.Help.Info",
   "group": "Emitters",
+  "order": 4640,
   "groupNameKey": "Editor.NodeGroup.Emitters",
   "portType": "Float",
   "portCategory": "Parameter",
@@ -43,16 +44,7 @@
       "displayNameKey": "PointSet.PointSet",
       "type": "string",
       "defaultValue": "",
-      "editor": {
-        "kind": "choices",
-        "choices": [
-          {
-            "value": "",
-            "name": "(none)",
-            "displayNameKey": "PointSet.None"
-          }
-        ]
-      }
+      "editor": { "kind": "pointSet" }
     }
   ]
 }

@@ -15,12 +15,21 @@ namespace LiberaAssetKeepsTests
 {
 using FMade = TSet<TWeakObjectPtr<UObject>>;
 
-// The models, pictures and materials that were made at run time.
+// What the plugin makes once for the whole process, whichever effect needs it first: its quad and its pictures of one pixel.
+static bool IsOfThePlugin(const UObject& object)
+{
+    const auto* picture = Cast<UTexture2D>(&object);
+    return object.GetName() == TEXT("LiberaSpriteQuad") || (picture && picture->GetSizeX() == 1 && picture->GetSizeY() == 1);
+}
+
+// The models, pictures and materials that were made at run time for an effect. The first play counts too: what it leaves behind is found again
+// by the next one, which then makes nothing.
 static FMade Made()
 {
     auto made = FMade{};
     for (TObjectIterator<UObject> object; object; ++object)
-        if (object->GetOutermost() == GetTransientPackage() && (object->IsA<UStaticMesh>() || object->IsA<UTexture>() || object->IsA<UMaterialInstanceDynamic>()))
+        if (object->GetOutermost() == GetTransientPackage() && (object->IsA<UStaticMesh>() || object->IsA<UTexture>() || object->IsA<UMaterialInstanceDynamic>()) &&
+            !IsOfThePlugin(**object))
             made.Add(*object);
     return made;
 }

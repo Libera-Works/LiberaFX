@@ -2,7 +2,7 @@
   "schemaVersion": 1, "typeId": "9bd7a620-c8e1-4f35-a962-00000000000a",
   "namespace": "LiberaFx", "kind": "QuaternionSlerp", "name": "Quaternion Slerp",
   "displayNameKey": "QuaternionRandom.Node.QuaternionSlerp", "descriptionKey": "QuaternionRandom.Help.QuaternionSlerp",
-  "group": "Quaternion", "groupNameKey": "QuaternionRandom.Group.Quaternion", "portType": "FloatX4", "portCategory": "Parameter",
+  "group": "Quaternion", "order": 3820, "groupNameKey": "QuaternionRandom.Group.Quaternion", "portType": "FloatX4", "portCategory": "Parameter",
   "places": { "default": "usable", "gpuRender": "usable" },
   "runtime": { "kind": "custom", "abiVersion": 1, "execution": "parameter" },
   "inputPorts": [{ "id": "a", "call": "from", "name": "From XYZW" }, { "id": "b", "call": "to", "name": "To XYZW" }, { "id": "t", "name": "T", "hint": "0..1", "portType": "Float" }],

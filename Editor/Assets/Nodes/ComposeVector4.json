@@ -6,6 +6,7 @@
   "descriptionKey": "NodeHelp.ComposeVector4",
   "name": "Compose Vector4",
   "group": "Vectors",
+  "order": 2980,
   "portType": "FloatX4",
   "portCategory": "Parameter",
   "places": { "default": "usable", "gpuRender": "usable" },

@@ -8,6 +8,7 @@
   "descriptionKey": "ValueLogic.Description.Or",
   "groupNameKey": "Editor.NodeGroup.Logic",
   "group": "Logic",
+  "order": 1330,
   "keywords": ["||", "any", "either", "または", "論理和", "どれか"],
   "portType": "Bool",
   "portCategory": "Parameter",

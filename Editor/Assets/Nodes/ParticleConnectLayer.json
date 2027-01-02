@@ -6,6 +6,8 @@
   "name": "Connect",
   "displayNameKey": "Layers.ParticleConnect",
   "group": "Layers",
+  "order": 310,
+  "internal": true,
   "portType": "Float",
   "portCategory": "Parameter",
   "places": { "particle": "usable" }

@@ -29,8 +29,8 @@ public static class RendererCardContext
         Func<RendererCard, string> label, string targetKind = RenderTargets.Framebuffer) =>
         available
             .Where(definition => definition.Card(context)?.Accepts(targetKind) == true)
-            .OrderBy(definition => definition.TypeName is "CpuParticleSpriteDraw" or "GpuParticleSpriteRenderer" ? 0 :
-                RibbonRendererSchema.Is(definition.Kind) ? 3 : 2)
+            .OrderBy(definition => definition.Roles.Draws == RendererDrawings.Sprite ? 0 :
+                definition.Roles.Draws == RendererDrawings.Ribbon ? 3 : 2)
             .ThenBy(definition => label(definition.Card(context)!), StringComparer.CurrentCultureIgnoreCase)
             .ToArray();
 }

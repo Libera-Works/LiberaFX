@@ -7,6 +7,7 @@
   "displayNameKey": "Editor.Node.TopologyFilter",
   "descriptionKey": "Topology.Help.Filter",
   "group": "Topology",
+  "order": 630,
   "groupNameKey": "Topology.Group",
   "portType": "Topology",
   "portCategory": "Parameter",

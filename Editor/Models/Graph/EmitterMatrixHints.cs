@@ -39,8 +39,7 @@ internal static class EmitterMatrixHints
         graph.Connections.Any(edge => edge.TargetNodeId == node && edge.TargetPortId == port);
 
     private static bool StaysWithEffect(GraphSnapshot? graph) => graph is not null && graph.Nodes.Any(node =>
-        CpuParticleSchema.Name(node.Kind) is "CpuParticleWorldField" or "CollideField" ||
-        CpuParticleSchema.Name(node.Kind) is "CollidePlane" or "CollideSphere" or "CollideBox" || StaysWithEffect(node.ChildGraph));
+        CardSpace.Of(graph, node) == CardSpace.Effect || StaysWithEffect(node.ChildGraph));
 
     // Whether what the position is made of has a place of its own, at Spawn or in Update. Without a position the particles
     // start at the origin.
@@ -51,34 +50,36 @@ internal static class EmitterMatrixHints
     private static bool PlacedIn(GraphSnapshot stage, Func<GraphSnapshot> root)
     {
         var byId = stage.Nodes.ToDictionary(node => node.Id);
-        var open = new Stack<Guid>(stage.Connections.Where(edge => byId.TryGetValue(edge.TargetNodeId, out var target) &&
+        var open = new Stack<(Guid, string?)>(stage.Connections.Where(edge => byId.TryGetValue(edge.TargetNodeId, out var target) &&
             CpuParticleSchema.Name(target.Kind) is var name && (name == "CpuParticleAttributesOutput" && edge.TargetPortId == "position" ||
-                name == "CpuParticleSetPosition" && edge.TargetPortId != "signal")).Select(edge => edge.SourceNodeId));
-        var seen = new HashSet<Guid>();
-        while (open.TryPop(out var id))
+                name == "CpuParticleSetPosition" && edge.TargetPortId != "signal")).Select(edge => (edge.SourceNodeId, edge.SourcePortId)));
+        var seen = new HashSet<(Guid, string?)>();
+        while (open.TryPop(out var from))
         {
-            if (!seen.Add(id) || !byId.TryGetValue(id, out var node)) continue;
-            if (HasPlace(node, root)) return true;
-            foreach (var edge in stage.Connections.Where(edge => edge.TargetNodeId == id)) open.Push(edge.SourceNodeId);
+            var (id, output) = from;
+            if (!seen.Add(from) || !byId.TryGetValue(id, out var node)) continue;
+            if (HasPlace(node, output, root)) return true;
+            foreach (var edge in stage.Connections.Where(edge => edge.TargetNodeId == id)) open.Push((edge.SourceNodeId, edge.SourcePortId));
         }
         return false;
     }
 
-    private static bool HasPlace(GraphNodeSnapshot node, Func<GraphSnapshot> root) => CpuParticleSchema.Name(node.Kind) is "CpuParticleInputVector3" or "CpuParticleInputVector4" ||
+    private static bool HasPlace(GraphNodeSnapshot node, string? output, Func<GraphSnapshot> root) => CardSpace.IsAt(node.Kind, output, CardSpace.World) ||
         node.Parameters?.Any(value => value.Id == "pointSet" && value.Value.ValueKind == JsonValueKind.String && InWorld(root(), value.Value.GetString()!)) == true ||
-        node.ChildGraph?.Nodes.Any(inner => HasPlace(inner, root)) == true;
+        node.ChildGraph?.Nodes.Any(inner => HasPlace(inner, null, root)) == true;
 
     // Whether a Point Set is made of points that others place.
     private static bool InWorld(GraphSnapshot root, string set)
     {
         if (GraphLayers.Find(root, GraphLayer.Attribute)?.ChildGraph is not { } graph) return false;
-        var open = new Stack<Guid>(graph.Nodes.Where(node => node.Kind.Value == PointSetTable.OutputKind && PointSetTable.OutputName(node) == set).Select(node => node.Id));
-        var seen = new HashSet<Guid>();
-        while (open.TryPop(out var id))
+        var open = new Stack<(Guid, string?)>(graph.Nodes.Where(node => node.Kind.Value == PointSetTable.OutputKind && PointSetTable.OutputName(node) == set).Select(node => (node.Id, (string?)null)));
+        var seen = new HashSet<(Guid, string?)>();
+        while (open.TryPop(out var from))
         {
-            if (!seen.Add(id)) continue;
-            if (graph.Nodes.Any(node => node.Id == id && node.Kind.Value is (PointSetTable.EventsKind or PointSetTable.ParticlesKind or PointSetTable.ExternalPointsKind))) return true;
-            foreach (var edge in graph.Connections.Where(edge => edge.TargetNodeId == id)) open.Push(edge.SourceNodeId);
+            var (id, output) = from;
+            if (!seen.Add(from)) continue;
+            if (graph.Nodes.Any(node => node.Id == id && CardSpace.IsAt(node.Kind, output, CardSpace.World))) return true;
+            foreach (var edge in graph.Connections.Where(edge => edge.TargetNodeId == id)) open.Push((edge.SourceNodeId, edge.SourcePortId));
         }
         return false;
     }
@@ -86,13 +87,6 @@ internal static class EmitterMatrixHints
     // Whether a stage, or a group in it, takes the matrix or something made from it.
     private static bool Reads(GraphSnapshot? graph) => graph is not null && graph.Nodes.Any(node => Reads(graph, node) || Reads(node.ChildGraph));
 
-    private static bool Reads(GraphSnapshot graph, GraphNodeSnapshot node)
-    {
-        bool Out(params string[] ports) => graph.Connections.Any(edge => edge.SourceNodeId == node.Id && (edge.SourcePortId is null || ports.Contains(edge.SourcePortId)));
-        if (CpuParticleSchema.Name(node.Kind) == "CpuParticleEmitterInput") return Out("position", "matrix", "trMatrix", "scale");
-        if (TemporalValueSchema.IsContext(node.Kind)) return Out("matrix", "previousMatrix");
-        if (node.Kind.Value == EmitShapes.NodeKind) return PointSetTable.EffectiveValue(node, "followEmitter").ValueKind == JsonValueKind.True;
-        // Follow Curve goes along the curve as the emitter places it, unless it has a matrix of its own.
-        return node.Kind.Value == "PointSetCurveFollow" && !Wired(graph, node.Id, "matrix");
-    }
+    private static bool Reads(GraphSnapshot graph, GraphNodeSnapshot node) => CardSpace.Of(graph, node) == CardSpace.Emitter ||
+        graph.Connections.Any(edge => edge.SourceNodeId == node.Id && CardSpace.IsAt(node.Kind, edge.SourcePortId, CardSpace.Emitter));
 }

@@ -7,6 +7,7 @@
   "displayNameKey": "Procedural.Pixel.Ring",
   "descriptionKey": "Procedural.PixelDesc.Ring",
   "group": "Procedural",
+  "order": 4980,
   "groupNameKey": "Procedural.Group",
   "portType": "FloatX4",
   "portCategory": "Parameter",

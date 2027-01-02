@@ -1,0 +1,76 @@
+{
+  "schemaVersion": 1,
+  "typeId": "648e0000-0000-4000-8000-000000000006",
+  "namespace": "ContentTests",
+  "kind": "Inside",
+  "name": "Inside",
+  "group": "Tests",
+  "portType": "FloatX3",
+  "portCategory": "Parameter",
+  "places": {
+    "default": "usable",
+    "gpuRender": "usable"
+  },
+  "inputPorts": [
+    {
+      "id": "number",
+      "name": "Number",
+      "portType": "Float"
+    },
+    {
+      "id": "side",
+      "name": "Side",
+      "portType": "FloatX3"
+    }
+  ],
+  "parameters": [
+    {
+      "id": "number",
+      "name": "Number",
+      "type": "float",
+      "defaultValue": 0.0
+    },
+    {
+      "id": "side",
+      "name": "Side",
+      "type": "vector3",
+      "defaultValue": [
+        0,
+        1,
+        0
+      ]
+    },
+    {
+      "id": "shape",
+      "name": "Shape",
+      "type": "string",
+      "defaultValue": "circle",
+      "editor": {
+        "kind": "choices",
+        "choices": [
+          {
+            "name": "Circle",
+            "value": "circle"
+          },
+          {
+            "name": "Line",
+            "value": "line"
+          },
+          {
+            "name": "Dot",
+            "value": "dot"
+          }
+        ]
+      }
+    }
+  ],
+  "content": [
+    "Number : input Scalar",
+    "Side   : input Vector3",
+    "Shape  : setting",
+    "",
+    "bent   = ContentTests.Choose(number: Number, shape: Shape, flip: true)",
+    "spread = ContentTests.Mix(a: Side, b: bent, part: 0.25)",
+    "output Value = spread"
+  ]
+}

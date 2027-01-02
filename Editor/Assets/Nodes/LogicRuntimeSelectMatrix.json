@@ -5,6 +5,8 @@
   "kind": "LogicRuntimeSelectMatrix", "call": "selectMatrix",
   "name": "Internal Select of two (Matrix)",
   "group": "Logic Runtime",
+  "order": 1420,
+  "internal": true,
   "portType": "Matrix",
   "portCategory": "Parameter",
   "places": {
@@ -15,7 +17,8 @@
     {
       "id": "number",
       "name": "Number",
-      "portType": "Float"
+      "portType": "Float",
+      "defaultValue": 0
     },
     {
       "id": "limit",

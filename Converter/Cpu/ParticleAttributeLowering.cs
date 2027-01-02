@@ -80,7 +80,7 @@ public static class ParticleAttributeLowering
         {
             var saved = ParticleMaterialBindings.ReadAll(card.Parameters);
             var links = saved.Select(link => ParticleMaterialBindings.ResolveCpuSource(card.Name, link, particle.Sources)).ToList();
-            if (particle.Count > 0 && GraphNodeDefinition.Find(card.Kind)?.TypeName is "CpuParticleSpriteDraw" or "CpuParticleModelDraw" && Material(card, node) is { } material)
+            if (particle.Count > 0 && MaterialParameterPins.Supports(card.Kind) && Material(card, node) is { } material)
                 foreach (var parameter in ParticleMaterialBindings.Parameters(material).DistinctBy(parameter => parameter.Id))
                     if (saved.All(link => link.ParameterId != parameter.Id) && particle.Sources.FirstOrDefault(source => source.Label == parameter.Name && source.Width == parameter.Width) is { } source &&
                         !ParticleMaterialCompilation.HasWriter(node, parameter.Name))

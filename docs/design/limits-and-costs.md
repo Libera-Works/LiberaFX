@@ -310,8 +310,9 @@ game with 500 effects loaded and 20 of them played. If it is much, the plan of a
 by the same path, a read on a thread (`EffectPlans::readAtLoad`).
 
 It goes with the asset, and when the asset gets another package. Unity does not tell an asset that it is imported again, deleted or
-unloaded with its bundle (`AssetBundle.Unload(true)`), so the plugin looks itself: at one asset in a frame, and at all when an effect is read. (In Unreal the garbage collector takes the models and pictures one
-collection after the asset: until the asset is destroyed it holds them.) The asset keeps what was built for the axes and units of its last
+unloaded with its bundle (`AssetBundle.Unload(true)`), so the plugin looks itself: at one asset in a frame, and at all when an effect is read.
+(In Unreal the garbage collector takes the models and pictures one collection after the asset: until the asset is destroyed it holds
+them.) The asset keeps what was built for the axes and units of its last
 play. There is no time limit and no count: an effect has as many of them as its graph has cards. The lists through which effects find
 what another one built hold nothing themselves.
 

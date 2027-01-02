@@ -7,6 +7,7 @@
   "displayNameKey": "PointSet.Node.CurveSample",
   "descriptionKey": "PointSet.Help.CurveSample",
   "group": "Emitters",
+  "order": 4650,
   "groupNameKey": "Editor.NodeGroup.Emitters",
   "portType": "FloatX3",
   "portCategory": "Parameter",
@@ -111,16 +112,7 @@
       "displayNameKey": "PointSet.PointSet",
       "type": "string",
       "defaultValue": "",
-      "editor": {
-        "kind": "choices",
-        "choices": [
-          {
-            "value": "",
-            "name": "(none)",
-            "displayNameKey": "PointSet.None"
-          }
-        ]
-      }
+      "editor": { "kind": "pointSet" }
     },
     {
       "id": "u",

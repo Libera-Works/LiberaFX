@@ -340,7 +340,7 @@ public static class GpuPointSetSources
             }
             var cpu = insideCpu || node.Kind.Value == "CpuParticle";
             if (node.Kind.Value is "PointSetCount" or "WorldFieldDerived" && Names(node, name, "pointSet")) return true;
-            if (cpu && Names(node, name, "pointSet", "fitTo")) return true;
+            if (cpu && NamedThings.Taken(node, NamedThings.PointSet).Contains(name, StringComparer.Ordinal)) return true;
             if (node.ChildGraph is { } child && CpuNamesSet(child, name, cpu)) return true;
         }
         return false;

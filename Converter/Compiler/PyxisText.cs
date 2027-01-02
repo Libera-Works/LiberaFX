@@ -59,6 +59,10 @@ public static partial class PyxisText
     {
         var lines = new Dictionary<string, string>(StringComparer.Ordinal);
         Name(authored, "", authored.Lines?.Names ?? new Dictionary<Guid, string>(), lines);
+        // #648: a line of a content stands behind its card.
+        var owners = new Dictionary<Guid, Cpu.NodeContent.Owner>();
+        Cpu.NodeContent.Expand(authored, owners);
+        foreach (var (id, owner) in owners) lines.TryAdd(id.ToString("D"), $"{lines[owner.Card.ToString("D")]}/{owner.Line}");
         return lines;
     }
 

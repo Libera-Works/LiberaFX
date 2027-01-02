@@ -6,6 +6,7 @@
   "descriptionKey": "NodeHelp.Normalize",
   "name": "NormalizeVector4",
   "group": "Vectors",
+  "order": 2840,
   "portType": "FloatX4",
   "portCategory": "Parameter",
   "places": { "default": "usable", "gpuRender": "usable" },

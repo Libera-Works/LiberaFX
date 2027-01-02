@@ -9,6 +9,7 @@
     "Map Range"
   ],
   "group": "Vectors",
+  "order": 3200,
   "portType": "FloatX4",
   "portCategory": "Parameter",
   "places": {

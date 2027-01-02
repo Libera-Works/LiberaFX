@@ -57,6 +57,8 @@ A project stays one JSON file. Each graph has its text and its look:
 
 ### 1.2 The grammar
 
+The whole grammar, with examples that a test reads: [carina-grammar.md](carina-grammar.md).
+
 | Form | Meaning |
 | --- | --- |
 | `name = call(argument, pin: value)` | one node; the name is its name in the file |

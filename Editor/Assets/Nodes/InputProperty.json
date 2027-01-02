@@ -7,6 +7,7 @@
   "displayNameKey": "Editor.Node.InputProperty",
   "groupNameKey": "Editor.NodeGroup.GameIO",
   "group": "Game I/O",
+  "order": 1130,
   "portType": "Float",
   "portCategory": "Parameter",
   "places": { "effect": "usable", "spawnable": "usable", "field": "usable", "localField": "usable" },

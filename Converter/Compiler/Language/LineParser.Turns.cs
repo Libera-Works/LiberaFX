@@ -67,7 +67,7 @@ internal sealed partial class LineParser
             {
                 // Those that nothing reads are calculations of the block too, and can have a mistake.
                 foreach (var name in lines.Keys) InTurn(name);
-                one = Whole(value);
+                one = Plain(Whole(value));
                 if (one is LiteralOperand literal) one = literal.Kind == LiteralKind.Bool && !_isPicture ? throw Error(literal.Column, "The value of a turn is true or false. Write 'x > 1 ? 1 : 0'.") : Constant(literal);
                 // Add, Min and Max take numbers and vectors.
                 if (type is "Color" or "Int32") one = Convert(type == "Color" ? GraphNodeKind.ColorToVector4 : new("Int32ToFloat"), one, word.Column);
@@ -118,6 +118,7 @@ internal sealed partial class LineParser
             if (first.Text == CodeTurns.Index) throw Error(first.Column, $"'{CodeTurns.Index}' is the number of the turn. Take another name.");
             if (string.IsNullOrWhiteSpace(first.Text)) throw Error(first.Column, "The name of the line is empty.");
             if (first.Text.Contains('#')) throw Error(first.Column, "The name of a line has no # here.");
+            _content?.Line(first.Text, first.Column);
             if (_turns.LineOf(first.Text) is { } line) throw Error(first.Column, $"The name '{first.Text}' is taken by line {line}.");
             if (!lines.TryAdd(first.Text, (start + 2, to))) throw Error(first.Column, $"The name '{first.Text}' stands twice in the curly brackets.");
             _turns.Inside?.Invoke(first.Text, open.Column);

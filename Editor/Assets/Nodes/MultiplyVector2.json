@@ -8,6 +8,7 @@
   "displayNameKey": "Vectors.Node.MultiplyVector2",
   "groupNameKey": "Vectors.Group",
   "group": "Vectors",
+  "order": 2170,
   "portType": "FloatX2",
   "portCategory": "Parameter",
   "places": { "default": "usable", "gpuRender": "usable" },

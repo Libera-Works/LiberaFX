@@ -8,6 +8,7 @@
   "descriptionKey": "ParticleAttribute.Description.Set",
   "groupNameKey": "Editor.NodeGroup.CpuParticles",
   "group": "CPU Particles",
+  "order": 4250,
   "keywords": [
     "set attribute",
     "write attribute",
@@ -51,16 +52,7 @@
       "descriptionKey": "ParticleAttribute.Help.Pick",
       "type": "string",
       "defaultValue": "",
-      "editor": {
-        "kind": "choices",
-        "choices": [
-          {
-            "value": "",
-            "name": "Choose an attribute",
-            "displayNameKey": "RenderGraph.Attribute.None"
-          }
-        ]
-      }
+      "editor": { "kind": "attribute" }
     },
     {
       "id": "type",

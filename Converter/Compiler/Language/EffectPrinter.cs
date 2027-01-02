@@ -654,7 +654,7 @@ public static class EffectPrinter
             if ((definition is not null && wanted is null ? null : EffectReader.TypeOf(constant.Value, wanted)) == parameter.Type) return constant.Text;
             if (infix && wanted is not null && EffectReader.TypeOf(constant.Value, wanted) is null && EffectReader.TypeOf(constant.Value, null) == parameter.Type &&
                 constant.Value.Kind is LiteralKind.Number or LiteralKind.Tuple) return constant.Text;
-            return Words.Types.Contains(parameter.Type) && EffectReader.TypeOf(constant.Value, parameter.Type) is not null ? $"{parameter.Type} {constant.Text}" : null;
+            return Words.TypeWord(parameter.Type) is var word && Words.Types.Contains(word) && EffectReader.TypeOf(constant.Value, parameter.Type) is not null ? Words.Typed(word, constant.Text) : null;
         }
 
         private static JsonObject Comment(GraphNodeSnapshot node)

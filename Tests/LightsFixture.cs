@@ -35,7 +35,7 @@ internal static class LightsFixture
     public static GraphSnapshot Graph(string type, out Guid particle, int maximum = Maximum)
     {
         var owner = FinishFixtures.Node("OwnerMatrix");
-        var lights = ScopeDrawsFixture.Cpu("Lights", LightRenderer.TypeName, 0, Count, 1);
+        var lights = ScopeDrawsFixture.Cpu("Lights", "CpuParticleLightRenderer", 0, Count, 1);
         var child = lights.ChildGraph!;
         var card = child.Nodes.Single(node => LightRenderer.Is(node.Kind));
         var changed = Card(card, type, maximum);

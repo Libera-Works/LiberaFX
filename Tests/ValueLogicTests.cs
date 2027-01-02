@@ -198,7 +198,7 @@ internal static class ValueLogicTests
         var toFloat = Node("BoolToFloat");
         var program = VfxProgram.Compile(new([compare, and, toFloat],
             [new(compare.Id, and.Id, "in0", "condition"), new(and.Id, toFloat.Id, "a", "value")]));
-        Require(program.Instructions.Any(item => item.NodeId == and.Id), "The value of And keeps the node's id.");
+        Require(program.TypedInstructions.Any(item => item.NodeId == and.Id), "The value of And keeps the node's id.");
         var add = Node("Add");
         try
         {
@@ -206,6 +206,14 @@ internal static class ValueLogicTests
             throw new InvalidOperationException("Compare's Condition is a Bool: a number input takes it only through Bool to Scalar.");
         }
         catch (InvalidDataException) { }
+        // #648: a pin without a number of its own needs its wire, also the one of a node that only the compiler makes.
+        foreach (var kind in new[] { "BreakVector3", "ScalarToVector3", "MaskVector2", "Vector2ToVector3", "FloatToInt32", "LogicRuntimeSelectFloat", "LogicRuntimeSelectMatrix" })
+        {
+            var message = "";
+            try { VfxProgram.Compile(new([Node(kind)], [])); }
+            catch (InvalidDataException error) { message = error.Message; }
+            Require(message.Contains("requires an input connection", StringComparison.Ordinal), $"{kind} without its wire is an error: {message}");
+        }
     }
 
     private static void VerifyKernelRules()
@@ -238,8 +246,8 @@ internal static class ValueLogicTests
     { if (!condition) throw new InvalidOperationException(message); }
 
     /// <summary>
-    /// #359: one function has one name. The nodes a GPU Render Graph turns into one operator ("renderNodes" in
-    /// operators.json) are the same function as that operator; the names may differ only where it is written here.
+    /// #359: one function has one name. The nodes a GPU Render Graph turns into one operator ("nodes" in
+    /// Operations.json) are the same function as that operator; the names may differ only where it is written here.
     /// </summary>
     private static void VerifyBothLists()
     {

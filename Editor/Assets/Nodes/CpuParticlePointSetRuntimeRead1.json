@@ -5,6 +5,8 @@
   "kind": "CpuParticlePointSetRuntimeRead1",
   "name": "CpuParticlePointSetRuntimeRead1",
   "group": "CPU Particles",
+  "order": 4780,
+  "internal": true,
   "portType": "Float",
   "portCategory": "Parameter", "places": { "default": "usable", "field": "unusable", "localField": "unusable" },
   "inputPorts": [

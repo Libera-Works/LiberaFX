@@ -3,7 +3,7 @@
   "typeId": "b0af61d2-29f6-4cc9-a71e-00000000010d",
   "namespace": "LiberaFx", "kind": "MatrixAxes", "name": "Matrix Axes",
   "displayNameKey": "Matrix.Node.Axes", "descriptionKey": "Matrix.Help.Axes",
-  "group": "Matrices", "groupNameKey": "Matrix.Group",
+  "group": "Matrices", "order": 3340, "groupNameKey": "Matrix.Group",
   "portType": "FloatX3", "portCategory": "Parameter",
   "places": { "default": "usable", "gpuRender": "usable" },
   "inputPorts": [{ "id": "matrix", "name": "Matrix", "portType": "Matrix" }],

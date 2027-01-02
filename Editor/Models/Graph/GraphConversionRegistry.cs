@@ -65,12 +65,7 @@ public sealed class GraphConversionRegistry
     /// output card, a node for one attribute of a particle, which Particle Stage Input and Particle Stage Output have as a pin, or
     /// Quality Branch: Branch with a Compare of Quality Tier takes its place (#361).
     /// </summary>
-    public static bool IsNeverListed(GraphNodeKind kind) => GraphPolymorphism.IsHiddenVariant(kind) || BoundaryTypes.IsVariant(kind) || kind.Value is "GpuParticle" or // #562: a Particle card has Runs on
-        "QualityBranch" or
-        "CpuParticlePosition" or "CpuParticleVelocity" or "CpuParticleColor" or "CpuParticleSize" or
-        "CpuParticleLife" or "CpuParticleAge" or "CpuParticleId" or "CpuParticleSeed" or "CpuParticleStepDelta" or
-        "CpuParticleSetPosition" or "CpuParticleSetVelocity" or "CpuParticleSetColor" or
-        "CpuParticleSetSize" or "CpuParticleSetLife" or "CpuParticleSetAge";
+    public static bool IsNeverListed(GraphNodeKind kind) => GraphPolymorphism.IsHiddenVariant(kind) || BoundaryTypes.IsVariant(kind) || GraphNodeDefinition.Find(kind) is { IsListed: false };
 
     /// <summary>What a list for choosing a node offers: one entry for each family of types, and no automatic conversions.</summary>
     public static IEnumerable<GraphNodeDefinition> Offered(IReadOnlyList<GraphNodeDefinition> available)

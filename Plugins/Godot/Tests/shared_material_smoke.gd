@@ -2,7 +2,8 @@ extends SceneTree
 
 # #300 (docs/design/shared-materials.md): the material copies LIBERA FX makes belong to the template, not to the effect.
 # Four effects of one package hold as many copies as one effect, GPU models of every effect draw the same Mesh, and the
-# last effect frees them. gpu-model keeps its model's own material (no copy at all); plain-gpu-model has an Engine Material,
+# last effect frees them. cpu-metaball has no material, so it draws with the plain Procedural Material, which each effect sets its
+# own values on (no copy). gpu-model keeps its model's own material (no copy at all); plain-gpu-model has an Engine Material,
 # so its prepared Mesh is the copy they share.
 
 
@@ -54,7 +55,7 @@ func shared(package: String, cube: Mesh) -> bool:
 	print("OBS: %s holds %d copies for one effect, %d for four" % [package, one, four])
 	if not check(four == one, "%s: four effects hold the copies of one (%d, %d)" % [package, one, four]):
 		return false
-	if package.contains("metaball") and not check(one > 0, "A CPU Metaball uses the shared default material"):
+	if package.contains("metaball") and not check(one == 0, "A CPU Metaball without a material draws with a Procedural Material of its effect, no copy (%d)" % one):
 		return false
 	if package.contains("plain") and not check(one == 1, "A GPU model with an Engine Material draws one prepared copy (%d)" % one):
 		return false

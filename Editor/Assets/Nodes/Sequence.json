@@ -8,6 +8,8 @@
   "descriptionKey": "Editor.NodeHelp.Sequence",
   "groupNameKey": "Editor.NodeGroup.Signals",
   "group": "Signal nodes",
+  "order": 880,
+  "size": [0, 36],
   "portType": "Signal",
   "portCategory": "Signal",
   "places": { "default": "usable", "cpuRender": "unusable", "customTopology": "unusable", "pointAttributes": "unusable", "previewMotion": "unusable", "field": "unusable", "localField": "unusable" },
@@ -15,8 +17,8 @@
     { "id": "signal", "name": "Signal", "portType": "Signal", "category": "Signal" }
   ],
   "outputPorts": [
-    { "id": "then_0", "name": "1", "portType": "Signal", "category": "Signal" },
-    { "id": "then_1", "name": "2", "portType": "Signal", "category": "Signal" }
+    { "id": "then_0", "passes": ["signal"], "name": "1", "portType": "Signal", "category": "Signal" },
+    { "id": "then_1", "passes": ["signal"], "name": "2", "portType": "Signal", "category": "Signal" }
   ],
   "parameters": [
     {

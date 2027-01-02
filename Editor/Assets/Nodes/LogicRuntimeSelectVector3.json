@@ -5,6 +5,8 @@
   "kind": "LogicRuntimeSelectVector3", "call": "selectVector3",
   "name": "Internal Select of two (Vector3)",
   "group": "Logic Runtime",
+  "order": 1390,
+  "internal": true,
   "portType": "FloatX3",
   "portCategory": "Parameter",
   "places": {
@@ -15,7 +17,8 @@
     {
       "id": "number",
       "name": "Number",
-      "portType": "Float"
+      "portType": "Float",
+      "defaultValue": 0
     },
     {
       "id": "limit",

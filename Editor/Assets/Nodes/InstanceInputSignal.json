@@ -8,6 +8,7 @@
   "displayNameKey": "Editor.Node.InstanceInputSignal",
   "groupNameKey": "Editor.NodeGroup.InstanceGameIO",
   "group": "Instance Game I/O",
+  "order": 1160,
   "portType": "Signal",
   "portCategory": "Signal",
   "places": {

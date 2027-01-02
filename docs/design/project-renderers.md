@@ -48,6 +48,8 @@ A renderer's definition file gets one new field:
     { "id": "radius", "name": "Radius", "portType": "Float", "space": "Length", "default": { "value": [1] } } ] } }
 ```
 
+A word that the loader does not know is an error, and the message names the file, the word and the nearest known one (#648).
+
 - `renderer` starts with the project's `owner`; `libera` is reserved. Two definitions with one name are both refused. While a
   card uses the owner, the owner stays (`ProjectOwner.RequireUnchanged`).
 - A card without `renderer` still shows in the editor. Converting it is an error that says which field is missing.

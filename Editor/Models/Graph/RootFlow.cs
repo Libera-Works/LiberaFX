@@ -35,23 +35,12 @@ public sealed record RootFlow(
     bool EffectReadsWorld, bool EffectWritesWorld, bool EffectReadsLocal, bool EffectWritesLocal,
     IReadOnlyList<RootConstraint> Constraints, RootEffectCounts Effect)
 {
-    private static readonly HashSet<string> PointSetReaders = new(StringComparer.Ordinal)
-    {
-        "PointSet", "PointSetSample", "PointSetRead", "PointSetReadAttribute", "PointSetInfo", "PointSetCurveSample", "PointSetCurveFollow", "PointSetCount", "EmitFromShape", "BurstPerEvent", "EventOfParticle"
-    };
-
-    private static readonly HashSet<string> FieldReaders = new(StringComparer.Ordinal)
-    {
-        "CpuParticleWorldField", "CpuParticleWorldFieldColor", "CpuParticleWorldFieldScalar", "CpuParticleWorldFieldVec3",
-        "CpuParticleWorldFieldColorAt", "CpuParticleWorldFieldScalarAt", "CpuParticleWorldFieldVec3At", "CollideField"
-    };
-
     public static RootFlow Build(GraphSnapshot root)
     {
         // Point Sets and their badges.
         var pointSets = new List<RootPointSet>();
         var constraints = new List<RootConstraint>();
-        var constraintLinks = new List<(RootConstraint Constraint, string[] Topologies, string Field)>();
+        var constraintLinks = new List<(RootConstraint Constraint, string[] Topologies, string[] Fields)>();
         var tagged = false;
         if (GraphLayers.Find(root, GraphLayer.Attribute)?.ChildGraph is { } attributes && ShapeCards.Expand(attributes) is var attribute)
             foreach (var output in attribute.Nodes.Where(node => node.Kind.Value == PointSetTable.OutputKind))
@@ -70,7 +59,7 @@ public sealed record RootFlow(
                 if (card is null) continue;
                 var constraint = new RootConstraint(card.Id, name, source?.Kind.Value == PointSetTable.ExternalPointsKind && PointSetTable.IsShared(source));
                 constraints.Add(constraint);
-                constraintLinks.Add((constraint, [Text(card, "stretchTopology"), Text(card, "bendTopology")], Text(card, "field")));
+                constraintLinks.Add((constraint, [.. NamedThings.Taken(card, NamedThings.Topology)], [.. NamedThings.Taken(card, NamedThings.Field)]));
             }
         var setNames = pointSets.Select(set => set.Name).ToHashSet(StringComparer.Ordinal);
 
@@ -88,14 +77,14 @@ public sealed record RootFlow(
         var localFields = localFieldGraphs.SelectMany(graph => FieldNames(graph)).ToHashSet(StringComparer.Ordinal);
         var localTopologies = localTopologyGraphs.SelectMany(Outputs).ToHashSet(StringComparer.Ordinal);
         var localSources = localTopologyGraphs.SelectMany(Sources).ToHashSet(StringComparer.Ordinal);
-        var localCollect = localFieldGraphs.Any(graph => graph.Nodes.Any(node => node.Kind.Value == WorldFieldTable.LocalCollectKind));
+        var localCollect = localFieldGraphs.Any(graph => graph.Nodes.Any(node => FieldCollections.Of(node.Kind) == FieldCollections.Particles));
 
         // The Effect Graph: readers, writers and producers (outside the layers and scope containers).
         var effect = EffectNodes(root).ToArray();
         var producers = effect.Where(node => TopologyLayer.IsProducer(node.Kind) || TopologyLayer.IsParticleProducer(node.Kind) ||
                 TopologyLayer.IsGpuParticleProducer(node.Kind))
             .Select(node => TopologyLayer.Text(node, TopologyLayer.ProducerParameter)).Where(name => name.Length > 0).ToHashSet(StringComparer.Ordinal);
-        var fieldReads = effect.Where(node => FieldReaders.Contains(node.Kind.Value)).Select(node => Text(node, "field")).ToHashSet(StringComparer.Ordinal);
+        var fieldReads = effect.Where(node => NamedThings.ReadsField(node.Kind)).SelectMany(node => NamedThings.Taken(node, NamedThings.Field)).ToHashSet(StringComparer.Ordinal);
         var drawn = effect.Where(node => RibbonRendererSchema.Is(node.Kind)).Select(node => TopologyLayer.Text(node, TopologyLayer.DrawParameter))
             .Where(name => name.Length > 0).ToHashSet(StringComparer.Ordinal);
         var writesField = effect.Any(WorldFieldTable.WritesToWorldField);
@@ -111,7 +100,7 @@ public sealed record RootFlow(
         {
             var own = constraintLinks.Where(item => item.Constraint.World == side).ToArray();
             return (own.Length, own.Any(item => item.Topologies.Any(topologies.Contains)), own.Any(item => sources.Contains(item.Constraint.PointSet)),
-                own.Any(item => fields.Contains(item.Field)));
+                own.Any(item => item.Fields.Any(fields.Contains)));
         }
         var worldCorner = Corner(true, worldTopologies, worldSources, worldFields);
         var localCorner = Corner(false, localTopologies, localSources, localFields);
@@ -120,10 +109,10 @@ public sealed record RootFlow(
         var local = new RootTriangle(localFields.Count, localTopologies.Count,
             localSources.Overlaps(localFields), localFieldGraphs.Any(graph => derivedFromTopology(graph)),
             localCorner.Count, localCorner.Links, localCorner.Read, localCorner.Field);
-        var worldCollect = worldField?.Nodes.Any(node => node.Kind.Value == "WorldFieldCollectParticles") == true;
+        var worldCollect = worldField?.Nodes.Any(node => FieldCollections.Of(node.Kind) == FieldCollections.Particles) == true;
         return new RootFlow(pointSets,
             AttributeToWorld: worldSources.Overlaps(setNames) || derivedFromPointSet(worldField) || tagged && worldCollect,
-            AttributeToEffect: effect.Any(node => PointSetReaders.Contains(node.Kind.Value)),
+            AttributeToEffect: effect.Any(node => NamedThings.ReadsPointSet(node.Kind)),
             EffectToAttribute: pointSets.Any(set => set.Origin == PointSetOrigin.Particles),
             AttributeToLocal: localSources.Overlaps(setNames) || localFieldGraphs.Any(graph => derivedFromPointSet(graph)) || tagged && localCollect,
             World: world, Local: local,
@@ -158,11 +147,11 @@ public sealed record RootFlow(
     }
 
     private static HashSet<string> FieldNames(GraphSnapshot? graph) =>
-        (graph?.Nodes ?? []).Where(node => WorldFieldTable.IsFieldKind(node.Kind.Value)).Select(node => Text(node, "fieldName"))
+        (graph?.Nodes ?? []).Select(node => NamedThings.Given(node, NamedThings.Field))
             .Where(name => name.Length > 0).ToHashSet(StringComparer.Ordinal);
 
     private static HashSet<string> Outputs(GraphSnapshot? graph) =>
-        (graph?.Nodes ?? []).Where(node => node.Kind == TopologyLayer.OutputKind).Select(node => TopologyLayer.Text(node, TopologyLayer.OutputParameter))
+        (graph?.Nodes ?? []).Select(node => NamedThings.Given(node, NamedThings.Topology))
             .Where(name => name.Length > 0).ToHashSet(StringComparer.Ordinal);
 
     private static HashSet<string> Sources(GraphSnapshot? graph) =>

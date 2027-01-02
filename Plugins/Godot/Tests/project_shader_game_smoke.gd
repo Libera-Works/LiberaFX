@@ -94,7 +94,8 @@ func play(folder: String, interpreter: bool) -> String:
 	write(folder, ".godot/extension_list.cfg", "res://liberafx.gdextension\n")
 	write(folder, "addons/liberafx/plugin.cfg", "[plugin]\nname=\"x\"\ndescription=\"\"\nauthor=\"\"\nversion=\"1\"\nscript=\"plugin.gd\"\n")
 	write(folder, "addons/liberafx/plugin.gd", "@tool\nextends EditorPlugin\nvar it: EditorExportPlugin\nfunc _enter_tree() -> void:\n\tit = preload(\"liberafx_export_plugin.gd\").new()\n\tadd_export_plugin(it)\nfunc _exit_tree() -> void:\n\tremove_export_plugin(it)\n")
-	for pair in [["liberafx_export_plugin.gd", "addons/liberafx/liberafx_export_plugin.gd"], ["liberafx.gdextension", "liberafx.gdextension"], ["icon.png", "icon.png"],
+	for pair in [["liberafx_export_plugin.gd", "addons/liberafx/liberafx_export_plugin.gd"], ["liberafx_renderer_check.gd", "addons/liberafx/liberafx_renderer_check.gd"],
+			["liberafx.gdextension", "liberafx.gdextension"], ["icon.png", "icon.png"],
 			["bin/liberafx_godot.dll", "bin/liberafx_godot.dll"], ["gpu_particles.generated.gd", "gpu_particles.generated.gd"],
 			["project-own.lfxp", "effects/game-own.lfxp"], ["project-plain.lfxp", "effects/game-plain.lfxp"], ["project-good.lfxshaders", "fx/libera-interpreter.lfxshaders"]]:
 		var file := FileAccess.open(folder.path_join(pair[1]), FileAccess.WRITE)

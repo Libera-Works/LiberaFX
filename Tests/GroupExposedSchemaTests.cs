@@ -104,7 +104,7 @@ internal static class GroupExposedSchemaTests
         graph.SetGroupInstanceValue(graph.GetNode(innerId), new(item, [new(JsonSerializer.SerializeToElement(6d))]));
         graph.NavigateToGraph(0);
         var original = graph.CreateSnapshot();
-        if (VfxProgram.Compile(original).TypedInstructions.Single(instruction => instruction.NodeId == scalarId).DefaultA[0] != 6)
+        if (VfxProgram.Compile(original).Table(scalarId).Inputs[0].Defaults[0] != 6)
             throw new InvalidOperationException("Nested group instance value did not reach compilation.");
         graph.SelectNode(graph.GetNode(outerId));
         graph.PasteSnapshot(graph.CreateSelectionSnapshot(), 200, 200);
@@ -112,8 +112,7 @@ internal static class GroupExposedSchemaTests
         var copiedScalar = pasted.ChildGraph!.Nodes.Single();
         if (pasted.GroupOverrides?.Single().ItemId != item ||
             pasted.ChildGraph.ExposedItems!.Single().Targets.Single().NodeId != copiedScalar.Id ||
-            VfxProgram.Compile(graph.CreateSnapshot()).TypedInstructions.Single(instruction =>
-                instruction.NodeId == copiedScalar.Id).DefaultA[0] != 6)
+            VfxProgram.Compile(graph.CreateSnapshot()).Table(copiedScalar.Id).Inputs[0].Defaults[0] != 6)
             throw new InvalidOperationException("Copying a nested group lost the instance value or its remapped target.");
 
         var spawnGraph = new GraphWorkspaceViewModel(new UndoRedoManager());
@@ -128,8 +127,7 @@ internal static class GroupExposedSchemaTests
             new(spawnItem, [new(JsonSerializer.SerializeToElement(5d))]));
         var snapshot = spawnGraph.CreateSnapshot();
         var materialized = GroupExposedItems.Materialize(snapshot).Nodes.Single().ChildGraph!;
-        if (VfxProgram.Compile(materialized).TypedInstructions.Single(instruction =>
-                instruction.NodeId == spawnScalarId).DefaultA[0] != 5 ||
+        if (VfxProgram.Compile(materialized).Table(spawnScalarId).Inputs[0].Defaults[0] != 5 ||
             SpawnableGroupPackage.Compile(snapshot).Templates.Single().Bytecode.Length == 0)
             throw new InvalidOperationException("Spawnable instance value did not reach its template.");
     }
@@ -184,7 +182,7 @@ internal static class GroupExposedSchemaTests
         ]);
         graph.SetGroupInstanceValue(group, new(curveItem.Id, [new(Curve: newCurve)]));
         var compiled = VfxProgram.Compile(graph.CreateSnapshot());
-        if (compiled.TypedInstructions.Single(instruction => instruction.NodeId == scalarId).DefaultA[0] != 7 ||
+        if (compiled.Table(scalarId).Inputs[0].Defaults[0] != 7 ||
             compiled.CurveInstructions.Single(instruction => instruction.NodeId == curveId).Lut is not { } instanceTable ||
             !instanceTable.Words.SequenceEqual(FCurveLut.Bake(newCurve).Words) || instanceTable.Bias != FCurveLut.Bake(newCurve).Bias)
             throw new InvalidOperationException("Instance values did not reach compiled bytecode.");
@@ -199,7 +197,7 @@ internal static class GroupExposedSchemaTests
             throw new InvalidOperationException("Instance values did not survive project persistence.");
         var resolved = new GroupCompilationResolver([library]).Resolve(loaded.Graph);
         var resolvedProgram = VfxProgram.Compile(resolved);
-        if (!resolvedProgram.TypedInstructions.Any(instruction => instruction.DefaultA[0] == 7) ||
+        if (!resolvedProgram.TableInstructions.Any(instruction => instruction.Inputs[0].Defaults[0] == 7) ||
             !resolvedProgram.CurveInstructions.Any(instruction =>
                 instruction.Lut is { } table && table.Words.SequenceEqual(FCurveLut.Bake(newCurve).Words)))
             throw new InvalidOperationException("Linked group resolution lost instance values.");

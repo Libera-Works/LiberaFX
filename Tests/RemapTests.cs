@@ -170,7 +170,7 @@ internal static class RemapTests
             "Remap is four ordinary nodes: " + string.Join(", ", lowered.Nodes.Select(node => node.Kind.Value)));
         Require(GraphSnapshot.ContentEquals(lowered, GraphPolymorphism.Lower(graph)) && GraphSnapshot.ContentEquals(lowered, GraphPolymorphism.Lower(lowered)),
             "The lowering gives the same each time, and nothing more the second time.");
-        Require(VfxProgram.Compile(graph).Instructions.Any(item => item.NodeId == remap.Id), "The value of Remap keeps the node's id.");
+        Require(VfxProgram.Compile(graph).TypedInstructions.Any(item => item.NodeId == remap.Id), "The value of Remap keeps the node's id.");
         // A typed Remap without a wire takes the vector on its card.
         var typed = Node("RemapVector2", ("a", "vector2", new[] { 1.0, 2.0 }), ("outUpper", "float", 5d));
         GraphValidator.Validate(GraphPolymorphism.Lower(new GraphSnapshot([typed], [])));

@@ -19,7 +19,7 @@ public static class LightRendererTests
 
     public static void Run()
     {
-        var definition = GraphNodeDefinition.All.Single(item => item.Namespace == "LiberaFx" && item.TypeName == LightRenderer.TypeName);
+        var definition = GraphNodeDefinition.All.Single(item => item.Namespace == "LiberaFx" && item.TypeName == "CpuParticleLightRenderer");
         Require(definition.Card(RendererCardContext.CpuParticle)?.Name == "CPU Light Renderer" &&
             definition.Card(RendererCardContext.DirectDraw)?.Name == "Direct Light Renderer", "The Light Renderer declares its two cards.");
         Require(definition.RenderGraph!.Outputs.Select(slot => slot.Id).SequenceEqual(["position", "color", "brightness", "radius"]),
@@ -53,8 +53,8 @@ public static class LightRendererTests
     // The card of GPU particles: the same settings and the same contract, in a "builtin:light" binding.
     private static void Gpu()
     {
-        var definition = GraphNodeDefinition.All.Single(item => item.Namespace == "LiberaFx" && item.TypeName == LightRenderer.GpuTypeName);
-        var cpu = GraphNodeDefinition.All.Single(item => item.Namespace == "LiberaFx" && item.TypeName == LightRenderer.TypeName);
+        var definition = GraphNodeDefinition.All.Single(item => item.Namespace == "LiberaFx" && item.TypeName == "GpuParticleLightRenderer");
+        var cpu = GraphNodeDefinition.All.Single(item => item.Namespace == "LiberaFx" && item.TypeName == "CpuParticleLightRenderer");
         Require(definition.Card(RendererCardContext.GpuParticle)?.Targets.SequenceEqual(["framebuffer"]) == true &&
             definition.RenderGraph!.Outputs.Select(slot => (slot.Id, slot.PortType)).SequenceEqual(cpu.RenderGraph!.Outputs.Select(slot => (slot.Id, slot.PortType))),
             "GPU particles have the same light card, with the same outputs.");

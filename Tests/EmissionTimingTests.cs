@@ -16,6 +16,10 @@ internal static class EmissionTimingTests
 
     public static void Run()
     {
+        LifeWordTests.Passes();
+        LifeWordTests.ProjectPasses();
+        LifeWordTests.Births();
+        LifeWordTests.ProjectBirths();
         var library = NativeLibrary.Load(PreviewNativeLibrary.ResolveLibraryPath());
         try
         {

@@ -7,6 +7,7 @@
   "displayNameKey": "Procedural.Pixel.Curve",
   "descriptionKey": "Procedural.PixelDesc.Curve",
   "group": "Procedural",
+  "order": 5380,
   "groupNameKey": "Procedural.Group",
   "portType": "FloatX4",
   "portCategory": "Parameter",

@@ -64,7 +64,7 @@ public static class GpuModelRendererTests
     {
         var graph = Sample(out var gpu);
         var renderer = gpu.ChildGraph!.Nodes.Single(node => GpuRenderGraph.IsRenderer(node.Kind));
-        Require(GraphNodeDefinition.Find(renderer.Kind)!.TypeName == GpuRenderGraph.ModelRendererName &&
+        Require(GraphNodeDefinition.Find(renderer.Kind)!.TypeName == "GpuParticleModelRenderer" &&
             renderer.Name == "GPU Model Renderer", "The Model step has a GPU Model Renderer node.");
         Require(GraphNodeDefinition.Find(renderer.Kind)!.Card(RendererCardContext.GpuParticle)?.Name == "GPU Model Renderer",
             "The GPU Model Renderer declares its GPU particle card.");

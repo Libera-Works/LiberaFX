@@ -2093,7 +2093,16 @@
           "to": "project-good.lfxshaders"
         }
       ],
-      "repoFiles": [],
+      "repoFiles": [
+        {
+          "from": "Plugins/Godot/liberafx_export_plugin.gd",
+          "to": "liberafx_export_plugin.gd"
+        },
+        {
+          "from": "Plugins/Godot/liberafx_renderer_check.gd",
+          "to": "liberafx_renderer_check.gd"
+        }
+      ],
       "renderers": [
         "mobile"
       ],

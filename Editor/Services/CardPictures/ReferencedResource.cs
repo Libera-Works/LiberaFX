@@ -74,7 +74,7 @@ public static class ReferencedResources
     {
         if (GraphNodeDefinition.Find(node.Kind) is not { } definition) return [];
         JsonElement Value(string id) => node.Parameters?.FirstOrDefault(value => value.Id == id)?.Value ?? definition.Parameters.First(value => value.Id == id).DefaultValue;
-        return [.. definition.Parameters.Where(parameter => parameter.Id is "pointSet" or "fitTo" &&
+        return [.. definition.Parameters.Where(parameter => parameter.Names == NamedThings.PointSet &&
                 (parameter.EnabledWhen is not { } condition || condition.IsMet(Value(condition.Parameter))))
             .Select(parameter => Value(parameter.Id)).Where(value => value.ValueKind == JsonValueKind.String).Select(value => value.GetString()!.Trim())
             .Where(name => name.Length > 0).Distinct(StringComparer.Ordinal)];
@@ -92,7 +92,7 @@ public static class ReferencedResources
     /// <summary>A Procedural Texture, Material or Model.</summary>
     internal static bool MakesResult(GraphNodeKind kind) => ProceduralResourceSchema.Name(kind) is "ProceduralTexture" or "ProceduralMaterial" or "ProceduralModel";
 
-    private static bool IsEngine(GraphNodeSnapshot node) => GraphNodeDefinition.Find(node.Kind)?.TypeName is "EngineTexture" or "EngineMaterial" or "EngineModel";
+    private static bool IsEngine(GraphNodeSnapshot node) => EngineCards.Is(node.Kind);
 
     private static ReferencedResource Engine(GraphNodeSnapshot node) => new(ReferencedKind.Engine, node.Name, node);
 

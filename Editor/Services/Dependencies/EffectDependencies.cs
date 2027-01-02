@@ -158,12 +158,12 @@ public static class EffectDependencies
                 DependencyVertexKind.Effect, name, Path: fullPath);
 
     /// <summary>The channel a collecting node reads, or null when the node reads none.</summary>
-    public static DependencyChannelCategory? Read(string kind) => kind switch
+    public static DependencyChannelCategory? Read(string kind) => FieldCollections.Of(new(kind)) switch
     {
-        "WorldFieldCollectParticles" => DependencyChannelCategory.Particles,
-        "WorldFieldCollectFields" => DependencyChannelCategory.Fields,
-        "WorldFieldCollectFluids" => DependencyChannelCategory.Fluids,
-        "WorldFieldCollectExternal" => DependencyChannelCategory.Game,
+        FieldCollections.Particles => DependencyChannelCategory.Particles,
+        FieldCollections.Fields => DependencyChannelCategory.Fields,
+        FieldCollections.Fluids => DependencyChannelCategory.Fluids,
+        FieldCollections.Game => DependencyChannelCategory.Game,
         _ => null
     };
 

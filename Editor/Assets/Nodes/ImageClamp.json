@@ -6,6 +6,7 @@
   "sharedNode": "Clamp",
   "descriptionKey": "Procedural.PixelDesc.Clamp",
   "group": "Procedural",
+  "order": 5450,
   "groupNameKey": "Procedural.Group",
   "portType": "FloatX4",
   "portCategory": "Parameter",

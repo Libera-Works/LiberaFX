@@ -7,6 +7,7 @@
   "displayNameKey": "PointSet.Node.SkeletalMesh",
   "descriptionKey": "PointSet.Help.SkeletalMesh",
   "group": "Point Sets",
+  "order": 160,
   "groupNameKey": "PointSet.Group",
   "portType": "Model",
   "portCategory": "Parameter",

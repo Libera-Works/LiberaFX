@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1, "typeId": "74305ac1-91b2-4c33-8d44-000000000037",
   "namespace": "LiberaFx", "kind": "Saturate", "name": "Saturate", "displayNameKey": "ScalarMath.Node.Saturate", "descriptionKey": "ScalarMath.Help.Saturate",
-  "group": "Math", "portType": "Float", "portCategory": "Parameter",
+  "group": "Math", "order": 3060, "portType": "Float", "portCategory": "Parameter",
   "places": { "default": "usable", "gpuRender": "usable" },
   "runtime": { "kind": "custom", "abiVersion": 1, "execution": "parameter" },
   "inputPorts": [{ "id": "a", "call": "value", "name": "Value" }],

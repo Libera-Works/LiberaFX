@@ -7,6 +7,7 @@
   "displayNameKey": "Procedural.Modifier.Subdivide",
   "descriptionKey": "Procedural.ModifierDesc.Subdivide",
   "group": "Procedural",
+  "order": 5760,
   "groupNameKey": "Procedural.Group",
   "portType": "Geometry",
   "portCategory": "Parameter",

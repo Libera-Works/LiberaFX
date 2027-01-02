@@ -7,6 +7,7 @@
   "name": "GPU Light Renderer",
   "displayNameKey": "RenderGraph.Node.GpuLight",
   "group": "GPU",
+  "draws": "light",
   "groupNameKey": "Gpu.Group",
   "rendererTarget": "Gpu",
   "rendererCards": {

@@ -33,6 +33,15 @@ public static class ProceduralPixelGraph
 
     public static bool IsResult(GraphNodeKind kind) => kind.Value == ResultKind;
 
+    private static readonly Lazy<IReadOnlyDictionary<string, GraphNodeDefinition>> ByOperator = new(() =>
+        GraphNodeDefinition.Core.Where(item => item.PixelOperator is not null).ToDictionary(item => item.PixelOperator!, StringComparer.Ordinal));
+
+    /// <summary>The image node that runs an operator, by its name in <see cref="ProceduralResourceSchema.PixelNames"/>, or null.</summary>
+    public static GraphNodeDefinition? Definition(string name) => ByOperator.Value.GetValueOrDefault(OperatorPrefix + name);
+
+    /// <summary>The image node that runs an operator, by its kind, or null.</summary>
+    public static GraphNodeDefinition? Definition(uint kind) => Definition(ProceduralResourceSchema.PixelNames[kind]);
+
     /// <summary>The operator kind an image node runs (an index of <see cref="ProceduralResourceSchema.PixelNames"/>), or null.</summary>
     public static uint? Operator(GraphNodeKind kind)
     {
@@ -109,7 +118,7 @@ public static class ProceduralPixelGraph
             var op = recipe.Operations[i];
             if (op.Kind >= ProceduralResourceSchema.PixelNames.Length || !ProceduralResourceSchema.IsAuthorable(op.Kind))
                 throw new InvalidDataException("Invalid procedural pixel operation.");
-            var definition = GraphNodeDefinition.Find(new GraphNodeKind("Image" + ProceduralResourceSchema.PixelNames[op.Kind]))
+            var definition = Definition(op.Kind)
                 ?? throw new InvalidDataException($"The image node '{ProceduralResourceSchema.PixelNames[op.Kind]}' is missing.");
             var inputs = definition.InputPorts ?? [];
             for (var c = 0; c < inputs.Count; c++)

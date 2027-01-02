@@ -104,7 +104,16 @@ float4 frag(v2f i) : SV_Target { return float4(i.glow.rgb * i.glow.w, 1); }
 ```
 
 スプライトと GPU モデルでは、その前に `LiberaSprite.hlsl` か `LiberaGpuModel.hlsl` を
-インクルードします（[エンジン連携](engine-integration.md)）。LIBERA FX の名前を使うときは、
+インクルードします（[エンジン連携](engine-integration.md)）。
+
+**スプライトのシェーダーには、Properties にもう 1 行必要です。** ないと、スプライトに色・フリップブック・
+パラメーターが付かず、ログにシェーダーの名前が出ます。
+
+```hlsl
+Properties { [HideInInspector] _LiberaReadsSpriteInstances("", Float) = 1 }
+```
+
+LIBERA FX の名前を使うときは、
 `Runtime/LiberaParams/Parameters.hlsl` をインクルードして
 `LIBERA_PARAMETER(libera, ParticleTime, v.liberaRow)` と書きます。CPU モデルは、このために
 メッシュの UV チャンネル 6 を使います。ほかのパラメーターを渡さないエフェクトで、モデルの

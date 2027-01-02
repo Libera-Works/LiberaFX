@@ -7,6 +7,7 @@
   "displayNameKey": "RenderGraph.Node.GpuMetaball",
   "descriptionKey": "RenderGraph.Help.GpuMetaball",
   "group": "GPU",
+  "draws": "metaball",
   "groupNameKey": "Gpu.Group",
   "rendererTarget": "Gpu",
   "rendererCards": {

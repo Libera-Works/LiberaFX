@@ -87,13 +87,13 @@ public static class ResourceAssignment
             return targets;
         }
         var expected = RenderNodeSchema.IsModelDraw(node.Definition) ? "model" : "texture";
-        if (asset.AssetClass == expected && node.Definition.TypeName is not ("GpuParticle" or "EngineMaterial"))
+        if (asset.AssetClass == expected && !EngineCards.IsMaterial(node.Definition.Kind))
             targets.Add(new(node.Id, ResourceTargetKind.RenderAsset, "assetPath",
                 LocalizationService.Shared.Get("Resources.RenderTarget", node.Name)));
         if (asset.AssetClass == "material")
         {
             var materials = RenderNodeSchema.ReadMaterials(node.Definition, node.Parameters);
-            if (materials.Count == 0 && node.Definition.TypeName is "CpuParticleSpriteDraw" or "GpuParticle" or "EngineMaterial")
+            if (materials.Count == 0 && EngineCards.IsMaterial(node.Definition.Kind))
             {
                 targets.Add(new(node.Id, ResourceTargetKind.RenderMaterial,
                     RenderNodeSchema.MaterialSlotId(0),

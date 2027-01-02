@@ -3,7 +3,7 @@
   "typeId": "b0af61d2-29f6-4cc9-a71e-000000000111",
   "namespace": "LiberaFx", "kind": "TwoPointTransform", "name": "Transform Between Points",
   "displayNameKey": "Matrix.Node.TwoPointTransform", "descriptionKey": "Matrix.NodeHelp.TwoPointTransform",
-  "group": "Matrices", "groupNameKey": "Matrix.Group",
+  "group": "Matrices", "order": 3380, "groupNameKey": "Matrix.Group",
   "portType": "Matrix3x4", "portCategory": "Parameter",
   "places": { "default": "usable", "gpuRender": "usable" },
   "inputPorts": [

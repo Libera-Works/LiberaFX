@@ -60,6 +60,8 @@ internal static partial class CodeNodeTests
         Require(CodePins.Rename(text, Pin(text, "Age"), "b") is null && CodePins.Rename(text, Pin(text, "Age"), " ") is null && CodePins.Rename(text, Pin(text, "Age"), "a#1") is null, "A name that is taken or empty is taken.");
         const string choice = "a : input Scalar = 0\nb = max(a > 1 ? a : 2, a: a)\nc = noise(a).a + 'a'\noutput o = b";
         Same(CodePins.Rename(choice, Pin(choice, "a"), "x")!, "x : input Scalar = 0\nb = max(x > 1 ? x : 2, a: x)\nc = noise(x).a + 'a'\noutput o = b", "Rename beside pins and texts");
+        const string typed = "scalar : input Scalar = 0\nb = clamp(scalar, min: scalar 2, max: scalar (-1)) + scalar -1\noutput o = b";
+        Same(CodePins.Rename(typed, Pin(typed, "scalar"), "x")!, "x : input Scalar = 0\nb = clamp(x, min: scalar 2, max: scalar (-1)) + x -1\noutput o = b", "Rename beside the words of types");
         Same(CodePins.WithValue(text, Pin(text, "Age"), "3"), text.Replace("0.5", "3"), "Value");
         Same(CodePins.WithValue("a : input Bool", Pin("a : input Bool", "a"), "true"), "a : input Bool = true", "The first value");
         Same(CodePins.WithType(text, Pin(text, "Age"), "Vector3"), text.Replace("Scalar = 0.5", "Vector3 = (0.5, 0.5, 0.5)"), "Type");

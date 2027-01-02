@@ -72,8 +72,9 @@ public static class GpuFieldReadback
     /// </summary>
     public static IReadOnlyList<GraphNodeSnapshot> Sources(GraphSnapshot root, GraphNodeSnapshot collector)
     {
-        var fluids = collector.Kind.Value == "WorldFieldCollectFluids";
-        if (!fluids && collector.Kind.Value != "WorldFieldCollectParticles") return [];
+        var collects = FieldCollections.Of(collector.Kind);
+        if (collects is not (FieldCollections.Fluids or FieldCollections.Particles)) return [];
+        var fluids = collects == FieldCollections.Fluids;
         root = LiberaFx.Converter.Cpu.RunsOnLowering.InEditor(root); // #562
         var table = WorldFieldTable.Empty;
         try { table = WorldFieldTable.Extract(root) with { Fields = [] }; } catch (InvalidDataException) { } // an invalid table has no sources; compiling reports it

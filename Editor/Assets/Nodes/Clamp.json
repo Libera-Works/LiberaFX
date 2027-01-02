@@ -6,6 +6,7 @@
   "descriptionKey": "NodeHelp.Clamp",
   "name": "Clamp",
   "group": "Math",
+  "order": 2710,
   "portType": "Float",
   "portCategory": "Parameter",
   "places": { "default": "usable", "gpuRender": "usable" },

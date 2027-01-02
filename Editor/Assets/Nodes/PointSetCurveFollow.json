@@ -7,6 +7,10 @@
   "displayNameKey": "PointSet.Node.CurveFollow",
   "descriptionKey": "PointSet.Help.CurveFollow",
   "group": "Emitters",
+  "order": 4660,
+  "size": [0, 10],
+  "space": "emitter",
+  "spaceUnlessWired": "matrix",
   "groupNameKey": "Editor.NodeGroup.Emitters",
   "portType": "Signal",
   "portCategory": "Signal",
@@ -107,16 +111,7 @@
       "displayNameKey": "PointSet.PointSet",
       "type": "string",
       "defaultValue": "",
-      "editor": {
-        "kind": "choices",
-        "choices": [
-          {
-            "value": "",
-            "name": "(none)",
-            "displayNameKey": "PointSet.None"
-          }
-        ]
-      }
+      "editor": { "kind": "pointSet" }
     },
     {
       "id": "end",

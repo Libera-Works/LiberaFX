@@ -9,6 +9,8 @@
   "descriptionKey": "Procedural.Description.ProceduralModel",
   "groupNameKey": "Procedural.Group",
   "group": "Procedural",
+  "order": 710,
+  "size": [320, 2],
   "portType": "Model",
   "portCategory": "Parameter",
   "places": { "default": "usable", "cpuRender": "unusable", "customTopology": "unusable", "pointAttributes": "unusable", "attribute": "usable", "previewMotion": "unusable", "field": "unusable", "localField": "unusable" },

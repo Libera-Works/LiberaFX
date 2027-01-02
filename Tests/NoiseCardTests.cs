@@ -68,7 +68,7 @@ internal static class NoiseCardTests
     private static void Values()
     {
         Require(NoiseCard.Kinds.Count == 14 && NoiseCard.Kinds.Order().SequenceEqual(Names.Order()), "the list has every kind that the compiler knows");
-        var definition = GraphNodeDefinition.Find(new(NoiseCard.Kind))!;
+        var definition = ProceduralPixelGraph.Definition(ProceduralResourceSchema.NoiseKind)!;
         // The conditions of the node file and the rule that the stack and the pins use are one.
         for (var mode = 0; mode < Names.Length; ++mode)
             foreach (var stretch in new[] { false, true })

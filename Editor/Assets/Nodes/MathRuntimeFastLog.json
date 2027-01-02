@@ -5,6 +5,8 @@
   "kind": "MathRuntimeFastLog",
   "name": "MathRuntimeFastLog",
   "group": "Math Runtime",
+  "order": 3140,
+  "internal": true,
   "portType": "Float",
   "portCategory": "Parameter",
   "places": {

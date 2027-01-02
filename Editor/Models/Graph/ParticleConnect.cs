@@ -38,9 +38,11 @@ public static class ParticleConnect
     public static IEnumerable<GraphNodeSnapshot> Constraints(GraphNodeSnapshot particle) =>
         Cards(particle).Where(node => node.Kind == GraphLayers.ParticleConstraintKind);
 
+    public static bool IsSolver(GraphNodeKind kind) => CpuParticleSchema.Name(kind) == SolverKind;
+
     /// <summary>The Constraint Solver of a Constraint card, or null while the card is empty.</summary>
     public static GraphNodeSnapshot? Solver(GraphNodeSnapshot constraint) =>
-        constraint.ChildGraph?.Nodes.FirstOrDefault(node => CpuParticleSchema.Name(node.Kind) == SolverKind);
+        constraint.ChildGraph?.Nodes.FirstOrDefault(node => IsSolver(node.Kind));
 
     /// <summary>The ◆ names a Constraint card links with: Stretch, then Bend.</summary>
     public static IReadOnlyList<string> Links(GraphNodeSnapshot constraint) => Solver(constraint) is { } solver

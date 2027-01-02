@@ -6,6 +6,7 @@
   "descriptionKey": "NodeHelp.Sign",
   "name": "Sign",
   "group": "Math",
+  "order": 2550,
   "portType": "Float",
   "portCategory": "Parameter",
   "places": { "default": "usable", "gpuRender": "usable" },

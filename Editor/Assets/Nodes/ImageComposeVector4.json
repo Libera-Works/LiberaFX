@@ -7,6 +7,7 @@
   "displayNameKey": "Procedural.Pixel.ComposeVector4",
   "descriptionKey": "Procedural.PixelDesc.ComposeVector4",
   "group": "Procedural",
+  "order": 5270,
   "groupNameKey": "Procedural.Group",
   "portType": "FloatX4",
   "portCategory": "Parameter",

@@ -6,6 +6,7 @@
   "name": "Cos",
   "descriptionKey": "ScalarMath.Help.Cos",
   "group": "Math",
+  "order": 2610,
   "portType": "Float",
   "portCategory": "Parameter",
   "places": {

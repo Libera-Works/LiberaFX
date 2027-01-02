@@ -6,6 +6,7 @@
   "descriptionKey": "NodeHelp.Min.Vector",
   "name": "MinVector4",
   "group": "Vectors",
+  "order": 2950,
   "portType": "FloatX4",
   "portCategory": "Parameter",
   "places": { "default": "usable", "gpuRender": "usable" },

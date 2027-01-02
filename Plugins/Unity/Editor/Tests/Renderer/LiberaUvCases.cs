@@ -37,18 +37,15 @@ namespace LiberaFx.Unity.Editor
             Object.DestroyImmediate(image);
             File.WriteAllText(Folder + "/UvSquare.obj", "o Square\nv -0.2 -0.2 0\nv 0.2 -0.2 0\nv 0.2 0.2 0\nv -0.2 0.2 0\n" +
                 "vt 0 0\nvt 1 0\nvt 1 1\nvt 0 1\nvn 0 0 1\nf 1/1/1 2/2/1 3/3/1 4/4/1\n");
-            var root = AssetDatabase.FindAssets("LiberaGpuModel").Select(AssetDatabase.GUIDToAssetPath)
-                .First(path => path.EndsWith("/Runtime/LiberaGpuModel.hlsl", StringComparison.Ordinal)).Replace("/LiberaGpuModel.hlsl", "");
-            foreach (var (name, include, setup) in new[] { ("Sprite", "LiberaSprite.hlsl", "LiberaSpriteSetup"),
-                ("Instances", "LiberaGpuModel.hlsl", "LiberaGpuModelSetup"), ("Mesh", null, null) })
+            foreach (var (name, properties, pragmas, include) in ShaderKinds(false))
                 File.WriteAllText(Folder + "/Uv" + name + ".shader", @"Shader ""Hidden/LiberaFxCheck/Uv " + name + @""" {
-Properties { _Image("""", 2D) = ""black"" {} }
+Properties { " + properties + @" _Image("""", 2D) = ""black"" {} }
 SubShader { Tags { ""RenderType""=""Opaque"" } Pass { Cull Off CGPROGRAM
 #pragma target 4.5
 #pragma vertex vert
 #pragma fragment frag
-" + (include == null ? "" : "#pragma multi_compile_instancing\n#pragma instancing_options procedural:" + setup + "\n") + @"#include ""UnityCG.cginc""
-" + (include == null ? "" : "#include \"" + root + "/" + include + "\"\n") + @"sampler2D _Image;
+" + pragmas + @"#include ""UnityCG.cginc""
+" + include + @"sampler2D _Image;
 float _LiberaCheckUvMode, _LiberaCheckUvFlow;
 struct appdata { float4 vertex : POSITION; float2 uv : TEXCOORD0; UNITY_VERTEX_INPUT_INSTANCE_ID };
 struct v2f { float4 position : SV_POSITION; float2 uv : TEXCOORD0; };

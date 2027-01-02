@@ -5,6 +5,7 @@
   "kind": "EmitterContext",
   "name": "Emitter Context",
   "group": "Emission",
+  "order": 1530,
   "portType": "Float",
   "portCategory": "Parameter",
   "places": { "emission": "usable" },
@@ -18,13 +19,13 @@
   ],
   "outputPorts": [
     {
-      "id": "matrix",
+      "id": "matrix", "space": "emitter",
       "name": "Matrix",
       "portType": "Matrix",
       "category": "Parameter"
     },
     {
-      "id": "previousMatrix",
+      "id": "previousMatrix", "space": "emitter",
       "name": "Previous matrix",
       "portType": "Matrix",
       "category": "Parameter"

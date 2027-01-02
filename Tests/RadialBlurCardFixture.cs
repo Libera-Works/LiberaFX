@@ -27,7 +27,7 @@ internal static class RadialBlurCardFixture
     public static GraphSnapshot Graph(bool grouped = false, bool depthTest = true)
     {
         var owner = FinishFixtures.Node("OwnerMatrix");
-        var blasts = ScopeDrawsFixture.Cpu("Blasts", RadialBlurRenderer.TypeName, 0, Count, 1);
+        var blasts = ScopeDrawsFixture.Cpu("Blasts", "CpuParticleRadialBlurRenderer", 0, Count, 1);
         var child = blasts.ChildGraph!;
         var card = child.Nodes.Single(node => RadialBlurRenderer.Is(node.Kind));
         var changed = card with { Parameters = [FinishFixtures.Parameter(RadialBlurRenderer.DepthTestParameter, "bool", depthTest)] };

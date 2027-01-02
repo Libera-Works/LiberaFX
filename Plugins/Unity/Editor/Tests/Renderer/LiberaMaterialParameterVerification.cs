@@ -115,9 +115,7 @@ namespace LiberaFx.Unity.Editor
                 var project = Path.Combine(Fixtures, "unity");
                 if (Directory.Exists(project))
                     foreach (var file in Directory.GetFiles(project)) File.Copy(file, Path.Combine(Folder, Path.GetFileName(file)), true);
-                File.WriteAllText(Folder + "/Sprite.shader", ShaderText("Sprite", "LiberaSprite.hlsl", "LiberaSpriteSetup"));
-                File.WriteAllText(Folder + "/Instances.shader", ShaderText("Instances", "LiberaGpuModel.hlsl", "LiberaGpuModelSetup"));
-                File.WriteAllText(Folder + "/Mesh.shader", ShaderText("Mesh", null, null));
+                foreach (var kind in ShaderKinds(true)) File.WriteAllText(Folder + "/" + kind.name + ".shader", ShaderText(kind));
                 WriteSurfaceShaders();
                 WriteWorldShaders();
                 WriteUvAssets();
@@ -146,20 +144,41 @@ namespace LiberaFx.Unity.Editor
             EditorApplication.delayCall += () => EditorApplication.isPlaying = true;
         }
 
+        internal static string PluginRoot => AssetDatabase.FindAssets("LiberaGpuModel").Select(AssetDatabase.GUIDToAssetPath)
+            .First(path => path.EndsWith("/Runtime/LiberaGpuModel.hlsl", StringComparison.Ordinal)).Replace("/LiberaGpuModel.hlsl", "");
+
+        // The line that LIBERA FX tells its users to put into the Properties of a shader: as the comment of the file with the
+        // parameters has it, which the editor writes.
+        private static string ToldProperty(string name) => File.ReadLines(Path.GetFullPath(PluginRoot + "/LiberaParams/Parameters.hlsl"))
+            .First(line => line.StartsWith("//     [HideInInspector] " + name, StringComparison.Ordinal)).Substring(2).Trim();
+
+        // The check's shaders: how each kind of draw reaches them. The include comes after the pipeline's. marked: a model's material
+        // gets its colour also in an effect without parameters.
+        internal static (string name, string properties, string pragmas, string include)[] ShaderKinds(bool marked)
+        {
+            static string Pragmas(string setup) => "#pragma multi_compile_instancing\n#pragma instancing_options procedural:" + setup + "\n";
+            return new[]
+            {
+                ("Sprite", ToldProperty("_LiberaReadsSpriteInstances"), Pragmas("LiberaSpriteSetup"), "#include \"" + PluginRoot + "/LiberaSprite.hlsl\"\n"),
+                ("Instances", "", Pragmas("LiberaGpuModelSetup"), "#include \"" + PluginRoot + "/LiberaGpuModel.hlsl\"\n"),
+                ("Mesh", marked ? ToldProperty("_LiberaReadsParameters") : "", "", "")
+            };
+        }
+
         // Mode 0: Glow.x, Glow.y, and Glow.w x Heat.y x Rim.y (0.375). Mode 1: ParticleTime as age / 8, age / life, life / 8.
         // Mode 2: Color as (opacity, red, 0.5). Mode 3: Heat.x, Rim.y, Heat.z.
         // Mode 4: FlipbookCurrent.w, FlipbookNext.z, FlipbookTime.z, which only sprites have: 1 by default.
-        private static string ShaderText(string name, string instances, string setup)
+        private static string ShaderText((string name, string properties, string pragmas, string include) kind)
         {
-            var root = AssetDatabase.FindAssets("LiberaGpuModel").Select(AssetDatabase.GUIDToAssetPath)
-                .First(path => path.EndsWith("/Runtime/LiberaGpuModel.hlsl", StringComparison.Ordinal)).Replace("/LiberaGpuModel.hlsl", "");
-            return @"Shader ""Hidden/LiberaFxCheck/Parameters " + name + @""" {
-" + (instances != null ? "" : "Properties { [HideInInspector] _LiberaReadsParameters(\"\", Float) = 1 }\n") + @"SubShader { Tags { ""RenderType""=""Opaque"" } Pass { Cull Off CGPROGRAM
+            var root = PluginRoot;
+            return @"Shader ""Hidden/LiberaFxCheck/Parameters " + kind.name + @""" {
+Properties { " + kind.properties + @" }
+SubShader { Tags { ""RenderType""=""Opaque"" } Pass { Cull Off CGPROGRAM
 #pragma target 4.5
 #pragma vertex vert
 #pragma fragment frag
-" + (instances == null ? "" : "#pragma multi_compile_instancing\n#pragma instancing_options procedural:" + setup + "\n") + @"#include ""UnityCG.cginc""
-" + (instances == null ? "" : "#include \"" + root + "/" + instances + "\"\n") + "#include \"" + root + @"/LiberaParams/Parameters.hlsl""
+" + kind.pragmas + @"#include ""UnityCG.cginc""
+" + kind.include + "#include \"" + root + @"/LiberaParams/Parameters.hlsl""
 #include """ + Folder + @"/studio.hlsl""
 float _LiberaCheckMode;
 struct appdata { float4 vertex : POSITION; float4 liberaRow : TEXCOORD6; UNITY_VERTEX_INPUT_INSTANCE_ID };

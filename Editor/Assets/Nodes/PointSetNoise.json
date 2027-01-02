@@ -7,6 +7,7 @@
   "displayNameKey": "PointSet.Node.Noise",
   "descriptionKey": "PointSet.Help.Noise",
   "group": "Point Attributes",
+  "order": 230,
   "groupNameKey": "PointSet.Attributes.Group",
   "portType": "Float",
   "portCategory": "Parameter",

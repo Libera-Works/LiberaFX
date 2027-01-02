@@ -59,8 +59,8 @@ public static class MaterialParameterPins
     public sealed record Pin(string FullName, int Channel, RenderGraphOutputDefinition Slot, IReadOnlyList<float> Default);
 
     public static bool Supports(GraphNodeKind renderer) => IsSprite(renderer) || IsModel(renderer);
-    public static bool IsSprite(GraphNodeKind renderer) => GraphNodeDefinition.Find(renderer)?.TypeName is "CpuParticleSpriteDraw" or "GpuParticleSpriteRenderer";
-    private static bool IsModel(GraphNodeKind renderer) => GraphNodeDefinition.Find(renderer)?.TypeName is "CpuParticleModelDraw" or "GpuParticleModelRenderer";
+    public static bool IsSprite(GraphNodeKind renderer) => RendererDrawings.Is(renderer, RendererDrawings.Sprite);
+    private static bool IsModel(GraphNodeKind renderer) => RendererDrawings.Is(renderer, RendererDrawings.Model);
 
     public static string Text(IReadOnlyList<NodeParameterSnapshot>? parameters) =>
         parameters?.FirstOrDefault(parameter => parameter.Id == Parameter)?.Value is { ValueKind: JsonValueKind.String } value

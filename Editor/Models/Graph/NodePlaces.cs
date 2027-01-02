@@ -111,12 +111,16 @@ public sealed class NodePlaces
     public static NodePlaces EffectLayer { get; } = new(Every.ToDictionary(place => place,
         place => IsEffectLayer(place) ? PlaceUse.Usable : PlaceUse.Unusable));
 
+    /// <summary>Usable in the graphs of pictures and nowhere else.</summary>
+    public bool IsPictureOnly { get; }
+
     private readonly PlaceUse[] _uses = new PlaceUse[Enum.GetValues<NodePlace>().Length];
 
     private NodePlaces(IReadOnlyDictionary<NodePlace, PlaceUse> uses)
     {
         foreach (var (place, use) in uses) _uses[(int)place] = use;
         _uses[(int)NodePlace.GpuCard] = _uses[(int)NodePlace.Particle];
+        IsPictureOnly = Every.Where(IsUsable).All(PictureGroups.IsPicture);
         Layers = Array.AsReadOnly(new[]
         {
             Every.Any(place => IsEffectLayer(place) && IsUsable(place)) ? "effect" : null,

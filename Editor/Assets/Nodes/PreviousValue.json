@@ -5,6 +5,7 @@
   "kind": "PreviousValue",
   "name": "Previous Value",
   "group": "Emission",
+  "order": 1540,
   "portType": "Float",
   "portCategory": "Parameter",
   "places": { "default": "usable", "cpuRender": "unusable", "customTopology": "unusable", "pointAttributes": "unusable", "previewMotion": "unusable", "field": "unusable", "localField": "unusable" },

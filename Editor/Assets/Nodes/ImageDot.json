@@ -8,6 +8,7 @@
   "displayNameKey": "Editor.Node.Dot",
   "descriptionKey": "Procedural.PixelDesc.Dot",
   "group": "Procedural",
+  "order": 5520,
   "groupNameKey": "Procedural.Group",
   "portType": "FloatX4",
   "portCategory": "Parameter",

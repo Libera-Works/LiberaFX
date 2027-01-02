@@ -7,6 +7,8 @@
   "name": "CPU Metaball Renderer",
   "displayNameKey": "Editor.Node.CpuParticleMetaballRenderer",
   "group": "Rendering",
+  "order": 3970,
+  "draws": "metaball",
   "rendererTarget": "Cpu",
   "rendererCards": {
     "cpuParticle": { "name": "CPU Metaball Renderer", "displayNameKey": "Editor.Node.CpuParticleMetaballRenderer", "targets": ["framebuffer", "renderTexture"] },

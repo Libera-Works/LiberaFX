@@ -16,7 +16,7 @@ public static class EngineTextureWiring
     public const string Kind = "EngineTexture";
     public const string Port = "Texture";
 
-    public static bool IsEngineTexture(GraphNodeKind kind) => GraphNodeDefinition.Find(kind)?.TypeName == Kind;
+    public static bool IsEngineTexture(GraphNodeKind kind) => EngineCards.IsTexture(kind);
 
     /// <summary>The place of an Engine Texture's resource, per engine.</summary>
     public const string Location = "assetPath";

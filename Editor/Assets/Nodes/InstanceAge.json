@@ -7,12 +7,13 @@
   "descriptionKey": "NodeHelp.InstanceAge",
   "displayNameKey": "Editor.Node.InstanceAge",
   "group": "Spawnable Group",
+  "order": 1630,
   "portType": "Float",
   "portCategory": "Parameter",
   "places": { "gpuRender": "usable", "gpuStage": "usable", "default": "usable", "previewMotion": "unusable" },
   "inputPorts": [],
   "outputPorts": [
-    { "id": "value", "name": "Scaled Age", "portType": "Float", "category": "Parameter" },
-    { "id": "real", "name": "Real Age", "portType": "Float", "category": "Parameter" }
+    { "id": "value", "name": "Scaled Age", "displayNameKey": "Editor.Time.Scaled", "portType": "Float", "category": "Parameter" },
+    { "id": "real", "name": "Real Age", "displayNameKey": "Editor.Time.Real", "portType": "Float", "category": "Parameter" }
   ]
 }

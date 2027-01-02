@@ -58,18 +58,15 @@ namespace LiberaFx.Unity.Editor
 
         private static void WriteSurfaceShaders()
         {
-            var root = AssetDatabase.FindAssets("LiberaGpuModel").Select(AssetDatabase.GUIDToAssetPath)
-                .First(path => path.EndsWith("/Runtime/LiberaGpuModel.hlsl", StringComparison.Ordinal)).Replace("/LiberaGpuModel.hlsl", "");
-            foreach (var (name, include, setup) in new[] { ("Sprite", "LiberaSprite.hlsl", "LiberaSpriteSetup"),
-                ("Instances", "LiberaGpuModel.hlsl", "LiberaGpuModelSetup"), ("Mesh", null, null) })
+            foreach (var (name, properties, pragmas, include) in ShaderKinds(false))
                 File.WriteAllText(Folder + "/Surface" + name + ".shader", @"Shader """ + SurfaceShader(name) + @""" {
-Properties { _Shown("""", Vector) = (0, 0.5, 0, 0.5) _Source("""", Float) = 1 _Target("""", Float) = 0 _Write("""", Float) = 1 _Sides("""", Float) = 2 _Holes("""", Float) = 0 _Closed("""", Float) = 0 _Light("""", Vector) = (0, 0, 0, 0) }
+Properties { " + properties + @" _Shown("""", Vector) = (0, 0.5, 0, 0.5) _Source("""", Float) = 1 _Target("""", Float) = 0 _Write("""", Float) = 1 _Sides("""", Float) = 2 _Holes("""", Float) = 0 _Closed("""", Float) = 0 _Light("""", Vector) = (0, 0, 0, 0) }
 SubShader { Pass { Blend [_Source] [_Target] ZWrite [_Write] Cull [_Sides] CGPROGRAM
 #pragma target 4.5
 #pragma vertex vert
 #pragma fragment frag
-" + (include == null ? "" : "#pragma multi_compile_instancing\n#pragma instancing_options procedural:" + setup + "\n") + @"#include ""UnityCG.cginc""
-" + (include == null ? "" : "#include \"" + root + "/" + include + "\"\n") + @"float4 _Shown;
+" + pragmas + @"#include ""UnityCG.cginc""
+" + include + @"float4 _Shown;
 float _Holes;
 float _Closed;
 float4 _Light;

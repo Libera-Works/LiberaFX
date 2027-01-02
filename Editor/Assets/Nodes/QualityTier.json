@@ -7,6 +7,7 @@
   "displayNameKey": "Scalability.TierNode",
   "descriptionKey": "Scalability.TierHelp",
   "group": "Logic",
+  "order": 1780,
   "groupNameKey": "Editor.NodeGroup.Logic",
   "portType": "Float",
   "portCategory": "Parameter",
