@@ -42,9 +42,9 @@ namespace LiberaFx.Unity
         internal void TellUnread()
         {
             if (ReadsInstances || !material || !told.Add(material.shader)) return;
-            Debug.LogWarning("LIBERA FX: sprites with the shader '" + material.shader.name + "' do not show the colour and the flipbook of their particles, and " +
+            Debug.LogWarning("LIBERA FX: sprites with the shader '" + material.shader.name + "' do not show the colour, the flipbook and the material parameters of their particles, and " +
                 "effects do not share their draws, because the shader does not say that it reads them. If it includes LiberaSprite.hlsl, add this line to its Properties: " +
-                "[HideInInspector] _LiberaReadsSpriteInstances (\"\", Float) = 1", material);
+                "[HideInInspector] _LiberaReadsSpriteInstances(\"\", Float) = 1", material);
         }
 
         internal LiberaFxSpriteMaterialInstance(LiberaFxPreparedSpriteMaterial prepared, bool gpu,

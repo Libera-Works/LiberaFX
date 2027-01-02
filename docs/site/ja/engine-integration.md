@@ -684,7 +684,7 @@ LIBERA FX はエンジンのマテリアル、または自分で生成したマ�
 |---|---|---|---|
 | なし（マテリアルをつながないとき） | コンパイラーが足す無地の Procedural Material | 同じ | 同じ |
 | Procedural Material | 自動生成 | 自動生成 | 自動生成 |
-| エンジンのマテリアル | `#pragma multi_compile_instancing` と `#pragma instancing_options procedural:LiberaSpriteSetup` を書き、パイプラインの include の後で `LiberaSprite.hlsl` を include して `LiberaColor()`／`LiberaFlipbookSample(...)` を読むシェーダー。プロパティー `_LiberaReadsSpriteInstances`（Float）を加えると、複数のエフェクトのスプライトを1回の描画にまとめます | **Used with Instanced Static Meshes** を有効にし、プラグインの `MF_LiberaColor`・`MF_LiberaFlipbook` 関数でインスタンスの色とフリップブックを読むマテリアル | spatial シェーダーで `res://addons/liberafx/shaders/libera_sprite.gdshaderinc` を include し、`LIBERA_SPRITE_VERTEX` を呼んで `LiberaColor()`／`LiberaFlipbookSample(...)` を読む `ShaderMaterial` |
+| エンジンのマテリアル | `#pragma multi_compile_instancing` と `#pragma instancing_options procedural:LiberaSpriteSetup` を書き、パイプラインの include の後で `LiberaSprite.hlsl` を include して `LiberaColor()`／`LiberaFlipbookSample(...)` を読むシェーダー。Properties に `[HideInInspector] _LiberaReadsSpriteInstances("", Float) = 1` が必要です。ないと、色・フリップブック・マテリアルパラメーターのない、ただのスプライトになります | **Used with Instanced Static Meshes** を有効にし、プラグインの `MF_LiberaColor`・`MF_LiberaFlipbook` 関数でインスタンスの色とフリップブックを読むマテリアル | spatial シェーダーで `res://addons/liberafx/shaders/libera_sprite.gdshaderinc` を include し、`LIBERA_SPRITE_VERTEX` を呼んで `LiberaColor()`／`LiberaFlipbookSample(...)` を読む `ShaderMaterial` |
 
 Unreal では、スプライトのマテリアルに *Used with Instanced Static Meshes* が必要です。
 エディターでは、エフェクトがマテリアルを使うとき（インポート時とエディターのビューポート）に LIBERA FX がこれを付けます。
