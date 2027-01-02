@@ -71,8 +71,7 @@ public static partial class FinishedGameBuild
         // The button of the Controller's inspector.
         if (!alone) foreach (var item in LiberaFxPostProcessSetup.Incomplete()) LiberaFxPostProcessSetup.Add(item);
 #if LIBERA_GAME_URP
-        if (high) ExposeAlike();
-        else if (alone) Expose(camera);
+        if (alone && !high) Expose(camera);
 #endif
         EditorSceneManager.SaveScene(scene, ScenePath);
         EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(ScenePath, true) };
@@ -142,24 +141,6 @@ public static partial class FinishedGameBuild
         volume.isGlobal = true;
         volume.sharedProfile = values;
         camera.gameObject.AddComponent<UnityEngine.Rendering.Universal.UniversalAdditionalCameraData>().renderPostProcessing = true;
-    }
-#endif
-
-#if LIBERA_GAME_URP // a pipeline is there
-    // HDRP's camera gets used to the light, so a picture would differ from the empty scene by itself. This exposure fits the picture at once.
-    static void ExposeAlike()
-    {
-        var values = ScriptableObject.CreateInstance<VolumeProfile>();
-        AssetDatabase.CreateAsset(values, "Assets/Exposure.asset");
-        var exposure = values.Add(TypeCache.GetTypesDerivedFrom<VolumeComponent>().Single(type => type.FullName == "UnityEngine.Rendering.HighDefinition.Exposure"), true);
-        var fields = new SerializedObject(exposure);
-        fields.FindProperty("mode.m_Value").intValue = 1; // Automatic
-        fields.FindProperty("adaptationMode.m_Value").intValue = 0; // Fixed: without a time to get used to it
-        fields.ApplyModifiedPropertiesWithoutUndo();
-        AssetDatabase.AddObjectToAsset(exposure, values);
-        var volume = new GameObject("Exposure").AddComponent<Volume>();
-        volume.isGlobal = true;
-        volume.sharedProfile = values;
     }
 #endif
 

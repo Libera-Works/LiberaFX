@@ -91,7 +91,7 @@ public sealed class FinishedGame : MonoBehaviour
         view.transform.position = shot.eye;
         view.transform.LookAt(shot.look);
         Only("");
-        yield return Frames(5);
+        yield return Frames(results.pipeline == "HDRP" ? 10 * Rate : 5); // its camera gets used to the light; until then a picture differs from the empty scene by itself
         var name = index.ToString("00") + "-" + shot.name;
         var empty = name + "-empty.png";
         yield return Take(empty);
