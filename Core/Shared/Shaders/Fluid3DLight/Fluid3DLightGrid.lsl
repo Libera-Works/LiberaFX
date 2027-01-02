@@ -91,7 +91,7 @@ float3 LiberaFluid3DLightFromFire(float3 position)
 
 // Embers: the mean over a coarse cell of the light the fire gives off per metre (rgb) and of the absorption (w).
 // Only for combustion with fire light. Reads one fine cell at a time, so no thin flame is missed.
-float4 LiberaFluid3DLightEmbers(int3 c)
+float4 LiberaFluid3DLightEmbersAt(int3 c)
 {
     float3 grid = LIBERA_CONST(Grid).xyz;
     float3 ratio = grid / LIBERA_CONST(LightCells).xyz;
