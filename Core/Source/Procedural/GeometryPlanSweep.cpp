@@ -40,7 +40,7 @@ auto validSweep(const SweepRule& rule) -> bool
     const auto outside = given ? 1u : 0u;
     const auto flat = rule.path == SweepPath::Flat;
     const auto turned = rule.path != SweepPath::Circle && rule.path != SweepPath::Helix;
-    return rule.path <= SweepPath::Flat && (revolves(rule) ? turned : !flat) && rule.slot < (given ? kLbMaxGeometryPointSets : 1) && rule.closed <= outside * rule.strips &&
+    return rule.path <= SweepPath::Flat && (revolves(rule) ? turned : !flat) && (given || rule.slot == 0) && rule.closed <= outside * rule.strips &&
         rule.corners <= outside * point_set::kLbMaxCurveKnots && rule.moving <= outside && rule.strips >= 1 && rule.strips <= (given && rule.moving == 0 ? point_set::kLbMaxStrips : 1) &&
         rule.section <= SweepSection::RevolveInside &&
         rule.segments >= 1 && rule.segments <= kLbMaxSweepSegments && rule.sides <= kLbMaxSweepSides &&

@@ -17,7 +17,8 @@ public static partial class PointAttributeColumns
     public const int FirstColumn = LiberaFx.Converter.Gpu.GpuPointSets.FirstUserColumn;
     /// <summary>The numbers that the runtime has for the columns of an effect (Core kLbMaxUserColumns). A column costs 16 bytes a point.</summary>
     public const int MaximumColumns = LiberaFx.Converter.Gpu.GpuPointSets.MaximumUserColumns;
-    public const int MaximumNameLength = 64;
+    /// <summary>The name of a Render Output pin in the runtime has 63 letters (Core RenderGraphOutput::id), and the pin is <see cref="PinPrefix"/> and the name.</summary>
+    public const int MaximumNameLength = 63 - 5;
 
     public static IReadOnlyList<string> BuiltIn { get; } = ["Position", "Normal", "Tangent", "UV0", "UV1", "Color", "Binormal", "Scale"];
     public static IReadOnlyList<string> Types { get; } = ["Float", "Float2", "Float3", "Float4"];
@@ -63,8 +64,10 @@ public static partial class PointAttributeColumns
             var colon = entry.IndexOf(':');
             var name = (colon < 0 ? entry : entry[..colon]).Trim();
             var width = colon < 0 ? 1 : WidthOf(entry[(colon + 1)..]);
-            if (name.Length is 0 or > MaximumNameLength || !NamePattern().IsMatch(name))
-                throw new InvalidDataException($"Attribute name '{name}' must start with a letter or _ and use only letters, digits and _ (up to {MaximumNameLength}).");
+            if (name.Length > MaximumNameLength)
+                throw new InvalidDataException($"Attribute name '{name}' has {name.Length} letters; a name can have {MaximumNameLength}.");
+            if (name.Length == 0 || !NamePattern().IsMatch(name))
+                throw new InvalidDataException($"Attribute name '{name}' must start with a letter or _ and use only letters, digits and _.");
             if (IsBuiltIn(name))
                 throw new InvalidDataException($"'{name}' is a built-in attribute; give your attribute another name.");
             if (columns.Any(column => column.Name == name))

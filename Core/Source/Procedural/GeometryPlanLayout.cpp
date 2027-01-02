@@ -56,7 +56,7 @@ static auto validCopies(const CopyRule& rule) -> bool
 {
     const auto given = rule.source == PointSource::Given;
     return rule.source <= PointSource::Given && rule.moving <= 1 && rule.align <= 1 && rule.animated <= 1 &&
-        (given ? rule.slot < kLbMaxGeometryPointSets && rule.count <= LIBERA_PROCEDURAL_MAX_VERTICES &&
+        (given ? rule.count <= LIBERA_PROCEDURAL_MAX_VERTICES &&
                 (rule.count != 0 || rule.moving == 0) :
             rule.slot == 0 && rule.count == 0 && rule.moving == 0) &&
         within(rule.scale, 2, model::kLbMaximumCoordinate) && rule.scale[0] >= 0 && rule.scale[1] >= 0 &&

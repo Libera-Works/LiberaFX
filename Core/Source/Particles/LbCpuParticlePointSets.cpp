@@ -635,7 +635,7 @@ auto PointSetLibrary::load(const std::vector<std::uint8_t>& table) -> Result {
         sources.push_back(std::move(source));
             return Result::Ok;
         }
-        // 0 a Procedural Model, 15 (#192) one that reads other sets: u8 how many, the name of this set, then for each slot
+        // 0 a Procedural Model, 15 (#192) one that reads other sets: u16 how many, the name of this set, then for each slot
         // the u32 index of its set and that one's name. A name is a u32 length and UTF-8, for messages.
         auto read = std::vector<procedural_adapter::PointSetInput>{};
         auto name = std::string{};
@@ -648,10 +648,9 @@ auto PointSetLibrary::load(const std::vector<std::uint8_t>& table) -> Result {
             return true;
         };
         if (kind == 15) {
-            if (rest < 1 || *at == 0 || *at > geometry_plan::kLbMaxGeometryPointSets) return Result::InvalidBinary;
-            read.resize(*at);
-            ++at;
-            --rest;
+            auto sets = std::uint32_t{};
+            if (!readU16(at, rest, sets) || sets == 0) return Result::InvalidBinary;
+            read.resize(sets);
             if (!readName(name)) return Result::InvalidBinary;
             for (auto& input : read)
                 if (!readU32(at, rest, input.index) || input.index >= count || !readName(input.name)) return Result::InvalidBinary;
@@ -673,16 +672,18 @@ auto PointSetLibrary::load(const std::vector<std::uint8_t>& table) -> Result {
             definition.name = std::move(name);
             definition.isPointSet = true;
             if (procedural_adapter::pointSetProblem(definition) != nullptr) return Result::InvalidBinary;
-            auto once = 0u;
+            auto once = std::vector<bool>(definition.pointSets.size());
+            source->followedSlots.resize(once.size());
             for (const auto& step : definition.steps) {
                 using geometry_plan::Operation;
                 if (step.operation == Operation::Sweep && step.sweep.path == geometry_plan::SweepPath::Given)
-                    (step.sweep.moving != 0 ? source->followedSlots : once) |= 1u << step.sweep.slot;
-                if (step.operation == Operation::PointSet) once |= 1u << step.mesh.slot;
+                    (step.sweep.moving != 0 ? source->followedSlots : once)[step.sweep.slot] = true;
+                if (step.operation == Operation::PointSet) once[step.mesh.slot] = true;
                 if (step.operation == Operation::CopyToPoints && step.copies.source == geometry_plan::PointSource::Given)
-                    once |= 1u << step.copies.slot;
+                    once[step.copies.slot] = true;
             }
-            source->followedSlots &= ~once;
+            for (auto slot = std::size_t{}; slot < once.size(); ++slot)
+                if (once[slot]) source->followedSlots[slot] = false;
             source->reading = std::make_unique<procedural_adapter::Definition>(std::move(definition));
             auto empty = std::make_shared<point_set::PointSet>();
             if (const auto made = empty->configure(LiberaProceduralModelView{}); made != Result::Ok) return made;
@@ -802,7 +803,7 @@ auto PointSetLibrary::refreshReader(PointSetSource& source, double time) -> Resu
     for (auto slot = std::size_t{}; slot < inputs.size(); ++slot) {
         const auto& set = sources[inputs[slot].index]->set;
         if (source.readSets[slot] == set) continue;
-        ((source.followedSlots >> slot & 1u) != 0 ? moved : replaced) = true;
+        (source.followedSlots[slot] ? moved : replaced) = true;
         source.readSets[slot] = set;
     }
     if (!replaced && !moved && time == lastTime) return Result::Ok;
@@ -839,7 +840,7 @@ auto PointSetLibrary::restart() -> Result {
         source->lineVelocities.clear();
         // A model along a moving spline keeps its last pose, and the corners and ends of its first one (#429). The next life
         // has a first pose of its own, so refresh makes the model again.
-        if (source->followedSlots != 0) source->reader.reset();
+        if (std::find(source->followedSlots.begin(), source->followedSlots.end(), true) != source->followedSlots.end()) source->reader.reset();
         if (!source->unfilled) continue;
         source->set = source->unfilled;
         source->raw.reset();

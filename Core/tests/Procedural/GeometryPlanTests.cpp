@@ -1176,6 +1176,14 @@ static void givenPointsBelongToThePlan()
     LIBERAFX_CHECK(third.view().definitionId != first.view().definitionId);
     positions[3] = 2;
     LIBERAFX_CHECK(create(steps, &points, 1).view().definitionId != third.view().definitionId);
+    // #356: a model reads as many Point Sets as one wants. The last of 40, and one after it.
+    const auto many = std::vector<Points>(40, points);
+    auto last = steps;
+    last[1].copies.slot = 39;
+    LIBERAFX_CHECK(create(last, many.data(), 40).view().definitionId != 0);
+    last[1].copies.slot = 40;
+    auto plan = Plan{};
+    LIBERAFX_CHECK(Plan::create(last.data(), 2, {}, plan, nullptr, many.data(), 40) == Result::InvalidArgument);
 }
 
 // A count of 0 is not known yet: predict gives the least, for one point, and no plan is made.
@@ -1213,7 +1221,6 @@ static void copyRefusals()
         bad([](CopyRule& r) { r.scale[0] = -.1f; }, given);
         bad([](CopyRule& r) { r.scale[1] = std::nanf(""); }, given);
         bad([](CopyRule& r) { r.rotationTo[2] = 1.e9f; }, given);
-        bad([](CopyRule& r) { r.slot = kLbMaxGeometryPointSets; }, given);
         bad([](CopyRule& r) { r.source = static_cast<PointSource>(2); }, given);
     }
     bad([](CopyRule& r) { r.count = 4; }, false);

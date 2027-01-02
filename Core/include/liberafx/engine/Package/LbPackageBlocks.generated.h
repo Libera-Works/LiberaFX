@@ -2608,7 +2608,7 @@ inline constexpr FieldInfo kLbDrawProceduralFields[] = {
     {"name", FieldType::Name, false, 1u, 20u, 1024u, 0u},
     {"definition", FieldType::Bytes, false, 1u, 24u, 0u, 0u},
     {"inputs", FieldType::Rows, true, 1u, 32u, 24u, 4096u},
-    {"pointSets", FieldType::Rows, true, 1u, 40u, 25u, 8u},
+    {"pointSets", FieldType::Rows, true, 1u, 40u, 25u, 4294967295u},
     {"textures", FieldType::Rows, true, 1u, 48u, 26u, 4294967295u},
     {"animationFrames", FieldType::Id, true, 1u, 56u, 0u, 0u},
     {"path", FieldType::Name, false, 1u, 72u, 1024u, 0u},

@@ -83,7 +83,7 @@ static auto usable(const point_set::PointSet& set) -> bool
 auto validMesh(const MeshRule& rule) -> bool
 {
     const auto triangles = std::uint64_t{rule.triangles};
-    return rule.slot < kLbMaxGeometryPointSets && rule.columns <= point_set::kLbMaxUserColumns && (rule.points == 0) == (triangles == 0) &&
+    return rule.columns <= point_set::kLbMaxUserColumns && (rule.points == 0) == (triangles == 0) &&
         (rule.points == 0) == (rule.places == 0) && (rule.points != 0 || rule.columns == 0) &&
         rule.places <= rule.points && rule.edges <= triangles * 3 && rule.boundary <= triangles * 3;
 }

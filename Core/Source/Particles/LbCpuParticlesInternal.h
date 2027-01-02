@@ -469,7 +469,7 @@ struct PointSetSource final {
     std::unique_ptr<procedural_adapter::Definition> reading;
     std::unique_ptr<procedural_adapter::Resource> reader;
     std::vector<std::shared_ptr<const point_set::PointSet>> readSets;
-    std::uint32_t followedSlots = 0; // a bit for each slot that only a Sweep reads, along a spline that the game moves
+    std::vector<bool> followedSlots; // true for each slot that only a Sweep reads, along a spline that the game moves
     std::uint64_t vertexRevision = 0, indexRevision = 0;
     std::array<float, 3> pivot{};
     // Replaced only after a complete geometry revision has been validated.

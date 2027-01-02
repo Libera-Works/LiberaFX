@@ -11,7 +11,6 @@ namespace point_rule_detail {
 
 constexpr std::uint32_t Magic = 0x4150464c; // "LFPA"
 constexpr std::uint16_t Version = 2;
-constexpr std::uint32_t MaximumSlots = 32;
 constexpr std::size_t SlotBytes = 16;
 constexpr std::uint32_t MaximumTextures = 4, MaximumIdentityBytes = 1024, MaximumDefinitionBytes = static_cast<std::uint32_t>(procedural::kPixelMaximumPacketBytes);
 
@@ -68,9 +67,9 @@ auto load(const void* bytes, std::size_t size) -> std::shared_ptr<Rule>
     const auto* end = cursor + size;
     std::uint32_t magic = 0, programSize = 0;
     std::uint16_t version = 0;
-    std::uint8_t slotCount = 0;
+    std::uint16_t slotCount = 0;
     if (!read(cursor, end, magic) || magic != Magic || !read(cursor, end, version) || version != Version ||
-        !read(cursor, end, slotCount) || slotCount > MaximumSlots ||
+        !read(cursor, end, slotCount) ||
         static_cast<std::size_t>(end - cursor) < slotCount * SlotBytes)
         return nullptr;
     auto rule = std::make_shared<Rule>();

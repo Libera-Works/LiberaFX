@@ -61,7 +61,7 @@ unchanged:
 - After the payload: u32 primitive kind (0 points, 1 lines, 2 triangles), u32 index count, then the u32 indices
   (two a line, three a triangle; 0 for points). Primitive reads (surface sampling, line sampling) use them.
 - Then the **named columns** (#116): u32 count, and for each u32 name length, the name (an attribute name: letters, digits and
-  `_`, at most 64, none of the built-in names, each once), u32 width (1 to 4) and that many floats a point. The block ends the file. A reader
+  `_`, at most 58, none of the built-in names, each once), u32 width (1 to 4) and that many floats a point. The block ends the file. A reader
   compares every count and length with the bytes that are left before it makes room for them.
 - **Freeze** does not write user columns (Point Attributes beyond colour) yet; a set that needs them stays live. Cards whose points the
   converter has itself (`Converter/Cpu/BakedPoints.cs`) do.

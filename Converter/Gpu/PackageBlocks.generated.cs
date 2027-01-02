@@ -847,7 +847,7 @@ public static class PackageBlocks
             new("name", PackageFieldType.Name, 20) { Absent = "\"\"", Limit = 1024 },
             new("definition", PackageFieldType.Bytes, 24) { Absent = "\"\"" },
             new("inputs", PackageFieldType.Rows, 32) { Optional = true, Limit = 24, Max = 4096 },
-            new("pointSets", PackageFieldType.Rows, 40) { Optional = true, Limit = 25, Max = 8 },
+            new("pointSets", PackageFieldType.Rows, 40) { Optional = true, Limit = 25 },
             new("textures", PackageFieldType.Rows, 48) { Optional = true, Limit = 26 },
             new("animationFrames", PackageFieldType.Id, 56) { Optional = true },
             new("path", PackageFieldType.Name, 72) { Absent = "\"\"", Limit = 1024 },

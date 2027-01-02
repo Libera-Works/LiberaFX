@@ -857,7 +857,7 @@
             {"name": "name", "type": "name", "absent": ""},
             {"name": "definition", "type": "data", "absent": ""},
             {"name": "inputs", "type": "rows:DrawProceduralInput", "optional": true, "max": 4096},
-            {"name": "pointSets", "type": "rows:DrawPointSet", "optional": true, "max": 8},
+            {"name": "pointSets", "type": "rows:DrawPointSet", "optional": true},
             {"name": "textures", "type": "rows:DrawProceduralTexture", "optional": true},
             {"name": "animation", "type": "id", "json": "animationFrames", "optional": true},
             {"name": "path", "type": "name", "absent": ""},

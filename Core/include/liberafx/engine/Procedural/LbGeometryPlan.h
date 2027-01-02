@@ -24,7 +24,6 @@ namespace liberafx::geometry_plan {
 
 inline constexpr std::uint32_t kLbMaxGeometryInputs = 8;
 inline constexpr std::uint32_t kLbMaxGeometryGroups = 16;
-inline constexpr std::uint32_t kLbMaxGeometryPointSets = 8;
 inline constexpr std::int32_t kLbNoGeometryGroup = -1;
 inline constexpr std::uint32_t kLbGeometryChangedGroups = 16; // beside LIBERA_PROCEDURAL_CHANGED_*
 

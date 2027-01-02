@@ -24,7 +24,6 @@ public static class PointAttributeCompilation
     public const string TextureKind = "PointSetTexture";
     /// <summary>The Point Texture's engine texture slot (a resource location, like an Engine Mesh's "mesh").</summary>
     public const string TextureLocation = "texture";
-    public const int MaxSlots = 32;
     public const int MaxTextures = 4;
 
     public static bool IsOwner(GraphNodeKind kind) => kind.Value == OwnerKind;
@@ -58,7 +57,7 @@ public static class PointAttributeCompilation
         {
             writer.Write(Magic);
             writer.Write(Version);
-            writer.Write((byte)slots.Count);
+            writer.Write(checked((ushort)slots.Count));
             foreach (var slot in slots)
             {
                 writer.Write((byte)slot.Kind);
@@ -189,7 +188,6 @@ public static class PointAttributeCompilation
             }
         }
         if (particleUsed) nodes.Add(Node(RenderGraphSchema.ParticleKind, particle, "Point", 0, 0));
-        if (slots.Count > MaxSlots) throw new InvalidDataException($"Point Attributes '{owner.Name}' uses more than {MaxSlots} point inputs.");
         // Procedural Textures read by Point Textures are table entries, not graph values; a Point Texture's input wire goes
         // with it. Any other Procedural Texture in the card has nowhere to go.
         foreach (var texture in graph.Nodes.Where(node => ProceduralResourceSchema.Name(node.Kind) == "ProceduralTexture"))

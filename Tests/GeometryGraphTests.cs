@@ -204,9 +204,10 @@ internal static class GeometryGraphTests
         int[] Slots(string name) => [.. GeometryPlanWriter.Steps(ProceduralGeometryGraph.Read(GeometryGraphEdits.SetPoints(both, second, name)), _ => 0).Where(step => step.Copies is not null).Select(step => (int)step.Copies!.Slot)];
         Require(Slots("Ring") is [0, 0] && Slots("Line") is [0, 1], "One slot for each Point Set.");
         var many = ring;
-        foreach (var set in Enumerable.Range(0, ProceduralGeometryGraph.MaximumPointSets))
+        foreach (var set in Enumerable.Range(0, 40))
             many = GeometryGraphEdits.SetPoints(GeometryGraphEdits.Insert(many, Id(2), new(ProceduralGeometryGraph.CopyKind), out var added), added, "Set " + set);
-        Expect(many, "A Procedural Model can read 8 Point Sets; it has 9.");
+        var read = GeometryPlanWriter.Steps(ProceduralGeometryGraph.Read(many), _ => 0).Where(step => step.Copies is not null).Select(step => (int)step.Copies!.Slot).Order();
+        Require(read.SequenceEqual(Enumerable.Range(0, 41)) && ProceduralGeometryGraph.PointSetRows(ProceduralGeometryGraph.Read(many)).Length == 41, "#356: a model reads as many Point Sets as one wants: 41 slots.");
         // A Sweep along the same Point Set reads the same slot; another path does not need it.
         var tube = GeometryGraphEdits.SetSource(GeometryGraphEdits.Insert(ring, Id(4), new(ProceduralGeometryGraph.MergeKind), out var merge), Id(1), new(ProceduralGeometryGraph.ShapeKind));
         var branch = tube.Nodes.Single(node => tube.Connections.Any(edge => edge.SourceNodeId == node.Id && edge.TargetNodeId == merge && edge.TargetPortId == "geometry2")).Id;

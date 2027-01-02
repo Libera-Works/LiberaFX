@@ -35,8 +35,7 @@ namespace render_graph_detail {
 constexpr std::uint32_t kLbMagic = 0x4752464c; // "LFRG"
 constexpr std::uint16_t kLbVersion = 1;
 constexpr std::size_t kLbMaximumBytes = 1024 * 1024;
-constexpr std::size_t kLbMaximumInputs = 256;
-constexpr std::size_t kLbOutputBytes = 26; // the least an output has in the program
+constexpr std::size_t kLbInputBytes = 24, kLbOutputBytes = 26; // of an input, and the least of an output, in the program
 constexpr std::size_t kLbAttributeCount = 13;
 constexpr std::uint8_t kLbAttributeWidths[kLbAttributeCount]{3, 3, 3, 4, 2, 1, 1, 1, 1, 1, 1, 4, 3};
 

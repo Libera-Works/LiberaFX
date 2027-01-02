@@ -91,7 +91,7 @@ auto RenderGraphProgram::load(const void* bytes, std::size_t size,
     }
 
     const auto inputCount = reader.read<std::uint32_t>();
-    if (!reader.ok || inputCount > kLbMaximumInputs) return Result::InvalidBinary;
+    if (!reader.ok || inputCount > (size - reader.offset) / kLbInputBytes) return Result::InvalidBinary;
     impl->inputs.resize(inputCount);
     auto viewRows = 0u, drawRows = 0u;
     for (auto& input : impl->inputs) {

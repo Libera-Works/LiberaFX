@@ -99,6 +99,8 @@ internal static partial class PointSetCompilationTests
             "Declarations parse names and types (a missing type is Float).");
         foreach (var (bad, message) in new[] { ("Color:Float", "built-in"), ("Glow, Glow", "twice"), ("Glow:Int", "not Float"), ("1st", "must start") })
             Expect(() => PointAttributeColumns.Parse(bad), message);
+        Expect(() => PointAttributeColumns.Parse(new string('a', 59)), "has 59 letters; a name can have 58");
+        Require(PointAttributeColumns.MaximumNameLength + PointAttributeColumns.PinPrefix.Length == 63, "The pin of the longest name fits the runtime.");
         Require(PointAttributeColumns.Parse(string.Join(",", Enumerable.Range(0, 300).Select(i => $"A{i}"))).Count == 300, "A card declares as many attributes as one wants.");
 
         var layer = graph.Nodes.Single(node => node.Kind == GraphLayers.AttributeKind);
@@ -136,11 +138,19 @@ internal static partial class PointSetCompilationTests
         try { Check(Export<Advance>("libera_spawnable_host_advance")(host, .1, .1)); }
         finally { Check(Export<Release>("libera_spawnable_host_release")(host)); }
 
-        // #356: 40 attributes on one card, of which the last one has the wire: 41 outputs of one Render Graph, and Core takes them.
-        var texts = string.Join(", ", Enumerable.Range(0, 39).Select(i => $"A{i}:Float4").Append("Glow:Float"));
+        // #356: 40 attributes on one card, each with a noise of its own (past the 32 inputs of before) and the longest name at the end: 41 outputs of one Render Graph, and Core takes them.
+        var longest = new string('a', PointAttributeColumns.MaximumNameLength);
+        var names = Enumerable.Range(0, 38).Select(i => $"A{i}").Append(longest).ToArray();
+        var texts = string.Join(", ", names.Append("Glow").Select(name => $"{name}:Float"));
+        var noises = names.Select((_, i) => noise with { Id = Guid.NewGuid(), Parameters = [.. (noise.Parameters ?? []).Where(p => p.Id != "seed"),
+            new NodeParameterSnapshot("seed", "int", System.Text.Json.JsonSerializer.SerializeToElement(1000 + i))] }).ToArray();
         var manyOutput = declared with { Parameters = [.. declared.Parameters!.Where(p => p.Id != PointAttributeColumns.Parameter),
             new NodeParameterSnapshot(PointAttributeColumns.Parameter, "string", System.Text.Json.JsonSerializer.SerializeToElement(texts))] };
-        var manyValue = newValue with { Nodes = newValue.Nodes.Select(node => node.Id == output.Id ? manyOutput : node).ToArray() };
+        var manyValue = newValue with
+        {
+            Nodes = [.. newValue.Nodes.Select(node => node.Id == output.Id ? manyOutput : node), .. noises],
+            Connections = [.. newValue.Connections, .. names.Select((name, i) => new GraphConnectionSnapshot(noises[i].Id, output.Id, PointAttributeColumns.PinPrefix + name, "value"))]
+        };
         var many = graph with { Nodes = graph.Nodes.Select(node => node.Id != layer.Id ? node : node with { ChildGraph = layer.ChildGraph with
             { Nodes = layer.ChildGraph.Nodes.Select(item => item.Id == card.Id ? card with { ChildGraph = manyValue } : item).ToArray() } }).ToArray() };
         Require(PointSetTable.Extract(many).ColumnAttribute("Glow", "test") == PointAttributeColumns.FirstColumn + 39, "The fortieth attribute has the fortieth number.");
