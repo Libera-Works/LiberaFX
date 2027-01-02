@@ -70,7 +70,7 @@ dotnet run --project Editor/LiberaFx.csproj -c Release
 
 If the editor stops at start with `No precompiled XAML found for LiberaFx.App`, the XAML was not compiled into the build: delete the `bin` and `obj` folders and build again with `dotnet build Editor/LiberaFx.csproj`. Visual Studio's build acceleration causes this and is turned off in the project.
 
-To use the Unreal plugin from these sources, link it into your project once (Python 3.11 or later). Unreal builds it when you open the project, and `git pull` updates it:
+To use the Unreal plugin from these sources, choose **File → Install into an Engine Project…** in the editor, or link it into your project on the command line (Python 3.11 or later). Unreal builds it when you open the project, and `git pull` updates it:
 
 ```
 python Plugins/Unreal/Install-LiberaRuntimeForUnreal.py --project-path "C:/YourProject/YourProject.uproject" --link

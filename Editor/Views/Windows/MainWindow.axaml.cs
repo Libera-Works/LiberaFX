@@ -213,6 +213,9 @@ public partial class MainWindow : Window
     private async void OnCheckForUpdatesClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e) =>
         await RunWindowActionAsync(() => new UpdateWindow().ShowDialog(this));
 
+    private async void OnInstallPluginClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e) =>
+        await RunWindowActionAsync(() => new InstallPluginWindow().ShowDialog(this));
+
     private async Task CheckUpdatesOnStartupAsync()
     {
         if (!AppUpdateService.Shared.AutoCheckUpdates ||

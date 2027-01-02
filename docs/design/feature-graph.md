@@ -64,6 +64,7 @@ flowchart LR
     runs_on["Runs on: CPU or GPU"]
     graph_groups["Groups and Modules"]
     editor_shell["Editor Shell and Settings"]
+    engine_plugin_install["Installing the Engine Plugin"]
     project_files["Project Files and Revisions"]
     samples["Authoring Samples"]
     sample_checks["Checks of Every Sample"]
@@ -456,6 +457,7 @@ flowchart LR
   graph_groups --> vfx_program
   graph_groups --> graph_editor
   editor_shell --> graph_editor
+  engine_plugin_install --> editor_shell
   project_files --> graph_model
   samples --> cpu_particles
   samples --> gpu_particles
@@ -1065,7 +1067,7 @@ Inline groups, group assets/library, exposed group parameters and the standard m
 Application shell: main window, docking and layout presets, settings, themes, fonts, localization, startup and updates.
 
 - Depends on: `graph-editor`
-- Used by: `docs-capture`, `extensions`, `third-party-notices`
+- Used by: `docs-capture`, `engine-plugin-install`, `extensions`, `third-party-notices`
 - Files: `Tests/LanguageSwitchTests.cs`, `Tools/Test-UntranslatedTexts.py`, `Editor/Views/HandlerFailure.cs`, `Editor/App.axaml`, `Editor/App.axaml.cs`, `Editor/Program.cs`, `Editor/ViewLocator.cs`, `Editor/app.manifest`, `Editor/LiberaFx.csproj`, `LiberaFx.slnx`, `Tools/Test-Solution.py`, `Editor/ViewModels/Main/MainViewModel.cs`, `Editor/ViewModels/Main/MainViewModel.Archive.cs`, `Editor/ViewModels/Main/MainViewModel.FileOperations.cs`, `Editor/ViewModels/Main/MainViewModel.Layouts.cs`, `Editor/ViewModels/Main/MainViewModel.ProjectPaths.cs`, `Editor/ViewModels/Main/DockFactory*.cs`, `Editor/Views/DocumentTabTemplates.cs`, `Editor/ViewModels/Main/EditorWorkPaneViewModel.cs`, `Editor/ViewModels/Main/ToolPaneViewModel.cs`, `Editor/ViewModels/Main/ViewModelBase.cs`, `Editor/ViewModels/Main/WindowLayoutsViewModel.cs`, `Editor/Views/EditorChrome.axaml`, `Editor/Views/Windows/AboutWindow*`, `Editor/Views/Windows/ColorEditorWindow*`, `Editor/Views/Windows/HelpWindow*`, `Editor/Views/Windows/LogWindow*`, `Editor/Views/Windows/MainWindow.axaml*`, `Editor/Views/Windows/SettingsWindow*`, `Editor/Views/Windows/SplashArtwork*`, `Editor/Views/Windows/SplashWindow*`, `Editor/Views/Windows/StartupSetupWindow*`, `Editor/Views/Windows/UnsavedChanges*`, `Editor/Views/Windows/UpdateWindow*`, `Editor/Views/Windows/WindowLayoutsWindow*`, `Editor/Services/Settings/**`, `Editor/Models/Appearance/**`, `Editor/Models/WindowLayoutPreset.cs`, `Editor/Assets/ColorSchemes/**`, `Editor/Assets/Brand/**`, `Editor/Assets/*.ico`, `Editor/Services/Extensions/EditorLog.cs`, `Editor/Services/Extensions/LogTextExporter.cs`, `Tests/DockLayoutTests.cs`, `Tests/LanguageWindowsTests.cs`, `Tests/InputHeightTests.cs`, `Tests/ParameterRowTests.cs`, `Tests/ListRowTests.cs`, `Editor/Views/Controls/SearchRow.cs`, `Tests/ColorSchemeTests.cs`, `Editor/Views/Controls/ParameterRow.cs`, `Editor/Views/Controls/NumberCell.cs`, `Tests/InputHeightPictures.cs`, `Editor/Models/Appearance/InputSize*.cs`, `Editor/Views/LanguageTexts.cs`, `Editor/Views/Controls/ComboBoxTexts.cs`, `Tests/SettingsFontsTests.cs`, `Tests/AppUpdateServiceTests.cs`, `Tests/EditorAppearanceAudit.cs`, `Editor/Views/EditorBars*`, `Editor/Views/Controls/Explanation.cs`, `Editor/Views/Timeline/ScaleText.cs`, `Tests/EditorSpacingTests*.cs`
 - Translations: `Editor.*`, `Layouts.*`, `Logs.*`
 
@@ -1073,6 +1075,19 @@ Application shell: main window, docking and layout presets, settings, themes, fo
 | --- | --- | --- |
 | UI | .NET | `--window-layout` (smoke), `--settings-fonts`, `--language-startup`, `--language-switch`, `--language-windows`, `--input-height`, `--parameter-rows`, `--list-rows`, `--color-schemes`, `--editor-spacing` |
 | Logic | .NET | `--authoring-batch` |
+
+#### Installing the Engine Plugin (`engine-plugin-install`)
+
+Puts the plugin of Unreal, Unity or Godot into a project from the editor, or updates it, without replacing what the user changed.
+
+- Depends on: `editor-shell`
+- Used by: nothing
+- Files: `Editor/Services/EnginePlugins/**`, `Editor/Views/Windows/InstallPluginWindow.cs`, `Editor/Services/Settings/FileDownload.cs`, `Tools/Packaging/copy-ready.json`, `Tests/EnginePluginTests.cs`
+- Translations: `EnginePlugin.*`
+
+| Layer | Kind | Tests |
+| --- | --- | --- |
+| UI | .NET | `--engine-plugins` (smoke) |
 
 #### Project Files and Revisions (`project-files`)
 
@@ -2938,6 +2953,7 @@ A view marked *no UI test* is not constructed by any test; the listed tests are 
 | `Effect` | `effect-node` |
 | `Emission` | `cpu-particles` |
 | `EngineFeature` | `target-renderers` |
+| `EnginePlugin` | `engine-plugin-install` |
 | `EnumBranches` | `lifecycle-signals` |
 | `ExecutionDebug` | `execution-debugger` |
 | `Extensions` | `extensions` |
