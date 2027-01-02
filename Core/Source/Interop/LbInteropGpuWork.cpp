@@ -1,5 +1,6 @@
 // #574 the GPU work lists through the C ABI (liberafx/GpuWork.h).
 #include "LbInteropFluidSettings.h"
+#include "LbInteropGpuWorkPlaces.h"
 #include "LbInteropGpuWorkSettings.h"
 #include "LbInteropMaterialParameters.h"
 #include "liberafx/LiberaFX.h"
@@ -946,8 +947,10 @@ LiberaResult LIBERA_INTEROP_CALL libera_gpu_work_make(LiberaGpuWorkHandle handle
         !sized(inputs->metaballs, inputs->metaballsCount) || !sized(inputs->boxes, inputs->boxCount) || !sized(inputs->reaches, inputs->reachCount) ||
         !stepReadable(*inputs) || !fluidsReadable(*inputs) || !lightsReadable(*inputs) || !picturesReadable(*inputs))
         return LIBERA_INVALID_ARGUMENT;
-    if (!readable(*inputs, inputs->instances, inputs->instancesCount) || !readable(*inputs, inputs->parameters, inputs->parametersCount))
-        return LIBERA_INVALID_ARGUMENT;
+    if (!readable(*inputs, inputs->instances, inputs->instancesCount) || !readable(*inputs, inputs->parameters, inputs->parametersCount) ||
+        !readable(*inputs, inputs->modelPlaces, inputs->modelPlacesCount)) return LIBERA_INVALID_ARGUMENT;
+    for (auto index = 0u; index < inputs->modelPlacesCount; ++index)
+        if (!inputs->modelPlaces[index].state) return LIBERA_INVALID_ARGUMENT;
     for (auto index = 0u; index < inputs->graphCount; ++index)
     {
         const auto& graph = inputs->graphs[index];
@@ -972,6 +975,8 @@ LiberaResult LIBERA_INTEROP_CALL libera_gpu_work_make(LiberaGpuWorkHandle handle
         if (!rowsKnown(*inputs, true)) return LIBERA_INVALID_ARGUMENT;
         for (auto index = 0u; index < inputs->sortCount; ++index) addSort(*builder, *inputs, inputs->sorts[index]);
         for (auto index = 0u; index < inputs->instancesCount; ++index) addInstances(*builder, *inputs, inputs->instances[index]);
+        for (auto index = 0u; index < inputs->modelPlacesCount; ++index)
+            addModelPlaces(*builder, inputs->modelPlaces[index], orderOf(*inputs, inputs->modelPlaces[index].sort));
         for (auto index = 0u; index < inputs->parametersCount; ++index)
             if (!addParameters(*builder, *inputs, inputs->parameters[index])) return LIBERA_INVALID_ARGUMENT;
         for (auto index = 0u; index < inputs->metaballsCount; ++index) addMetaballs(*builder, *inputs, inputs->metaballs[index]);

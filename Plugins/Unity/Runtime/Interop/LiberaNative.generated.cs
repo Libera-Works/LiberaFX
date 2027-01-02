@@ -878,6 +878,28 @@ namespace LiberaFx
         internal double age, life;
     }
 
+    [StructLayout(LayoutKind.Sequential, Pack = 8)]
+    internal unsafe partial struct NativeCpuParticlePlace
+    {
+        internal uint slot, mark;
+    }
+
+    [StructLayout(LayoutKind.Sequential, Pack = 8)]
+    internal unsafe partial struct NativeCpuParticlePlaceEntry
+    {
+        internal uint before, now, mark, reserved;
+    }
+
+    [StructLayout(LayoutKind.Sequential, Pack = 8)]
+    internal unsafe partial struct NativeCpuParticlePlaceMember
+    {
+        internal ulong frame;
+        internal uint salt;
+        internal fixed uint tables[2];
+        internal fixed uint first[2];
+        internal uint reserved;
+    }
+
     // liberafx/Fields.h
     [StructLayout(LayoutKind.Sequential, Pack = 8)]
     internal unsafe partial struct NativeExternalFieldShape
@@ -1623,6 +1645,25 @@ namespace LiberaFx
     }
 
     [StructLayout(LayoutKind.Sequential, Pack = 8)]
+    internal unsafe partial struct NativeGpuWorkModelPlacesState
+    {
+        internal ulong frame;
+        internal uint started, follows, table, reserved;
+        internal fixed double origin[6];
+    }
+
+    [StructLayout(LayoutKind.Sequential, Pack = 8)]
+    internal unsafe partial struct NativeGpuWorkModelPlaces
+    {
+        internal uint structSize, owner, sort, particles, instances, placeEntries;
+        internal fixed uint tables[2];
+        internal uint places, count, particleBase, particleLayout, entries, discontinuity, groups, groupsOffset;
+        internal ulong frame;
+        internal fixed double origin[3];
+        internal NativeGpuWorkModelPlacesState* state;
+    }
+
+    [StructLayout(LayoutKind.Sequential, Pack = 8)]
     internal unsafe partial struct NativeGpuWorkParameters
     {
         internal uint structSize, owner, sort, outputs, groups, groupsOffset, blockCount, channels;
@@ -1955,6 +1996,8 @@ namespace LiberaFx
         internal uint fluid3DLightCount, proceduralCount;
         internal NativeGpuWorkFluid3DLight* fluid3DLights;
         internal NativeGpuWorkProcedural* procedurals;
+        internal uint modelPlacesCount, reserved;
+        internal NativeGpuWorkModelPlaces* modelPlaces;
     }
 
     // liberafx/GpuFrame.h
@@ -3148,6 +3191,7 @@ namespace LiberaFx
         internal const int LIBERA_GPU_WORK_MODULE_REACH = 21;
         internal const int LIBERA_GPU_WORK_MODULE_PARTICLES = 22;
         internal const int LIBERA_GPU_WORK_MODULE_FAKE_LIGHT_ROWS = 24;
+        internal const int LIBERA_GPU_WORK_MODULE_MODEL_PLACES = 25;
         internal const int LIBERA_GPU_WORK_MODULE_FLUID3D = 32;
         internal const int LIBERA_GPU_WORK_MODULE_FLUID3D_SURFACE_EVENTS = 33;
         internal const int LIBERA_GPU_WORK_MODULE_FLUID3D_VOLUME_TEXTURE = 34;
@@ -3859,6 +3903,16 @@ namespace LiberaFx
         internal static extern NativeResult libera_spawnable_host_scoped_cpu_particle_at(ulong host, byte* containerId, ulong instanceId, byte* systemId, uint index, out NativeCpuParticleSnapshot @out);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern NativeResult libera_spawnable_host_cpu_particle_drops(ulong host, out ulong outSpawns, out ulong outEvents, out ulong outSignals);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern NativeResult libera_spawnable_host_scoped_cpu_particle_places(ulong host, byte* containerId, ulong instanceId, byte* systemId, uint first, NativeCpuParticlePlace* places, uint capacity, out uint outWritten);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern NativeResult libera_cpu_particle_place_entries(ref NativeCpuParticlePlaceMember inOutMember, uint tables, ulong frame, NativeCpuParticlePlace* places, uint count, NativeCpuParticlePlaceEntry* entries, ref uint inOutFirst);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern NativeResult libera_drawn_places_create(out IntPtr outPlaces);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern void libera_drawn_places_destroy(IntPtr places);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern NativeResult libera_drawn_places_frame(IntPtr places, ulong frame, uint discontinuity, NativeCpuParticlePlace* particles, double* ages, float* drawn, uint count, float* before);
 
         // liberafx/Fields.h
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]

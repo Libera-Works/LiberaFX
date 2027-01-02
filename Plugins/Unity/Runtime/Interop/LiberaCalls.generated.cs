@@ -456,6 +456,16 @@ namespace LiberaFx.Unity
             return LiberaNative.libera_spawnable_host_cpu_particle_drops(Host, out spawns, out events, out signals);
         }
 
+        internal NativeResult ScopedCpuParticlePlaces(byte[] containerId, ulong instanceId, byte[] systemId, uint first, NativeCpuParticlePlace[] places, uint capacity, out uint written)
+        {
+            written = default;
+            if (containerId != null && containerId.Length != 16 || systemId != null && systemId.Length != 16) return NativeResult.InvalidArgument;
+            fixed (byte* containerIdAt = containerId)
+            fixed (byte* systemIdAt = systemId)
+            fixed (NativeCpuParticlePlace* placesAt = places)
+                return LiberaNative.libera_spawnable_host_scoped_cpu_particle_places(Host, containerIdAt, instanceId, systemIdAt, first, placesAt, capacity, out written);
+        }
+
         internal NativeResult SetGpuFieldSourceById(uint source, ulong[] tags, uint tagCount, double[] points, ulong[] ids, uint count)
         {
             fixed (ulong* tagsAt = tags)

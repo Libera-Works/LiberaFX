@@ -1445,6 +1445,82 @@
       ]
     },
     {
+      "module": "gpu-model-places",
+      "moduleVersion": 1,
+      "profile": "compute",
+      "path": "Runtime/Resources/LiberaGpuModelPlaces.compute",
+      "sources": [
+        "Runtime/Gpu/Modules/LiberaGpuModelPlacesModule.generated.cs"
+      ],
+      "bindings": [
+        {
+          "name": "Particles",
+          "engineName": "_Particles",
+          "slot": -1
+        },
+        {
+          "name": "Instances",
+          "engineName": "_Instances",
+          "slot": -1
+        },
+        {
+          "name": "Order",
+          "engineName": "_Order",
+          "slot": -1
+        },
+        {
+          "name": "Entries",
+          "engineName": "_Entries",
+          "slot": -1
+        },
+        {
+          "name": "Before",
+          "engineName": "_Before",
+          "slot": -1
+        },
+        {
+          "name": "Now",
+          "engineName": "_Now",
+          "slot": -1
+        },
+        {
+          "name": "Places",
+          "engineName": "_Places",
+          "slot": -1
+        },
+        {
+          "name": "Capacity",
+          "engineName": "_Capacity",
+          "slot": -1
+        },
+        {
+          "name": "ParticleBase",
+          "engineName": "_ParticleBase",
+          "slot": -1
+        },
+        {
+          "name": "ParticleLayout",
+          "engineName": "_ParticleLayout",
+          "slot": -1
+        },
+        {
+          "name": "TableEntries",
+          "engineName": "_TableEntries",
+          "slot": -1
+        },
+        {
+          "name": "Options",
+          "engineName": "_Options",
+          "slot": -1
+        },
+        {
+          "name": "Shift",
+          "engineName": "_Shift",
+          "slot": -1
+        }
+      ]
+    },
+    {
       "module": "gpu-particle-blend",
       "moduleVersion": 2,
       "profile": "compute",

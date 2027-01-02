@@ -1,0 +1,52 @@
+{
+  // #573 (docs/design/model-velocity.md): where each model of a draw was in the frame before, for the engine's motion vectors. Runs after
+  // the instances are built (gpu-model-instances), and only while a view asks for motion vectors. Writes the matrix of the frame before for
+  // every instance, and the table that the next frame reads. The rule is that of LbDrawnPlaces.h.
+  "schemaVersion": 1,
+  "id": "gpu-model-places",
+  "version": 1,
+  "prefix": "LiberaGpuModelPlaces",
+  "source": "GpuModelPlaces.lsl",
+  "imports": [ "../GpuShared/GpuLayout.generated.lsl", "../GpuShared/InstanceLayout.generated.lsl" ],
+  "resources": [
+    { "name": "Particles", "kind": "buffer", "type": "LiberaParticle", "rows": true, "layout": "ParticleLayout" },
+    // As gpu-model-instances wrote them, in draw order.
+    { "name": "Instances", "kind": "buffer", "type": "float4" },
+    // #168 (key, slot) in draw order; one dummy entry when unsorted.
+    { "name": "Order", "kind": "buffer", "type": "uint2" },
+    // CPU particles (liberafx::PlaceEntry): the entry in the table before, the entry in the new one, the mark. GPU particles have their
+    // slot and their Seed; one dummy entry then.
+    { "name": "Entries", "kind": "buffer", "type": "uint4" },
+    // The tables, four rows an entry: the three rows of the instance; then mark, age (bits), the number of the frame.
+    { "name": "Before", "kind": "buffer", "type": "uint4" },
+    { "name": "Now", "kind": "rwBuffer", "type": "uint4" },
+    // Three rows for each instance: where it was, relative to the origin of this frame. Where it is now for one that was not drawn then.
+    { "name": "Places", "kind": "rwBuffer", "type": "float4" }
+  ],
+  "constants": [
+    { "name": "Capacity", "type": "uint" },
+    // #278: the system's first particle in its pool (0 for a system with its own buffers).
+    { "name": "ParticleBase", "type": "uint" },
+    // The layout word of the particles (GpuShared/GpuLayout.generated.lsl): which rows of 16 bytes each has.
+    { "name": "ParticleLayout", "type": "uint" },
+    // Entries in each table.
+    { "name": "TableEntries", "type": "uint" },
+    // x sorted, y the particles are the CPU's (Entries), z Before is a table of the frame directly before, w the number of that frame.
+    { "name": "Options", "type": "uint4" },
+    // The origin of the places in Before, seen from the origin of this frame.
+    { "name": "Shift", "type": "float4" }
+  ],
+  "kernels": [
+    { "name": "Places", "threads": [64, 1, 1] }
+  ],
+  "profiles": {
+    "compute": {
+      "outputs": {
+        "unreal": { "path": "Shaders/Private/LiberaGpuModelPlaces.usf",
+          "modulePath": "Source/LiberaGpuRuntime/Private/Modules/LiberaGpuModelPlacesModule.generated.cpp" },
+        "unity": { "path": "Runtime/Resources/LiberaGpuModelPlaces.compute",
+          "modulePath": "Runtime/Gpu/Modules/LiberaGpuModelPlacesModule.generated.cs" }
+      }
+    }
+  }
+}

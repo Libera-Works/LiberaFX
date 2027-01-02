@@ -70,6 +70,7 @@ add_library(liberafx_runtime STATIC
     Source/Gpu/LbGpuWorkFluids.cpp
     Source/Gpu/LbGpuWorkTopology.cpp
     Source/Gpu/LbGpuWorkLights.cpp
+    Source/Gpu/LbGpuWorkModelPlaces.cpp
     Source/Gpu/LbGpuWorkMetaballs.cpp
     Source/Gpu/LbGpuWorkParticles.cpp
     Source/Gpu/LbGpuWorkPointSets.cpp
@@ -266,6 +267,7 @@ set(LIBERAFX_C_SOURCES
     Source/Interop/LbInteropLodViews.cpp
     Source/Interop/LbInteropMath.cpp
     Source/Interop/LbInteropMetaball.cpp
+    Source/Interop/LbInteropModelPlaces.cpp
     Source/Interop/LbInteropPackage.cpp
     Source/Interop/LbInteropParticleFields.cpp
     Source/Interop/LbInteropParticleSprite.cpp

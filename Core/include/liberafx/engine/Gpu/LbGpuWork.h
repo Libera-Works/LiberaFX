@@ -28,13 +28,13 @@ enum class Module : std::uint32_t { ParticleSort = 0, InstanceParameters = 1, Sp
     PointSetParticles = 6, PointSetTopology = 7, PointSetInstall = 8,
     DrawBox = 9, StripBox = 10, Constraint = 11, FieldReduce = 12, FieldGather = 13,
     Topology = 14, TopologyCustom = 15, TopologyInterpolate = 16, TopologyRender = 17, TopologySurface = 18, Metaball = 19, ParticleBlend = 20, Reach = 21, Particles = 22, LiveInstances = 23,
-    FakeLightRows = 24,
+    FakeLightRows = 24, ModelPlaces = 25,
     Fluid3D = 32, Fluid3DSurfaceEvents = 33, Fluid3DVolumeTexture = 34, Fluid2D = 35, Fluid3DLight = 36,
     Procedural = 37 };
 
 // The dispatches of one stage and step never read what another of them writes, so an executor may record those of several systems together (#336).
 // None: work that is never shared.
-enum class Stage : std::uint32_t { RenderGraph = 0, Sort = 1, SpriteInstances = 2, ModelInstances = 3, InstanceParameters = 4, None = 5 };
+enum class Stage : std::uint32_t { RenderGraph = 0, Sort = 1, SpriteInstances = 2, ModelInstances = 3, InstanceParameters = 4, None = 5, ModelPlaces = 6 };
 
 inline constexpr std::uint32_t kLbUnbound = 0xffffffffu; // a binding that the kernel does not read
 inline constexpr std::uint32_t kLbTexture = 1;           // Resource::kind
@@ -204,6 +204,43 @@ LIBERA_RUNTIME_CORE_API auto addSpriteInstances(Builder& builder, const Instance
     const IndirectGroups& indirect = {}) -> SpriteResources;
 LIBERA_RUNTIME_CORE_API void addModelInstances(Builder& builder, const InstancesInput& input, const InstanceBuffers& buffers,
     const IndirectGroups& indirect = {});
+
+// ---- Where the models of a draw were in the frame before (#573; GpuModelPlaces.lsl, docs/design/model-velocity.md) ----
+// For the engine's motion vectors. Asked for only while a view wants them, and never for a draw whose materials all blend: then there is
+// no step, and the engine keeps none of these buffers. The rule is that of LbDrawnPlaces.h.
+
+inline constexpr std::uint32_t kLbPlaceEntryBytes = 64;    // of an entry of a table
+inline constexpr std::uint32_t kLbInstancePlaceBytes = 48; // of an instance in places: the three rows of a matrix
+
+struct ModelPlacesInput {
+    std::uint32_t structSize = sizeof(ModelPlacesInput);
+    std::uint32_t count = 0;                  // instances, one for each particle
+    std::uint32_t particleBase = 0, particleLayout = 0; // as in SortInput
+    std::uint32_t entries = 0;                // in each of the two tables: the slots of the system, or the rows of addPlaceEntries
+    std::uint32_t discontinuity = 0;          // 1: the game said that the draw did not move here but was put here: no movement in this frame
+    std::uint64_t frame = 0;                  // of the engine: one more for each
+    double origin[3] = {};                    // that the instances are relative to, in the units of the host
+};
+
+// The external buffers, by index. The two tables are of the same size, and the draw keeps them. After new ones its state is {} again.
+struct ModelPlacesBuffers {
+    std::uint32_t particles = 0, instances = 0;
+    std::uint32_t order = kLbUnbound;         // as in InstanceBuffers
+    std::uint32_t placeEntries = kLbUnbound;  // CPU particles: liberafx::PlaceEntry for each; GPU particles: none
+    std::uint32_t tables[2] = {};
+    std::uint32_t places = 0;                 // written: kLbInstancePlaceBytes for each instance, relative to origin
+};
+
+// Of one draw and its two tables. Zero at first.
+struct ModelPlacesState {
+    std::uint64_t frame = 0;
+    std::uint32_t started = 0, follows = 0, table = 0, reserved = 0;
+    double origin[2][3] = {};
+};
+
+// Adds the pass, after addModelInstances.
+LIBERA_RUNTIME_CORE_API void addModelPlaces(Builder& builder, const ModelPlacesInput& input, const ModelPlacesBuffers& buffers,
+    ModelPlacesState& state, const IndirectGroups& indirect = {});
 
 // ---- Only the live instances of a draw (#295; GpuLiveInstances.lsl) ----
 // For an engine that draws one instance for each slot otherwise and can take the number of instances from a buffer. The counts are the
