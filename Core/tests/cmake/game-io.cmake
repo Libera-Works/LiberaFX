@@ -35,7 +35,9 @@ endif()
 # The second object that gets a host from the pool tells the game what a new host tells.
 if(LIBERAFX_RUNTIME_FIXTURE_ROOT)
     add_executable(liberafx_pooled_play_tests tests/Host/PooledPlayTests.cpp)
-    target_link_libraries(liberafx_pooled_play_tests PRIVATE liberafx_runtime)
+    target_link_libraries(liberafx_pooled_play_tests PRIVATE liberafx_block_writer liberafx_runtime)
+    target_compile_definitions(liberafx_pooled_play_tests PRIVATE
+        LIBERAFX_SPAWNABLE_HOST_HEADER="${CMAKE_CURRENT_SOURCE_DIR}/include/liberafx/engine/Host/LbSpawnableHost.h")
     add_test(NAME liberafx_pooled_play_tests COMMAND liberafx_pooled_play_tests "${LIBERAFX_RUNTIME_FIXTURE_ROOT}/gameio"
         "${LIBERAFX_RUNTIME_FIXTURE_ROOT}/globals" "${LIBERAFX_RUNTIME_FIXTURE_ROOT}/effect-node" "${LIBERAFX_RUNTIME_FIXTURE_ROOT}/lifecycle")
 endif()

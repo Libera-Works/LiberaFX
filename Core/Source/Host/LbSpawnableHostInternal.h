@@ -13,7 +13,7 @@
 #include "liberafx/engine/Host/LbFrameInputs.h"
 #include "liberafx/engine/Host/LbSpawnableHost.h"
 #include "LbRunningList.h"
-#include "LbPlayRecord.h"
+#include "LbSpawnableHostPlay.h"
 #include "LbScopeRecord.h"
 #include "LbTicks.h"
 #include "liberafx/engine/Vm/LbVfxRuntime.h"
@@ -244,7 +244,7 @@ auto passthroughDescriptor(CustomNodeDescriptor &out) noexcept -> void;
 } // namespace liberafx::spawnable_host_detail
 
 namespace liberafx {
-struct SpawnableHost::Impl final {
+struct SpawnableHost::Impl final : spawnable_host_detail::HostPlay {
   // #251: measured effect-world advance time (scheduling only): the last sample and its EWMA, negative until measured.
   double lastAdvanceSeconds = -1, measuredAdvanceSeconds = -1;
   // #271: the editor's cost measurement (LbCostTiming.h); null while off.
@@ -351,7 +351,6 @@ struct SpawnableHost::Impl final {
     void place(double at) noexcept;
   };
   OwnerWay *ownerWay = nullptr; // of the running advance
-  std::array<double, 16> passedOwner{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1}; // the owner at the last boundary
   void attachWorld(CpuParticleWorld &world, const std::uint8_t *group = nullptr) noexcept {
     world.tellsValuesTo(packageData, &pointSetMessages, group);
     world.usePointSetMeshes(&pointSetMeshes, &pointSetMessages);
@@ -388,7 +387,13 @@ struct SpawnableHost::Impl final {
     std::uint64_t gpuFrame = 0; // the last gpuFrames with this scope, and its index there
     std::uint32_t gpuFrameScope = 0;
   };
-  struct TemplateState final {
+  // What one play changes of a group, as HostPlay.
+  struct TemplatePlay {
+    bool qualityStopped = false; // #231: since the last advance boundary: its instances were ended, spawns are dropped and counted
+    std::uint64_t qualitySkippedSpawns = 0;
+    bool rehearsed = false; // #579: rehearseGroups has started it
+  };
+  struct TemplateState final : TemplatePlay {
     const SpawnablePackageTemplate *data = nullptr;
     std::uint8_t depth = 1;
     Program program;
@@ -413,12 +418,7 @@ struct SpawnableHost::Impl final {
     using ParameterOverride = ProgramInputValue;
     std::vector<ParameterOverride> parameterOverrides;
     spawnable_host_detail::CurveStore curveOverrides;
-    // #231 (docs/design/quality-lod.md §8.1): bit t = the Spawnable Group is stopped at quality tier t; qualityStopped:
-    // stopped since the last advance boundary (its instances were ended, spawns are dropped and counted).
-    std::uint8_t stoppedTiers = 0;
-    bool qualityStopped = false;
-    bool rehearsed = false; // #579: rehearseGroups has started it
-    std::uint64_t qualitySkippedSpawns = 0;
+    std::uint8_t stoppedTiers = 0; // #231 (docs/design/quality-lod.md §8.1): bit t = the Spawnable Group is stopped at quality tier t
     std::vector<std::uint64_t> sentSignals; // #352: per Game I/O port, by all instances since the effect started; empty without one
     // #290: a Destroy or a Signal of its instances is wired in the owner's graph, so they can start something there.
     bool leadsOn = false;
@@ -466,24 +466,13 @@ struct SpawnableHost::Impl final {
   auto gpuStopped(const std::uint8_t *containerId, const std::uint8_t *systemId) const noexcept -> bool;
   // At each advance boundary: groups whose tier stops them end their instances and drop spawns from now on.
   auto applyQualityStops() -> Result;
-  // #233 (quality-lod.md §8.3): the package's "budget" settings, the game's priority override and the world's last
-  // decision. budgetStopped: the decision is Stopped (every group and system stops like a Stop row at this boundary).
-  BudgetSettings budgetSettings;
-  bool budgetPriorityOverridden = false;
-  std::int32_t budgetPriorityOverride = 0;
-  BudgetReport budgetReport;
-  BudgetEpoch budgetEpoch;           // the world's reset counter the report was applied under (null: none)
-  std::uint64_t budgetEpochSeen = 0; // its value then
+  BudgetSettings budgetSettings; // #233 (quality-lod.md §8.3): the package's "budget" settings
   // The report in force: Run (reason None) once the world removed its budget since it was applied.
   auto currentBudget() const noexcept -> BudgetReport;
   static auto readBudget(const blocks::Block &draws, BudgetSettings &out) -> Result;
   // #289 (instance-tags-and-time.md): the package's game tags, the instance's set (package first, then the creation
   // tags), hidden / frozen by the game, the Stop Signal already sent, and the effect world that advanced the host.
   std::vector<std::string> packageGameTags, gameTags;
-  bool gameHidden = false, gameFrozen = false;
-  // LbStateSignals.cpp (#352).
-  spawnable_host_detail::PlayRecord play;
-  GoneReason instanceEnd = GoneReason::Ended; // of the instances that leave now
   struct InstanceEnd final { // another reason for a while
     Impl &host;
     GoneReason before;
@@ -496,7 +485,6 @@ struct SpawnableHost::Impl final {
   void passSender(TemplateState *owner, std::uint64_t scopeTag) noexcept;
   auto markSender(std::uint64_t scopeTag) noexcept -> Result;
   void tellGone(const InstanceInfo &instance, GoneReason reason) noexcept;
-  NameId stopSignalSent;
   EffectWorld *effectWorld = nullptr;
   static auto readGameTags(const blocks::Block &draws, std::vector<std::string> &out) -> Result;
   // #394: what the host reads from the package's render configurations, once for each EffectPlan (LbEffectPlan.cpp).
@@ -521,7 +509,6 @@ struct SpawnableHost::Impl final {
       -> std::shared_ptr<const RenderFacts>;
   auto useFacts(const RenderFacts &facts) -> Result;
   void readRadialBlurs(); // rootBlurs and each template's blurs, for the Feature Level of now
-  void resetGameState() noexcept;
   struct SignalInputContext final {
     std::array<std::uint8_t, 16> typeId{};
     spawnable_host_detail::SignalInputCallbackContext callback;
@@ -555,8 +542,6 @@ struct SpawnableHost::Impl final {
   void findPointSetCurveSlots();
   SpawnableHostOptions options;
   std::vector<CustomNodeDescriptor> projectDescriptors;
-  bool executionDebugAttached = false;
-  bool instanceDebugAttached = false; // an instance had a debugger once: only then supportsSharedExecution looks at each
   bool callbackReuseSafe = true, callbackWorkerSafe = true, callbackPreparationSafe = true;
   void configureExecutionSafety() noexcept;
   Result recycleCpuWorld(TemplateState &state, InstanceInfo &instance) noexcept;
@@ -566,36 +551,17 @@ struct SpawnableHost::Impl final {
   Result prepareIdleCpuWorlds(TemplateState &state, std::size_t target) noexcept;
   std::vector<std::unique_ptr<TemplateState>> templates;
   std::vector<GeneratorCapture> captureScratch; // applyCaptures, every live instance every frame: no allocation
-  CpuParticleWorld::Drops retiredDrops{}; // #109: drops of instances that already ended
   // #128 statistics (LbSpawnableHostStatistics.cpp): counts of ended scopes, the engine's report, advance timing.
   std::vector<SystemStatistics> retiredSystems;
   // Local Fields (#120): captureWorldFields' scratch, reserved by preparePoolStorage so a frame does not allocate.
   // Owners are (scopeTag, instance) sorted by tag; scope times hold one scope's age chain.
   static constexpr std::size_t kLbMaxScopeDepth = 64;
-  // #196 / #257: valued signal firings (root and instance) accepted between two advances, the limit
-  // (options.valuedSignalFiringsPerFrame, until somebody sets another for this play) and the firings it rejected since the host started (statistics).
-  std::uint32_t valuedSignalFirings = 0, signalValueLimit = options.valuedSignalFiringsPerFrame;
-  std::uint64_t valuedSignalRejects = 0;
   mutable std::vector<std::pair<std::uint64_t, const InstanceInfo *>> captureOwners;
   void gatherFieldOwners() const; // fills captureOwners
   void readFieldNumbers() const; // after gatherFieldOwners: those that nodes give, from the scopes that own them to the others
   auto findFieldOwner(std::uint64_t tag) const noexcept -> const InstanceInfo *; // null: none, or the root
   mutable std::vector<double> captureScopeTimes;
   mutable std::vector<std::uint64_t> bindScopes;
-  CpuParticleWorld::FieldTruncations retiredTruncations{};
-  EngineStatistics engineStatistics{};
-  bool statisticsDue = true; // takeStatisticsTurn: the first frame, or a group started or ended
-  double statisticsAt = 0;   // realElapsed of the last turn
-  // Up to the last counter that an engine adds to: a counter of Core's own costs a host nothing here.
-  static constexpr std::size_t kLbEngineCounts = [] {
-    auto count = std::size_t{};
-    for (auto index = std::size_t{}; index < limits::kLbCounterCount; ++index)
-      if (limits::kLbCounters[index].engine) count = index + 1;
-    return count;
-  }();
-  std::array<std::uint64_t, kLbEngineCounts> engineCounts{};
-  std::uint64_t advanceCount = 0, advanceLastNs = 0, advanceMaxNs = 0, advanceTotalNs = 0;
-  void resetStatistics() noexcept;
   // The sources outlive the host or its life: nobody reads them any more, so the lists leave them out (LbSpawnableHostParticleFields.cpp).
   void disconnectGpuSources() noexcept;
   // #145: drops what the last user handed the host (LbSpawnableHostPool.cpp).
@@ -610,35 +576,22 @@ struct SpawnableHost::Impl final {
   spawnable_host_detail::AlignedBuffer rootDefaults;
   std::optional<Instance> rootInstance;
   std::unique_ptr<CpuParticleWorld> cpuParticles;
-  CpuParticleWorld *activeCpuParticles = nullptr;
-  SpawnableHost *startsAlone = nullptr; // in its first step alone: startRoot captures its Fields, once its graph has values
   // #103 Engine Mesh Point Sets: every CPU world of this host reads this slot (usePointSetMeshes).
   std::shared_ptr<const PointSetMeshes> pointSetMeshes = std::make_shared<PointSetMeshes>();
   std::vector<bone_points::Slot> boneSlots; // #165: External Points slots that bones fill (setPointSetBones)
-  std::array<double, 16> boneOwner{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1}; // #165: the owner in the world, metres
-  bool boneOwnerJumped = false;
-  bool ownerJumped = false; // #437: until a step has run; read by every CPU world (useEmitterJump)
-  bool ownerRested = false; // the owner went elsewhere while the effect stood still (noteStillOwner); lives as long as ownerJumped
-  bool resumed = false;     // after a pause, until the next advance
-  std::uint64_t stepNumber = 0; // #624: of the step that runs, from 1 (useEmitterJump)
   std::vector<shared_points::Read> sharedPointReads; // #201: what the package reads, gathered once by initialize
   PointSetMessages pointSetMessages; // #192
-  bool toldFluidLeftOut = false;
   ValueNotePlace rootNotePlace{&packageData, &pointSetMessages, nullptr, nullptr}; // #581
   std::unique_ptr<NamedIo> gameIo;
   EffectLifecycleStorage lifecycleStorage; // stays with a pooled host, so that playing again allocates nothing
   std::optional<EffectLifecycle> lifecycle;
   std::vector<NamedIoPort> gameIoPorts;
   std::vector<SpawnableHostEvent> events;
-  std::size_t eventHead = 0;
-  std::size_t eventCount = 0;
   std::vector<SpawnableHostEvent> pendingForceEvents;
-  std::size_t pendingForceEventHead = 0;
   named_io_detail::NamedIoEventRing childGameEvents;
   // #153: per-frame scratch of evaluateFrame and notifyOwnerDestroy (ScratchLease).
   spawnable_host_detail::ScratchVector<OwnerNotice> scratchPending;
   bool endsIdleInstances = false; // #180: a template is an Effect node's with End when idle
-  std::uint32_t evaluationPass = 0; // #264: InstanceInfo::evaluatedPass
   spawnable_host_detail::ScratchVector<std::uint64_t> scratchOwnerTags;
   spawnable_host_detail::ScratchVector<GeneratorInstanceId> scratchInstanceIds;
   // #264 (LbSpawnableHostCpuGroups.cpp): the CPU advances recorded in the instance loop, run together per template.
@@ -660,19 +613,11 @@ struct SpawnableHost::Impl final {
   std::vector<std::uint32_t> pendingCpuChunks;
   CpuGroupPath cpuGroupPath{}, cpuGroupFrame{};
   std::vector<ScheduledRoute> scheduledRoutes;
-  double time = -1;
-  spawnable_host_detail::RootScopeRecord rootScope; // #369: the root's life; InstanceInfo is an instance's
-  CoordinateBasis coordinateBasis{};
-  // #112: the last Owner Matrix in effect space (identity until the host sets one); its translation is the
-  // origin the Post Process falloffs measure from.
-  std::array<double, 16> ownerMatrix{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
   // #283 (docs/design/time-determinism.md, "Attached effects"): the Draw Matrix rows that follow the owner (every
   // scope's "ownerDrawRows"; node ids are unique across scopes), the owner the last fixed step used, and the
   // correction C = present owner x last-step owner^-1 (origin-relative) that draw-side reads of those rows apply while
   // render interpolation is on and the owner moved since the last step. Reads inside steps never see it.
   std::vector<std::array<std::array<std::uint8_t, 16>, 4>> ownerDrawRows;
-  std::array<double, 16> stepOwnerMatrix{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
-  std::array<double, 16> ownerCorrection{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
   static auto readScopeFacts(const blocks::Block &draws, RenderFacts &facts, ScopeFacts &scope) -> Result;
   void updateOwnerCorrection() noexcept;
   // Applies the correction to a value read of nodeId (width 4) when it is an owner-following Draw Matrix row; read
@@ -699,13 +644,6 @@ struct SpawnableHost::Impl final {
       }
     return Result::Ok;
   }
-  // #144 stage 5: the instance origin O (effect coordinates, double). It is fixed by setOrigin, the first Owner Matrix
-  // or the start, whichever comes first, and never rebased; child Spawnables share it. Every value inside the effect
-  // is relative to O.
-  std::array<double, 3> origin{};
-  // What the rounding below took from O. The effect's Fields stand at O + this, where the owner was at the start: a particle
-  // born there is at the centre of its Field, not a few micrometres beside it.
-  std::array<double, 3> originRest{};
   // O is rounded to binary32, so the world identity T(-O) an unconnected placement reads is exact in float and
   // an engine adding O back in double lands on the world origin bit for bit.
   auto fixOrigin() noexcept -> Result {
@@ -751,10 +689,6 @@ struct SpawnableHost::Impl final {
     const auto &field = frame.origin();
     return {1, 0, 0, at[0] - field[0], 0, 1, 0, at[1] - field[1], 0, 0, 1, at[2] - field[2], 0, 0, 0, 1};
   }
-  // World Field frame for a host advanced on its own (only itself in it).
-  std::unique_ptr<world_field::Frame> selfFieldFrame;
-  // Its own lingering wind (§4.6), so Linger also works in the preview.
-  std::unique_ptr<world_field::LingerGrid> selfLinger;
   // #377: whose a source is (setFieldSourceScope). It goes with its source, so an id that is used again starts without one. A
   // source that outlives its instance stays its effect's: no other instance gets the same tag before the host is reused, and
   // that removes every source.
@@ -830,22 +764,7 @@ struct SpawnableHost::Impl final {
   std::vector<GpuSystemEntry> gpuSystems;
   std::shared_ptr<EffectMemory> graphicsMemory = std::make_shared<EffectMemory>(); // of gpuSystems, and the shares that the engine holds
   std::uint64_t gpuFrames = 0;         // so far; InstanceInfo::gpuFrame
-  bool gpuRested = false;              // ownerRested of an advance that no frame has seen yet
   void sweepGpuSystems(bool hold) noexcept;
-  double frameDelta = 0;
-  double realElapsed = 0, effectElapsed = 0, realFrameDelta = 0, timeScale = 1;
-  // #144 stage 5: the clocks accumulate in exact ticks (Core/Source/Host/LbTicks.h); realElapsed and effectElapsed are their
-  // grid doubles.
-  std::uint64_t realTicks = 0, effectTicks = 0;
-  // #290: with a time scale, the real ticks since the scale last changed and the effect ticks given out for them. Taking
-  // differences of the rounded total, not rounding each frame, makes the effect time independent of the frames.
-  double tickScale = 1;
-  std::uint64_t scaledRealTicks = 0, scaledEffectTicks = 0;
-  // #419: how much of the package's warm-up has run. The engine's times do not know of it: they are this much later here.
-  std::uint64_t warmedTicks = 0;
-  bool warmingUp = false; // the first advance of an effect with a warm-up: nothing goes to the game
-  bool warmSteps = false; // the steps of the last advance are those of a warm-up
-  bool warmWind = false;  // selfLinger holds the wind of a warm-up that the effect world has not taken yet
   // Nothing goes to the game, and the World Fields are the effect's own.
   auto quiet() const noexcept -> bool { return warmingUp || options.rehearsal; }
   auto warmupLeft() const noexcept -> bool { return !options.rehearsal && packageData.warmupTime > 0 && warmedTicks < warmupTicks(); }
@@ -870,14 +789,6 @@ struct SpawnableHost::Impl final {
     scaledEffectTicks += taken;
     return taken;
   }
-  // #147: fixed-step clock (packageData.fixedStepRate != 0). The engine's time arrives in fixedInputTicks; the
-  // simulation runs whole steps of effect time on its own clock (realTicks/effectTicks above), and fixedPendingTicks
-  // holds the effect time not yet stepped (always less than one step after an advance, except when a step failed).
-  std::uint64_t fixedInputTicks = 0, fixedPendingTicks = 0, fixedDroppedTicks = 0;
-  double fixedInputDelta = 0;
-  std::uint32_t fixedStepsLast = 0;
-  bool fixedStarted = false;
-  bool renderInterpolation = kLbRenderInterpolationDefault; // #250, see renderBlend below
   // #147: values an engine reads for its GPU programs, recorded after every fixed step of the last advance, so the
   // engine can dispatch each step with that step's inputs (burst triggers, spawn rate, Emitter Matrix).
   struct FixedStepValue final {
@@ -905,7 +816,6 @@ struct SpawnableHost::Impl final {
   };
   static constexpr std::size_t kLbStepFieldWords = 16u << 20; // 64 MB; a step after them reads the ones before it
   std::vector<StepFields> stepFields;
-  std::size_t stepFieldCount = 0, stepFieldWords = 0;
   void recordStepFields(std::uint32_t step);
   void clearFixedSteps() noexcept;
   // #250 render interpolation (LbSpawnableHostFixedStep.cpp): on by kLbRenderInterpolationDefault; renderBlend is the
@@ -933,25 +843,13 @@ struct SpawnableHost::Impl final {
     }
     return timeScale > 0 ? std::max(0.0, realElapsed - (effectElapsed - effectAt) / timeScale) : realElapsed;
   }
-  HostQualitySnapshot quality{};
-  bool qualityPublished = false; // the root and every instance have it (setHostQuality)
   // #146: the project's default tier baked into the root render configuration ("defaultQualityTier"); used while the
   // game provides no tier (else High, compareHostQuality / Scalability).
   std::optional<HostQualityTier> packageDefaultTier;
-  std::uint32_t trulyRandomSeed = 0; // #416: of this play, for the systems set to Truly Random
-  std::uint32_t rootSeed = 0; // #213: the root instance's seed: the effect's own until the game sets one
-  std::uint64_t nextToken = 1;
-  std::uint64_t nextScopeTag = 1;
-  std::uint64_t currentOwnerTag = 0;
   std::uint64_t debugGeneration = 0;
   // Flags stay together: one alone between 8-byte fields costs 8 bytes per host (#153).
-  bool ownerCorrectionActive = false; // #283, see ownerCorrection
-  bool originFixed = false;           // #144, see origin
-  bool started = false;
-  bool pendingPump = false;
   bool operationActive = false;
   bool retainForPool = false;
-  Result failure = Result::Ok;
   // #290: the end of a signal or a Finish between advances. A full event queue leaves the work pending, as during
   // an advance: the game drains the events and the next advance finishes it. Any other error ends the effect.
   auto recordOperationResult(Result result) -> Result {
@@ -969,9 +867,6 @@ struct SpawnableHost::Impl final {
   // #376: the queues and the lists of instances start with this many places and double. eventCapacity only says from how
   // many unread events on an advance asks the game to read.
   static constexpr std::size_t kLbQueueStart = 8;
-  // #581: an endless chain was found in the running call, so nothing more starts in it: no group, no Signal, no Delay that is
-  // due now. What already plays goes on.
-  bool dropping = false;
   // False once `round` reached the most for a second time in a call, which only an error in Core can do.
   template <typename Round> auto goesOn(Round &round) noexcept -> bool {
     if (round < kLbMaxScheduledRounds) return true;
@@ -986,7 +881,10 @@ struct SpawnableHost::Impl final {
       : plan(std::move(value)), packageData(plan->package()), options(configuration),
         events(packageData.templates.empty()
                    ? std::min(configuration.eventCapacity, kLbRootOnlyEventCapacity)
-                   : std::min(configuration.eventCapacity, kLbQueueStart)) {}
+                   : std::min(configuration.eventCapacity, kLbQueueStart)) { signalValueLimit = options.valuedSignalFiringsPerFrame; }
+  // A play like the first one (SpawnableHost::resetForPoolReuse): every value of HostPlay anew, and the lists that keep their
+  // room empty.
+  void restartPlay() noexcept;
 
   auto findTemplate(const std::uint8_t id[16]) noexcept -> TemplateState * {
     for (auto &state : templates) {
@@ -1155,9 +1053,6 @@ struct SpawnableHost::Impl final {
     readSinceAsked = false;
     return ask;
   }
-  bool askedToRead = false;
-  bool readSinceAsked = false;
-  double refusedSeconds = 0; // #647: what advanceBy was asked for when the game had to read first; the next one plays it too
 
   // The end of an instance is told also when the queue is full: the event then waits behind it.
   void appendLastEvent(SpawnableHostEventKind kind, const std::uint8_t container[16], GeneratorInstanceId instance,

@@ -6,6 +6,8 @@
 #include "liberafx/engine/Host/LbSpawnableHostPool.h"
 #include "liberafx/engine/Package/LbSpawnablePackage.h"
 
+#include "../Package/PackageBlockEncoder.h"
+#include "../Package/ScopeLifePackages.h"
 #include "../TestCheck.h"
 
 #include <algorithm>
@@ -67,6 +69,17 @@ void listen(SpawnableHost& host, const std::string& when, Log& log, Seen& seen)
     }
 }
 
+// Every counter of the statistics that is not 0.
+auto counted(const SpawnableHost& host) -> std::string
+{
+    auto counters = std::array<std::uint64_t, static_cast<std::size_t>(StatisticsCounter::Count)>{};
+    LIBERAFX_CHECK(host.counters(counters) == Result::Ok);
+    auto line = std::string("counted");
+    for (auto index = std::size_t{}; index < counters.size(); ++index)
+        if (counters[index]) line += " " + std::to_string(index) + ":" + std::to_string(counters[index]);
+    return line;
+}
+
 // One object: its seed, place and values follow from `object`, so that two objects differ in everything the game gives.
 auto play(SpawnableHost& host, double object, const std::shared_ptr<GlobalGameIo>& globals, Seen& seen) -> Log
 {
@@ -99,7 +112,107 @@ auto play(SpawnableHost& host, double object, const std::shared_ptr<GlobalGameIo
             listen(host, when + " after " + port.name, log, seen);
         }
     }
+    log.push_back(counted(host));
     return log;
+}
+
+// The first object plays at a tier that stops the group, the second at one that does not.
+void stoppedGroup()
+{
+    auto package = scope_life_packages::listening();
+    package.rootRenderConfiguration = blocks::test::drawBlock(
+        R"({"type":"render_config","simulationStops":[{"kind":"spawnable","container":"00000000-0000-0000-0000-00000000002a","tiers":1,"offAt":0}]})");
+    auto options = SpawnableHostPoolOptions{};
+    options.capacity = options.maximumCapacity = 1;
+    auto pool = std::unique_ptr<SpawnableHostPool>{};
+    LIBERAFX_CHECK(SpawnableHostPool::create(package, options, pool) == Result::Ok);
+    for (const auto tier : {HostQualityTier::Low, HostQualityTier::High})
+    {
+        auto lease = SpawnableHostLease{};
+        auto* host = static_cast<SpawnableHost*>(nullptr);
+        LIBERAFX_CHECK(pool->acquire(lease, host) == Result::Ok);
+        auto quality = HostQualitySnapshot{};
+        quality.availability = HostQualityAvailability::Known;
+        quality.tier = tier;
+        quality.frameSerial = 1;
+        LIBERAFX_CHECK(host->setHostQuality(quality) == Result::Ok);
+        for (auto frame = 0; frame < 4; ++frame) LIBERAFX_CHECK(host->advance(frame * 0.25, frame ? 0.25 : 0) == Result::Ok);
+        const auto told = counted(*host);
+        if ((told == "counted") != (tier == HostQualityTier::High)) std::fprintf(stderr, "tier %d: %s\n", static_cast<int>(tier), told.c_str());
+        LIBERAFX_CHECK((told == "counted") == (tier == HostQualityTier::High));
+        LIBERAFX_CHECK(pool->release(lease) == Result::Ok);
+    }
+}
+
+// The first object gives the picture that colours the points of a shape, the second none: it has the colours of a new host.
+void pictureOfTheFirst(const std::filesystem::path& file)
+{
+    const auto bytes = readFile(file);
+    auto package = SpawnablePackage{};
+    LIBERAFX_CHECK(loadSpawnablePackage(bytes.data(), bytes.size(), package) == Result::Ok);
+    auto options = SpawnableHostPoolOptions{};
+    options.capacity = options.maximumCapacity = 1;
+    auto pool = std::unique_ptr<SpawnableHostPool>{};
+    LIBERAFX_CHECK(SpawnableHostPool::create(package, options, pool) == Result::Ok);
+    auto lease = SpawnableHostLease{};
+    auto* host = static_cast<SpawnableHost*>(nullptr);
+    LIBERAFX_CHECK(pool->acquire(lease, host) == Result::Ok);
+    const auto pictures = host->pointSetTextureIdentities();
+    LIBERAFX_CHECK(!pictures.empty());
+    const std::uint8_t red[4]{255, 0, 0, 255};
+    for (const auto& picture : pictures) LIBERAFX_CHECK(host->setPointSetTexture(picture.c_str(), 1, 1, red, false) == Result::Ok);
+    const auto colours = [](SpawnableHost& target) {
+        LIBERAFX_CHECK(target.advance(0, 0) == Result::Ok);
+        auto points = std::vector<float>{};
+        auto primitives = std::vector<std::uint32_t>{};
+        auto primitive = std::uint8_t{};
+        LIBERAFX_CHECK(target.freezePointSet(0, points, primitives, primitive) == Result::Ok && !points.empty());
+        return points;
+    };
+    const auto painted = colours(*host);
+    LIBERAFX_CHECK(pool->release(lease) == Result::Ok && pool->acquire(lease, host) == Result::Ok);
+    auto alone = std::unique_ptr<SpawnableHost>{};
+    LIBERAFX_CHECK(SpawnableHost::create(package, {}, alone) == Result::Ok);
+    const auto wanted = colours(*alone);
+    LIBERAFX_CHECK(painted != wanted && colours(*host) == wanted);
+    LIBERAFX_CHECK(pool->release(lease) == Result::Ok);
+}
+
+// What becomes of everything the game or an engine can set, when the host is used again. A new setter of SpawnableHost has
+// to come here with its answer: then somebody has thought of it.
+void everySetterHasAnAnswer(const char* header)
+{
+    const auto play = std::vector<std::string>{ // gone with the play: HostPlay, or emptied by resetForPoolReuse
+        "setTimeScale", "setValuedSignalFiringsPerFrame", "setSeed", "setTrulyRandomSeed", "setRenderInterpolation", "setOwnerMatrix",
+        "setOrigin", "setCoordinateBasis", "setHostQuality", "setBudgetPriority", "setGameTags", "setHidden", "setFrozen",
+        "setOwnerHidden", "setPaused", "setBoneOwner", "setGlobalSender", "setGlobalGameIo", "setStateSignals", "setDebugHooks",
+        "setGameProperty", "setStartGameProperty", "setGameSpatialProperty", "setInstanceProperty", "setNodeParameter", "setNodeParameters",
+        "setGpuFieldSource", "setGpuFieldSourceDrawMatrix", "setFluidFieldSource", "setFluidGrid", "setParticleFieldSource",
+        "setFieldSourceScope", "setPointSetTexture", "setPointSetMesh", "setPointSetMeshSkin", "setPointSetMeshPose",
+        "setPointSetMeshSections", "setPointSetMeshMorphs", "setPointSetMeshMorphWeights", "setPointSetCurve", "setPointSetPoints",
+        "setPointSetBones", "setPointSetBonePose", "setGpuPointSet"};
+    const auto host = std::vector<std::string>{ // stays: it says where the host runs and not what it plays
+        "setRenderer", "setCostTiming"};
+    const auto bytes = readFile(header);
+    const auto text = std::string(bytes.begin(), bytes.end());
+    auto found = std::vector<std::string>{};
+    for (auto at = text.find(" set"); at != std::string::npos; at = text.find(" set", at + 1))
+    {
+        const auto end = text.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ", at + 1);
+        const auto before = text.rfind('\n', at);
+        const auto line = text.substr(before + 1, at - before - 1);
+        if (end == std::string::npos || text[end] != '(' || line.find_first_not_of(' ') != 4 || line.find("//") != std::string::npos) continue;
+        auto name = text.substr(at + 1, end - at - 1);
+        if (name == "setGamePropertyAt" || (name.size() > 4 && name.compare(name.size() - 4, 4, "Impl") == 0)) continue; // the work of the public ones
+        if (std::find(found.begin(), found.end(), name) == found.end()) found.push_back(std::move(name));
+    }
+    auto missing = 0;
+    for (const auto& name : found)
+        if (std::find(play.begin(), play.end(), name) == play.end() && std::find(host.begin(), host.end(), name) == host.end())
+            std::fprintf(stderr, "%s: does it go with the play or stay with the host? See LbSpawnableHostPlay.h\n", name.c_str()), ++missing;
+    LIBERAFX_CHECK(missing == 0);
+    if (found.size() != play.size() + host.size()) std::fprintf(stderr, "%zu setters, %zu answers\n", found.size(), play.size() + host.size());
+    LIBERAFX_CHECK(found.size() == play.size() + host.size()); // no answer for a setter that is gone
 }
 
 void secondObject(const std::string& name, const SpawnablePackage& package, const std::shared_ptr<GlobalGameIo>& globals, Seen& seen)
@@ -158,5 +271,8 @@ int main(int count, char** arguments)
     std::printf("Second objects: %d packages, %d lines, %d Signals or values from instances, %d packages without a pool.\n",
                 seen.packages, seen.lines, seen.fromInstances, seen.notPooled);
     LIBERAFX_CHECK(seen.packages > 20 && seen.fromInstances > 0);
+    stoppedGroup();
+    everySetterHasAnAnswer(LIBERAFX_SPAWNABLE_HOST_HEADER);
+    pictureOfTheFirst(std::filesystem::path(arguments[1]).parent_path() / "morph" / "point-set-texture.lfxp");
     return 0;
 }

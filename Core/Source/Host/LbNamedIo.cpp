@@ -268,7 +268,7 @@ auto NamedIo::resetBindings() noexcept -> Result
     }
     value.events.clear();
     for (auto& port : value.ports) port.sent=0;
-    value.started=false; value.instructionBudget=10000;
+    value.started=false; value.instructionBudget=10000; value.sendingInstance=0; value.instanceSent=false;
     if (value.global) static_cast<GlobalImpl&>(value).reset();
     const auto status=attachObserver(value);
     if (status==Result::Ok) value.observerAttached=true;
