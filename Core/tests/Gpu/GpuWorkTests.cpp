@@ -733,6 +733,32 @@ int main()
         const std::uint32_t none[2] = {}, some[2] = {0x40000001u, 0x3f800000u}; // 2 and 1
         LIBERAFX_CHECK(work::reachOf(none) == -1 && work::reachOf(some) == 3);
     }
+    // ---- #631: the models that mirror their mesh ----
+    {
+        auto models = work::MirroredModelsInput{};
+        models.instances = 200;
+        const auto looks = [&](std::uint32_t turn) {
+            models.turn = turn;
+            builder.reset();
+            return work::addMirroredModels(builder, models, 0, 1) != work::kLbUnbound;
+        };
+        LIBERAFX_CHECK(looks(0) && looks(work::kLbMirrorLookTurns - 1) && looks(work::kLbMirrorLookTurns) && looks(3 * work::kLbMirrorLookTurns));
+        list = liberafx::test::checkedSlots(builder.view());
+        LIBERAFX_CHECK(list.dispatchCount == 1 && list.dispatches[0].kernel == 0 && list.dispatches[0].groups[0] == 4 && list.bindings[1] == work::kLbUnbound);
+        LIBERAFX_CHECK(!looks(work::kLbMirrorLookTurns + 1) && !looks(2 * work::kLbMirrorLookTurns - 1) && builder.view().dispatchCount == 0);
+        models.split = 1; // in every list, whatever the turn is
+        models.firstRow = -1;
+        builder.reset();
+        const auto seen = work::addMirroredModels(builder, models, 0, 1, {2, 12});
+        list = liberafx::test::checkedSlots(builder.view());
+        const auto& split = list.dispatches[0];
+        LIBERAFX_CHECK(list.dispatchCount == 1 && split.kernel == 1 && word(list, split, 0) == 200 && number(split, 1) == -1);
+        LIBERAFX_CHECK(list.resources[list.bindings[split.bindings + 1]].external == 1 && list.resources[split.indirect].external == 2 && split.indirectOffset == 12);
+        LIBERAFX_CHECK(list.bindings[split.bindings + 2] == seen && list.resources[seen].count == 1 && list.resources[seen].clear == 1);
+        models.instances = 0;
+        builder.reset();
+        LIBERAFX_CHECK(work::addMirroredModels(builder, models, 0, 1) == work::kLbUnbound && builder.view().dispatchCount == 0);
+    }
     // ---- A step of particle systems ----
     {
         auto step = work::ParticleStepInput{};

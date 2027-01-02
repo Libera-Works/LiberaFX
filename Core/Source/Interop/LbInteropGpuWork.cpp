@@ -147,6 +147,7 @@ static_assert(LIBERA_GPU_WORK_MODULE_PARTICLE_SORT == static_cast<int>(work::Mod
     LIBERA_GPU_WORK_MODULE_METABALL == static_cast<int>(work::Module::Metaball) &&
     LIBERA_GPU_WORK_MODULE_PARTICLE_BLEND == static_cast<int>(work::Module::ParticleBlend) &&
     LIBERA_GPU_WORK_MODULE_REACH == static_cast<int>(work::Module::Reach) &&
+    LIBERA_GPU_WORK_MODULE_MIRRORED_MODELS == static_cast<int>(work::Module::MirroredModels) &&
     LIBERA_GPU_WORK_MODULE_PARTICLES == static_cast<int>(work::Module::Particles) &&
     LIBERA_GPU_WORK_MODULE_FAKE_LIGHT_ROWS == static_cast<int>(work::Module::FakeLightRows) &&
     LIBERA_GPU_WORK_LIGHT_COUNT_WORDS == work::kLbLightCountWords);
@@ -334,6 +335,17 @@ void addBox(work::Builder& builder, LiberaGpuWorkBox& item)
     std::copy_n(item.meshExtent, 3, input.meshExtent);
     std::memcpy(input.toBox, item.toBox, sizeof input.toBox);
     item.words = work::addDrawBox(builder, input, item.instances);
+}
+
+void addMirrored(work::Builder& builder, LiberaGpuWorkMirrored& item)
+{
+    auto input = work::MirroredModelsInput{};
+    input.instances = item.count;
+    input.split = item.mirrored != LIBERA_GPU_WORK_UNBOUND ? 1u : 0u;
+    input.firstRow = item.firstRow;
+    input.turn = item.turn;
+    builder.owner = item.owner;
+    item.seen = work::addMirroredModels(builder, input, item.instances, item.mirrored);
 }
 
 void addReach(work::Builder& builder, const LiberaGpuWorkInputs& inputs, LiberaGpuWorkReach& item)
@@ -1001,6 +1013,7 @@ LiberaResult LIBERA_INTEROP_CALL libera_gpu_work_make(LiberaGpuWorkHandle handle
     if (!inputs || inputs->structSize != sizeof(LiberaGpuWorkInputs)) return LIBERA_INVALID_ARGUMENT;
     if (!sized(inputs->sorts, inputs->sortCount) || !sized(inputs->graphs, inputs->graphCount) || !sized(inputs->blends, inputs->blendCount) ||
         !sized(inputs->metaballs, inputs->metaballsCount) || !sized(inputs->boxes, inputs->boxCount) || !sized(inputs->reaches, inputs->reachCount) ||
+        !sized(inputs->mirrored, inputs->mirroredCount) || inputs->reserved != 0 ||
         !stepReadable(*inputs) || !fluidsReadable(*inputs) || !lightsReadable(*inputs) || !picturesReadable(*inputs))
         return LIBERA_INVALID_ARGUMENT;
     if (!readable(*inputs, inputs->instances, inputs->instancesCount) || !readable(*inputs, inputs->parameters, inputs->parametersCount))
@@ -1035,6 +1048,7 @@ LiberaResult LIBERA_INTEROP_CALL libera_gpu_work_make(LiberaGpuWorkHandle handle
         for (auto index = 0u; index < inputs->topologySurfaceCount; ++index) addTopologySurface(*builder, inputs->topologySurfaces[index]);
         for (auto index = 0u; index < inputs->boxCount; ++index) addBox(*builder, inputs->boxes[index]);
         for (auto index = 0u; index < inputs->reachCount; ++index) addReach(*builder, *inputs, inputs->reaches[index]);
+        for (auto index = 0u; index < inputs->mirroredCount; ++index) addMirrored(*builder, inputs->mirrored[index]);
         for (auto index = 0u; index < inputs->lightsCount; ++index) addLights(*builder, maker->lightCards, inputs->lights[index]);
         for (auto index = 0u; index < inputs->fluid3DLightCount; ++index) addFluid3DLight(*builder, inputs->fluid3DLights[index]);
         for (auto index = 0u; index < inputs->proceduralCount; ++index) addProcedural(*builder, inputs->procedurals[index]);

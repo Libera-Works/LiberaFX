@@ -27,6 +27,7 @@ struct PackageGpuRenderer::Impl : std::enable_shared_from_this<PackageGpuRendere
     godot::RID publishShader;
     godot::RID publishPipeline;
     GpuWorkPrograms graphPrograms; // gpu-render-graph
+    GpuWorkPrograms mirrorPrograms; // #631 the models that mirror their mesh
     GpuWorkPrograms modelPrograms, spritePrograms; // gpu-model-instances and gpu-sprite-instances (GPU Model and Sprite Renderer)
     godot::RID channelShader, channelPipeline; // The sprite channels' copy into their data texture.
     GpuTopologyPipelines topologyPipelines; // Created only when a program has topology draws.

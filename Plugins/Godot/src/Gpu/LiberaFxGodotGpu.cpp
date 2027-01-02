@@ -655,6 +655,8 @@ auto PackageGpuRenderer::advance(SpawnableHost& host, double elapsed, double del
             }
             if (impl_->drawBoxes && drawnStep && !recordDrawBox(device, *impl_->drawBoxes, emitter, error)) // #413
                 return fail(error, "Could not measure the GPU instances", Result::NotReady);
+            if (!recordMirror(device, impl_->mirrorPrograms, emitter)) // #631, after the box of all instances
+                return fail(error, "Could not move the mirrored GPU models", Result::NotReady);
             if (emitter.viewCameras.empty() && !impl_->recordViewVariants(device, emitter)) // other LOD Fades: these read the rows above
                 return fail(error, "Could not write the GPU instances of another LOD Fade", Result::NotReady);
             if (emitter.live.readsState && !publishParticleTexture(device, impl_->publishPipeline, emitter))

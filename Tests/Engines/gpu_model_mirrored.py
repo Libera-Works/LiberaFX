@@ -1,10 +1,9 @@
 """A model of a GPU particle that its Render Graph mirrors shows its outside (#625, docs/site/render-graph.md).
 
-The model is a plane of 1 m that is seen only from above. Unreal learns from the GPU that a model is mirrored, some frames after it drew it: the
-earlier pictures are those frames."""
+The model is a plane of 1 m that is seen only from above. An engine learns from the GPU that a model is mirrored, some frames after it drew it: the
+earlier pictures are those frames (#631: Unity and Godot too)."""
 from liberatools.engine_tests import Effect, Record, Scene, View, must
 
-WITHOUT = {engine: 'the models of GPU particles are one instanced draw with one front side: a mirrored one is drawn inside out' for engine in ('unity', 'godot')}
 SCENES = {}
 for side, y in (('above', 20), ('below', -20)):
     SCENES[side] = Scene(Effect('gpu-model.mirrored.lfxp', meshes={'/Engine/BasicShapes/Cube.Cube': 'plane'}), view=View(6, (0, y, -20), (0, .5, 0), (0, 1, 0), size=240))

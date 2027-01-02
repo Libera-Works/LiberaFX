@@ -54,7 +54,7 @@ namespace LiberaFx.Unity
                 if (gpuProgram.IsModel)
                 {
                     if (!ready && !DispatchModel(state, camera)) return false;
-                    slotCopies = ModelIsEmpty ? null : ModelCopies();
+                    slotCopies = modelCopies;
                 }
                 else if (gpuProgram.IsMetaball)
                 {
