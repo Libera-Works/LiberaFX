@@ -2261,6 +2261,7 @@
         "Editor/Assets/Samples/CpuTextReveal.lfxproj",
         "Tests/TextPointTests.cs",
         "Tests/PointSetCompilationTests.Text.cs",
+        "Tests/PointSetCompilationTests.Letters.cs",
         "Editor/Models/Graph/TextCapacityHints.cs",
         "Editor/ViewModels/Graph/GraphWorkspaceViewModel.TextCapacity.cs",
         "Tests/TextCapacityHintTests.cs"
