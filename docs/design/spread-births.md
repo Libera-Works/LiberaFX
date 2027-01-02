@@ -94,6 +94,14 @@ their Update, because they follow the emitter by it. (GPU particles: in an engin
 The price of taking a frame of 0 seconds as a rest: a game that gives a moving emitter such a frame now and then gets the births of the
 next frame at one place, without the speed of the emitter.
 
+A fixed step drops time when a frame is longer than its most steps (#632): one second with 4 steps of 1/60 s drops 14/15 of it. The steps share
+the whole way all the same, so the births lie along all of it and a trail has no gap, and the particles that follow the emitter go all of it. But
+the way was not gone in the time of these steps alone, and births that inherit the velocity flew 15 times too fast. So the Emitter Delta of their
+Spawn is only the last part of the way of their step, as long as the emitter goes in the time of one step (`birth_spread::lastPart`, also for the
+turn). A rest is the same rule with no part at all.
+One number tells it, `wayShare`: 1, less after dropped time, 0 after a rest. CPU particles get it from the host; for GPU particles the host
+writes the rows of Spawn beside those of Update (`kLbGpuSpawnDeltaRow`).
+
 A birth that is not spread is born where the emitter is at the end of the step. So the Emitter Delta of its first Update is
 none, on the CPU and on the GPU, also for births of GPU events (#502). Its Spawn still reads the whole step's (Inherit Velocity), also
 in a step with a jump that the game reports: what that means is for the graph to decide. The exceptions are the first step after a stop and after a rest, above.

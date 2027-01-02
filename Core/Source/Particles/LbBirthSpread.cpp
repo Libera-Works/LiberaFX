@@ -193,6 +193,18 @@ auto Way::rest(double part) const noexcept -> Matrix
     return out;
 }
 
+auto lastPart(const Matrix& previous, const Matrix& current, double share) noexcept -> Delta
+{
+    auto delta = Delta{};
+    if (!(share > 0)) return delta;
+    const auto way = makeWay(previous, current);
+    const auto part = std::max(1 - share, 0.0);
+    const auto start = way.at(part);
+    delta.matrix = way.rest(part);
+    for (auto lane = 0u; lane < 3; ++lane) delta.position[lane] = current[lane * 4 + 3] - start[lane * 4 + 3];
+    return delta;
+}
+
 auto Births::part(std::uint64_t index) const noexcept -> double
 {
     if (index >= count || !(amount > 0)) return 1;

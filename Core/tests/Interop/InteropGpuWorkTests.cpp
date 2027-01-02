@@ -684,8 +684,8 @@ int main()
     {
         const auto none = LIBERA_GPU_WORK_UNBOUND;
         const auto cleared = LiberaGpuWorkEventsClear{sizeof(LiberaGpuWorkEventsClear), 1, 30, 128};
-        float mappings[35 * 4] = {};
-        mappings[139] = 4;
+        float mappings[40 * 4] = {};
+        mappings[159] = 4;
         auto step = LiberaGpuWorkStep{};
         step.structSize = sizeof step;
         step.owner = 1;
@@ -704,7 +704,7 @@ int main()
         LIBERAFX_CHECK(list.dispatches[0].kernel == 1 && word(list.dispatches[1], 2) == 5 && real(list.dispatches[2], 4) == 6);
         const auto& rows = list.resources[list.bindings[list.dispatches[2].bindings + 5]];
         auto last = 0.0f;
-        std::memcpy(&last, list.data + rows.dataOffset + 139 * 4, 4);
+        std::memcpy(&last, list.data + rows.dataOffset + 159 * 4, 4);
         LIBERAFX_CHECK(last == 4 && rows.owner == 1);
         step.buffers.registers = none; // only what is pooled may do without
         LIBERAFX_CHECK(libera_gpu_work_make(work, &inputs, &list) == LIBERA_INVALID_ARGUMENT);
@@ -717,7 +717,7 @@ int main()
     // What waits for the systems of a pool, in one list. System 1 copies, steps, steps again and mixes, system 0 only steps.
     {
         const auto none = LIBERA_GPU_WORK_UNBOUND;
-        float mappings[35 * 4] = {};
+        float mappings[40 * 4] = {};
         mappings[0] = 5;
         LiberaGpuWorkPooled items[5]{};
         for (auto index = 0u; index < 5; ++index)

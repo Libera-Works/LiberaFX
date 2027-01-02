@@ -3118,7 +3118,7 @@ uint LiberaGpuDiscontinuityRow()
 }
 
 // #182: the five Emitter Delta rows after the discontinuity rows: +0..+3 the Emitter Delta Matrix rows,
-// +4 (Delta Position, 0). The host computes them from the Emitter Matrix each sim.
+// +4 (Delta Position, 0). The host computes them from the Emitter Matrix each sim. Update reads them.
 uint LiberaGpuEmitterDeltaRow()
 {
     return 22u;
@@ -3126,10 +3126,17 @@ uint LiberaGpuEmitterDeltaRow()
 
 // #437 (docs/design/spread-births.md): the eight rows of births spread along the way of the Emitter Matrix, all zero when
 // they are not: +0 (births to spread, fraction at the start, 1 / amount, angle), +1..+3 the matrix at the start, +4..+6 at
-// the end turned back by the angle, +7 (axis, 1 for an emitter that stands still, #624). Core birth_spread::pack makes them. FieldMappings holds 35 rows.
+// the end turned back by the angle, +7 (axis, 1 for an emitter that stands still, #624). Core birth_spread::pack makes them. FieldMappings holds 40 rows.
 uint LiberaGpuBirthRow()
 {
     return 27u;
+}
+
+// #632: the same five rows for Spawn. They differ from those of Update when not all of the emitter's way was gone in the time of this step:
+// the effect rested, or a long frame dropped time.
+uint LiberaGpuSpawnDeltaRow()
+{
+    return 35u;
 }
 
 uvec4 LiberaGpuAttribute(LiberaParticle p, uint slot, uint particle, uint type)
@@ -3234,11 +3241,11 @@ LiberaSceneHit LiberaGpuSceneDepth(uint mapBase, uint aux, vec3 effectPosition)
     vec3 dv = abs(down.z - center.z) < abs(center.z - up.z) ? down - center : center - up;
     vec3 normal = cross(du, dv);
     float lengthSquared = dot(normal, normal);
-    normal = lengthSquared > 1e-20 ? normal * inversesqrt(lengthSquared) : vec3(0.0, 0.0, -1.0);
+)LFX"
+R"LFX(    normal = lengthSquared > 1e-20 ? normal * inversesqrt(lengthSquared) : vec3(0.0, 0.0, -1.0);
     // Toward the viewer: against the ray from the eye, or against the view where there is no perspective.
     if (dot(normal, projection.x < 0.0 ? vec3(0.0, 0.0, 1.0) : center) > 0.0) normal = -normal;
-)LFX"
-R"LFX(    // The surface point on the particle's view ray; the distance is along the view direction.
+    // The surface point on the particle's view ray; the distance is along the view direction.
     float side = LiberaGpuSceneSpread(projection, center.z) / spread;
     vec3 surface = view * vec3(side, side, center.z / view.z);
     hit.surface = LiberaGpuSceneToEffect(row, surface, false);
@@ -3294,7 +3301,7 @@ void LiberaGpuRecordEvent(uint index, LiberaParticle p, uint names)
 // instances of one template run together (SpawnCount 0xfffffffe, SpawnStart = the number of slots) read them from
 // their slot's 8 Instances rows: (SpawnStart, SpawnCount, SpawnTotal, EmitterSeed), (DeltaTime, Time, QualityTier, active),
 // EmitterPosition, the 4 Emitter rows, (FieldMappings row base, first spawn thread (#309), 0, 0). Slot s owns particles
-// [s * Capacity, (s + 1) * Capacity) and FieldMappings rows [35 s, 35 s + 35); register words are strided by the
+// [s * Capacity, (s + 1) * Capacity) and FieldMappings rows [40 s, 40 s + 40); register words are strided by the
 // dispatch's thread count. #278: the slots of a dispatch are a range of one pool; a slot whose row says not active (another
 // system's slot, or a system without a step in this round) is left as it is.
 struct LiberaGpuStep
@@ -3479,13 +3486,13 @@ uint LiberaGpuWholeId(uint operand, uint bits)
     if (type != 0u) return (bits & 0x80000000u) != 0u ? 0u : bits;
     float value = asfloat(bits);
     if (!(value > 0.0 && value < 4294967296.0)) return 0u;
-    float below = floor(value);
+)LFX"
+R"LFX(    float below = floor(value);
     return uint(below) + (value - below >= 0.5 ? 1u : 0u);
 }
 
 // The thread that kept the particle with this ID, or 0xffffffff. The births take the places of the ring in turn, so the ID gives the place;
-)LFX"
-R"LFX(// a later birth may have it by now, or the particle is dead: then the kept ID is another one.
+// a later birth may have it by now, or the particle is dead: then the kept ID is another one.
 uint LiberaGpuRememberedBy(uint i, uint id, LiberaGpuStep sim)
 {
     uint capacity = pc.Capacity;
@@ -3522,15 +3529,13 @@ uvec4 LiberaGpuParticleUniform(uint aux, uint integer, LiberaParticle p, uint at
     // #182 Emitter Delta Matrix rows (7-10, Float4) and Delta Position (11, Float3), FieldMappings rows 22-26.
     else if (aux >= 7u && aux <= 11u && part >= 0.0 && _Instructions[1u].y != 0u && LiberaGpuBirthMoves(sim))
         result = asuint(LiberaGpuBirthDelta(sim, part, aux - 7u)); // #437
-    // #502: any other birth is where the emitter is now, which has not moved since. After a rest of the effect (the last lane of the
-    // Delta Position) its Spawn has no way either: what the emitter went meanwhile is not the way of one step.
-    else if (aux >= 7u && aux <= 11u && (_Instructions[1u].y != 0u ? bornNow
-        : _FieldMappings[sim.mapBase + LiberaGpuEmitterDeltaRow() + 4u].w != 0.0))
+    // #502: any other birth is where the emitter is now, which has not moved since.
+    else if (aux >= 7u && aux <= 11u && bornNow && _Instructions[1u].y != 0u)
         result = asuint(vec4(aux == 7u ? 1.0 : 0.0, aux == 8u ? 1.0 : 0.0, aux == 9u ? 1.0 : 0.0, aux == 10u ? 1.0 : 0.0));
     else if (aux >= 7u && aux <= 11u)
     {
-        vec4 row = _FieldMappings[sim.mapBase + LiberaGpuEmitterDeltaRow() + aux - 7u];
-        result = asuint(vec4(row.xyz, aux == 11u ? 0.0 : row.w));
+        uint first = _Instructions[1u].y == 0u ? LiberaGpuSpawnDeltaRow() : LiberaGpuEmitterDeltaRow();
+        result = asuint(_FieldMappings[sim.mapBase + first + aux - 7u]);
     }
     // #128 Owner Discontinuity (FieldMappings rows LiberaGpuDiscontinuityRow() + 0..5): 24 Happened, 25 Kind,
     // 26 Distance (row 0 lanes), 27 Offset (row 1), 28-31 the Delta Matrix rows (rows 2-5).
@@ -6878,7 +6883,7 @@ uint LiberaGpuDiscontinuityRow()
 }
 
 // #182: the five Emitter Delta rows after the discontinuity rows: +0..+3 the Emitter Delta Matrix rows,
-// +4 (Delta Position, 0). The host computes them from the Emitter Matrix each sim.
+// +4 (Delta Position, 0). The host computes them from the Emitter Matrix each sim. Update reads them.
 uint LiberaGpuEmitterDeltaRow()
 {
     return 22u;
@@ -6886,10 +6891,17 @@ uint LiberaGpuEmitterDeltaRow()
 
 // #437 (docs/design/spread-births.md): the eight rows of births spread along the way of the Emitter Matrix, all zero when
 // they are not: +0 (births to spread, fraction at the start, 1 / amount, angle), +1..+3 the matrix at the start, +4..+6 at
-// the end turned back by the angle, +7 (axis, 1 for an emitter that stands still, #624). Core birth_spread::pack makes them. FieldMappings holds 35 rows.
+// the end turned back by the angle, +7 (axis, 1 for an emitter that stands still, #624). Core birth_spread::pack makes them. FieldMappings holds 40 rows.
 uint LiberaGpuBirthRow()
 {
     return 27u;
+}
+
+// #632: the same five rows for Spawn. They differ from those of Update when not all of the emitter's way was gone in the time of this step:
+// the effect rested, or a long frame dropped time.
+uint LiberaGpuSpawnDeltaRow()
+{
+    return 35u;
 }
 
 uvec4 LiberaGpuAttribute(LiberaParticle p, uint slot, uint particle, uint type)
@@ -6994,11 +7006,11 @@ LiberaSceneHit LiberaGpuSceneDepth(uint mapBase, uint aux, vec3 effectPosition)
     vec3 dv = abs(down.z - center.z) < abs(center.z - up.z) ? down - center : center - up;
     vec3 normal = cross(du, dv);
     float lengthSquared = dot(normal, normal);
-    normal = lengthSquared > 1e-20 ? normal * inversesqrt(lengthSquared) : vec3(0.0, 0.0, -1.0);
+)LFX"
+R"LFX(    normal = lengthSquared > 1e-20 ? normal * inversesqrt(lengthSquared) : vec3(0.0, 0.0, -1.0);
     // Toward the viewer: against the ray from the eye, or against the view where there is no perspective.
     if (dot(normal, projection.x < 0.0 ? vec3(0.0, 0.0, 1.0) : center) > 0.0) normal = -normal;
-)LFX"
-R"LFX(    // The surface point on the particle's view ray; the distance is along the view direction.
+    // The surface point on the particle's view ray; the distance is along the view direction.
     float side = LiberaGpuSceneSpread(projection, center.z) / spread;
     vec3 surface = view * vec3(side, side, center.z / view.z);
     hit.surface = LiberaGpuSceneToEffect(row, surface, false);
@@ -7054,7 +7066,7 @@ void LiberaGpuRecordEvent(uint index, LiberaParticle p, uint names)
 // instances of one template run together (SpawnCount 0xfffffffe, SpawnStart = the number of slots) read them from
 // their slot's 8 Instances rows: (SpawnStart, SpawnCount, SpawnTotal, EmitterSeed), (DeltaTime, Time, QualityTier, active),
 // EmitterPosition, the 4 Emitter rows, (FieldMappings row base, first spawn thread (#309), 0, 0). Slot s owns particles
-// [s * Capacity, (s + 1) * Capacity) and FieldMappings rows [35 s, 35 s + 35); register words are strided by the
+// [s * Capacity, (s + 1) * Capacity) and FieldMappings rows [40 s, 40 s + 40); register words are strided by the
 // dispatch's thread count. #278: the slots of a dispatch are a range of one pool; a slot whose row says not active (another
 // system's slot, or a system without a step in this round) is left as it is.
 struct LiberaGpuStep
@@ -7239,13 +7251,13 @@ uint LiberaGpuWholeId(uint operand, uint bits)
     if (type != 0u) return (bits & 0x80000000u) != 0u ? 0u : bits;
     float value = asfloat(bits);
     if (!(value > 0.0 && value < 4294967296.0)) return 0u;
-    float below = floor(value);
+)LFX"
+R"LFX(    float below = floor(value);
     return uint(below) + (value - below >= 0.5 ? 1u : 0u);
 }
 
 // The thread that kept the particle with this ID, or 0xffffffff. The births take the places of the ring in turn, so the ID gives the place;
-)LFX"
-R"LFX(// a later birth may have it by now, or the particle is dead: then the kept ID is another one.
+// a later birth may have it by now, or the particle is dead: then the kept ID is another one.
 uint LiberaGpuRememberedBy(uint i, uint id, LiberaGpuStep sim)
 {
     uint capacity = pc.Capacity;
@@ -7282,15 +7294,13 @@ uvec4 LiberaGpuParticleUniform(uint aux, uint integer, LiberaParticle p, uint at
     // #182 Emitter Delta Matrix rows (7-10, Float4) and Delta Position (11, Float3), FieldMappings rows 22-26.
     else if (aux >= 7u && aux <= 11u && part >= 0.0 && _Instructions[1u].y != 0u && LiberaGpuBirthMoves(sim))
         result = asuint(LiberaGpuBirthDelta(sim, part, aux - 7u)); // #437
-    // #502: any other birth is where the emitter is now, which has not moved since. After a rest of the effect (the last lane of the
-    // Delta Position) its Spawn has no way either: what the emitter went meanwhile is not the way of one step.
-    else if (aux >= 7u && aux <= 11u && (_Instructions[1u].y != 0u ? bornNow
-        : _FieldMappings[sim.mapBase + LiberaGpuEmitterDeltaRow() + 4u].w != 0.0))
+    // #502: any other birth is where the emitter is now, which has not moved since.
+    else if (aux >= 7u && aux <= 11u && bornNow && _Instructions[1u].y != 0u)
         result = asuint(vec4(aux == 7u ? 1.0 : 0.0, aux == 8u ? 1.0 : 0.0, aux == 9u ? 1.0 : 0.0, aux == 10u ? 1.0 : 0.0));
     else if (aux >= 7u && aux <= 11u)
     {
-        vec4 row = _FieldMappings[sim.mapBase + LiberaGpuEmitterDeltaRow() + aux - 7u];
-        result = asuint(vec4(row.xyz, aux == 11u ? 0.0 : row.w));
+        uint first = _Instructions[1u].y == 0u ? LiberaGpuSpawnDeltaRow() : LiberaGpuEmitterDeltaRow();
+        result = asuint(_FieldMappings[sim.mapBase + first + aux - 7u]);
     }
     // #128 Owner Discontinuity (FieldMappings rows LiberaGpuDiscontinuityRow() + 0..5): 24 Happened, 25 Kind,
     // 26 Distance (row 0 lanes), 27 Offset (row 1), 28-31 the Delta Matrix rows (rows 2-5).
@@ -10638,7 +10648,7 @@ uint LiberaGpuDiscontinuityRow()
 }
 
 // #182: the five Emitter Delta rows after the discontinuity rows: +0..+3 the Emitter Delta Matrix rows,
-// +4 (Delta Position, 0). The host computes them from the Emitter Matrix each sim.
+// +4 (Delta Position, 0). The host computes them from the Emitter Matrix each sim. Update reads them.
 uint LiberaGpuEmitterDeltaRow()
 {
     return 22u;
@@ -10646,10 +10656,17 @@ uint LiberaGpuEmitterDeltaRow()
 
 // #437 (docs/design/spread-births.md): the eight rows of births spread along the way of the Emitter Matrix, all zero when
 // they are not: +0 (births to spread, fraction at the start, 1 / amount, angle), +1..+3 the matrix at the start, +4..+6 at
-// the end turned back by the angle, +7 (axis, 1 for an emitter that stands still, #624). Core birth_spread::pack makes them. FieldMappings holds 35 rows.
+// the end turned back by the angle, +7 (axis, 1 for an emitter that stands still, #624). Core birth_spread::pack makes them. FieldMappings holds 40 rows.
 uint LiberaGpuBirthRow()
 {
     return 27u;
+}
+
+// #632: the same five rows for Spawn. They differ from those of Update when not all of the emitter's way was gone in the time of this step:
+// the effect rested, or a long frame dropped time.
+uint LiberaGpuSpawnDeltaRow()
+{
+    return 35u;
 }
 
 uvec4 LiberaGpuAttribute(LiberaParticle p, uint slot, uint particle, uint type)
@@ -10754,11 +10771,11 @@ LiberaSceneHit LiberaGpuSceneDepth(uint mapBase, uint aux, vec3 effectPosition)
     vec3 dv = abs(down.z - center.z) < abs(center.z - up.z) ? down - center : center - up;
     vec3 normal = cross(du, dv);
     float lengthSquared = dot(normal, normal);
-    normal = lengthSquared > 1e-20 ? normal * inversesqrt(lengthSquared) : vec3(0.0, 0.0, -1.0);
+)LFX"
+R"LFX(    normal = lengthSquared > 1e-20 ? normal * inversesqrt(lengthSquared) : vec3(0.0, 0.0, -1.0);
     // Toward the viewer: against the ray from the eye, or against the view where there is no perspective.
     if (dot(normal, projection.x < 0.0 ? vec3(0.0, 0.0, 1.0) : center) > 0.0) normal = -normal;
-)LFX"
-R"LFX(    // The surface point on the particle's view ray; the distance is along the view direction.
+    // The surface point on the particle's view ray; the distance is along the view direction.
     float side = LiberaGpuSceneSpread(projection, center.z) / spread;
     vec3 surface = view * vec3(side, side, center.z / view.z);
     hit.surface = LiberaGpuSceneToEffect(row, surface, false);
@@ -10814,7 +10831,7 @@ void LiberaGpuRecordEvent(uint index, LiberaParticle p, uint names)
 // instances of one template run together (SpawnCount 0xfffffffe, SpawnStart = the number of slots) read them from
 // their slot's 8 Instances rows: (SpawnStart, SpawnCount, SpawnTotal, EmitterSeed), (DeltaTime, Time, QualityTier, active),
 // EmitterPosition, the 4 Emitter rows, (FieldMappings row base, first spawn thread (#309), 0, 0). Slot s owns particles
-// [s * Capacity, (s + 1) * Capacity) and FieldMappings rows [35 s, 35 s + 35); register words are strided by the
+// [s * Capacity, (s + 1) * Capacity) and FieldMappings rows [40 s, 40 s + 40); register words are strided by the
 // dispatch's thread count. #278: the slots of a dispatch are a range of one pool; a slot whose row says not active (another
 // system's slot, or a system without a step in this round) is left as it is.
 struct LiberaGpuStep
@@ -10999,13 +11016,13 @@ uint LiberaGpuWholeId(uint operand, uint bits)
     if (type != 0u) return (bits & 0x80000000u) != 0u ? 0u : bits;
     float value = asfloat(bits);
     if (!(value > 0.0 && value < 4294967296.0)) return 0u;
-    float below = floor(value);
+)LFX"
+R"LFX(    float below = floor(value);
     return uint(below) + (value - below >= 0.5 ? 1u : 0u);
 }
 
 // The thread that kept the particle with this ID, or 0xffffffff. The births take the places of the ring in turn, so the ID gives the place;
-)LFX"
-R"LFX(// a later birth may have it by now, or the particle is dead: then the kept ID is another one.
+// a later birth may have it by now, or the particle is dead: then the kept ID is another one.
 uint LiberaGpuRememberedBy(uint i, uint id, LiberaGpuStep sim)
 {
     uint capacity = pc.Capacity;
@@ -11042,15 +11059,13 @@ uvec4 LiberaGpuParticleUniform(uint aux, uint integer, LiberaParticle p, uint at
     // #182 Emitter Delta Matrix rows (7-10, Float4) and Delta Position (11, Float3), FieldMappings rows 22-26.
     else if (aux >= 7u && aux <= 11u && part >= 0.0 && _Instructions[1u].y != 0u && LiberaGpuBirthMoves(sim))
         result = asuint(LiberaGpuBirthDelta(sim, part, aux - 7u)); // #437
-    // #502: any other birth is where the emitter is now, which has not moved since. After a rest of the effect (the last lane of the
-    // Delta Position) its Spawn has no way either: what the emitter went meanwhile is not the way of one step.
-    else if (aux >= 7u && aux <= 11u && (_Instructions[1u].y != 0u ? bornNow
-        : _FieldMappings[sim.mapBase + LiberaGpuEmitterDeltaRow() + 4u].w != 0.0))
+    // #502: any other birth is where the emitter is now, which has not moved since.
+    else if (aux >= 7u && aux <= 11u && bornNow && _Instructions[1u].y != 0u)
         result = asuint(vec4(aux == 7u ? 1.0 : 0.0, aux == 8u ? 1.0 : 0.0, aux == 9u ? 1.0 : 0.0, aux == 10u ? 1.0 : 0.0));
     else if (aux >= 7u && aux <= 11u)
     {
-        vec4 row = _FieldMappings[sim.mapBase + LiberaGpuEmitterDeltaRow() + aux - 7u];
-        result = asuint(vec4(row.xyz, aux == 11u ? 0.0 : row.w));
+        uint first = _Instructions[1u].y == 0u ? LiberaGpuSpawnDeltaRow() : LiberaGpuEmitterDeltaRow();
+        result = asuint(_FieldMappings[sim.mapBase + first + aux - 7u]);
     }
     // #128 Owner Discontinuity (FieldMappings rows LiberaGpuDiscontinuityRow() + 0..5): 24 Happened, 25 Kind,
     // 26 Distance (row 0 lanes), 27 Offset (row 1), 28-31 the Delta Matrix rows (rows 2-5).

@@ -791,7 +791,7 @@ struct System final : ProgramTraits, SystemSettings {
 
     // Runs `system`; with the tables of its group when another world of it made them, else with its own.
     Result initialize(std::shared_ptr<const SystemProgram> system, std::shared_ptr<SystemTables> group);
-    Result tick(Instance& root, double time, bool emitting, bool jumped, bool rested, std::uint64_t hostStep, const HostQualitySnapshot& quality) noexcept;
+    Result tick(Instance& root, double time, bool emitting, bool jumped, double wayShare, std::uint64_t hostStep, const HostQualitySnapshot& quality) noexcept;
     Result run(std::uint32_t slot, std::uint32_t stage, double time, const HostQualitySnapshot& quality) noexcept;
     // Makes the plans of the owner's phase the ones that run. Once per step, before its inputs are refreshed.
     void selectPhasePlans() noexcept;
@@ -954,7 +954,7 @@ struct CpuParticleWorld::Impl final {
     // The rows of the Fields that were too large to linger this frame, and of those that were told of.
     std::vector<std::uint32_t> tooLargeToLinger, toldTooLarge;
     const bool* emitterJumped = nullptr;          // #437: the host's (useEmitterJump)
-    const bool* emitterRested = nullptr;          // the host's, too: it jumped while the effect stood still
+    const double* wayShare = nullptr;             // the host's, too: the part of the way that Spawn reads (#632)
     const std::uint64_t* hostStep = nullptr;      // #624: the same
     PointSetMessages* messages = nullptr;         // the host's, for what the Fields tell their author
     void tellTooLargeToLinger();

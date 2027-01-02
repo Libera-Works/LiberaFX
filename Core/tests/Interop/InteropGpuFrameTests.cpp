@@ -178,7 +178,7 @@ void play(const std::filesystem::path& path)
                 // The rows are in the list as they are in the frame.
                 const auto* rows = reinterpret_cast<const std::uint8_t*>(item.values.fieldMappings);
                 auto found = false;
-                for (auto at = std::uint64_t{}; at + 560 <= list.dataSize && !found; at += 4) found = std::memcmp(list.data + at, rows, 560) == 0;
+                for (auto at = std::uint64_t{}; at + 640 <= list.dataSize && !found; at += 4) found = std::memcmp(list.data + at, rows, 640) == 0;
                 LIBERAFX_CHECK(found && item.values.capacity == static_cast<std::uint32_t>(info.capacity));
                 ++steps;
                 born += static_cast<int>(item.values.spawnCount);

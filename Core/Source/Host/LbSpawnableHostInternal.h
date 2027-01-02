@@ -333,7 +333,7 @@ struct SpawnableHost::Impl final {
   static auto loadGpuBirths(const blocks::Block &draws, std::vector<GpuBirthSystem> &systems) -> void;
   void recordGpuBirths(std::uint32_t step) noexcept;
   // The effect stood still in this frame: where its owner went meanwhile is no way for births.
-  void noteStillOwner() noexcept { if (started && readsOwner() && ownerMatrix != passedOwner) ownerJumped = ownerRested = true; }
+  void noteStillOwner() noexcept { if (started && readsOwner() && ownerMatrix != passedOwner) { ownerJumped = true; wayShare = 0; } }
   // The owner's way in an advance that is cut into several boundaries (fixed steps, Delays, ends of lives): each reads the
   // owner at its own time of the way since the last boundary, the last one the owner itself.
   struct OwnerWay final {
@@ -355,7 +355,7 @@ struct SpawnableHost::Impl final {
   void attachWorld(CpuParticleWorld &world, const std::uint8_t *group = nullptr) noexcept {
     world.tellsValuesTo(packageData, &pointSetMessages, group);
     world.usePointSetMeshes(&pointSetMeshes, &pointSetMessages);
-    world.useEmitterJump(&ownerJumped, &ownerRested, &stepNumber);
+    world.useEmitterJump(&ownerJumped, &wayShare, &stepNumber);
   }
   struct InstanceInfo final : spawnable_host_detail::ScopeRecord {
     GeneratorInstanceId id = 0;
@@ -614,7 +614,9 @@ struct SpawnableHost::Impl final {
   std::array<double, 16> boneOwner{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1}; // #165: the owner in the world, metres
   bool boneOwnerJumped = false;
   bool ownerJumped = false; // #437: until a step has run; read by every CPU world (useEmitterJump)
-  bool ownerRested = false; // the owner went elsewhere while the effect stood still (noteStillOwner); lives as long as ownerJumped
+  // #632: the part of the owner's way that belongs to the time of the steps, for the Emitter Delta of Spawn: less than 1 when an advance drops
+  // time, 0 when the owner went elsewhere while the effect stood still (noteStillOwner). Lives as long as ownerJumped.
+  double wayShare = 1;
   bool resumed = false;     // after a pause, until the next advance
   std::uint64_t stepNumber = 0; // #624: of the step that runs, from 1 (useEmitterJump)
   std::vector<shared_points::Read> sharedPointReads; // #201: what the package reads, gathered once by initialize
@@ -826,7 +828,7 @@ struct SpawnableHost::Impl final {
   std::vector<GpuSystemEntry> gpuSystems;
   std::shared_ptr<EffectMemory> graphicsMemory = std::make_shared<EffectMemory>(); // of gpuSystems, and the shares that the engine holds
   std::uint64_t gpuFrames = 0;         // so far; InstanceInfo::gpuFrame
-  bool gpuRested = false;              // ownerRested of an advance that no frame has seen yet
+  bool gpuRested = false;              // wayShare was 0 in an advance that no frame has seen yet
   void sweepGpuSystems(bool hold) noexcept;
   double frameDelta = 0;
   double realElapsed = 0, effectElapsed = 0, realFrameDelta = 0, timeScale = 1;
@@ -885,6 +887,7 @@ struct SpawnableHost::Impl final {
   std::vector<FixedStepValue> fixedStepValues;
   struct FixedStep final {
     double time = 0, delta = 0; // effect time at its end
+    double wayShare = 1;
     std::size_t firstValue = 0; // of fixedStepValues, which has the steps in order
   };
   std::vector<FixedStep> fixedSteps;

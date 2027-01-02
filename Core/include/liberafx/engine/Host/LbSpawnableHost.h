@@ -155,6 +155,7 @@ struct GpuStep final {
     bool runs = false;          // false: the scope began after this step
     bool emissionOpen = false;  // false: no emission input is read and waiting bursts are dropped
     bool fluids = false;        // fluids step only in the last step of an Effect Warmup
+    double wayShare = 1;        // #632: the part of the emitter's way in it that belongs to its time; the Emitter Delta of Spawn is that part
 };
 
 // #290: the most seconds SpawnableHost::advanceBy takes in one call; more is given in several calls.

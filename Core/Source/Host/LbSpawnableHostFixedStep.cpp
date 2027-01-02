@@ -42,7 +42,7 @@ void SpawnableHost::Impl::recordStepFields(std::uint32_t step) {
 
 void SpawnableHost::Impl::recordFixedStep(double delta) {
   const auto step = fixedStepsLast++;
-  fixedSteps.push_back({rootScope.age, delta, fixedStepValues.size()});
+  fixedSteps.push_back({rootScope.age, delta, wayShare, fixedStepValues.size()});
   if (fixedStepWatches.empty()) return;
   auto record = FixedStepValue{};
   record.step = step;
@@ -70,6 +70,7 @@ auto SpawnableHost::gpuStep(const SpawnableScope &scope, std::uint32_t step, Gpu
   if (step >= impl_->fixedSteps.size()) return Result::InvalidArgument;
   const auto &ran = impl_->fixedSteps[step];
   out.time = ran.time;
+  out.wayShare = ran.wayShare;
   out.fluids = !impl_->warmSteps || step + 1 == impl_->fixedSteps.size();
   auto start = 0.0;
   if (scope.kind == SpawnableScopeKind::Instance) {

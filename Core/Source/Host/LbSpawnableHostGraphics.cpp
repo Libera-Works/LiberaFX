@@ -506,11 +506,25 @@ struct SpawnableHost::Impl::GpuFrameMaker final {
         }
         else
             std::copy(gpu::kLbGpuIdentityRows.begin(), gpu::kLbGpuIdentityRows.end(), rows(gpu::kLbGpuDiscontinuityRow + 2));
+        const auto before = gpu.now_.emitter;
         gpu.now_.emitter.advance(values.emitterRows);
         std::copy(gpu.now_.emitter.rows.begin(), gpu.now_.emitter.rows.end(), rows(gpu::kLbGpuEmitterDeltaRow));
-        rows(gpu::kLbGpuEmitterDeltaRow + 4)[3] = std::exchange(gpu.now_.rested, false) ? 1.0f : 0.0f; // for Spawn alone (GpuParticle.lsl)
+        spawnDelta(before, gpu.now_.emitter, std::exchange(gpu.now_.rested, false) ? 0 : entry.ran.wayShare, rows(gpu::kLbGpuSpawnDeltaRow));
         (void)api.gpuBirthSpread(entry.scope, program.nodeId.data(), static_cast<std::uint32_t>(std::max<std::int64_t>(number, 0)), rows(gpu::kLbGpuBirthRow));
         return Result::Ok;
+    }
+
+    // The Emitter Delta that Spawn reads: that of Update, or the part of it that belongs to the time of the step (#632).
+    static void spawnDelta(const gpu::LbGpuEmitterDelta& before, const gpu::LbGpuEmitterDelta& now, double share, float* rows) noexcept
+    {
+        std::copy(now.rows.begin(), now.rows.end(), rows);
+        if (share >= 1) return;
+        auto from = birth_spread::Matrix{}, to = birth_spread::Matrix{};
+        std::copy(before.previous.begin(), before.previous.end(), from.begin());
+        std::copy(now.previous.begin(), now.previous.end(), to.begin());
+        const auto delta = birth_spread::lastPart(from, to, before.hasPrevious ? share : 0);
+        std::transform(delta.matrix.begin(), delta.matrix.end(), rows, [](double value) { return static_cast<float>(value); });
+        std::transform(delta.position.begin(), delta.position.end(), rows + 16, [](double value) { return static_cast<float>(value); });
     }
 
     auto scopeSeed(const Entry& entry) const -> std::uint32_t

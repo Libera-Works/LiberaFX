@@ -295,8 +295,9 @@ auto SpawnableHost::advanceFrameImpl(double at, double delta, bool effectWorld, 
   if (!fixed && result == Result::Ok && !impl_->warmingUp) impl_->recordGpuBirths(0);
   // A jump of the owner counts for the steps of one advance; without a step it waits for the next.
   if (result == Result::Ok && !still && (!fixed || impl_->fixedStepsLast != 0)) {
-    impl_->gpuRested = impl_->gpuRested || impl_->ownerRested;
-    impl_->ownerJumped = impl_->ownerRested = false;
+    impl_->gpuRested = impl_->gpuRested || impl_->wayShare == 0;
+    impl_->ownerJumped = false;
+    impl_->wayShare = 1;
   }
   return result;
 }
@@ -349,6 +350,8 @@ auto SpawnableHost::advanceFixedImpl(double at, double delta, bool effectWorld, 
     const auto dropped = (steps - maxSteps) * stepTicks;
     host.fixedPendingTicks -= dropped;
     host.fixedDroppedTicks += dropped;
+    // #632: the steps share the whole way of the owner, so that births leave no gap, but it was not gone in their time alone.
+    host.wayShare = std::min(host.wayShare, static_cast<double>(maxSteps) / static_cast<double>(steps));
     steps = maxSteps;
   }
   ScaleOne scale(host);

@@ -30,13 +30,14 @@
     // before a frame's first step, after that frame's Point Set snapshot read it.
     { "name": "Events", "kind": "rwBuffer", "type": "LiberaParticle", "rows": true, "layout": "full" },
     // Four rows per texture slot, for Scene Depth: effect space to view space (rows 0-2), then (P00, P11, depth scale, 1 / width).
-    // 35 rows: 4 x 4 slot rows (slots 0-3), then at 16 (LiberaGpuDiscontinuityRow in the .lsl) the #128 Owner
+    // 40 rows: 4 x 4 slot rows (slots 0-3), then at 16 (LiberaGpuDiscontinuityRow in the .lsl) the #128 Owner
     // Discontinuity rows, per frame from the Effect Graph (render configuration gpuDiscontinuity):
     // 16 = (Happened, Kind, Distance, 0), 17 = (Offset, 0), 18-21 = the Delta Matrix rows. Engines always
     // write them (zeros, identity delta, when unused). #182: rows 22-25 the Emitter Delta Matrix rows and 26 the
-    // (Delta Position, 0), computed by the host each step from the Emitter Matrix (LbGpuEmitterDelta.h).
+    // (Delta Position, 0), computed by the host each step from the Emitter Matrix (LbGpuEmitterDelta.h); 27-34 the spread births (#437), 35-39 the
+    // Emitter Delta of Spawn (#632).
     // #274 (docs/design/gpu-children.md): with SpawnCount 0xfffffffe the instances of one template run in one dispatch;
-    // FieldMappings then holds every slot's 35 rows and Instances 8 rows per slot (the slot's step values). One
+    // FieldMappings then holds every slot's 40 rows and Instances 8 rows per slot (the slot's step values). One
     // system binds a one-row stand-in.
     { "name": "FieldMappings", "kind": "buffer", "type": "float4" },
     { "name": "Instances", "kind": "buffer", "type": "float4" },
