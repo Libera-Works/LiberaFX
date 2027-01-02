@@ -26,7 +26,6 @@ internal static class MathPrecisionTests
 
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int GraphCreate(byte[] data, ulong count, out IntPtr graph);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate void GraphDestroy(IntPtr graph);
-    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int GraphEvaluate(IntPtr graph, byte[] particles, ulong count, IntPtr custom, ulong customStride, double[] values);
 
     private static void Require(bool condition, string message)
     {
@@ -143,8 +142,7 @@ internal static class MathPrecisionTests
                 try
                 {
                     var values = new double[compiled.Stride];
-                    var particle = new byte[160];
-                    BitConverter.TryWriteBytes(particle.AsSpan(104), 1.0); // life
+                    var particle = RenderParticles.One();
                     Require(evaluate(graph, particle, 1, IntPtr.Zero, 0, values) == 0, name + " must run.");
                     return values[compiled.Outputs.Single(item => item.Id == "scale").Offset];
                 }

@@ -326,7 +326,7 @@ internal static class FinishTests
                 var output = new double[compiled.Stride];
                 double Alpha()
                 {
-                    Require(Export<GraphEvaluate>("libera_render_graph_evaluate")(graph, new byte[160], 1, IntPtr.Zero, 0, output) == 0, "The Render Graph evaluates.");
+                    Require(Export<GraphEvaluate>("libera_render_graph_evaluate")(graph, RenderParticles.One(life: 0), 1, IntPtr.Zero, 0, output) == 0, "The Render Graph evaluates.");
                     return output[alpha];
                 }
                 Require(Alpha() == 1, "Without a state the graph reads: not finishing.");
@@ -345,7 +345,6 @@ internal static class FinishTests
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int GraphCreate(byte[] bytes, ulong size, out IntPtr graph);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int GraphDestroy(IntPtr graph);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int GraphFinish(IntPtr graph, double[] values);
-    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int GraphEvaluate(IntPtr graph, byte[] particles, ulong count, IntPtr custom, ulong customStride, double[] output);
     private static void Require(bool valid, string message) { if (!valid) throw new InvalidOperationException(message); }
 
     // The longest lifetime of every bundled sample with GPU work at its root.

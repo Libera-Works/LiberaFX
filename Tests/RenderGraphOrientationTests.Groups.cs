@@ -29,11 +29,9 @@ internal static partial class RenderGraphOrientationTests
             try
             {
                 Require(Export<GraphView>("libera_render_graph_set_view")(graph, [1, 0, 0, 4, 0, 1, 0, 5, 0, 0, 1, 9, 0, 0, 0, 1], [0, Math.PI / 2, 1, .1]) == 0, "The view is taken.");
-                // position, velocity, color, size, age, life, id, rotation, orientation
-                double[] values = [.. Position, .. velocity, 1, 1, 1, 1, 2, 3, .5, 1, 0, rotation, 0, 0, 0, 1];
-                var (particle, output) = (new byte[192], new double[compiled.Stride]);
-                Buffer.BlockCopy(values, 0, particle, 0, values.Length * sizeof(double));
-                Require(Export<ValueLogicTests.GraphEvaluate>("libera_render_graph_evaluate")(graph, particle, 1, IntPtr.Zero, 0, output) == 0, "The Render Graph runs.");
+                var particle = RenderParticles.One(Position, velocity, color: [1, 1, 1, 1], size: [2, 3], age: .5, rotation: rotation, orientation: [0, 0, 0, 1]);
+                var output = new double[compiled.Stride];
+                Require(Export<GraphEvaluate>("libera_render_graph_evaluate")(graph, particle, 1, IntPtr.Zero, 0, output) == 0, "The Render Graph runs.");
                 return compiled.Outputs.ToDictionary(item => item.Id, item => output[item.Offset..(item.Offset + item.Width)]);
             }
             finally { Export<ValueLogicTests.GraphDestroy>("libera_render_graph_destroy")(graph); }

@@ -107,8 +107,7 @@ internal static class ColorRampTests
                                 try
                                 {
                                     var made = new double[compiled.Stride];
-                                    var particle = new byte[160];
-                                    BitConverter.TryWriteBytes(particle.AsSpan(104), 1.0); // life
+                                    var particle = RenderParticles.One();
                                     Require(evaluate(handle, particle, 1, IntPtr.Zero, 0, made) == 0, label + " must run.");
                                     var cpu = made[compiled.Outputs.Single(item => item.Id == "scale").Offset];
                                     Require(Near(cpu), $"{label}: the CPU gives {cpu}, not {wanted}.");

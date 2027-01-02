@@ -12,7 +12,6 @@ namespace LiberaFx.Services.Preview;
 internal static class PreviewMotionPlayer
 {
     private const int MaxPrograms = 8;
-    private const int ParticleDoubles = 24; // LiberaRenderParticle; the graph reads none of it
     private const double SeedEnd = 1 << 24; // whole numbers that a 32-bit float still holds
 
     private sealed record Program(IntPtr Handle, int Stride, int[] Columns)
@@ -43,7 +42,7 @@ internal static class PreviewMotionPlayer
             }
             var values = new double[copies * program.Stride];
             Check(CoreLibrary.Function<SetClock>("libera_render_graph_set_clock")(program.Handle, [double.IsFinite(seconds) ? seconds : 0, 0, 0, 0, 0, 0]));
-            Check(CoreLibrary.Function<Evaluate>("libera_render_graph_evaluate")(program.Handle, new double[copies * ParticleDoubles], (ulong)copies,
+            Check(CoreLibrary.Function<Evaluate>("libera_render_graph_evaluate")(program.Handle, new double[copies * CoreLibrary.RenderParticleDoubles], (ulong)copies,
                 custom, (ulong)slots, values));
             var result = new double[copies][];
             for (var copy = 0; copy < copies; copy++)

@@ -5645,6 +5645,7 @@
         "Plugins/Unity/Runtime/Interop/LiberaCalls.generated.cs",
         "Plugins/Unity/Runtime/Interop/LiberaNative.generated.cs",
         "Tests/CSharpDeclarationsTests.cs",
+        "Tests/RenderParticles.cs",
         "Tools/Write-CSharpDeclarations.py",
         "Tools/Test-CSharpDeclarations.py",
         "Tools/liberatools/c_headers.py",
