@@ -133,6 +133,23 @@ internal static class CompiledPreviewProtocolTests
         Require(PackagePreviewSender.TooLarge(CompiledPreviewProtocol.MaxProgramBytes + 1L) is { } reason &&
             reason.Contains("129 MiB") && reason.Contains("128 MiB") && reason.Contains("live-preview-size"),
             "a larger package says its size and names the limit.");
+
+        // #647: no engine reserves memory for the largest package, so a long one goes out in messages that every socket takes.
+        var header = File.ReadAllText(Path.Combine(GodotPackagePreviewTests.FindRepositoryRoot(),
+            "Core", "include", "liberafx", "LivePreview.h"));
+        Require(header.Contains("LIBERA_LIVE_PREVIEW_MAXIMUM_MESSAGE = 1024 * 1024 }") &&
+            CompiledPreviewProtocol.MaxMessageBytes == 1024 * 1024, "the editor and the engines agree on the longest message.");
+        foreach (var size in new[] { CompiledPreviewProtocol.HeaderSize, CompiledPreviewProtocol.MaxMessageBytes,
+                     CompiledPreviewProtocol.MaxMessageBytes + 1, 3 * CompiledPreviewProtocol.MaxMessageBytes })
+        {
+            var bytes = new byte[size];
+            new Random(647).NextBytes(bytes);
+            var messages = CompiledPreviewProtocol.Messages(bytes).ToArray();
+            Require(messages.SkipLast(1).All(message => message.Length == CompiledPreviewProtocol.MaxMessageBytes) &&
+                messages[^1].Length is > 0 and <= CompiledPreviewProtocol.MaxMessageBytes &&
+                messages.SelectMany(message => message.ToArray()).SequenceEqual(bytes),
+                "a long package goes out in full messages and a last one.");
+        }
     }
 
     // #138: the engines start over with the last package when the time goes back, so after a value was changed they need a new one.

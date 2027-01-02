@@ -56,6 +56,11 @@ auto validUtf8(const std::uint8_t* data, std::size_t size) noexcept -> bool
 } // namespace live_preview_detail
 using namespace live_preview_detail;
 
+auto frameSize(const void* data, std::size_t size) noexcept -> std::size_t
+{
+    return size < kLbHeaderBytes ? size : kLbHeaderBytes + read32(static_cast<const std::uint8_t*>(data) + 44);
+}
+
 auto decodeFrame(const void* data, std::size_t size, FrameView& out) noexcept -> DecodeResult
 {
     if (!data || size < kLbHeaderBytes) return DecodeResult::InvalidFrame;

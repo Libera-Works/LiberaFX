@@ -197,6 +197,10 @@ func _poll_socket() -> void:
 		if _connection.socket_received(_socket_id, _unread[0], _unread[1]) == BUSY:
 			return
 		_unread = null
+		# A large package comes in many messages, and the socket holds only a few.
+		if _socket.get_available_packet_count() == 0:
+			_socket.poll()
+			state = _socket.get_ready_state()
 	if state == WebSocketPeer.STATE_CLOSED:
 		_connection.socket_closed(_socket_id)
 
@@ -207,7 +211,8 @@ func _on_socket_open(id: int, url: String, certificate: String, token: String) -
 	if trust.load_from_string(certificate.strip_edges()) != OK:
 		return false
 	var socket := WebSocketPeer.new()
-	socket.inbound_buffer_size = _connection.get_maximum_message()
+	# The socket takes this memory now, and twice as much for its ring, which keeps one byte free.
+	socket.inbound_buffer_size = _connection.get_maximum_message() + 1
 	socket.max_queued_packets = 8
 	socket.outbound_buffer_size = OUTBOUND_BYTES # a reply with pictures or a mesh is up to 1 MiB
 	socket.handshake_headers = PackedStringArray(["X-LiberaFx-Preview-Token: " + token])

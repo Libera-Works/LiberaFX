@@ -47,6 +47,9 @@ private:
         bool certificateChecked = false, wrongCertificate = false, opened = false, closed = false, badMessage = false;
         std::deque<std::vector<std::uint8_t>> messages;
         std::size_t messageBytes = 0;
+        // What is longer than one message comes in pieces: what came of it so far, and its whole size.
+        std::vector<std::uint8_t> unfinished;
+        std::size_t unfinishedSize = 0;
     };
 
     void connect();
