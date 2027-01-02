@@ -209,17 +209,22 @@ namespace LiberaFx.Unity.Editor
 
         // A wall 3 m behind the effect, in the last picture of its rehearsal: dark where the effect with Cast Shadows stands in the light. The
         // ball is 0.11 m in radius (a particle's 0.25 m at the Iso Level 0.5), so the picture is larger than Prewarm's own of 16 texels: here
-        // one is 4 cm at the wall. Red is compared: in Built-in the wall is so bright that its blue is 1 with and without a shadow.
+        // one is 4 cm at the wall. In Built-in a white wall is brighter than 1 and a soft shadow as small as this fades away: there the wall is dark
+        // and the shadow hard.
         static void Shadows(RenderPipelineAsset pipeline)
         {
             var before = GraphicsSettings.defaultRenderPipeline;
-            var distance = QualitySettings.shadowDistance;
+            var (distance, shadows) = (QualitySettings.shadowDistance, QualitySettings.shadows);
             LiberaVisualScene.UsePipeline(pipeline);
-            QualitySettings.shadowDistance = 16; // over the picture alone: the smallest ball is 0.06 m in radius
+            QualitySettings.shadowDistance = 16; // over the picture alone
+            QualitySettings.shadows = ShadowQuality.HardOnly;
             var suns = UnityEngine.Object.FindObjectsByType<Light>(FindObjectsSortMode.None).Where(light => light.enabled).ToArray();
             foreach (var sun in suns) sun.enabled = false;
             var eye = LiberaFxPrewarm.MakeView(game);
             var wall = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            var paint = new Material(wall.GetComponent<Renderer>().sharedMaterial);
+            if (!pipeline) paint.color = new Color(.3f, .3f, .3f);
+            wall.GetComponent<Renderer>().sharedMaterial = paint;
             try
             {
                 wall.layer = LiberaFxPrewarm.Layer;
@@ -233,7 +238,7 @@ namespace LiberaFx.Unity.Editor
                 {
                     var off = Picture(eye, "surface-" + renderer + "-opaque");
                     var on = Picture(eye, "shadow-" + renderer + "-opaque");
-                    var ball = on.Count(color => color.g > .2f && color.g > color.r * 2); // the wall is white
+                    var ball = on.Count(color => color.g > .2f && color.g > color.r * 2); // the wall is grey
                     var deepest = off.Zip(on, (without, with) => without.r - with.r).Max();
                     var dark = off.Zip(on, (without, with) => without.r - with.r > .05f).Count(shade => shade);
                     var name = (pipeline ? "URP" : "Built-in") + ", a " + renderer;
@@ -245,11 +250,12 @@ namespace LiberaFx.Unity.Editor
             finally
             {
                 UnityEngine.Object.DestroyImmediate(wall);
+                UnityEngine.Object.DestroyImmediate(paint);
                 var target = eye.targetTexture;
                 UnityEngine.Object.DestroyImmediate(eye.gameObject);
                 UnityEngine.Object.DestroyImmediate(target);
                 foreach (var sun in suns) sun.enabled = true;
-                QualitySettings.shadowDistance = distance;
+                (QualitySettings.shadowDistance, QualitySettings.shadows) = (distance, shadows);
                 LiberaVisualScene.UsePipeline(before);
             }
         }
