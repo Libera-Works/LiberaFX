@@ -192,6 +192,9 @@ namespace LiberaFx.Unity
         }
 
         internal int PositionSlot => program.slots[0];
+        // #573, models: has read which particles the next Draw gets, for the motion vectors; null: no camera asks.
+        internal LiberaModelVelocity Velocity { private get; set; }
+        internal bool PutElsewhere { private get; set; }
 
         static ComputeShader Load(string name, string kernel)
         {
@@ -363,6 +366,7 @@ namespace LiberaFx.Unity
                 item.animation = animated ? 1u : 0u;
                 item.SetRows(3, Matrix4x4.identity);
             }
+            if (model) Velocity?.AddCpu(work, particles, program.particleLayout, Instances, count, PutElsewhere);
             Parameters?.Add(program.stride, count, model ? 1 : parts, !model, effectToWorld);
             LiberaGpuWork.Run();
         }

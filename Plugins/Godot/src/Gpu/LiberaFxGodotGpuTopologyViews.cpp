@@ -138,7 +138,11 @@ void updateTopologyViewVariants(const GpuTopologyDraw& draw, GpuTopologyResource
             variant.material->set_shader_parameter(name, topology.material->get_shader_parameter(name));
         if (auto* copy = Object::cast_to<GeometryInstance3D>(ObjectDB::get_instance(variant.visualId)))
         {
-            copy->set_transform(source->get_transform());
+            if (const auto placed = source->get_transform(); copy->get_transform() != placed)
+            {
+                copy->set_transform(placed);
+                draw_order::jumped(copy->get_instance());
+            }
             copy->set_sorting_offset(source->get_sorting_offset());
             copy->set_visible(source->is_visible());
             copy->set_layer_mask(group < masks.size() ? masks[group] : 0u);

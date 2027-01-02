@@ -84,6 +84,9 @@ namespace LiberaFx.Unity
         static NativeGpuWorkSort[] sorts = new NativeGpuWorkSort[16];
         static NativeGpuWorkInstances[] instances = new NativeGpuWorkInstances[16];
         static NativeGpuWorkParameters[] parameters = new NativeGpuWorkParameters[16];
+        static NativeGpuWorkModelPlaces[] modelPlaces = new NativeGpuWorkModelPlaces[4];
+        static NativeGpuWorkModelPlacesState[] modelPlacesStates = new NativeGpuWorkModelPlacesState[4]; // of the same numbers
+        static LiberaModelVelocity[] modelPlacesOf = new LiberaModelVelocity[4];
         static NativeGpuWorkBlend[] blends = new NativeGpuWorkBlend[4];
         static NativeGpuWorkMetaballs[] metaballs = new NativeGpuWorkMetaballs[4];
         static NativeGpuWorkBox[] boxes = new NativeGpuWorkBox[4];
@@ -132,7 +135,7 @@ namespace LiberaFx.Unity
         static int graphCount, sortCount, instancesCount, parametersCount, blockCount, ownerCount, givenCount, blendCount, metaballsCount, boxCount,
             reachCount, mirroredCount, pointSetCount, installCount, constraintCount, linkCount, reduceCount, gatherCount,
             topologyCount, topologyRenderCount, topologySurfaceCount, eventsClearCount, stepCount, pooledCount,
-            fluid3DCount, fluid2DCount, lightsCount, lightCardCount, topologyFrameCount, fluid3DLightCount, proceduralCount;
+            fluid3DCount, fluid2DCount, lightsCount, lightCardCount, topologyFrameCount, fluid3DLightCount, proceduralCount, modelPlacesCount;
         static ulong maker;
 
         /// <summary>Tests: lists run and their dispatches since the start.</summary>
@@ -219,6 +222,25 @@ namespace LiberaFx.Unity
                 outputs = RowsOf(kept), instances = Give(rows), timeline = NativeGpuWork.Unbound, groups = NativeGpuWork.Unbound, parts = 1
             };
             ++instancesCount;
+            return ref item;
+        }
+
+        /// <summary>Asks for the places that the instances of the same draw had a frame before (#573), after AddInstances. The caller fills the rest
+        /// of the record; drawn keeps the state.</summary>
+        internal static ref NativeGpuWorkModelPlaces AddModelPlaces(LiberaGpuKeptBuffers kept, ComputeBuffer particles, ComputeBuffer rows, LiberaModelVelocity drawn)
+        {
+            ref var item = ref Next(ref modelPlaces, ref modelPlacesCount);
+            if (modelPlacesOf.Length < modelPlaces.Length)
+            {
+                Array.Resize(ref modelPlacesOf, modelPlaces.Length);
+                Array.Resize(ref modelPlacesStates, modelPlaces.Length);
+            }
+            item = new NativeGpuWorkModelPlaces
+            {
+                structSize = (uint)sizeof(NativeGpuWorkModelPlaces), owner = Owner(kept), sort = kept.sort, particles = Give(particles),
+                instances = Give(rows), placeEntries = NativeGpuWork.Unbound, groups = NativeGpuWork.Unbound
+            };
+            modelPlacesOf[modelPlacesCount - 1] = drawn;
             return ref item;
         }
 
@@ -549,7 +571,8 @@ namespace LiberaFx.Unity
         {
             Array.Clear(owners, 0, ownerCount);
             Array.Clear(given, 0, givenCount);
-            graphCount = sortCount = instancesCount = parametersCount = blockCount = ownerCount = givenCount = 0;
+            Array.Clear(modelPlacesOf, 0, modelPlacesCount);
+            modelPlacesCount = graphCount = sortCount = instancesCount = parametersCount = blockCount = ownerCount = givenCount = 0;
             blendCount = metaballsCount = boxCount = reachCount = mirroredCount = 0;
             pointSetCount = installCount = constraintCount = linkCount = reduceCount = gatherCount = 0;
             topologyCount = topologyRenderCount = topologySurfaceCount = 0;
@@ -561,7 +584,7 @@ namespace LiberaFx.Unity
         /// <summary>Nothing is asked for.</summary>
         internal static bool Empty => graphCount + sortCount + instancesCount + parametersCount + blendCount + metaballsCount + boxCount + reachCount + mirroredCount +
             pointSetCount + installCount + constraintCount + reduceCount + gatherCount + topologyCount + topologyRenderCount + topologySurfaceCount +
-            eventsClearCount + stepCount + pooledCount + fluid3DCount + fluid2DCount + lightsCount + topologyFrameCount + fluid3DLightCount + proceduralCount == 0;
+            eventsClearCount + stepCount + pooledCount + fluid3DCount + fluid2DCount + lightsCount + topologyFrameCount + fluid3DLightCount + proceduralCount + modelPlacesCount == 0;
 
         // The maker of the lists and the stand-ins, until the end.
         static void Start()
@@ -613,6 +636,8 @@ namespace LiberaFx.Unity
                 fixed (NativeGpuWorkLightCard* firstLightCard = lightCards)
                 fixed (NativeGpuWorkFluid3DLight* firstFluid3DLight = fluid3DLights)
                 fixed (NativeGpuWorkProcedural* firstProcedural = procedurals)
+                fixed (NativeGpuWorkModelPlaces* firstModelPlaces = modelPlaces)
+                fixed (NativeGpuWorkModelPlacesState* firstPlacesState = modelPlacesStates)
                 {
                     var nextCard = firstLightCard;
                     for (var index = 0; index < lightsCount; ++index)
@@ -622,6 +647,11 @@ namespace LiberaFx.Unity
                     }
                     for (var index = 0; index < pooledCount; ++index)
                         firstPooled[index].step.fieldMappings = (float*)(firstMapping + index * LiberaGpuParticleRuntime.FieldMappingRowCount);
+                    for (var index = 0; index < modelPlacesCount; ++index)
+                    {
+                        modelPlacesStates[index] = modelPlacesOf[index].state;
+                        firstModelPlaces[index].state = firstPlacesState + index;
+                    }
                     var nextLink = link;
                     for (var index = 0; index < constraintCount; ++index)
                     {
@@ -652,10 +682,12 @@ namespace LiberaFx.Unity
                         lightsCount = (uint)lightsCount, lights = firstLights,
                         topologyFrameCount = (uint)topologyFrameCount, topologyFrames = firstTopologyFrame,
                         fluid3DLightCount = (uint)fluid3DLightCount, fluid3DLights = firstFluid3DLight,
-                        proceduralCount = (uint)proceduralCount, procedurals = firstProcedural
+                        proceduralCount = (uint)proceduralCount, procedurals = firstProcedural,
+                        modelPlacesCount = (uint)modelPlacesCount, modelPlaces = firstModelPlaces
                     };
                     var list = new NativeGpuWorkList { structSize = (uint)sizeof(NativeGpuWorkList) };
                     Require(LiberaNative.libera_gpu_work_make(maker, &inputs, &list));
+                    for (var index = 0; index < modelPlacesCount; ++index) modelPlacesOf[index].state = modelPlacesStates[index];
                     var asked = 0u; // read-backs
                     try { Record(list, ref asked); }
                     catch

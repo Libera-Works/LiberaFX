@@ -11,12 +11,13 @@ namespace LiberaFx.Unity
         private Vector4[] movingRows = Array.Empty<Vector4>(); // 4 per copy, as the GPU chain's instances: Unity world rows, colour
         private ComputeBuffer movingBuffer;
 
-        private void DrawMoving(int total, Matrix4x4 effectToWorld, Matrix4x4 meshToEffect)
+        private void DrawMoving(int total, Matrix4x4 effectToWorld, Matrix4x4 meshToEffect, LiberaModelVelocity moving, bool putElsewhere)
         {
             if (movingRows.Length < total * LiberaGpuLayout.InstanceRows)
                 movingRows = new Vector4[Mathf.NextPowerOfTwo(Math.Max(16, total)) * LiberaGpuLayout.InstanceRows];
             Vector3 low = Vector3.positiveInfinity, high = Vector3.negativeInfinity;
             var box = movement.bounds;
+            moving?.Begin(total);
             for (var rank = 0; rank < total; ++rank)
             {
                 var index = (int)drawOrder[rank];
@@ -25,6 +26,7 @@ namespace LiberaFx.Unity
                 var row = index * renderGraph.Stride;
                 var world = effectToWorld * LocalAt(row) * meshToEffect;
                 if (index == 0) (firstLocal, worldMatrix) = (LocalAt(row), world);
+                moving?.Set(rank, index, renderParticles[index].age, world);
                 Vector3 middle = world.MultiplyPoint3x4(box.center), reach = default;
                 for (var axis = 0; axis < 3; ++axis)
                 {
@@ -55,6 +57,12 @@ namespace LiberaFx.Unity
                 return;
             }
             copies.expansion.Expand(movingBuffer, total, bounds, parameterRows.Buffer, parameterRows.Blocks, parameterRows.AnimationBlock);
+            if (moving != null) // the model itself, moved by the shader as the expansion moves its copies
+            {
+                moving.End(total, putElsewhere);
+                moving.Submit(parent, definition.sort, mesh, materials, null, bounds, effectToWorld, parameterRows);
+                moving.ViewGroup = ViewGroup;
+            }
             copies.Show(this, effectToWorld, movingBuffer, parameterRows, ViewGroup);
             liveSubmissions.AddRange(copies.Submissions);
         }

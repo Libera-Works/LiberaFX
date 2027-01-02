@@ -108,7 +108,10 @@ namespace LiberaFx.Unity
             ReadDrivenInputs(host, containerId, instanceId);
             var clock = renderGraph.ClockOf(host, containerId, instanceId);
             var scope = new LiberaScopeShaderValues(host.FinishState, clock);
-            if (JoinsBatch())
+            var moving = Velocity(host, containerId, instanceId, total);
+            gpu.Velocity = moving;
+            gpu.PutElsewhere = host.PutElsewhere;
+            if (moving == null && JoinsBatch()) // #573: a batch has no motion vectors
             {
                 var member = batchMember ??= new LiberaFxCpuSpriteBatches.Member { sprites = gpu, model = this, material = materials[0] };
                 member.SetFrame(definition, parent, statistics, renderParticles, total, renderCustom, customStride, camera, view, gpuProjection,
@@ -123,7 +126,13 @@ namespace LiberaFx.Unity
             gpu.Draw(renderParticles, total, renderCustom, customStride, view, (float)clock.age, gpuProjection, drawMatrix, definition.drawScale, tier,
                 scope, effectToWorld);
             gpu.Measure(total, positions, effectToWorld);
-            copies.expansion.Expand(gpu.Instances, total, gpu.DrawBounds(positions, -1, effectToWorld));
+            var bounds = gpu.DrawBounds(positions, -1, effectToWorld);
+            copies.expansion.Expand(gpu.Instances, total, bounds);
+            if (moving != null)
+            {
+                moving.Submit(parent, definition.sort, mesh, materials, gpu.Instances, bounds, effectToWorld);
+                moving.ViewGroup = ViewGroup;
+            }
             copies.Show(this, effectToWorld, gpu.Instances, gpu.Parameters, ViewGroup);
             liveSubmissions.AddRange(copies.Submissions);
             statistics?.CpuModelGpuDraw(true);

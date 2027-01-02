@@ -115,6 +115,7 @@ void rules(SpawnableHost& host)
     frame(21, 1, 7);
     require(inputs.cut(kLbGameView) && inputs.discontinuityPublished() &&
         inputs.discontinuityKind() == static_cast<std::int32_t>(DiscontinuityKind::CameraCut));
+    require(!inputs.putElsewhere()); // #573: the owner stood still
     // Publishing the same frame again (a refused shared queue) keeps the cut and the discontinuity.
     require(inputs.publish(host) == Result::Ok && inputs.cut(kLbGameView) && inputs.discontinuityPublished());
     // The engine's own cut flag counts without a jump.
@@ -129,20 +130,25 @@ void rules(SpawnableHost& host)
     // The owner moves 6 m (> 5 m): a teleport.
     frame(21, 7, 7);
     require(!inputs.cut(kLbGameView) && inputs.discontinuityKind() == static_cast<std::int32_t>(DiscontinuityKind::Teleport));
+    require(inputs.putElsewhere());
+    // Another parent alone: a discontinuity, but what is drawn stays where it was.
+    frame(21, 7, 6);
+    require(inputs.discontinuityPublished() && !inputs.putElsewhere());
     // A new parent and a teleport in one frame: the reattach wins.
     frame(21, 20, 8);
     require(inputs.discontinuityPublished() &&
         inputs.discontinuityKind() == static_cast<std::int32_t>(DiscontinuityKind::Reattach));
+    require(inputs.putElsewhere());
     // A game report; negative kinds are clamped to 0.
     inputs.reportDiscontinuity(-4);
     frame(21, 20, 8);
-    require(inputs.discontinuityPublished() && inputs.discontinuityKind() == 0);
+    require(inputs.discontinuityPublished() && inputs.discontinuityKind() == 0 && inputs.putElsewhere());
     frame(21, 20, 8);
-    require(!inputs.discontinuityPublished());
+    require(!inputs.discontinuityPublished() && !inputs.putElsewhere());
     // A game report with transforms and a camera cut in one frame: the camera cut is the latest.
     inputs.reportDiscontinuity(at(0, 0, 0), at(1, 0, 0), 3);
     frame(90, 20, 8);
-    require(inputs.discontinuityKind() == static_cast<std::int32_t>(DiscontinuityKind::CameraCut));
+    require(inputs.discontinuityKind() == static_cast<std::int32_t>(DiscontinuityKind::CameraCut) && inputs.putElsewhere());
     // No camera this frame: no cut, and the next valid sample primes again.
     inputs.beginFrame();
     inputs.setOwner(at(20, 0, 0), 8);

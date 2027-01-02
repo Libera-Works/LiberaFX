@@ -59,18 +59,8 @@ class FLiberaGpuModelSceneWriterCS : public FGlobalShader
         SHADER_PARAMETER(uint32, LiberaWordVectors)
         SHADER_PARAMETER(uint32, LiberaShowsMirrored)
         SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<uint>, LiberaMirrored)
-        SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<uint4>, LiberaPlaceParticles)
-        SHADER_PARAMETER(uint32, LiberaPlaceParticleBase)
-        SHADER_PARAMETER(uint32, LiberaPlaceParticleLayout)
-        SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<uint2>, LiberaPlaceOrder)
-        SHADER_PARAMETER(uint32, LiberaPlaceSorted)
-        SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<uint4>, LiberaPlaceOf)
-        SHADER_PARAMETER(uint32, LiberaPlaceHasOf)
-        SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<uint4>, LiberaPlacesBefore)
-        SHADER_PARAMETER(uint32, LiberaPlacesBeforeCount)
-        SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<uint4>, LiberaPlacesNow)
-        SHADER_PARAMETER(FVector3f, LiberaBeforeOriginHigh)
-        SHADER_PARAMETER(FVector3f, LiberaBeforeOriginLow)
+        SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<float4>, LiberaPlacesBefore)
+        SHADER_PARAMETER(uint32, LiberaPlacesGiven)
         // #144 stage 5: the instance origin O as a double-float (high + low); the instance rows are relative to it.
         SHADER_PARAMETER(FVector3f, LiberaOriginHigh)
         SHADER_PARAMETER(FVector3f, LiberaOriginLow)
@@ -202,29 +192,13 @@ void AddLiberaGpuInstanceSceneWrite(FRDGBuilder& graph, const FGPUSceneWriteDele
     if (mirrored) write->LiberaMirrored = graph.CreateUAV(mirrored);
     write->LiberaShowsMirrored = share.Shows == FLiberaGpuModelShare::EShows::Mirrored ? 1u : 0u;
     permutation.Set<FLiberaGpuModelSceneWriterCS::FShareDim>(whole ? (mirrored ? 1 : 0) : 2);
-    const auto hasPlaces = share.Places && places.Rows > 0;
-    permutation.Set<FLiberaGpuModelSceneWriterCS::FPlacesDim>(hasPlaces);
-    if (hasPlaces) // #573
+    permutation.Set<FLiberaGpuModelSceneWriterCS::FPlacesDim>(share.Places.IsValid());
+    if (share.Places) // #573
     {
-        const auto tables = share.Places->Begin(graph, places.Rows, hostOrigin, share.Frame);
-        const auto none = [&graph]
-        {
-            static const uint32 nothing[4]{};
-            return CreateStructuredBuffer(graph, TEXT("LiberaGpu.NoPlaces"), sizeof(nothing), 1, nothing, sizeof(nothing));
-        };
-        write->LiberaPlaceParticles = places.Particles;
-        write->LiberaPlaceParticleBase = places.ParticleBase;
-        write->LiberaPlaceParticleLayout = places.ParticleLayout;
-        write->LiberaPlaceOrder = places.Order;
-        write->LiberaPlaceSorted = places.bSorted ? 1u : 0u;
-        write->LiberaPlaceOf = graph.CreateSRV(places.Of ? places.Of : none());
-        write->LiberaPlaceHasOf = places.Of ? 1u : 0u;
-        write->LiberaPlacesBefore = graph.CreateSRV(tables.Before ? tables.Before : none());
-        write->LiberaPlacesBeforeCount = uint32(tables.BeforeRows);
-        write->LiberaPlacesNow = graph.CreateUAV(tables.Now);
-        const auto before = FDFVector3(tables.BeforeOrigin);
-        write->LiberaBeforeOriginHigh = before.High;
-        write->LiberaBeforeOriginLow = before.Low;
+        auto* before = share.Places->Add(graph, places, instances, instanceCount, hostOrigin, share);
+        write->LiberaPlacesBefore = graph.CreateSRV(before ? before : instances);
+        write->LiberaPlacesGiven = before ? 1u : 0u;
+        share.Places->Ran(share.Frame);
     }
     const auto origin = FDFVector3(hostOrigin);
     write->LiberaOriginHigh = origin.High;

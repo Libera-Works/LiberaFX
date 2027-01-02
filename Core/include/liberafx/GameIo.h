@@ -241,6 +241,9 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_frame_inputs_needs_li
 /* What this frame decided: *outCut for view, and whether a discontinuity (and which kind) was published. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_frame_inputs_state(LiberaFrameInputsHandle inputs,
     const uint8_t* view, uint64_t viewLength, uint32_t* outCut, uint32_t* outDiscontinuity, int32_t* outDiscontinuityKind);
+/* *outPutElsewhere = 1 when the game put the owner somewhere else in this frame: it said so, or the distance is one that it calls a teleport.
+   Nothing that is drawn has moved then, for motion vectors (#573). 0 when the owner only got another parent, and for a camera's cut. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_frame_inputs_put_elsewhere(LiberaFrameInputsHandle inputs, uint32_t* outPutElsewhere);
 
 /* The GPU emission window of one scope (scope kind / container / instance as elsewhere in the C ABI) for the step
    (stepStart, now]: *outOpen = 0 once the step starts at or after the scope's emission end; *outSeconds of births. */

@@ -389,7 +389,7 @@ void verifyCpuRenderAttributes(const std::filesystem::path& folder)
     require(host->cpuParticlePlaces({}, system, 0, 16, places, count) == Result::Ok && count == written, "The places are read.");
     for (auto index = std::size_t{}; index < count; ++index)
         require(places[index].mark == static_cast<std::uint32_t>(particles[index].id), "A place has the mark of its particle.");
-    require(host->cpuParticlePlaces({}, system, 1, 16, later, written) == Result::Ok && written == count - 1 &&
+    require(host->cpuParticlePlaces({}, system, 1, 15, later, written) == Result::Ok && written == count - 1 &&
         (written == 0 || (later[0].slot == places[1].slot && later[0].mark == places[1].mark)), "The places are read from a particle on.");
     require(host->advance(1.1, 0.1) == Result::Ok && host->cpuParticlePlaces({}, system, 0, 16, later, written) == Result::Ok, "Advance failed.");
     for (auto index = std::size_t{}; index < count; ++index)

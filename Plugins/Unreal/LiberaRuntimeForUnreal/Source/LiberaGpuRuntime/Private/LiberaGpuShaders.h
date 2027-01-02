@@ -206,8 +206,8 @@ struct FLiberaGpuInstancePlaces
     uint32 ParticleBase = 0, ParticleLayout = 0;
     FRDGBufferSRVRef Order = nullptr; // of AddLiberaGpuParticleSort
     bool bSorted = false;
-    FRDGBufferRef Of = nullptr; // CPU particles: entry in the table before, entry in the new one, mark; null: slot and Seed
-    int32 Rows = 0; // entries of the table; 0: no places
+    FRDGBufferRef Of = nullptr; // CPU particles: a liberafx::PlaceEntry for each; null: slot and Seed
+    int32 Count = 0; // particles, one instance each; 0: no places
 };
 
 /// LiberaGpuModelSceneWriter.usf: instanceCount instances (all-zero rows hide one) and, with extra, the sprite

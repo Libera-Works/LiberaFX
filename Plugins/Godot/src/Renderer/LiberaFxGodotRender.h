@@ -233,7 +233,7 @@ private:
         std::vector<float> particleExtraBatch;
         std::size_t instanceStride = 16;
         godot::Ref<godot::QuadMesh> quad;
-        godot::PackedFloat32Array buffer;
+        InstanceRows buffer;
         std::uint32_t capacity = 0;
         std::uint32_t activeCount = 0;
         godot::Basis boundsBasis;
@@ -275,7 +275,7 @@ private:
         // Model particles placed with a mirrored (negative-determinant) axis set. Godot reverses
         // culling per instance, not per MultiMesh member, so these draw from a second MultiMesh
         // whose instance is mirrored by kMirror and whose members are kMirror * their placement.
-        godot::PackedFloat32Array mirrorBuffer;
+        InstanceRows mirrorBuffer;
         std::uint32_t mirrorCapacity = 0;
         std::uint32_t mirrorCount = 0;
         OwnedRenderingRid mirrorMultiMesh;

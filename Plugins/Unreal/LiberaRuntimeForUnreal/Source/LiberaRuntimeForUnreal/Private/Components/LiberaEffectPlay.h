@@ -154,6 +154,8 @@ public:
 
     /** #128: ReportOwnerDiscontinuity from the owner transform last published to the effect to the current one. */
     void ReportOwnerJump(int32 Kind);
+    /** #573: the game put the owner somewhere else in this frame, so nothing that is drawn has moved. */
+    bool WasPutElsewhere() const;
 
     /** #139: samples the cameras and the owner; Core (liberafx/engine/Host/LbFrameInputs.h) decides cuts and discontinuities and
      * writes the camera views, Owner Matrix and the reserved Owner Discontinuity properties. Once per frame.

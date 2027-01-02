@@ -117,6 +117,9 @@ public:
     // instance was in the frame before. Known after Create; whether a list of materials asks for it is HasSolid.
     bool HasVelocity() const;
     static bool HasSolid(TConstArrayView<TStrongObjectPtr<UMaterialInterface>> materials);
+    // Of CreateForCompute, before WriteShares: the number of the tables of places for at least rows slots; 0: no view asks for a velocity.
+    uint32 ReservePlaces(uint32 rows);
+    bool bPutElsewhere = false; // the game did that with the particles of the next WriteShares (GPU particles)
     // Of Update: where the instances of worldTransforms were in the frame before, in the same order; empty: where they are now. Used once.
     TArray<FTransform> Before;
 

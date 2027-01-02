@@ -7,7 +7,9 @@
 #include "liberafx/engine/Renderer/LbDrawDescription.h"
 #include <godot_cpp/classes/image.hpp>
 #include <godot_cpp/classes/image_texture.hpp>
+#include <godot_cpp/classes/rendering_device.hpp>
 #include <godot_cpp/classes/shader.hpp>
+#include <godot_cpp/variant/callable_method_pointer.hpp>
 #include <godot_cpp/variant/utility_functions.hpp>
 #include <algorithm>
 #include <cmath>
@@ -17,6 +19,37 @@
 namespace liberafx::godot_adapter {
 
 namespace render_detail {
+
+// On the render thread, in the order of the calls, so after the allocation of the same MultiMesh.
+static void writeInstances(const godot::RID& multiMesh, const godot::PackedByteArray& rows)
+{
+    auto* server = godot::RenderingServer::get_singleton();
+    auto* device = server->get_rendering_device();
+    const auto buffer = device ? server->multimesh_get_buffer_rd_rid(multiMesh) : godot::RID{};
+    if (buffer.is_valid()) device->buffer_update(buffer, 0, static_cast<std::uint32_t>(rows.size()), rows);
+    else server->multimesh_set_buffer(multiMesh, rows.to_float32_array()); // without graphics
+}
+
+void setInstances(godot::RenderingServer& server, const godot::RID& multiMesh, const InstanceRows& rows)
+{
+    if (!needsInstanceColor())
+    {
+        server.call_on_render_thread(callable_mp_static(&writeInstances).bind(multiMesh, rows.bytes));
+        return;
+    }
+    const auto count = rows.size() / 16;
+    auto colored = godot::PackedFloat32Array{};
+    colored.resize(count * 20);
+    const auto* from = rows.ptr();
+    auto* to = colored.ptrw();
+    for (std::int64_t index = 0; index < count; ++index, from += 16)
+    {
+        to = std::copy_n(from, 12, to);
+        to = std::fill_n(to, 4, 1.0f);
+        to = std::copy_n(from + 12, 4, to);
+    }
+    server.multimesh_set_buffer(multiMesh, colored);
+}
 
 auto sameId(const std::array<std::uint8_t, 16>& left,
             const std::uint8_t* right) -> bool

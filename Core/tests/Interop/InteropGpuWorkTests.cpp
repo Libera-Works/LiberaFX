@@ -511,9 +511,6 @@ int main()
     LIBERAFX_CHECK(libera_gpu_work_make(work, &inputs, &list) == LIBERA_OK && list.dispatchCount == 13 && models[0].seen == LIBERA_GPU_WORK_UNBOUND);
     LIBERAFX_CHECK(list.dispatches[12].module == LIBERA_GPU_WORK_MODULE_MIRRORED_MODELS && list.dispatches[12].kernel == 1 && list.dispatches[12].groups[0] == 7);
     LIBERAFX_CHECK(list.resources[models[1].seen].owner == 1 && list.resources[models[1].seen].clear == 1);
-    inputs.reserved = 1;
-    LIBERAFX_CHECK(libera_gpu_work_make(work, &inputs, &list) == LIBERA_INVALID_ARGUMENT);
-    inputs.reserved = 0;
     models[0].structSize = 0;
     LIBERAFX_CHECK(libera_gpu_work_make(work, &inputs, &list) == LIBERA_INVALID_ARGUMENT);
     inputs.mirroredCount = 0;

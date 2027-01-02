@@ -261,7 +261,11 @@ void PackageGpuRenderer::Impl::updateViewVariants(Emitter& emitter, godot::Geome
         if (auto* copy = godot::Object::cast_to<godot::GeometryInstance3D>(
                 godot::ObjectDB::get_instance(resources.viewVariants[index].visualId)))
         {
-            copy->set_global_transform(node->get_global_transform());
+            if (const auto placed = node->get_global_transform(); copy->get_global_transform() != placed)
+            {
+                copy->set_global_transform(placed);
+                draw_order::jumped(copy->get_instance());
+            }
             copy->set_visible(node->is_visible());
             applyFade(*copy, index + 1);
             copy->set_layer_mask(index + 1 < masks.size() ? masks[index + 1] : 0u);

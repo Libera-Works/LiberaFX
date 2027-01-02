@@ -39,6 +39,7 @@ enum {
     LIBERA_GPU_WORK_MODULE_PARTICLES = 22, LIBERA_GPU_WORK_MODULE_FAKE_LIGHT_ROWS = 24,
     LIBERA_GPU_WORK_MODULE_TOPOLOGY_JOINED = 25,
     LIBERA_GPU_WORK_MODULE_MIRRORED_MODELS = 26,
+    LIBERA_GPU_WORK_MODULE_MODEL_PLACES = 27,
     /* The fluids. */
     LIBERA_GPU_WORK_MODULE_FLUID3D = 32, LIBERA_GPU_WORK_MODULE_FLUID3D_SURFACE_EVENTS = 33, LIBERA_GPU_WORK_MODULE_FLUID3D_VOLUME_TEXTURE = 34,
     LIBERA_GPU_WORK_MODULE_FLUID2D = 35, LIBERA_GPU_WORK_MODULE_FLUID3D_LIGHT = 36,
@@ -163,6 +164,32 @@ typedef struct LIBERA_INTEROP_ALIGN(4) LiberaGpuWorkInstances {
     float rows[24];                    /* effect to host, 3 x 4 row-major; then for models the inverse of its basis, for sprites the quad's axes */
     uint32_t channels, drawnSlots;     /* out, sprites: the resources with four float4 and one uint for each instance; else UNBOUND */
 } LiberaGpuWorkInstances;
+
+/* Where a draw of models was in the frame before. The engine keeps it, zero at first and after new tables, and does not read it. */
+typedef struct LIBERA_INTEROP_ALIGN(8) LiberaGpuWorkModelPlacesState {
+    uint64_t frame;
+    uint32_t started, follows, table, reserved;
+    double origin[6];
+} LiberaGpuWorkModelPlacesState;
+
+/* Where each model of a draw was in the frame before, for motion vectors (#573). Ask for it only while a camera wants them, and never for a draw
+   whose materials all blend. They come after all instances. */
+typedef struct LIBERA_INTEROP_ALIGN(8) LiberaGpuWorkModelPlaces {
+    uint32_t structSize;
+    uint32_t owner;                    /* as in LiberaGpuWorkInstances */
+    uint32_t sort;                     /* as in LiberaGpuWorkInstances */
+    uint32_t particles, instances;     /* external, as in LiberaGpuWorkInstances */
+    uint32_t placeEntries;             /* external, CPU particles: a LiberaCpuParticlePlaceEntry for each; GPU particles: UNBOUND */
+    uint32_t tables[2];                /* external: four uint4 for each entry. The draw keeps both; they have the same size */
+    uint32_t places;                   /* external: three float4 for each instance are written here, the rows of its matrix in the frame before */
+    uint32_t count, particleBase, particleLayout; /* as in LiberaGpuWorkInstances */
+    uint32_t entries;                  /* in each table: no particle has a slot past them */
+    uint32_t discontinuity;            /* 1: the draw was put somewhere else, or began again: nothing has moved in this frame */
+    uint32_t groups, groupsOffset;     /* as in LiberaGpuWorkInstances */
+    uint64_t frame;                    /* of the engine: one more for each */
+    double origin[3];                  /* that the instances are relative to */
+    LiberaGpuWorkModelPlacesState* state; /* in and out */
+} LiberaGpuWorkModelPlaces;
 
 /* The material parameters of every instance of a draw. They come after all instances. */
 typedef struct LiberaGpuWorkParameters {
@@ -671,8 +698,9 @@ typedef struct LiberaGpuWorkInputs {
     uint32_t fluid3DLightCount, proceduralCount;
     const LiberaGpuWorkFluid3DLight* fluid3DLights; /* these two last */
     const LiberaGpuWorkProcedural* procedurals;
-    uint32_t mirroredCount, reserved;  /* reserved: 0 */
+    uint32_t mirroredCount, modelPlacesCount;
     LiberaGpuWorkMirrored* mirrored;
+    const LiberaGpuWorkModelPlaces* modelPlaces; /* after all instances */
 } LiberaGpuWorkInputs;
 
 /* Of the record only what decides the sizes is read: no buffers and no values of the step. */

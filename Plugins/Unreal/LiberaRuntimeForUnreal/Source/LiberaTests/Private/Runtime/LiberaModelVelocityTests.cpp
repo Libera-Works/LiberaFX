@@ -11,6 +11,7 @@
 #include "Engine/TextureRenderTarget2D.h"
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
+#include "Gpu/LiberaGpuModelPlaces.h"
 #include "HAL/IConsoleManager.h"
 #include "LiberaEffectComponent.h"
 #include "LiberaNativeRenderPrimitives.h"
@@ -38,7 +39,8 @@
 // Libera.Render.ModelVelocity: the engine's own velocity of opaque and masked models, read from its velocity texture, for
 // surface-{cpu,gpu}-model-{opaque,masked}.lfxp in the folder -LiberaMaterialParameterFixtures=<dir>. Their boxes rise with 1 m/s, one is
 // born and one dies every second. A cube of the engine rises beside them as fast: every pixel of the models must have its velocity, with
-// a still and a moving camera, and none once the time stops. With Libera.Models.Velocity 0 they have none.
+// a still and a moving camera, none once the time stops, and none in the frame in which the game says that it put them elsewhere. With
+// Libera.Models.Velocity 0 they have none. The tables for it exist only while a picture uses the velocity.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaModelVelocityContractTest, "Libera.Runtime.Rendering.ModelVelocity",
     EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaModelVelocityPixelTest, "Libera.Render.ModelVelocity",
@@ -94,6 +96,14 @@ UMaterial* ShowVelocity()
     material->GetEditorOnlyData()->EmissiveColor.Connect(0, show);
     material->PostEditChange();
     return material;
+}
+
+int32 Tables()
+{
+    auto result = 0;
+    ENQUEUE_RENDER_COMMAND(LiberaCountTables)([&result](FRHICommandListImmediate&) { result = LiberaModelVelocity::DrawsWithTables(); });
+    FlushRenderingCommands();
+    return result;
 }
 
 constexpr int32 kLbSize = 256, kLbColumns = 4; // three effects and the engine's cube
@@ -263,7 +273,11 @@ void Check(FAutomationTestBase& test, const FString& directory, const TCHAR* fil
     for (auto frame = 0; frame < 20; ++frame) step(kLbStep, 0, frame % 5 == 0);
     if (GShaderCompilingManager) GShaderCompilingManager->FinishAllCompilation();
     FAssetCompilingManager::Get().FinishAllCompilation();
-    for (auto frame = 20; frame < kLbFrames; ++frame) step(kLbStep, 0, frame > kLbFrames - 4);
+    for (auto frame = 20; frame < kLbFrames - 8; ++frame) step(kLbStep, 0, false);
+    test.TestEqual(*(name + TEXT(": tables while no picture is made")), Tables(), 0);
+    for (auto frame = kLbFrames - 8; frame < kLbFrames; ++frame) step(kLbStep, 0, true);
+    const auto onGpu = velocity && !(cvar && FCString::Strcmp(cvar, TEXT("Libera.CpuModels.Gpu")) == 0);
+    test.TestEqual(*(name + TEXT(": tables while pictures use the velocity")), Tables() > 0, onGpu);
     const auto moving = read(TEXT("rising"));
     // The cube is the ruler: without a velocity of its own nothing here is proven.
     if (!test.TestTrue(*(name + TEXT(": the engine's cube has a velocity")), moving.Last().Covered > 400 && FMath::Abs(moving.Last().Value.Y - 0.5) > 0.06 &&
@@ -278,6 +292,35 @@ void Check(FAutomationTestBase& test, const FString& directory, const TCHAR* fil
     const auto still = read(TEXT("at rest"));
     test.TestTrue(*(name + TEXT(": the cube rests")), still.Last().Value.Equals(FVector2D(0.5), 0.01));
     all(still, TEXT("at rest"), true);
+
+    // They rise again, and in one frame the game puts the effects elsewhere: a little, so that a velocity would show, and it says so.
+    for (auto frame = 0; frame < 3; ++frame) step(kLbStep, 0, true);
+    const auto put = [&](bool told)
+    {
+        for (auto* effect : effects)
+        {
+            effect->GetOwner()->AddActorWorldOffset(FVector(0, 4, 0));
+            if (told) effect->ReportOwnerJump(0);
+        }
+        step(kLbStep, 0, true);
+        return read(told ? TEXT("put elsewhere, told") : TEXT("moved aside"));
+    };
+    const auto aside = put(false), elsewhere = put(true);
+    for (auto index = 0; index < kLbColumns - 1; ++index)
+    {
+        test.TestTrue(*FString::Printf(TEXT("%s: effect %d moves aside"), *name, index), FMath::Abs(aside[index].Value.X - 0.5) > 0.1);
+        test.TestTrue(*FString::Printf(TEXT("%s: effect %d has not moved when it was put elsewhere"), *name, index), elsewhere[index].Value.Equals(FVector2D(0.5), 0.01));
+    }
+    step(kLbStep, 0, true);
+    all(read(TEXT("after that")), TEXT("after that"), true);
+
+    // Without a use of the velocity the tables go.
+    set(TEXT("r.AntiAliasingMethod"), 0);
+    view->ShowFlags.SetTemporalAA(false);
+    view->ShowFlags.SetMotionBlur(false);
+    view->ShowFlags.SetGlobalIllumination(false);
+    for (auto frame = 0; frame < 8; ++frame) step(kLbStep, 0, true);
+    test.TestEqual(*(name + TEXT(": tables while pictures do not use the velocity")), Tables(), 0);
 }
 }
 

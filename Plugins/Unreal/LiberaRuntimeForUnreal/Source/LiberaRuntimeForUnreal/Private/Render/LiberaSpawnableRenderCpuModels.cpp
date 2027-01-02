@@ -338,12 +338,13 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateCpuModel(FInstance& instance, con
     // #573: where each model was in the frame before, by particle.
     auto places = TArray<liberafx::CpuParticlePlace>{};
     auto before = TArray<FTransform>{};
-    const auto hasPlaces = FLiberaNativeInstancedMeshPrimitive::HasSolid(batch.ModelMaterials) && ReadPlaces(instance, system, count, places);
+    const auto hasPlaces = ReadPlaces(instance, system, batch, count, places);
     if (hasPlaces)
     {
-        batch.ModelPlaces.frame(GFrameCounter);
+        batch.ModelPlaces.frame(GFrameCounter, Owner.WasPutElsewhere());
         before.Reserve(count);
     }
+    else batch.ModelPlaces = {}; // its memory too
     for (auto rank = 0; rank < count; ++rank)
     {
         const auto index = static_cast<int32>(order[rank]);
@@ -365,7 +366,10 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateCpuModel(FInstance& instance, con
         if (hasPlaces)
         {
             auto last = FMatrix::Identity;
-            batch.ModelPlaces.move(places[index], particles[index].age, &matrix.M[0][0], &last.M[0][0]);
+            double now[12], then[12];
+            for (auto value = 0; value < 12; ++value) now[value] = matrix.M[value / 3][value % 3];
+            batch.ModelPlaces.move(places[index], particles[index].age, now, then);
+            for (auto value = 0; value < 12; ++value) last.M[value / 3][value % 3] = then[value];
             before.Add(FTransform(last));
         }
         batch.Colors.Add(FLinearColor(row[slots[5]], row[slots[5] + 1], row[slots[5] + 2], row[slots[5] + 3]));

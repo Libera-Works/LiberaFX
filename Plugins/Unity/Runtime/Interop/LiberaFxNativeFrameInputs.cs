@@ -92,7 +92,12 @@ namespace LiberaFx.Unity
                 return LiberaNative.libera_frame_inputs_report_jump(handle, a, b, kind);
         }
 
-        public NativeResult Publish(NativeInstance.NativeSpawnableHostBase host) => LiberaNative.libera_frame_inputs_publish(handle, host.RuntimeHandle);
+        public NativeResult Publish(NativeInstance.NativeSpawnableHostBase host)
+        {
+            var result = LiberaNative.libera_frame_inputs_publish(handle, host.RuntimeHandle);
+            host.PutElsewhere = LiberaNative.libera_frame_inputs_put_elsewhere(handle, out var elsewhere) == NativeResult.Ok && elsewhere != 0;
+            return result;
+        }
 
         /// <summary>The camera views the package reads ("Game" first when read).</summary>
         public static NativeResult CameraViews(NativeInstance.NativeSpawnableHostBase host, out string[] views)

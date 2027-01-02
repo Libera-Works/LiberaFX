@@ -125,6 +125,7 @@ namespace LiberaFx.Unity
             All[24] = FakeLightRows;
             All[25] = TopologyJoined;
             All[26] = Mirrored;
+            All[27] = ModelPlaces;
             All[32] = Fluid3D;
             All[33] = Fluid3DSurfaceEvents;
             All[34] = Fluid3DTexture;

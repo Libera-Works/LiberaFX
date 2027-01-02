@@ -21,6 +21,8 @@ namespace LiberaFx.Unity
         Material[] ownedModelMaterials;
         MaterialPropertyBlock[] modelProperties;
         ComputeBuffer modelInstances, modelArgs;
+        LiberaModelVelocityViews modelVelocity; // #573: of each camera that draws motion vectors
+        internal bool PutElsewhere { get; set; }   // the game put the effect somewhere else in this frame
 
         internal int ModelDrawCount { get; private set; }
 
@@ -230,6 +232,17 @@ namespace LiberaFx.Unity
                 void Draw(Mesh mesh) => LiberaFxEyes.Draw(mesh, slot, drawSort.Prioritized(modelMaterials[slot]), box, modelArgs, slot, modelProperties[slot],
                     ShadowMode, gameObject.layer, camera);
             }
+            if (modelVelocity?.Current(camera) is { } velocity)
+                for (var slot = 0; slot < modelMaterials.Length; ++slot)
+                {
+                    if (!LiberaModelVelocity.Solid(modelMaterials[slot])) continue;
+                    var box = SortedBounds(drawSort, bounds, camera, modelMaterials[slot]);
+                    modelProperties[slot].SetBuffer(ModelDrawInstancesId, modelInstances);
+                    velocity.Draw(camera, modelMesh, slot, modelProperties[slot], box, gameObject.layer);
+                    if (!mirroredMesh) continue;
+                    modelProperties[slot].SetBuffer(ModelDrawInstancesId, mirroredInstances); // #631: it draws both sides, so the model itself will do
+                    velocity.Draw(camera, modelMesh, slot, modelProperties[slot], box, gameObject.layer);
+                }
             DrawCount++;
             ModelDrawCount++;
         }
@@ -288,9 +301,26 @@ namespace LiberaFx.Unity
             item.color = gpuProgram.modelSlots[5];
             item.SetRows(0, effectToWorld);
             item.SetRows(3, basisInverse);
+            AddModelVelocity(state);
             AddParameters(1);
             if (Array.IndexOf(modelReads, true) >= 0) LookForMirrored(); // #631
             state.MarkSubmitted();
+        }
+
+        // #573: only for a camera that draws motion vectors, never into a Render Texture and never for materials that all blend.
+        void AddModelVelocity(LiberaGpuParticleResources state)
+        {
+            var asks = slotRenderer == null && !ModelIsEmpty && LiberaModelVelocity.Asks(graphCamera) && LiberaModelVelocity.AnySolid(modelMaterials);
+            if (!asks && modelVelocity == null) return;
+            modelVelocity ??= new LiberaModelVelocityViews();
+            if (!asks)
+            {
+                modelVelocity.Rest();
+                return;
+            }
+            ref var item = ref modelVelocity.For(graphCamera, modelMovement).Add(work, DrawParticles(state), modelInstances, program.capacity, program.capacity, PutElsewhere);
+            item.particleBase = (uint)DrawBase(state);
+            item.particleLayout = program.particleLayout;
         }
 
         // After LiberaGpuWork.Run.
@@ -322,6 +352,8 @@ namespace LiberaFx.Unity
             ReleaseCopies();
             modelCopies = null;
             ReleaseMirrored();
+            modelVelocity?.Dispose();
+            modelVelocity = null;
             parameterRows?.Dispose();
             parameterRows = null;
             foreach (var material in ownedModelMaterials ?? Array.Empty<Material>())

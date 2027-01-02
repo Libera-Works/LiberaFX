@@ -309,6 +309,7 @@ namespace LiberaFx.Unity
         internal Transform owner;
         // With an Engine Material, which may be lit: shadows and light probes reach it. LIBERA FX's own materials take no light.
         internal bool useMeshRendererLighting, castShadows;
+        internal LiberaModelVelocity velocity; // #573: this is the draw into the motion vectors of a card's models
         // > 0: the mesh is drawn this many times by procedural instancing (sprite quads, sprite-materials.md);
         // the material's shader places each instance (LiberaSprite.hlsl), so the submission matrix is unused.
         internal int proceduralInstances { get; private set; }
@@ -518,11 +519,12 @@ namespace LiberaFx.Unity
             }
             LiberaFxLodViews.NoteRendering(camera); // #285 the cameras per-camera cards build for
             GeometryUtility.CalculateFrustumPlanes(camera, frustum);
+            var moves = LiberaModelVelocity.Asks(camera);
             BuildPostponed(camera);
             foreach (var submission in submissions)
             {
                 if (submission.slotDraw == null && submission.enabled && submission.mesh && submission.material &&
-                    IsVisibleTo(submission, camera))
+                    (submission.velocity == null || moves && submission.velocity.IsCurrent) && IsVisibleTo(submission, camera))
                 {
                     // #135: what Unity's culling will test with the same box.
                     if (!submission.seen && GeometryUtility.TestPlanesAABB(frustum, submission.CullBoundsFor(camera))) submission.seen = true;
@@ -690,6 +692,11 @@ namespace LiberaFx.Unity
         {
             // Draw order (#130): bounds per camera from the anchor, Global Order on a per-group material copy.
             var bounds = submission.BoundsFor(camera);
+            if (submission.velocity != null)
+            {
+                submission.velocity.Draw(camera, submission.mesh, submission.submesh, submission.properties, bounds, submission.layer);
+                return;
+            }
             var material = submission.sort.Prioritized(submission.material);
             LiberaFxLodFade.Apply(submission.properties, submission.material, camera, submission.sort, submission.owner); // #285
             Issued?.Invoke(submission, camera, bounds, material.renderQueue);

@@ -68,8 +68,8 @@
       "en": "Movement of opaque and masked model particles for temporal anti-aliasing and motion blur",
       "ja": "不透明・マスクのモデルのパーティクルの動き（テンポラルアンチエイリアスとモーションブラー用）",
       "Unreal": {"is": "unknown"},
-      "Unity": {"is": "no", "from": "code"},
-      "Godot": {"is": "limited", "from": "code"}
+      "Unity": {"is": "unknown"},
+      "Godot": {"is": "no", "from": "code"}
     }
   ]
 }

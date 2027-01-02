@@ -1646,6 +1646,82 @@
       ]
     },
     {
+      "module": "gpu-model-places",
+      "moduleVersion": 1,
+      "profile": "compute",
+      "path": "Shaders/Private/LiberaGpuModelPlaces.usf",
+      "sources": [
+        "Source/LiberaGpuRuntime/Private/Modules/LiberaGpuModelPlacesModule.generated.cpp"
+      ],
+      "bindings": [
+        {
+          "name": "Particles",
+          "engineName": "LiberaGpuModelPlacesParticles",
+          "slot": -1
+        },
+        {
+          "name": "Instances",
+          "engineName": "LiberaGpuModelPlacesInstances",
+          "slot": -1
+        },
+        {
+          "name": "Order",
+          "engineName": "LiberaGpuModelPlacesOrder",
+          "slot": -1
+        },
+        {
+          "name": "Entries",
+          "engineName": "LiberaGpuModelPlacesEntries",
+          "slot": -1
+        },
+        {
+          "name": "Before",
+          "engineName": "LiberaGpuModelPlacesBefore",
+          "slot": -1
+        },
+        {
+          "name": "Now",
+          "engineName": "LiberaGpuModelPlacesNow",
+          "slot": -1
+        },
+        {
+          "name": "Places",
+          "engineName": "LiberaGpuModelPlacesPlaces",
+          "slot": -1
+        },
+        {
+          "name": "Capacity",
+          "engineName": "LiberaGpuModelPlacesCapacity",
+          "slot": -1
+        },
+        {
+          "name": "ParticleBase",
+          "engineName": "LiberaGpuModelPlacesParticleBase",
+          "slot": -1
+        },
+        {
+          "name": "ParticleLayout",
+          "engineName": "LiberaGpuModelPlacesParticleLayout",
+          "slot": -1
+        },
+        {
+          "name": "TableEntries",
+          "engineName": "LiberaGpuModelPlacesTableEntries",
+          "slot": -1
+        },
+        {
+          "name": "Options",
+          "engineName": "LiberaGpuModelPlacesOptions",
+          "slot": -1
+        },
+        {
+          "name": "Shift",
+          "engineName": "LiberaGpuModelPlacesShift",
+          "slot": -1
+        }
+      ]
+    },
+    {
       "module": "gpu-particle-blend",
       "moduleVersion": 2,
       "profile": "compute",

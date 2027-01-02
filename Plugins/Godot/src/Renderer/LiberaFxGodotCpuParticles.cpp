@@ -60,7 +60,7 @@ auto PackageRenderRenderer::updateCpuBounds(CpuParticleRenderInstance& renderabl
     // package box (bounds.md): Fixed replaces the measured box, Auto pads it.
     auto drawn = godot::AABB{}; // #605: both, in the space of the plain one
     auto some = false;
-    const auto fit = [&](const godot::PackedFloat32Array& buffer, std::uint32_t count,
+    const auto fit = [&](const InstanceRows& buffer, std::uint32_t count,
         const OwnedRenderingRid& multiMesh, const godot::Transform3D& space) {
     auto measured = godot::AABB{};
     const auto measure = !renderable.bounds.present || !renderable.bounds.fixed;
@@ -132,6 +132,7 @@ auto PackageRenderRenderer::reserveMirror(CpuParticleRenderInstance& renderable,
         auto world = worldOf(node);
         server->instance_set_scenario(renderable.mirrorInstance.get(), world.is_valid() ? world->get_scenario() : godot::RID{});
         renderable.setShadows(renderable.mirrorInstance);
+        draw_order::jumped(renderable.mirrorInstance.get()); // to its first place
         // A Procedural Model's material; an Engine Model's are on its mesh.
         if (renderable.drawMaterial.is_valid())
             server->instance_geometry_set_material_override(renderable.mirrorInstance.get(), renderable.drawMaterial->get_rid());
@@ -414,7 +415,7 @@ auto PackageRenderRenderer::updateCpuParticleDraw(SpawnableHost& host, const Spa
     // sits in the draw space; one the GPU chain writes has the Draw Matrix in its rows already.
     const auto onGpu = cpuSpriteOnGpu(draw, renderable);
     const auto instanceTransform = !draw.model || onGpu ? godot::Transform3D(godot::Basis(), placement.instance.origin) : placement.instance;
-    godot::RenderingServer::get_singleton()->instance_set_transform(renderable.instance.get(), instanceTransform);
+    draw_order::moveInstance(renderable.instance.get(), renderable.placed, instanceTransform);
     if (renderable.fadeKey == 0) // #249: a group's copy gets its group's cameras from updateCpuParticles
     {
         const auto quality = host.hostQuality(); // #146/#185 LOD view layers of a limited draw, every frame
@@ -424,7 +425,7 @@ auto PackageRenderRenderer::updateCpuParticleDraw(SpawnableHost& host, const Spa
     }
     else draw_order::applyStackPlace(renderable.instance.get(), draw.sort, host.coordinateBasis().unitsPerMetre);
     if (renderable.mirrorInstance.isValid())
-        godot::RenderingServer::get_singleton()->instance_set_transform(renderable.mirrorInstance.get(), instanceTransform * kMirror);
+        draw_order::moveInstance(renderable.mirrorInstance.get(), renderable.placed * kMirror, instanceTransform * kMirror);
     renderable.drawWorld = drawTransform;
     renderable.hasDrawWorld = !draw.drawRows.empty();
     renderable.placed = instanceTransform;

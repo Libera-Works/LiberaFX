@@ -1054,6 +1054,15 @@
       "timeoutSeconds": 600,
       "$comment": "#284 split screen in URP with a Post Exposure of -1 and +1: a Procedural Material with Exposure Compensation 0 follows it; one with 1 and an engine material with LiberaParams/Exposure.hlsl have the same colour in both cameras, and a GPU ribbon, a Fluid 2D and a Fluid 3D without a material the same light. No exposure without post-processing or in the built-in pipeline. The effects play on while the project changes to the built-in pipeline and back. Needs URP."
     },
+    "LiberaFx.Unity.Editor.LiberaModelVelocityVerification.Run": {
+      "loop": true,
+      "env": {
+        "LIBERAFX_MATERIAL_PARAMETER_FIXTURES": "{fixtures}/material-parameters"
+      },
+      "draws": true,
+      "timeoutSeconds": 600,
+      "$comment": "#573 motion vectors in URP: opaque and masked CPU and GPU models have those of a moving cube of Unity in every pixel, also with a moving camera, after births and deaths, at rest, and in the frame in which the game put them elsewhere. No memory and no draw while no camera asks, and none for translucent ones. Needs URP."
+    },
     "LiberaFx.Unity.Editor.LiberaDecalCameraVerification.Run": {
       "group": true,
       "loop": true,

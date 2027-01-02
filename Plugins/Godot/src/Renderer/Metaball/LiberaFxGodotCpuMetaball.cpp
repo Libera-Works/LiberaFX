@@ -165,7 +165,7 @@ auto PackageRenderRenderer::updateCpuMetaball(SpawnableHost& host, const Spawnab
     const auto toMesh = mirrored ? kMirror : godot::Transform3D{};
     const auto instanceTransform = surfacePlacement.instance * toMesh;
     // Draw order (sort-order.md): the instance sits at the sort anchor; the surface's vertices shift into it.
-    server->instance_set_transform(renderable.instance.get(), instanceTransform);
+    draw_order::moveInstance(renderable.instance.get(), renderable.placed, instanceTransform);
     const auto quality = host.hostQuality(); // #146/#185 LOD view layers of a limited draw, every frame
     if (renderable.fadeKey == 0) // #249 a group's copy gets its group's cameras from updateCpuParticles
         draw_order::applyInstance(renderable.instance.get(), draw.sort, host.coordinateBasis().unitsPerMetre,

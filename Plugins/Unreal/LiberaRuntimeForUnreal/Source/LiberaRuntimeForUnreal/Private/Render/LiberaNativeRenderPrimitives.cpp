@@ -177,6 +177,7 @@ public:
     virtual FPrimitiveViewRelevance GetViewRelevance(const FSceneView* view) const override
     {
         auto relevance = FInstancedStaticMeshSceneProxy::GetViewRelevance(view);
+        if (bAlwaysHasVelocity) LiberaModelVelocity::Look(*view); // #573
         if (!bOwnerVisible.load(std::memory_order_relaxed) || !LiberaRenderViews::Draws(*view, ViewToken) ||
             !LiberaRenderViews::Draws(*view, LodToken) || !DrawsVariant(*view, Views, FadeToken) ||
             (MaterialWait && !MaterialWait->IsOver(view->GetFeatureLevel())))
@@ -637,11 +638,14 @@ void FLiberaNativeInstancedMeshPrimitive::WriteShares(
             second.SetComputeBounds(WorldBounds);
             return true;
         });
-    const auto share = [](const FLiberaNativeInstancedMeshPrimitive& primitive, EShows shows, const auto& watch)
+    const auto tables = ReservePlaces(0);
+    const auto share = [&](const FLiberaNativeInstancedMeshPrimitive& primitive, EShows shows, const auto& watch)
     {
         const auto places = primitive.Impl ? primitive.Impl->Places : nullptr;
-        if (places) places->Written(GFrameCounter);
-        return FLiberaGpuModelShare{shows, watch, places, GFrameCounter};
+        if (!places) return FLiberaGpuModelShare{shows, watch};
+        if (&primitive != this) places->ShareTables(*Impl->Places);
+        places->Written(GFrameCounter, tables != 0);
+        return FLiberaGpuModelShare{shows, watch, places, GFrameCounter, tables, places->Entries(), bPutElsewhere};
     };
     const auto nobody = TSharedPtr<FLiberaGpuMirrorWatch, ESPMode::ThreadSafe>{};
     if (!Mirrored)
@@ -654,6 +658,11 @@ void FLiberaNativeInstancedMeshPrimitive::WriteShares(
 }
 
 bool FLiberaNativeInstancedMeshPrimitive::HasVelocity() const { return Impl && Impl->bVelocity; }
+
+uint32 FLiberaNativeInstancedMeshPrimitive::ReservePlaces(uint32 rows)
+{
+    return Impl && Impl->Places ? Impl->Places->Reserve(FMath::Max(int32(rows), Impl->GpuCapacity)) : 0;
+}
 
 bool FLiberaNativeInstancedMeshPrimitive::HasSolid(TConstArrayView<TStrongObjectPtr<UMaterialInterface>> materials)
 {

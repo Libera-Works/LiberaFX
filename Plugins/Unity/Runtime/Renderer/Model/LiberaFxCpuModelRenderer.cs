@@ -135,6 +135,24 @@ namespace LiberaFx.Unity
                 ref renderParticles, ref renderCustom, customStride);
         }
 
+        // #573: for the motion vectors, while a camera draws them; null: nobody asks, or nothing of the model is opaque or masked.
+        private LiberaModelVelocity velocity;
+        private LiberaModelVelocity Velocity(NativeInstance.NativeSpawnableHostBase host, byte[] containerId, ulong instanceId, int total)
+        {
+            if (total > 0 && LiberaModelVelocity.Asked && string.IsNullOrEmpty(definition.sort.slot) && LiberaModelVelocity.AnySolid(materials))
+            {
+                velocity ??= new LiberaModelVelocity(movement);
+                velocity.Read(host, containerId, instanceId, definition.systemIdBytes, total);
+                return velocity;
+            }
+            if (velocity != null && velocity.IsOld)
+            {
+                velocity.Dispose();
+                velocity = null;
+            }
+            return null;
+        }
+
         internal int Drawn { get; private set; } // the copies of the last Update
         internal void Update(NativeInstance.NativeSpawnableHostBase host, byte[] containerId, ulong instanceId)
         {
@@ -192,9 +210,12 @@ namespace LiberaFx.Unity
             }
             if (movement != null)
             {
-                DrawMoving(total, effectToWorld, meshToEffect);
+                DrawMoving(total, effectToWorld, meshToEffect, Velocity(host, containerId, instanceId, total), host.PutElsewhere);
                 return;
             }
+            var moving = Velocity(host, containerId, instanceId, total);
+            moving?.Begin(total);
+            var box = new Bounds();
             for (var rank = 0; rank < total; ++rank)
             {
                 var index = (int)drawOrder[rank];
@@ -203,6 +224,7 @@ namespace LiberaFx.Unity
                 var row = index * stride;
                 var world = effectToWorld * LocalAt(row) * meshToEffect;
                 if (index == 0) (firstLocal, worldMatrix) = (LocalAt(row), world);
+                moving?.Set(rank, index, renderParticles[index].age, world);
                 var customData = ColorAt(row);
                 var submissions = Acquire(rank);
                 for (var slot = 0; slot < submissions.Length; ++slot)
@@ -224,6 +246,15 @@ namespace LiberaFx.Unity
                     submissions[slot].viewGroup = ViewGroup;
                     liveSubmissions.Add(submissions[slot]);
                 }
+                if (moving == null) continue;
+                if (rank == 0) box = submissions[0].worldBounds;
+                else box.Encapsulate(submissions[0].worldBounds);
+            }
+            if (moving != null)
+            {
+                moving.End(total, host.PutElsewhere);
+                moving.Submit(parent, definition.sort, mesh, materials, null, box, effectToWorld);
+                moving.ViewGroup = ViewGroup;
             }
             for (var index = total; index < pool.Count; ++index)
                 foreach (var submission in pool[index]) submission.enabled = false;
@@ -339,6 +370,8 @@ namespace LiberaFx.Unity
             LiberaFxCpuSpriteBatches.Leave(batchMember);
             batchMember = null;
             DisposeGpuRoute();
+            velocity?.Dispose();
+            velocity = null;
             renderGraph?.Dispose();
             LiberaFxSharedMaterials.Release(ownedMaterial);
             ownedMaterial = null;

@@ -315,7 +315,7 @@ ENDCG } } }
             Check(false, name + " at channel " + channel + " must be refused");
         }
 
-        private static Mesh Cube(bool rowChannelUsed)
+        internal static Mesh Cube(bool rowChannelUsed)
         {
             var primitive = GameObject.CreatePrimitive(PrimitiveType.Cube);
             var mesh = Object.Instantiate(primitive.GetComponent<MeshFilter>().sharedMesh);
@@ -325,7 +325,7 @@ ENDCG } } }
             return mesh;
         }
 
-        private static LiberaFxUnityBindingAsset Bindings(string package, Mesh mesh, Material material)
+        internal static LiberaFxUnityBindingAsset Bindings(string package, Mesh mesh, Material material)
         {
             var bindings = ScriptableObject.CreateInstance<LiberaFxUnityBindingAsset>();
             owned.Add(bindings);

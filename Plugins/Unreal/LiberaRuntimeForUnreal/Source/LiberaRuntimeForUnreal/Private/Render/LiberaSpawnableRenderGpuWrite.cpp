@@ -349,6 +349,7 @@ void FLiberaSpawnableRenderState::FImpl::WriteGpuModels()
                 {
                     auto box = FLiberaGpuDrawBoxPlace{}; // #413
                     const auto measured = ModelBoxPlace(*instance, index, box);
+                    primitive->bPutElsewhere = Owner.WasPutElsewhere(); // #573
                     primitive->WriteShares([&](auto& part, const auto& share)
                     {
                         runtime->WriteModelInstances(part.GetScene(), part.GetSceneDesc(),
@@ -361,6 +362,7 @@ void FLiberaSpawnableRenderState::FImpl::WriteGpuModels()
                         if (const auto& extra = (*variants)[group].Model)
                             build(group + 1, extra, [&]
                             {
+                                extra->bPutElsewhere = Owner.WasPutElsewhere();
                                 extra->WriteShares([&](auto& part, const auto& share)
                                 {
                                     runtime->WriteModelInstances(part.GetScene(), part.GetSceneDesc(), model.FlowId, inverseView,

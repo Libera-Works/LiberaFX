@@ -136,8 +136,8 @@ struct FBatch
     // sign of the Draw Matrix that was (0: not yet).
     bool bMirrored = false;
     int32 MirrorSign = 0;
-    // #573: this draw's own number in the tables of places (0: not yet), and the places of models that the CPU writes.
-    uint32 PlaceSalt = 0;
+    // #573: this draw in the tables of its own primitive, and the places of models that the CPU writes.
+    liberafx::PlaceMember Places;
     liberafx::DrawnPlaces ModelPlaces;
     TStrongObjectPtr<UStaticMesh> ModelMesh; // the model drawn: the definition's, or the scope's Procedural Model
     std::shared_ptr<liberafx::RenderGraphEvaluator> ModelEvaluator;
@@ -776,8 +776,10 @@ struct FLiberaSpawnableRenderState::FImpl
     // draw context, basis and origin, the position box with the mesh box, projection, Draw scale, quality and LOD Fade.
     bool MakeCpuGpuFrame(const FInstance& instance, const FCpuParticleDraw& system, int32 count, FPreparedCpuSprite& packed,
         const double context[16], const double view[16], const double projection[4], FLiberaGpuCpuSpriteFrame& frame) const;
-    // #573: which particles the draw's count live ones are (SpawnableHost::cpuParticlePlaces).
-    bool ReadPlaces(const FInstance& instance, const FCpuParticleDraw& system, int32 count, TArray<liberafx::CpuParticlePlace>& places) const;
+    // #573: which particles the draw's count live ones are (SpawnableHost::cpuParticlePlaces). False and empty: no material of the draw has a
+    // velocity, or no view asks for it.
+    bool ReadPlaces(const FInstance& instance, const FCpuParticleDraw& system, const LiberaCpuParticleRendering::FBatch& batch, int32 count,
+        TArray<liberafx::CpuParticlePlace>& places) const;
     // The camera sprites face: the effect's camera override, the player camera, or the editor viewport.
     // The camera that draws this effect: location, rotation and its host projection (#124, Unreal units).
     // #128: the camera of a scope's Render View (LiberaReadRenderCamera).

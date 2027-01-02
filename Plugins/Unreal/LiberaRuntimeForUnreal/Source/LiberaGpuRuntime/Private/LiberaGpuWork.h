@@ -66,6 +66,7 @@ const FLiberaGpuModule& LiberaGpuParticleBlendModule();
 const FLiberaGpuModule& LiberaGpuReachModule();
 LIBERAGPURUNTIME_API const FLiberaGpuModule& LiberaGpuModule();
 const FLiberaGpuModule& LiberaFakeLightRowsModule();
+const FLiberaGpuModule& LiberaGpuModelPlacesModule();
 const FLiberaGpuModule& LiberaFluidModule(); // Fluid 2D
 const FLiberaGpuModule& LiberaFluid3DModule();
 const FLiberaGpuModule& LiberaFluid3DSurfaceEventsModule();
