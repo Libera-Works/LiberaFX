@@ -385,8 +385,8 @@ samples that convert without a project, three engines each):
 Each lands alone and is green by itself. This is the one place for the order of the work.
 
 - **Proof B:** `Tools/Compare-ConverterPackages.py <before> <after>`: every package of all samples and past assets has the same bytes.
-- **Proof I**, for content only (7.1): the same instructions for each node (operation, operands, owner) in any order, the same values, and B for every effect without the node.
-  The tool is `Tools/Compare-ConverterInstructions.py <before> <after> [<effect> …]`. Nodes that share an equal value are compared together, as the order decides which stands first.
+- **Proof I**, for content only (7.1): the same instructions for each card of the author (operation, operands, owner) in any order, the same values, and B for every effect without the node.
+  The tool is `Tools/Compare-ConverterInstructions.py <before> <after> [<effect> …]`. Each card is the same, or different as an allowance says, or red. An allowance (`--allow "remap: ahead: <reason>"`) is given for one run, for one node and with a reason; nothing is allowed by itself. The rules `new` and `gone` are taken on trust, the others are checked. Two limits: a wrong owner is not seen in the Spawn and Update of GPU particles, whose nodes are numbered by order; a wrong result that is a fixed number is red at the card that reads it.
 - Every step also runs `--ir-owners` and the tests of what it touches, and lowers the limit (step 1).
 - The samples do not prove all: none of them used Even Directions, Remap, Burst per Event or Repeats. Fixtures for these stand in `Tests/Fixtures/Nodes` and `Tests/Fixtures/Pyxis`. Before another node moves, a fixture with each of its settings, with and without wires, in
   each of its places, is made with the old code.
@@ -403,7 +403,7 @@ Each lands alone and is green by itself. This is the one place for the order of 
 | 4c | Size of a card, and the screens without a role. **Done** | 3 | `--card-sizes`, B | 34 | 200 |
 | 4d | births, passes, space. Last, as they decide hints and when an effect ends. **Done** | 4a | B, a test for each word | 29 | 250 |
 | 5a | **Content in a definition**: settings and enums, the choice, defaults that read, `Any`, limits, the owner table, the live preview, the grammar on one page. No node uses it yet. **Done** | 3 | B | 8 | 1,250 |
-| 5b | The tool that compares instructions in any order. **Done** | – | finds a planted change | 2 | 250 |
+| 5b | The tool that compares the instructions of each card in any order, with allowances. **Done** | – | finds a planted change | 2 | 700 |
 | 5c | **One list of passes**: fold and pass on for particles and the GPU, as pictures have it; the lines of contents in the Effect Graph | – | I | 6 | 480 |
 | 6a | **Content moves**, one node in each landing. The three of the trial first: Two Points, Even Directions, Remap. Then Camera Anchor, Facing, Camera Wrap, Sample Curve, clocks, Burst per Event | 5a, 5b, 5c | I | 19 with 6b | 1,170 |
 | 6b | **Written once for both targets**: Spring, Arrive, Collide with Fields, logic, Scalability | 6a begun | I | | 900 |
@@ -430,7 +430,7 @@ Branch `trial/node-content`. Of the samples only `ReferenceBeam` has one of the 
 - **Same ids, same instructions, same size, another order**, with two habits of today copied: a number of two fixed numbers is calculated at once, and Divide by a fixed number is Multiply. All other samples have the same bytes. The owner rule holds.
 - **Without those habits**, as 3.2 says, a program has 8 to 13 instructions more until a pass folds them. So **fold (5c) comes before a content with fixed numbers moves**. In the Effect Graph it folds the lines of contents only (3.2).
 - **Time:** about 0.8 s once, for the first content that is read, and about 2 % more for effects full of content; nothing that shows for effects without. All samples took 40 to 61 s, which differs too much between equal runs to show 5 %. **What the first content costs** (5a, `--node-content time`, a machine with little other work): 0.1 s, and about 85 % of it is the compiler of .NET, which makes some 1,100 methods of the reader when they first run. The tables of calls, types and widths take 20 ms together. Each content after it takes 0.5 to 2 ms, and nothing when it was read before. A tool that has read the text of an effect has most of these methods already, so nothing is read at the start of the tool, and nothing has to be.
-- **The proof of a move (decided):** the same instructions for each node (operation, operands, owner) in any order, and the tests of values; equal bytes everywhere else. The order must be the same at each conversion and on each system, from ids or places and never from a hash table. The comparison is a tool of the tests that stays.
+- **The proof of a move (decided):** the same instructions for each card of the author (operation, operands, owner) in any order, and the tests of values; equal bytes everywhere else. The order must be the same at each conversion and on each system, from ids or places and never from a hash table. The comparison is a tool of the tests that stays.
 
 **Risks.** The order of the instructions changes, as the trial shows. Ids inside a content are seen from outside, by tests and the debugger, so renaming a line changes packages, and the sample number of a Random in it. A role can be wrong
 quietly, so each has a safe default (without `births` it counts as endless), and a missing `sink` fails at loading, as today.
