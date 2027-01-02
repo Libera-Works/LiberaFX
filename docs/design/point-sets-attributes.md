@@ -68,14 +68,14 @@ Built-in names: `Position`, `Normal`, `Tangent`, `UV0`, `UV1`, `Color`, `BoneInd
 
 A Point Attributes card declares its own columns on its Render Output, in the text parameter **Point attributes** (`pointAttributes`): `Name:Type, …`, types `Float`, `Float2`, `Float3`, `Float4` (a missing type is `Float`). Each declaration adds a Render Output pin `attr_<Name>` of that type; the card's value graph computes it per point, together with Color.
 
-- **Names:** a letter or `_`, then letters, digits and `_` (up to 64); not a built-in name; at most 16 a card.
-- **Scope numbering:** the compiler gathers the columns of every Point Attributes card in the scope (Attribute Graph order of first declaration). User column k is runtime attribute **8 + k** (0–5 are the built-in columns, 6 Binormal, 7 Scale). The same name must have the same type on every card that declares it. A set whose card does not declare a column reads zeros from it, so one reader works across sets.
+- **Names:** a letter or `_`, then letters, digits and `_` (up to 58: the runtime has 63 for the name of the pin); not a built-in name. As many as one wants (#356): the numbers go to 16,382, and memory ends long before that.
+- **Scope numbering:** the compiler gathers the columns of every Point Attributes card in the scope (Attribute Graph order of first declaration). User column k is runtime attribute **10 + k** (0–5 are the built-in columns, 6 Binormal, 7 Scale, 8 Bone Indices, 9 Bone Weights). Every file holds a column in a u16. The same name must have the same type on every card that declares it. A set whose card does not declare a column reads zeros from it, so one reader works across sets.
 - **Storage:** 4 floats a point for every user column, whatever its width. Points read their value; triangles blend their corners by barycentrics; segments and curves blend their two ends by u. A new mesh (`configure`) clears them; copies share them with the colours (`shareColors`).
-- **LFPA rule:** after the Render Graph program comes the column table: `u8 count`, then per column `u8 scope index, u8 width, u32 output offset`. Core runs the program once per point and writes Color and each column.
+- **LFPA rule:** after the Render Graph program comes the column table: `u16 count`, then per column `u16 scope index, u8 width, u32 output offset`. Core runs the program once per point and writes Color and each column.
 - **Readers:**
   - **CPU:** `PointSetReadAttribute` (Attribute name, Type) lowers to `CpuParticlePointSetRuntimeRead1..4` (ops 0x9a, 0x92–0x94 by width) with the attribute number.
-  - **GPU:** `PointSetRead` with `Resource` = the name and the declared type. `GpuPointSetBinding` sets `ComponentIndex` = 8 + k for the scope; an unbound read gets column `0xffff` and reads zeros. DSL: `pointSetRead("Glow:Float", location)`.
-- **GPU block:** header word 24 is the offset of a 16-word table (one offset per user column, 0 = absent); word 25 is the pick lists (#101). `LiberaPointSetReadUser` in `PointSet.lsl` reads it.
+  - **GPU:** `PointSetRead` with `Resource` = the name and the declared type. `GpuPointSetBinding` sets `ComponentIndex` = 10 + k for the scope; an unbound read gets column `0xffff` and reads zeros. DSL: `pointSetRead("Glow:Float", location)`.
+- **GPU block:** header word 24 is the offset of a table: a count, then one offset for each user column below it (0 = absent); word 25 is the pick lists (#101). `LiberaPointSetReadUser` in `PointSet.lsl` reads it.
 
 ### Location
 

@@ -59,7 +59,7 @@ inline Result decode(const float* lanes, Location& location) noexcept {
 //     matrix), 15 bone count, 16 point weight table (running weight per point, float; 0 = uniform), 17 total
 //     point weight (float), 18 morph deltas (6 floats a point a morph, morph-major: position xyz, normal xyz),
 //     19 morph count, 20 morph weights (a float a morph), 21-23 curves (LbPointSetCurve.cpp), 24 user column table
-//     (#107; 0 = none): kLbMaxUserColumns words, the offset of user column k (4 floats a point) or 0 when the set does
+//     (#107; 0 = none): a count, then for each user column k below it the offset of the column (4 floats a point) or 0 when the set does
 //     not have it, 25 pick lists (#101; 0 = unweighted): two words, the offsets of the point list and the primitive
 //     list, each a count then the indices of the elements whose weight is above 0 (index picks count through them). Offsets are relative to the block; floats are bits.
 // Morphs (#103, blend shapes / morph targets): reads add sum(weight * delta) to Position and Normal before skinning.
@@ -73,13 +73,15 @@ inline Result decode(const float* lanes, Location& location) noexcept {
 inline constexpr std::uint32_t kLbGpuSetWords = 26, kLbMaxMorphs = 256, kLbGpuBlockWord = 26, kLbMaxSkinBones = 65535;
 // #107 user attribute columns: runtime attribute kLbUserColumnBase + k is user column k of the scope (numbered by the
 // compiler), stored as 4 floats a point (narrower types leave the extra lanes 0). A set without column k reads zeros.
-inline constexpr std::uint32_t kLbUserColumnBase = 8, kLbMaxUserColumns = 16;
+// There are as many as one wants (#356): kLbMaxUserColumns is only what the 14 bits of a column in the key of a Point Set of
+// bones hold. Every file has a column in a u16.
+inline constexpr std::uint32_t kLbUserColumnBase = 10, kLbMaxUserColumns = 0x3fff;
 inline constexpr bool isUserColumn(std::uint32_t attribute) noexcept {
     return attribute >= kLbUserColumnBase && attribute < kLbUserColumnBase + kLbMaxUserColumns;
 }
 // #101: a skinned set's four bone indices (as floats) and normalised weights of a point (4 lanes each); a primitive
 // location reads its corner with the largest barycentric weight. Sets without a skin read zeros.
-inline constexpr std::uint32_t kLbBoneIndicesAttribute = kLbUserColumnBase + kLbMaxUserColumns, kLbBoneWeightsAttribute = kLbBoneIndicesAttribute + 1;
+inline constexpr std::uint32_t kLbBoneIndicesAttribute = 8, kLbBoneWeightsAttribute = 9;
 
 // Point Set Weight: an attribute lane mapped to a pick weight, 0 at `low` and 1 at `high` (clamped). low == high is
 // a mask: 1 from `low` up, 0 below. Read from the rest values (skinned sets keep the weights of their rest pose).

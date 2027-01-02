@@ -175,12 +175,12 @@ void proceduralTexture(const std::filesystem::path& directory) {
 // gives at the UV of that lane's own slot, also when the slots differ in lane, UV set, address mode or texture.
 void sharedPicture(const std::filesystem::path& directory) {
     const auto bytes = readFile(directory / "logo-ring.lfpa");
-    constexpr auto first = std::size_t{7}, slotBytes = std::size_t{16}; // magic, version, slot count; then the slots
+    constexpr auto first = std::size_t{8}, slotBytes = std::size_t{16}; // magic, version, slot count; then the slots
     LIBERAFX_CHECK(bytes.size() > first + 4 * slotBytes && bytes[6] == 4);
     auto length = std::uint32_t{};
     const auto program = first + 4 * slotBytes;
     std::memcpy(&length, &bytes[program], 4);
-    const auto table = program + 4 + length; // no user columns, one texture, procedural, its length, its bytes
+    const auto table = program + 5 + length; // no user columns (a u16), one texture, procedural, its length, its bytes
     LIBERAFX_CHECK(bytes.size() > table + 7 && bytes[table] == 0 && bytes[table + 1] == 1 && bytes[table + 2] == 0);
     std::memcpy(&length, &bytes[table + 3], 4);
     LIBERAFX_CHECK(bytes.size() == table + 7 + length);

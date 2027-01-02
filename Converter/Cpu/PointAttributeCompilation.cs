@@ -24,7 +24,6 @@ public static class PointAttributeCompilation
     public const string TextureKind = "PointSetTexture";
     /// <summary>The Point Texture's engine texture slot (a resource location, like an Engine Mesh's "mesh").</summary>
     public const string TextureLocation = "texture";
-    public const int MaxSlots = 32;
     public const int MaxTextures = 4;
 
     public static bool IsOwner(GraphNodeKind kind) => kind.Value == OwnerKind;
@@ -75,7 +74,7 @@ public static class PointAttributeCompilation
         {
             writer.Write(Magic);
             writer.Write(Version);
-            writer.Write((byte)slots.Count);
+            writer.Write(checked((ushort)slots.Count));
             foreach (var slot in slots)
             {
                 writer.Write((byte)slot.Kind);
@@ -86,15 +85,15 @@ public static class PointAttributeCompilation
             }
             writer.Write(program.Binary.Length);
             writer.Write(program.Binary);
-            // #107 user columns: u8 count, then per column u8 scope column, u8 width (1..4), u32 offset of its
+            // #107 user columns: u16 count, then per column u16 scope column, u8 width (1..4), u32 offset of its
             // value in the program's output row.
-            writer.Write((byte)declared.Count);
+            writer.Write((ushort)declared.Count);
             foreach (var column in declared)
             {
                 var index = scope.ToList().FindIndex(item => item.Name == column.Name);
                 if (index < 0) throw new InvalidDataException($"Attribute '{column.Name}' is missing from the scope's column list.");
                 var binding = program.Outputs.Single(output => output.Id == column.PinId);
-                writer.Write((byte)index);
+                writer.Write((ushort)index);
                 writer.Write((byte)column.Width);
                 writer.Write((uint)binding.Offset);
             }
@@ -206,7 +205,6 @@ public static class PointAttributeCompilation
             }
         }
         if (particleUsed) nodes.Add(Node(RenderGraphSchema.ParticleKind, particle, "Point", 0, 0));
-        if (slots.Count > MaxSlots) throw new InvalidDataException($"Point Attributes '{owner.Name}' uses more than {MaxSlots} point inputs.");
         // Procedural Textures read by Point Textures are table entries, not graph values; a Point Texture's input wire goes
         // with it. Any other Procedural Texture in the card has nowhere to go.
         foreach (var texture in graph.Nodes.Where(node => ProceduralResourceSchema.Name(node.Kind) == "ProceduralTexture"))

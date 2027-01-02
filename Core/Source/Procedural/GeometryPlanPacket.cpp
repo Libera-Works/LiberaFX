@@ -126,7 +126,7 @@ Result readPacket(const std::uint8_t* bytes, std::size_t size, std::vector<Step>
         }
         return Result::InvalidArgument;
     };
-    if (bytes == nullptr || size > kLbMaxGeometryPacketBytes)
+    if (bytes == nullptr)
     {
         return fail(Problem::Packet, 0);
     }
@@ -137,7 +137,7 @@ Result readPacket(const std::uint8_t* bytes, std::size_t size, std::vector<Step>
     {
         return fail(Problem::Packet, 0);
     }
-    if (header[2] == 0 || header[2] > kLbMaxGeometrySteps)
+    if (header[2] == 0)
     {
         return fail(Problem::Order, 0);
     }

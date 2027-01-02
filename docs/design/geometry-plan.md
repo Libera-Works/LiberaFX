@@ -17,7 +17,7 @@ resources, the same code in every engine), `LbCpuParticlePointSets.cpp` (a model
 
 ## Steps
 
-A plan is a list of up to 64 steps. An input of a step is the number of an earlier step. The last step is the result.
+A plan is a list of steps. Their number has no limit of its own (#356): a step keeps about 2 KB, and the memory of a plan has a limit. An input of a step is the number of an earlier step. The last step is the result.
 
 | Step | Inputs | What it does |
 | --- | --- | --- |
@@ -291,10 +291,10 @@ each on a PC with other work): 91 ms with a new mesh in each frame, 7.6 ms with 
 
 | What | Limit |
 | --- | --- |
-| Steps, inputs of a Merge, groups, sets of given points | 64, 8, 16, 8 |
+| Inputs of a Merge, groups, sets of given points | 8, 16, 8 |
 | Mesh that stays fixed | 65,536 vertices, 131,072 triangles |
 | Mesh that changes while playing | 16,384 vertices, 32,768 triangles |
-| Memory of a plan with one instance | 32 MB |
+| Memory of a plan with one instance | 32 MiB. It is the limit of the number of steps too: about 85 that change 16,384 vertices each, or some thousands of small ones |
 
 The limits hold for every step, not only for the result. `predict` gives upper bounds without building anything, and
 `Failure` names the step and the reason.

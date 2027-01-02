@@ -20,7 +20,7 @@ public sealed class BakedPoints(IReadOnlyList<PointAttributeColumns.Column> colu
         new([.. BakeFile.Read(bytes).Columns.Select(column => new PointAttributeColumns.Column(column.Name, column.Width))], () => bytes);
 
     /// <summary>
-    /// The source record: u8 8, u32 length and the LFBK, u8 count, then the scope's user column of each column of the LFBK.
+    /// The source record: u8 8, u32 length and the LFBK, u16 count, then u16 the scope's user column of each column of the LFBK.
     /// A column that nothing in <paramref name="reads"/> names is left out: it would cost 16 bytes a point in the game.
     /// </summary>
     internal void Write(BinaryWriter writer, string set, IReadOnlyList<PointAttributeColumns.Column> scope, IReadOnlySet<string> reads)
@@ -36,12 +36,12 @@ public sealed class BakedPoints(IReadOnlyList<PointAttributeColumns.Column> colu
         writer.Write((byte)8);
         writer.Write(bytes.Length);
         writer.Write(bytes);
-        writer.Write((byte)kept.Length);
+        writer.Write((ushort)kept.Length);
         foreach (var column in kept) writer.Write(Place(column, scope, set));
     }
 
-    /// <summary>The value of the count byte that says: the LFBK names its columns, and the reader's table places them.</summary>
-    private const byte ByName = 255;
+    /// <summary>The value of the count that says: the LFBK names its columns, and the reader's table places them.</summary>
+    private const ushort ByName = ushort.MaxValue;
 
     /// <summary>The source record of a Point Set library, the same for all its readers: all columns, by the names in the LFBK.</summary>
     internal void WriteLibrary(BinaryWriter writer)
@@ -53,14 +53,14 @@ public sealed class BakedPoints(IReadOnlyList<PointAttributeColumns.Column> colu
     }
 
     /// <summary>
-    /// What a reader's table says about a library's columns: u8 count, then for each one that it reads u8 length, the name in
-    /// ASCII and u8 the user column of the scope.
+    /// What a reader's table says about a library's columns: u16 count, then for each one that it reads u8 length, the name in
+    /// ASCII and u16 the user column of the scope.
     /// </summary>
     internal static void WritePlaces(BinaryWriter writer, IReadOnlyList<PointAttributeColumns.Column> columns,
         IReadOnlyList<PointAttributeColumns.Column> scope, IReadOnlySet<string> reads, string set)
     {
         var kept = columns.Where(column => reads.Contains(column.Name)).ToArray();
-        writer.Write((byte)kept.Length);
+        writer.Write((ushort)kept.Length);
         foreach (var column in kept)
         {
             var name = System.Text.Encoding.ASCII.GetBytes(column.Name);
@@ -70,10 +70,10 @@ public sealed class BakedPoints(IReadOnlyList<PointAttributeColumns.Column> colu
         }
     }
 
-    internal static byte Place(PointAttributeColumns.Column column, IReadOnlyList<PointAttributeColumns.Column> scope, string set)
+    internal static ushort Place(PointAttributeColumns.Column column, IReadOnlyList<PointAttributeColumns.Column> scope, string set)
     {
         for (var index = 0; index < scope.Count; index++)
-            if (scope[index].Name == column.Name) return (byte)index;
+            if (scope[index].Name == column.Name) return (ushort)index;
         throw new InvalidDataException($"Point Set '{set}': attribute '{column.Name}' is not in the scope's list.");
     }
 }

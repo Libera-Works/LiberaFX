@@ -263,6 +263,15 @@ static void movedNormals()
 
 static void columnsFollow()
 {
+    {
+        // #356: a column past the sixteenth comes through, and the plan holds no more than it says.
+        auto wide = cube();
+        auto columns = std::vector<std::vector<float>>(41);
+        columns[40].assign(24 * 4, 7.0f);
+        LIBERAFX_CHECK(wide.set.setUserColumns(columns) == Result::Ok);
+        const auto instance = create({pointSet(wide.set), modifier(LIBERA_MOD_SUBDIVIDE, 0)}, wide.set);
+        LIBERAFX_CHECK(near(instance.userColumn(40)[24 * 4], 7));
+    }
     const auto source = cube();
     const auto first = pointSet(source.set);
     {

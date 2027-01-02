@@ -92,14 +92,16 @@ internal static partial class PointSetCompilationTests
     }
 
     // #107: the card declares "Glow:Float" on its Render Output; the noise feeds the new attr_Glow pin. The scope gets
-    // the column (runtime attribute 8), the LFPA rule ends with its column table, and the native host loads it.
+    // the column (the first user attribute), the LFPA rule ends with its column table, and the native host loads it.
     private static void UserColumns(GraphSnapshot graph)
     {
         Require(PointAttributeColumns.Parse("Glow:Float, Tint:Float3; Mask") is [{ Name: "Glow", Width: 1 }, { Name: "Tint", Width: 3 }, { Name: "Mask", Width: 1 }],
             "Declarations parse names and types (a missing type is Float).");
         foreach (var (bad, message) in new[] { ("Color:Float", "built-in"), ("Glow, Glow", "twice"), ("Glow:Int", "not Float"), ("1st", "must start") })
             Expect(() => PointAttributeColumns.Parse(bad), message);
-        Expect(() => PointAttributeColumns.Parse(string.Join(",", Enumerable.Range(0, 17).Select(i => $"A{i}"))), "at most 16");
+        Expect(() => PointAttributeColumns.Parse(new string('a', 59)), "has 59 letters; a name can have 58");
+        Require(PointAttributeColumns.MaximumNameLength + PointAttributeColumns.PinPrefix.Length == 63, "The pin of the longest name fits the runtime.");
+        Require(PointAttributeColumns.Parse(string.Join(",", Enumerable.Range(0, 300).Select(i => $"A{i}"))).Count == 300, "A card declares as many attributes as one wants.");
 
         var layer = graph.Nodes.Single(node => node.Kind == GraphLayers.AttributeKind);
         var card = layer.ChildGraph!.Nodes.Single(node => node.Kind.Value == PointSetTable.AttributesKind);
@@ -123,16 +125,37 @@ internal static partial class PointSetCompilationTests
 
         var table = PointSetTable.Extract(withColumn);
         Require(table.Columns is [{ Name: "Glow", Width: 1 }] && table.ColumnAttribute("Glow", "test") == PointAttributeColumns.FirstColumn,
-            "The scope has the Glow column as runtime attribute 8.");
+            "The scope has the Glow column as the first user attribute.");
         Expect(() => table.ColumnAttribute("Missing", "test"), "Missing");
         var rule = table.Find("Patches")!.AttributeRule!;
-        Require(rule[^8] == 1 && rule[^7] == 0 && rule[^6] == 1 && rule[^1] == 0,
+        Require(rule.AsSpan(rule.Length - 10, 5).SequenceEqual(new byte[] { 1, 0, 0, 0, 1 }) && rule[^1] == 0,
             "The LFPA rule ends with one column (scope index 0, one lane), then an empty texture table (#102).");
 
         var library = NativeLibrary.Load(PreviewNativeLibrary.ResolveLibraryPath());
         T Export<T>(string name) where T : Delegate => Marshal.GetDelegateForFunctionPointer<T>(NativeLibrary.GetExport(library, name));
         var bytes = SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(withColumn));
         Check(Export<Create>("libera_spawnable_host_create")(bytes, (ulong)bytes.Length, 32, 64 * 1024 * 1024, 4096, 10000, out var host));
+        try { Check(Export<Advance>("libera_spawnable_host_advance")(host, .1, .1)); }
+        finally { Check(Export<Release>("libera_spawnable_host_release")(host)); }
+
+        // #356: 40 attributes on one card, each with a noise of its own (past the 32 inputs of before) and the longest name at the end: 41 outputs of one Render Graph, and Core takes them.
+        var longest = new string('a', PointAttributeColumns.MaximumNameLength);
+        var names = Enumerable.Range(0, 38).Select(i => $"A{i}").Append(longest).ToArray();
+        var texts = string.Join(", ", names.Append("Glow").Select(name => $"{name}:Float"));
+        var noises = names.Select((_, i) => noise with { Id = Guid.NewGuid(), Parameters = [.. (noise.Parameters ?? []).Where(p => p.Id != "seed"),
+            new NodeParameterSnapshot("seed", "int", System.Text.Json.JsonSerializer.SerializeToElement(1000 + i))] }).ToArray();
+        var manyOutput = declared with { Parameters = [.. declared.Parameters!.Where(p => p.Id != PointAttributeColumns.Parameter),
+            new NodeParameterSnapshot(PointAttributeColumns.Parameter, "string", System.Text.Json.JsonSerializer.SerializeToElement(texts))] };
+        var manyValue = newValue with
+        {
+            Nodes = [.. newValue.Nodes.Select(node => node.Id == output.Id ? manyOutput : node), .. noises],
+            Connections = [.. newValue.Connections, .. names.Select((name, i) => new GraphConnectionSnapshot(noises[i].Id, output.Id, PointAttributeColumns.PinPrefix + name, "value"))]
+        };
+        var many = graph with { Nodes = graph.Nodes.Select(node => node.Id != layer.Id ? node : node with { ChildGraph = layer.ChildGraph with
+            { Nodes = layer.ChildGraph.Nodes.Select(item => item.Id == card.Id ? card with { ChildGraph = manyValue } : item).ToArray() } }).ToArray() };
+        Require(PointSetTable.Extract(many).ColumnAttribute("Glow", "test") == PointAttributeColumns.FirstColumn + 39, "The fortieth attribute has the fortieth number.");
+        bytes = SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(many));
+        Check(Export<Create>("libera_spawnable_host_create")(bytes, (ulong)bytes.Length, 32, 64 * 1024 * 1024, 4096, 10000, out host));
         try { Check(Export<Advance>("libera_spawnable_host_advance")(host, .1, .1)); }
         finally { Check(Export<Release>("libera_spawnable_host_release")(host)); }
     }

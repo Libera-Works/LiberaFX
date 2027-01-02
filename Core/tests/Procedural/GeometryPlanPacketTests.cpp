@@ -203,12 +203,11 @@ static void cutAndWrongHeaders()
     refused(changed(0, 0x31584650u), Problem::Packet); // the old PFX1
     refused(changed(1, 2), Problem::Packet);
     refused(changed(2, 0), Problem::Order);
-    refused(changed(2, 65), Problem::Order);
-    refused(changed(2, 0xffffffffu), Problem::Order);
+    refused(changed(2, 0xffffffffu), Problem::Packet); // no memory is taken for steps that are not there
     refused(changed(2, 10), Problem::Packet); // a step left over
     refused(changed(2, 12), Problem::Packet); // a step too few
     refused(changed(3, 0xffffffffu), Problem::Packet);
-    refused(std::vector<std::uint8_t>(kLbMaxGeometryPacketBytes + 4), Problem::Packet);
+    refused(std::vector<std::uint8_t>(64 * 1024), Problem::Packet);
     auto steps = std::vector<Step>{};
     auto counts = Counts{};
     LIBERAFX_CHECK(readPacket(nullptr, 100, steps, counts) == Result::InvalidArgument);

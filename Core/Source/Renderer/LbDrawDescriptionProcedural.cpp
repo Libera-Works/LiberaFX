@@ -107,8 +107,8 @@ auto inputs(const BlockReader& in, blocks::Rows<blocks::DrawProceduralInputRecor
 auto pointSets(const BlockReader& in, const blocks::DrawProceduralRecord& item, const std::string& where, procedural_adapter::Definition& definition) -> bool
 {
     const auto list = in.rows(item.pointSets);
-    if (!list.empty() && (definition.kind != 0 || list.size() > geometry_plan::kLbMaxGeometryPointSets))
-        return in.fail(where + ".pointSets", "expected 1 to 8 Point Sets of a model");
+    if (!list.empty() && definition.kind != 0)
+        return in.fail(where + ".pointSets", "only a model reads Point Sets");
     for (const auto& entry : list)
     {
         auto set = procedural_adapter::PointSetInput{};

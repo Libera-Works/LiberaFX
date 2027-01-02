@@ -296,7 +296,6 @@ inline constexpr std::uint8_t kLbPackageLibrarySpriteValues = 4u;
 inline constexpr std::uint8_t kLbLibraryPointKindPoints = 1u;
 inline constexpr std::uint8_t kLbLibraryPointKindCurve = 2u;
 inline constexpr std::uint32_t kLbLibraryMaxNameBytes = 1024u;
-inline constexpr std::uint32_t kLbLibraryMaxColumns = 32u;
 inline constexpr std::uint32_t kLbLibraryMaxColumnNameBytes = 64u;
 
 // #244: one attribute column of a soft Point Set library (shared-libraries.md §5.4): a name and 1..4 float lanes.

@@ -477,7 +477,7 @@ values. A jump (the end of a Constant key, or two keys at the same time) moves
 to the nearest sample and stays a sharp jump; with 512 samples it lands within
 0.1 % of the curve's length of the key. Raise **Table samples** on the node to
 bring it closer. The line in this pane shows where it lands. F-Curves in GPU-simulated **Particle** cards always use a table, with the effect's
-**Samples per curve** and **Precision**. Before this change they used 17
+**Samples per curve** and **Precision**. A curve may have as many keys as you want: they cost the game nothing, because it reads the table. Before this change they used 17
 samples.
 
 ### Sprite Animation

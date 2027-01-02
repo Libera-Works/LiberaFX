@@ -505,6 +505,76 @@ static void keepSplitsAMesh()
     LIBERAFX_CHECK(some.view().vertexCount == whole.view().vertexCount && some.view().boundsMax[1] < 2);
 }
 
+// Bit i: the last evaluate worked out something of step i.
+static auto stepsRan(const Instance& instance) -> std::uint64_t
+{
+    auto out = std::uint64_t{};
+    for (auto i = 0u; i < 64; ++i)
+    {
+        out |= instance.ran(i) ? std::uint64_t{1} << i : 0;
+    }
+    return out;
+}
+
+// #356: the number of steps has no limit of its own; what they keep has one.
+static void manySteps()
+{
+    LIBERAFX_CHECK(sizeof(Step) == 1032); // GeometryBudget.StepBytes in the converter counts with it
+    // 300 steps. The first one that lives is beyond any mask of 64 bits, and a tiled Sweep beyond a number of 8 bits.
+    auto steps = Steps{shape(LIBERA_SHAPE_CYLINDER)};
+    while (steps.size() < 200)
+    {
+        steps.push_back(modifier(LIBERA_MOD_TWIST, count(steps) - 1));
+    }
+    steps.push_back(modifier(LIBERA_MOD_BEND, 199, LIBERA_MOD_ANIMATED));
+    while (steps.size() < 290)
+    {
+        steps.push_back(modifier(LIBERA_MOD_TAPER, count(steps) - 1));
+    }
+    auto tube = Step{};
+    tube.operation = Operation::Sweep;
+    tube.sweep.tile = 1;
+    tube.sweep.animated = 2; // start and end
+    std::fill_n(tube.sweep.radiusCurve, kLbSweepCurveSamples, 1.0f);
+    steps.push_back(tube);
+    steps.push_back(merge({289, 290}));
+    auto instance = create(steps);
+    steps[200].modifier.values[0] += 10;
+    const auto before = allocations.load();
+    LIBERAFX_CHECK(evaluate(instance, steps) != 0 && allocations.load() == before);
+    for (auto i = 0u; i < steps.size(); ++i)
+    {
+        LIBERAFX_CHECK(instance.ran(i) == ((i >= 200 && i < 290) || i == 291));
+    }
+    LIBERAFX_CHECK(!instance.ran(count(steps)) && !instance.ran(0xffffffffu));
+    same(instance.view(), create(steps).view());
+    // Half the length has half the repeats, as in the same Sweep as step 0 and step 1.
+    steps[290].sweep.values[3] = .5f;
+    evaluate(instance, steps);
+    LIBERAFX_CHECK(!instance.ran(200) && instance.ran(290));
+    auto few = Steps{shape(LIBERA_SHAPE_CYLINDER), tube, merge({0, 1})};
+    auto small = create(few);
+    few[1].sweep.values[3] = .5f;
+    evaluate(small, few);
+    const auto shown = instance.view(), expected = small.view();
+    LIBERAFX_CHECK(shown.vertexCount == expected.vertexCount);
+    const auto first = create({shape(LIBERA_SHAPE_CYLINDER)}).view().vertexCount;
+    for (auto i = first; i < shown.vertexCount && i < expected.vertexCount; ++i)
+    {
+        LIBERAFX_CHECK(shown.vertices[i].uv[1] == expected.vertices[i].uv[1]);
+    }
+    // The weight: every step keeps its numbers twice, so a model with very many of them has no room.
+    auto many = Steps(1 + LIBERA_PROCEDURAL_MAX_WORK_BYTES / (2 * sizeof(Step)), modifier(LIBERA_MOD_TWIST, 0));
+    many[0] = shape(LIBERA_SHAPE_PLANE);
+    for (auto i = 1u; i < many.size(); ++i)
+    {
+        many[i].inputs[0] = i - 1;
+    }
+    auto counts = Counts{};
+    auto failure = Failure{};
+    LIBERAFX_CHECK(predict(many.data(), count(many), {}, counts, &failure) == Result::InsufficientWork && failure.problem == Problem::Limit);
+}
+
 static void onlyChangedStepsRun()
 {
     // 0 trunk - 1 twist (fixed) - 2 bend (live) - 3 taper (live) ----- 6 merge - 7 inflate (fixed numbers)
@@ -514,7 +584,7 @@ static void onlyChangedStepsRun()
     auto steps = Steps{shape(LIBERA_SHAPE_CYLINDER), modifier(LIBERA_MOD_TWIST, 0), modifier(LIBERA_MOD_BEND, 1, LIBERA_MOD_ANIMATED),
         modifier(LIBERA_MOD_TAPER, 2, LIBERA_MOD_ANIMATED), wave, modifier(LIBERA_MOD_NOISE, 4), merge({3, 5}), modifier(LIBERA_MOD_INFLATE, 6)};
     auto instance = create(steps);
-    const auto ran = [&] { return instance.statistics().lastSteps; };
+    const auto ran = [&] { return stepsRan(instance); };
     LIBERAFX_CHECK(evaluate(instance, steps) == 0 && instance.statistics().skipped == 1 && ran() == 0);
     steps[3].modifier.values[0] = .5f;
     const auto moved = std::uint32_t{LIBERA_PROCEDURAL_CHANGED_VERTICES | LIBERA_PROCEDURAL_CHANGED_BOUNDS};
@@ -596,10 +666,10 @@ static void shapeAndValuesCountApart()
     live[1].rule.animated = 1;
     auto grown = create(live);
     live[1].rule.minimum[1] = -.2f;
-    LIBERAFX_CHECK((evaluate(grown, live) & kLbGeometryChangedGroups) != 0 && grown.statistics().lastSteps == 0b110u);
+    LIBERAFX_CHECK((evaluate(grown, live) & kLbGeometryChangedGroups) != 0 && stepsRan(grown) == 0b110u);
     same(grown.view(), create(live).view());
     live[1].rule.minimum[1] = -.21f; // takes in nothing new
-    LIBERAFX_CHECK(evaluate(grown, live) == 0 && grown.statistics().lastSteps == 0b010u);
+    LIBERAFX_CHECK(evaluate(grown, live) == 0 && stepsRan(grown) == 0b010u);
 }
 
 static void pivots()
@@ -692,7 +762,6 @@ static void refusals()
     const auto base = shape(LIBERA_SHAPE_PLANE);
     const auto all = boxGroup(0, 0, GroupDomain::Point, -100, 100);
     refuses({}, Problem::Order, 0);
-    refuses(Steps(kLbMaxGeometrySteps + 1, base), Problem::Order, 0);
     refuses({base, modifier(LIBERA_MOD_TWIST, 1)}, Problem::Order, 1);
     refuses({base, merge({})}, Problem::Parameters, 1);
     refuses({base, with(all, -1)}, Problem::Parameters, 1);
@@ -1005,7 +1074,7 @@ static void copiesRunOnlyWhenNeeded()
     steps[0].shape.flags |= LIBERA_PROCEDURAL_ANIMATED_BASE;
     steps[3].copies.animated = 1;
     auto instance = create(steps);
-    const auto ran = [&] { return instance.statistics().lastSteps; };
+    const auto ran = [&] { return stepsRan(instance); };
     const auto before = allocations.load();
     LIBERAFX_CHECK(evaluate(instance, steps) == 0 && ran() == 0);
     steps[3].copies.rotationTo[1] = 40;
@@ -1062,8 +1131,8 @@ static void movingPoints()
     };
     const auto before = allocations.load();
     LIBERAFX_CHECK(run(a, nullptr) == Result::InvalidArgument && failure.problem == Problem::Points && failure.step == 1);
-    LIBERAFX_CHECK(run(a, &points) == Result::Ok && changed != 0 && a.statistics().lastSteps == 0b110u);
-    LIBERAFX_CHECK(run(a, &points) == Result::Ok && changed == 0 && a.statistics().lastSteps == 0);
+    LIBERAFX_CHECK(run(a, &points) == Result::Ok && changed != 0 && stepsRan(a) == 0b110u);
+    LIBERAFX_CHECK(run(a, &points) == Result::Ok && changed == 0 && stepsRan(a) == 0);
     LIBERAFX_CHECK(run(a, nullptr) == Result::Ok && changed == 0);
     LIBERAFX_CHECK(allocations.load() == before && b.view().vertexRevision == 1);
     same(a.view(), create(fixed, &points, 1).view());
@@ -1107,6 +1176,14 @@ static void givenPointsBelongToThePlan()
     LIBERAFX_CHECK(third.view().definitionId != first.view().definitionId);
     positions[3] = 2;
     LIBERAFX_CHECK(create(steps, &points, 1).view().definitionId != third.view().definitionId);
+    // #356: a model reads as many Point Sets as one wants. The last of 40, and one after it.
+    const auto many = std::vector<Points>(40, points);
+    auto last = steps;
+    last[1].copies.slot = 39;
+    LIBERAFX_CHECK(create(last, many.data(), 40).view().definitionId != 0);
+    last[1].copies.slot = 40;
+    auto plan = Plan{};
+    LIBERAFX_CHECK(Plan::create(last.data(), 2, {}, plan, nullptr, many.data(), 40) == Result::InvalidArgument);
 }
 
 // A count of 0 is not known yet: predict gives the least, for one point, and no plan is made.
@@ -1144,7 +1221,6 @@ static void copyRefusals()
         bad([](CopyRule& r) { r.scale[0] = -.1f; }, given);
         bad([](CopyRule& r) { r.scale[1] = std::nanf(""); }, given);
         bad([](CopyRule& r) { r.rotationTo[2] = 1.e9f; }, given);
-        bad([](CopyRule& r) { r.slot = kLbMaxGeometryPointSets; }, given);
         bad([](CopyRule& r) { r.source = static_cast<PointSource>(2); }, given);
     }
     bad([](CopyRule& r) { r.count = 4; }, false);
@@ -1197,6 +1273,7 @@ int main()
     groupsFollowTheMesh();
     keepSplitsAMesh();
     onlyChangedStepsRun();
+    manySteps();
     twistTravels();
     shapeAndValuesCountApart();
     pivots();

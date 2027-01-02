@@ -136,7 +136,7 @@ public sealed record CurveParts(IReadOnlyList<int> Strips, IReadOnlyList<CurvePa
 
     public IReadOnlyList<PointAttributeColumns.Column> Attributes => [.. Columns.Select(column => new PointAttributeColumns.Column(column.Name, column.Width))];
 
-    // u32 parts, the u32 strips of each, u8 columns (+ 128: with names); each a u8 user column of the scope (or u8 length and the name),
+    // u32 parts, the u32 strips of each, u8 columns (+ 128: with names); each a u16 user column of the scope (or u8 length and the name),
     // u8 width (+ 128: a place in the part), 4 f32 a part. Columns that nothing reads stay out of an effect.
     internal void Write(BinaryWriter writer, string set, IReadOnlyList<PointAttributeColumns.Column>? scope, IReadOnlySet<string>? reads)
     {

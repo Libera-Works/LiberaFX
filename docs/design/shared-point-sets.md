@@ -60,7 +60,7 @@ writes out (the editor says so next to the write setting).
   the file's full path ("Project settings file", anywhere: a team share, a repository); unset, one default file in the
   local settings folder (not shared). The file is read again on every dependency refresh and when the path changes,
   re-read before every save, written as deterministic JSON; the per-user team profile keeps no list: `{id, name, attributes [{name, type Float..Float4}], members?}`. Validation:
-  valid names (the Core rule), unique ids and names, at most 15 attributes, `Alive` reserved, a group lists 1–64
+  valid names (the Core rule), unique ids and names, `Alive` reserved, a group lists 1–64
   plain names with the same attributes as the group. The compiler reads the active project's list.
 - **Entrance card:** External Points with **From = Shared name** (no new card kind, #202: a badge of the Attribute
   card). It stores `shared` (the registry id) and `sharedName` (the name it last saw; used when the id is not in
@@ -145,9 +145,8 @@ Matrix (Transform Point, Transform Direction).
   tool; in the engines at the attribute's name on the Libera Point Source. The list is `SharedPointConversions`.
 - **One conversion, in Core:** when a read is built (`Registry::build`), with the basis its publisher gave. The registry
   keeps what the game sent, so an effect exported before the change and one after it may read the same name.
-- **Package:** kind 12 writes the user column in the low four bits of an attribute's last byte and the conversion
-  (`shared_points::AttributeConversion`) in the high four. A package without these names has the same bytes as before. A runtime from
-  before this refuses the others instead of showing them wrong.
+- **Package:** kind 12 writes a u16 count of attributes, and for each its name, the user column in a u16 and the conversion
+  (`shared_points::AttributeConversion`) in a u8.
 - **Mirrors:** Godot is right-handed, the effect left-handed. A quaternion's axis then turns the other way; the native test
   turns a direction in the engine and in the effect and compares the two.
 - **Tests:** `liberafx_shared_point_sets_tests` (every basis), `--shared-chandelier` (one package, three bases, on a turned and
@@ -164,7 +163,7 @@ Matrix (Transform Point, Transform Direction).
 | Publishers a name holds | 4096 |
 | Points one publisher puts under a name | 65536 |
 | Slots one read holds | 262144 (more points are not merged; counted) |
-| Attributes a schema has | 15 (`kLbMaxUserColumns` − the reserved `Alive`) |
+| Attributes a schema has | as many as one wants: 16 bytes a point for each (#356) |
 | Names one read gathers | 64 |
 
 ## 7. Diagnostics

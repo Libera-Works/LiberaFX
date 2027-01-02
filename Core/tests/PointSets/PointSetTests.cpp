@@ -745,7 +745,8 @@ int main() {
         tri[2].position[1] = 1;
         PointSet user;
         LIBERAFX_CHECK(user.configure(view(tri, {0, 1, 2})) == Result::Ok && !user.hasUserColumn(0));
-        LIBERAFX_CHECK(user.width(kLbUserColumnBase) == 4 && isUserColumn(kLbUserColumnBase + 15) && !isUserColumn(kLbUserColumnBase + 16));
+        LIBERAFX_CHECK(user.width(kLbUserColumnBase) == 4 && isUserColumn(kLbUserColumnBase + 16) && !isUserColumn(kLbBoneIndicesAttribute) &&
+            !isUserColumn(kLbBoneWeightsAttribute) && !isUserColumn(kLbUserColumnBase + kLbMaxUserColumns));
         std::vector<std::vector<float>> columns(3);
         columns[2] = {1, 0, 0, 0, 3, 0, 0, 0, 5, 0, 0, 0};
         LIBERAFX_CHECK(user.setUserColumns(std::vector<std::vector<float>>{{1, 2}}) == Result::InvalidArgument); // wrong length
@@ -765,10 +766,23 @@ int main() {
         const PointSet* sets[] = {&user};
         const auto block = packGpu(sets, 1, words);
         const auto* header = &words[block + 1];
-        LIBERAFX_CHECK(header[24] != 0 && words[block + header[24]] == 0 && words[block + header[24] + 2] != 0 && header[25] == 0);
+        LIBERAFX_CHECK(header[24] != 0 && words[block + header[24]] == 3 && words[block + header[24] + 1] == 0 && words[block + header[24] + 3] != 0 && header[25] == 0);
         float third = 0;
-        std::memcpy(&third, &words[block + words[block + header[24] + 2] + 2 * 4], 4);
+        std::memcpy(&third, &words[block + words[block + header[24] + 3] + 2 * 4], 4);
         LIBERAFX_CHECK(third == 5);
+        {
+            // #356: as many as one wants. Column 299 reads back, and the GPU has an offset for each column up to it and no more.
+            auto many = std::vector<std::vector<float>>(300);
+            for (auto c = std::size_t{}; c < many.size(); ++c) many[c].assign(12, static_cast<float>(c));
+            LIBERAFX_CHECK(user.setUserColumns(many) == Result::Ok);
+            LIBERAFX_CHECK(user.read({0, Domain::Point, 1, 0, 0}, kLbUserColumnBase + 299, lanes) == Result::Ok && lanes[0] == 299);
+            auto wide = std::vector<std::uint32_t>{};
+            const auto at = packGpu(sets, 1, wide);
+            const auto table = at + wide[at + 1 + 24];
+            auto last = 0.0f;
+            std::memcpy(&last, &wide[at + wide[table + 300]], 4);
+            LIBERAFX_CHECK(wide[table] == 300 && last == 299 && wide.size() == words.size() + 297 + (300 - 1) * 12);
+        }
         LIBERAFX_CHECK(user.configure(view(tri, {0, 1, 2})) == Result::Ok && !user.hasUserColumn(2)); // a new mesh clears them
     }
     writtenNormals();

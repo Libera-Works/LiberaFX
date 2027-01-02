@@ -300,18 +300,18 @@ static void writeCopies(const PlanData& plan, std::uint32_t index, const CopyRul
 }
 
 // Mesh::repeats in the same way. The sides of a Shell have a texture of their own.
-static auto mappedRepeats(Mapping mapping, const std::vector<std::uint8_t>& input, const Mesh& mesh)
-    -> std::shared_ptr<const std::vector<std::uint8_t>>
+static auto mappedRepeats(Mapping mapping, const std::vector<RepeatStep>& input, const Mesh& mesh)
+    -> std::shared_ptr<const std::vector<RepeatStep>>
 {
     const auto count = input.size();
-    auto out = std::vector<std::uint8_t>(mesh.topology->vertexCount);
+    auto out = std::vector<RepeatStep>(mesh.topology->vertexCount);
     for (auto i = std::size_t{}; i < out.size(); ++i)
     {
         out[i] = mapping == Mapping::Listed ? input[mesh.points[i]] :
             mapping == Mapping::Split && i >= count ? input[mesh.stage.edges[i - count][0]] :
-            mapping == Mapping::Shell && i >= count * 2 ? std::uint8_t{} : input[i % count];
+            mapping == Mapping::Shell && i >= count * 2 ? RepeatStep{} : input[i % count];
     }
-    return std::make_shared<const std::vector<std::uint8_t>>(std::move(out));
+    return std::make_shared<const std::vector<RepeatStep>>(std::move(out));
 }
 
 static void buildShape(const Step& step, Mesh& mesh)
@@ -332,7 +332,7 @@ static void buildMerge(const PlanData& plan, const Node& node, Mesh& mesh)
 {
     auto topologies = std::vector<const model::Topology*>{};
     auto uvs = std::vector<Uv>{};
-    auto repeats = std::vector<std::uint8_t>{};
+    auto repeats = std::vector<RepeatStep>{};
     auto rings = std::vector<Uv>{};
     auto repeated = false;
     for (auto i = 0u; i < node.inputCount; ++i)
@@ -354,7 +354,7 @@ static void buildMerge(const PlanData& plan, const Node& node, Mesh& mesh)
     }
     uvs.shrink_to_fit();
     mesh.topology = joinedTopology(topologies);
-    mesh.repeats = repeated ? std::make_shared<const std::vector<std::uint8_t>>(std::move(repeats)) : nullptr;
+    mesh.repeats = repeated ? std::make_shared<const std::vector<RepeatStep>>(std::move(repeats)) : nullptr;
     if (!rings.empty())
     {
         rings.resize(uvs.size());

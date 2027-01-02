@@ -327,6 +327,13 @@ internal static partial class Program
                     var small = GpuCompiler.Compile(p).RegisterKernels[0].Instructions.Single(i => i.Opcode == GpuInstructionOpcode.CurveLut);
                     Check(small.Integer == (64u | 8u << 16), "The effect's table resolution and precision reach GPU particles");
                 }
+                // #356: the number of keys has no limit, and it costs the game nothing: the table has the same size.
+                var many = new GpuCurveData { Keys = [.. Enumerable.Range(0, 300).Select(k => new GpuCurveKey(k / 299d, Math.Sin(k * .05)))] };
+                var manyKernel = GpuCompiler.Compile(WithWrite(One(
+                    new GpuNode { Id = "age", Op = GpuOp.ReadAttribute, Type = GpuType.Float, Attribute = "Age" },
+                    new GpuNode { Id = "fc", Op = GpuOp.FCurve, Type = GpuType.Float, Inputs = ["age"], Curve = many }), "Rotation", "fc")).RegisterKernels[0];
+                Check(manyKernel.CurveTables[0].Words.Length == table.Words.Length && manyKernel.SerializeLittleEndian().Length == rk.SerializeLittleEndian().Length &&
+                    Math.Abs(many.Table().Lookup(100 / 299f) - Math.Sin(5)) < 1e-2, "A curve of 300 keys costs the game as much as one of 3");
                 Check(rk.SerializeLittleEndian().Length == 64 + rk.Encoded.Instructions.Count * 32 + (rk.Encoded.Constants.Count + 3) / 4 * 16, "Serialized packet length matches");
             });
             RunExtensionTests();

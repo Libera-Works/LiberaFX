@@ -42,7 +42,7 @@ struct Layout {
     std::vector<Node> nodes;
     std::uint32_t result = 0;
     std::uint32_t maximumVertices = 0, maximumTriangles = 0;
-    std::uint64_t steps = 0; // bit a step the result needs
+    std::vector<std::uint8_t> steps; // 1 for a step that the result needs
     bool tangents = false;
     std::uint32_t rings = 0; // of all Sweeps whose rings move along the path (sweepMovingRings)
     Counts counts;
@@ -65,13 +65,17 @@ struct MeshColumns {
     auto any() const -> bool { return uv1 != nullptr; }
 };
 
+// 1 + the number of a step. The steps alone keep more than the memory of a model before this is too small.
+using RepeatStep = std::uint16_t;
+static_assert(LIBERA_PROCEDURAL_MAX_WORK_BYTES / (2 * sizeof(Step)) < 65535);
+
 // What does not change while playing.
 struct Mesh {
     std::shared_ptr<const model::Topology> topology;
     std::shared_ptr<const std::vector<Uv>> uvs;
     // A Sweep that tiles a length that changes has V from 0 to 1 in `uvs`. For each vertex 0, or 1 + the Sweep step whose
     // number of repeats multiplies V when the result is published. Null: none.
-    std::shared_ptr<const std::vector<std::uint8_t>> repeats;
+    std::shared_ptr<const std::vector<RepeatStep>> repeats;
     // Of those, the vertices whose rings do not stay at equal distances (SweepRule::corners): {the ring in Scratch::ringV, 1}. A
     // point between two rings has the number between theirs. {0, 0}: another vertex. Null: none.
     std::shared_ptr<const std::vector<Uv>> rings;
@@ -119,6 +123,7 @@ struct Scratch {
     std::vector<model::Vec3> normals;
     std::vector<std::uint8_t> points, elements, welds;
     std::vector<double> ringV; // V of each ring for Mesh::rings
+    std::vector<double> repeats; // by step, for Mesh::repeats
 };
 
 // The result as the engines read it.
@@ -141,6 +146,11 @@ struct PlanData {
     std::uint64_t id = 0, bytes = 0;
 };
 
+// What an evaluate found out about a step.
+inline constexpr std::uint8_t kLbStepDirty = 1, // other numbers than in the last evaluate, other points, or time moves it
+    kLbStepRan = 2,
+    kLbStepRowsMoved = 4; // its rowValues were set since the last evaluate
+
 struct InstanceData {
     std::shared_ptr<const PlanData> plan;
     std::vector<Step> steps; // of the last evaluate
@@ -148,9 +158,9 @@ struct InstanceData {
     std::vector<Buffers> buffers;
     std::vector<Values> values;
     std::vector<Changes> changes;
+    std::vector<std::uint8_t> marks; // a step: kLbStep*; empty for a plan that stays fixed
     std::vector<GivenPoints> given; // a node: the moving ones
     std::vector<std::vector<float>> rowValues; // a step with `varies`: 16 a row; empty: not set yet. No such step: an empty list
-    std::uint64_t rowsMoved = 0; // a bit for each step whose values were set since the last evaluate
     bool waitsForPoints = false;
     Scratch scratch;
     Published published;
@@ -248,9 +258,8 @@ void runRingV(const SweepRule& rule, const point_set::PointSet& path, const Give
 
 void allocateScratch(const Layout& layout, Scratch& scratch);
 void publishFixed(const Mesh& mesh, Published& out); // UVs and colours
-using Repeats = std::array<double, kLbMaxGeometrySteps>; // by step; Mesh::rings have Scratch::ringV instead
-void publish(const Layout& layout, const Mesh& mesh, const Values& values, const Repeats& repeats, bool indices, Scratch& scratch,
-    Published& out);
+// Scratch::repeats and ringV are those of now.
+void publish(const Layout& layout, const Mesh& mesh, const Values& values, bool indices, Scratch& scratch, Published& out);
 
 // Bit s of `mask` for s = 0..15.
 inline auto has(std::uint32_t mask, std::uint32_t group) -> bool { return (mask >> group & 1u) != 0; }

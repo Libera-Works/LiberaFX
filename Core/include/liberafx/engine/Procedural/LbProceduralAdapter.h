@@ -150,8 +150,8 @@ inline auto surfaceValue(const Definition& definition) -> float
 // the set knows, and each listed one has a step.
 inline auto pointSetProblem(const Definition& definition) -> const char*
 {
-    auto used = 0u;
     const auto listed = definition.pointSets.size();
+    auto used = std::vector<bool>(listed);
     for (const auto& step : definition.steps)
     {
         if (step.operation == geometry_plan::Operation::Sweep && step.sweep.path == geometry_plan::SweepPath::Given)
@@ -160,7 +160,7 @@ inline auto pointSetProblem(const Definition& definition) -> const char*
             {
                 return "a Sweep reads a Point Set that the model does not list";
             }
-            used |= 1u << step.sweep.slot;
+            used[step.sweep.slot] = true;
         }
         else if (step.operation == geometry_plan::Operation::PointSet)
         {
@@ -168,7 +168,7 @@ inline auto pointSetProblem(const Definition& definition) -> const char*
             {
                 return "a step starts from a Point Set that the model does not list";
             }
-            used |= 1u << step.mesh.slot;
+            used[step.mesh.slot] = true;
         }
         else if (step.operation == geometry_plan::Operation::CopyToPoints && step.copies.source == geometry_plan::PointSource::Given)
         {
@@ -176,10 +176,10 @@ inline auto pointSetProblem(const Definition& definition) -> const char*
             {
                 return "a step copies to points that the model does not list";
             }
-            used |= 1u << step.copies.slot;
+            used[step.copies.slot] = true;
         }
     }
-    return used + 1 == 1u << listed ? nullptr : "no step reads one of them";
+    return std::find(used.begin(), used.end(), false) == used.end() ? nullptr : "no step reads one of them";
 }
 
 // A model is an LFGP packet (LbGeometryPlan.h), a texture or material a PFX1 block. Both are bounded and endian-explicit,
@@ -481,7 +481,7 @@ private:
             points[slot] = {positions[slot].data(), normals[slot].data(), static_cast<std::uint32_t>(positions[slot].size() / 3),
                 given[slot].curve() ? &given[slot] : nullptr, mesh ? &given[slot] : nullptr};
         }
-        auto moving = std::uint32_t{};
+        auto moving = std::vector<bool>(sets);
         auto surfaces = std::vector<std::shared_ptr<const point_set::PointSet>>{}; // held until the model has them
         for (auto& step : definition_.steps)
         {
@@ -492,7 +492,7 @@ private:
             else if (step.operation == geometry_plan::Operation::Sweep && step.sweep.path == geometry_plan::SweepPath::Given)
             {
                 geometry_plan::describeCurves(given[step.sweep.slot], step.sweep); // not a curve: buildModel says so
-                moving |= step.sweep.moving << step.sweep.slot;
+                if (step.sweep.moving != 0) moving[step.sweep.slot] = true;
             }
             else if (step.operation == geometry_plan::Operation::PointSet)
             {
@@ -530,9 +530,9 @@ private:
             result = buildModel(points);
         }
         state_ = result == Result::Ok ? State::Built : State::Refused;
-        if (state_ == State::Built && moving != 0)
+        if (state_ == State::Built && std::find(moving.begin(), moving.end(), true) != moving.end())
         {
-            movingSlots_ = moving;
+            movingSlots_ = std::move(moving);
             held_ = std::move(given);
             curves_.resize(sets);
             for (auto slot = std::size_t{}; slot < sets; ++slot)
@@ -576,7 +576,7 @@ private:
     {
         for (auto slot = std::size_t{}; slot < curves_.size(); ++slot)
         {
-            if ((movingSlots_ >> slot & 1u) != 0 && read && read(definition_.pointSets[slot].index, next_) && next_.curve())
+            if (movingSlots_[slot] && read && read(definition_.pointSets[slot].index, next_) && next_.curve())
             {
                 std::swap(held_[slot], next_);
             }
@@ -631,8 +631,8 @@ private:
     std::vector<float> outer_;
     bool rulesRan_ = false;
     State state_ = State::Built; // a model of Point Sets starts as Waiting
-    // Point Sets with a curve that moves: a bit for each slot, the sets as last read, and what the plan takes of them.
-    std::uint32_t movingSlots_ = 0;
+    // Point Sets with a curve that moves: one for each slot, the sets as last read, and what the plan takes of them.
+    std::vector<bool> movingSlots_;
     std::vector<point_set::PointSet> held_;
     point_set::PointSet next_;
     std::vector<geometry_plan::Points> curves_;

@@ -3001,21 +3001,21 @@ R"LFX(        value = LiberaPointSetCorner(block, header, column, a, width) * (1
     return value;
 }
 
-// #107 user column k (runtime attribute 8 + k) at a Location: header word 24 points at a table of 16 offsets (0 = the
+// #107 user column k (runtime attribute 10 + k) at a Location: header word 24 points at a count and as many offsets (0 = the
 // set has no such column), each column 4 floats a point. Triangles blend their corners, segments their two ends.
 // Zero when the set has no such column or the Location is outside the set.
 vec4 LiberaPointSetReadUser(vec4 location, uint column)
 {
     vec4 zero = vec4(0.0, 0.0, 0.0, 0.0);
-    if (!(location.x >= 0.0) || !(location.y >= 0.0) || column >= 16u) return zero;
+    if (!(location.x >= 0.0) || !(location.y >= 0.0)) return zero;
     uint packed = uint(location.x);
     uint domain = packed % 4u;
     uint block = LiberaPointSetBlock(0u);
     uint header = LiberaPointSetHeader(block, packed / 4u);
     if (header == 0u || domain > 1u) return zero;
     uint table = LiberaPointSetWord(header + 24u);
-    if (table == 0u) return zero;
-    uint offset = LiberaPointSetWord(block + table + column);
+    if (table == 0u || column >= LiberaPointSetWord(block + table)) return zero;
+    uint offset = LiberaPointSetWord(block + table + 1u + column);
     uint index = uint(location.y);
     if (offset == 0u || index >= LiberaPointSetWord(header + domain)) return zero;
     uint values = block + offset;
@@ -3035,10 +3035,10 @@ vec4 LiberaPointSetReadUser(vec4 location, uint column)
     return va * (1.0 - location.z - location.w) + vb * location.z + vc * location.w;
 }
 
-// A column at a Location: the built-in columns, then 6 Binormal and 7 Scale, then user columns from 8 (#107). Curves read their frame and
+// A column at a Location: the built-in columns, then 6 Binormal and 7 Scale, 8 and 9 the bones, then user columns from 10 (#107). Curves read their frame and
 // knot scale (a knot as the start of its segment, the last one as the end of the curve); other sets give
 // normal x tangent.xyz * tangent.w and a scale of 1.
-// #101 Bone Indices (24) / Bone Weights (25): a skinned set's four bones and weights of a point; a triangle reads its
+// #101 Bone Indices (8) / Bone Weights (9): a skinned set's four bones and weights of a point; a triangle reads its
 // corner with the largest barycentric weight. Zeros on sets without a skin.
 vec4 LiberaPointSetReadBones(vec4 location, uint column)
 {
@@ -3058,7 +3058,7 @@ vec4 LiberaPointSetReadBones(vec4 location, uint column)
         uint corner = location.z > w0 && location.z >= location.w ? 1u : (location.w > w0 ? 2u : 0u);
         vertex = LiberaPointSetWord(block + LiberaPointSetWord(header + 8u) + index * 3u + corner);
     }
-    if (column == 25u) return LiberaPointSetLanes(block + LiberaPointSetWord(header + 13u), vertex, 4u);
+    if (column == 9u) return LiberaPointSetLanes(block + LiberaPointSetWord(header + 13u), vertex, 4u);
     uint bones = block + LiberaPointSetWord(header + 12u) + vertex * 2u;
     uint low = LiberaPointSetWord(bones);
     uint high = LiberaPointSetWord(bones + 1u);
@@ -3067,8 +3067,8 @@ vec4 LiberaPointSetReadBones(vec4 location, uint column)
 
 vec4 LiberaPointSetRead(vec4 location, uint column)
 {
-    if (column == 24u || column == 25u) return LiberaPointSetReadBones(location, column);
-    if (column >= 8u) return LiberaPointSetReadUser(location, column - 8u);
+    if (column == 8u || column == 9u) return LiberaPointSetReadBones(location, column);
+    if (column >= 10u) return LiberaPointSetReadUser(location, column - 10u);
     vec4 zero = vec4(0.0, 0.0, 0.0, 0.0);
     uint first = column;
     uint count = 1u;
@@ -3240,9 +3240,9 @@ LiberaSceneHit LiberaGpuSceneDepth(uint mapBase, uint aux, vec3 effectPosition)
     vec2 ndc = vec2(view.x * abs(projection.x) / spread, view.y * abs(projection.y) / spread);
     if (abs(ndc.x) > 1.0 || abs(ndc.y) > 1.0) return hit;
     vec2 uv = vec2(ndc.x * 0.5 + 0.5, 0.5 - ndc.y * 0.5);
-    vec2 texel = vec2(projection.w, projection.w * projection.y / projection.x);
 )LFX"
-R"LFX(    vec3 center = LiberaGpuScenePoint(aux, projection, texel, uv);
+R"LFX(    vec2 texel = vec2(projection.w, projection.w * projection.y / projection.x);
+    vec3 center = LiberaGpuScenePoint(aux, projection, texel, uv);
     if (!(center.z > 1e-4)) return hit;
     // Normal from the neighbours on the side with the smaller depth step (keeps silhouettes sharp).
     vec3 left = LiberaGpuScenePoint(aux, projection, texel, uv - vec2(texel.x, 0.0));
@@ -3479,10 +3479,10 @@ void LiberaGpuKeepForOthers(uint i, LiberaGpuStep sim)
     if (!LiberaParticleGetAlive(p)) return;
     for (uint n = 0u; n < LiberaGpuInstructionCount(); ++n)
     {
-        uvec4 first = _Instructions[4u + n * 2u];
-        uvec4 second = _Instructions[5u + n * 2u];
 )LFX"
-R"LFX(        uint op = first.x & 0xffffu;
+R"LFX(        uvec4 first = _Instructions[4u + n * 2u];
+        uvec4 second = _Instructions[5u + n * 2u];
+        uint op = first.x & 0xffffu;
         if (op != LIBERA_OP_READ_ATTRIBUTE_BY_ID && op != LIBERA_OP_READ_PARTICLE_FOUND) continue;
         _Registers[i]=LiberaGpuAttribute(p, second.w >> 16u, at, 2u).x;
         uint type = (first.x >> 16u) & 0xffu;
@@ -3671,10 +3671,10 @@ void LiberaGpuRunParticle(uint i, LiberaGpuStep sim)
         uvec4 b = LiberaGpuLoadOperand(first.w, sim.stride, i);
         uvec4 c = LiberaGpuLoadOperand(second.x, sim.stride, i);
         // Ops 41, 52, 53, 55, 56 and 57: d is the Float4 immediate constant (bounds, default value, thickness, stream).
-        uvec4 d = LiberaGpuLoadOperand(second.y, sim.stride, i);
-        uvec4 result = uvec4(0u, 0u, 0u, 0u);
 )LFX"
-R"LFX(        if (LiberaGpuPureOperation(op, type, first, second, a, b, c, d, result)) { }
+R"LFX(        uvec4 d = LiberaGpuLoadOperand(second.y, sim.stride, i);
+        uvec4 result = uvec4(0u, 0u, 0u, 0u);
+        if (LiberaGpuPureOperation(op, type, first, second, a, b, c, d, result)) { }
         else if (op == LIBERA_OP_READ_ATTRIBUTE) result = LiberaGpuAttribute(p, aux, at, type);
         else if (op == LIBERA_OP_READ_UNIFORM) result = LiberaGpuParticleUniform(aux, integer, p, at, sim, deltaTime, birth, bornNow, part);
         else if (op == LIBERA_OP_WRITE_ATTRIBUTE) LiberaGpuStoreAttribute(p, aux, a, at, type);
@@ -6777,21 +6777,21 @@ R"LFX(        value = LiberaPointSetCorner(block, header, column, a, width) * (1
     return value;
 }
 
-// #107 user column k (runtime attribute 8 + k) at a Location: header word 24 points at a table of 16 offsets (0 = the
+// #107 user column k (runtime attribute 10 + k) at a Location: header word 24 points at a count and as many offsets (0 = the
 // set has no such column), each column 4 floats a point. Triangles blend their corners, segments their two ends.
 // Zero when the set has no such column or the Location is outside the set.
 vec4 LiberaPointSetReadUser(vec4 location, uint column)
 {
     vec4 zero = vec4(0.0, 0.0, 0.0, 0.0);
-    if (!(location.x >= 0.0) || !(location.y >= 0.0) || column >= 16u) return zero;
+    if (!(location.x >= 0.0) || !(location.y >= 0.0)) return zero;
     uint packed = uint(location.x);
     uint domain = packed % 4u;
     uint block = LiberaPointSetBlock(0u);
     uint header = LiberaPointSetHeader(block, packed / 4u);
     if (header == 0u || domain > 1u) return zero;
     uint table = LiberaPointSetWord(header + 24u);
-    if (table == 0u) return zero;
-    uint offset = LiberaPointSetWord(block + table + column);
+    if (table == 0u || column >= LiberaPointSetWord(block + table)) return zero;
+    uint offset = LiberaPointSetWord(block + table + 1u + column);
     uint index = uint(location.y);
     if (offset == 0u || index >= LiberaPointSetWord(header + domain)) return zero;
     uint values = block + offset;
@@ -6811,10 +6811,10 @@ vec4 LiberaPointSetReadUser(vec4 location, uint column)
     return va * (1.0 - location.z - location.w) + vb * location.z + vc * location.w;
 }
 
-// A column at a Location: the built-in columns, then 6 Binormal and 7 Scale, then user columns from 8 (#107). Curves read their frame and
+// A column at a Location: the built-in columns, then 6 Binormal and 7 Scale, 8 and 9 the bones, then user columns from 10 (#107). Curves read their frame and
 // knot scale (a knot as the start of its segment, the last one as the end of the curve); other sets give
 // normal x tangent.xyz * tangent.w and a scale of 1.
-// #101 Bone Indices (24) / Bone Weights (25): a skinned set's four bones and weights of a point; a triangle reads its
+// #101 Bone Indices (8) / Bone Weights (9): a skinned set's four bones and weights of a point; a triangle reads its
 // corner with the largest barycentric weight. Zeros on sets without a skin.
 vec4 LiberaPointSetReadBones(vec4 location, uint column)
 {
@@ -6834,7 +6834,7 @@ vec4 LiberaPointSetReadBones(vec4 location, uint column)
         uint corner = location.z > w0 && location.z >= location.w ? 1u : (location.w > w0 ? 2u : 0u);
         vertex = LiberaPointSetWord(block + LiberaPointSetWord(header + 8u) + index * 3u + corner);
     }
-    if (column == 25u) return LiberaPointSetLanes(block + LiberaPointSetWord(header + 13u), vertex, 4u);
+    if (column == 9u) return LiberaPointSetLanes(block + LiberaPointSetWord(header + 13u), vertex, 4u);
     uint bones = block + LiberaPointSetWord(header + 12u) + vertex * 2u;
     uint low = LiberaPointSetWord(bones);
     uint high = LiberaPointSetWord(bones + 1u);
@@ -6843,8 +6843,8 @@ vec4 LiberaPointSetReadBones(vec4 location, uint column)
 
 vec4 LiberaPointSetRead(vec4 location, uint column)
 {
-    if (column == 24u || column == 25u) return LiberaPointSetReadBones(location, column);
-    if (column >= 8u) return LiberaPointSetReadUser(location, column - 8u);
+    if (column == 8u || column == 9u) return LiberaPointSetReadBones(location, column);
+    if (column >= 10u) return LiberaPointSetReadUser(location, column - 10u);
     vec4 zero = vec4(0.0, 0.0, 0.0, 0.0);
     uint first = column;
     uint count = 1u;
@@ -7016,9 +7016,9 @@ LiberaSceneHit LiberaGpuSceneDepth(uint mapBase, uint aux, vec3 effectPosition)
     vec2 ndc = vec2(view.x * abs(projection.x) / spread, view.y * abs(projection.y) / spread);
     if (abs(ndc.x) > 1.0 || abs(ndc.y) > 1.0) return hit;
     vec2 uv = vec2(ndc.x * 0.5 + 0.5, 0.5 - ndc.y * 0.5);
-    vec2 texel = vec2(projection.w, projection.w * projection.y / projection.x);
 )LFX"
-R"LFX(    vec3 center = LiberaGpuScenePoint(aux, projection, texel, uv);
+R"LFX(    vec2 texel = vec2(projection.w, projection.w * projection.y / projection.x);
+    vec3 center = LiberaGpuScenePoint(aux, projection, texel, uv);
     if (!(center.z > 1e-4)) return hit;
     // Normal from the neighbours on the side with the smaller depth step (keeps silhouettes sharp).
     vec3 left = LiberaGpuScenePoint(aux, projection, texel, uv - vec2(texel.x, 0.0));
@@ -7255,10 +7255,10 @@ void LiberaGpuKeepForOthers(uint i, LiberaGpuStep sim)
     if (!LiberaParticleGetAlive(p)) return;
     for (uint n = 0u; n < LiberaGpuInstructionCount(); ++n)
     {
-        uvec4 first = _Instructions[4u + n * 2u];
-        uvec4 second = _Instructions[5u + n * 2u];
 )LFX"
-R"LFX(        uint op = first.x & 0xffffu;
+R"LFX(        uvec4 first = _Instructions[4u + n * 2u];
+        uvec4 second = _Instructions[5u + n * 2u];
+        uint op = first.x & 0xffffu;
         if (op != LIBERA_OP_READ_ATTRIBUTE_BY_ID && op != LIBERA_OP_READ_PARTICLE_FOUND) continue;
         _Registers[i]=LiberaGpuAttribute(p, second.w >> 16u, at, 2u).x;
         uint type = (first.x >> 16u) & 0xffu;
@@ -7447,10 +7447,10 @@ void LiberaGpuRunParticle(uint i, LiberaGpuStep sim)
         uvec4 b = LiberaGpuLoadOperand(first.w, sim.stride, i);
         uvec4 c = LiberaGpuLoadOperand(second.x, sim.stride, i);
         // Ops 41, 52, 53, 55, 56 and 57: d is the Float4 immediate constant (bounds, default value, thickness, stream).
-        uvec4 d = LiberaGpuLoadOperand(second.y, sim.stride, i);
-        uvec4 result = uvec4(0u, 0u, 0u, 0u);
 )LFX"
-R"LFX(        if (LiberaGpuPureOperation(op, type, first, second, a, b, c, d, result)) { }
+R"LFX(        uvec4 d = LiberaGpuLoadOperand(second.y, sim.stride, i);
+        uvec4 result = uvec4(0u, 0u, 0u, 0u);
+        if (LiberaGpuPureOperation(op, type, first, second, a, b, c, d, result)) { }
         else if (op == LIBERA_OP_READ_ATTRIBUTE) result = LiberaGpuAttribute(p, aux, at, type);
         else if (op == LIBERA_OP_READ_UNIFORM) result = LiberaGpuParticleUniform(aux, integer, p, at, sim, deltaTime, birth, bornNow, part);
         else if (op == LIBERA_OP_WRITE_ATTRIBUTE) LiberaGpuStoreAttribute(p, aux, a, at, type);
@@ -10553,21 +10553,21 @@ R"LFX(        value = LiberaPointSetCorner(block, header, column, a, width) * (1
     return value;
 }
 
-// #107 user column k (runtime attribute 8 + k) at a Location: header word 24 points at a table of 16 offsets (0 = the
+// #107 user column k (runtime attribute 10 + k) at a Location: header word 24 points at a count and as many offsets (0 = the
 // set has no such column), each column 4 floats a point. Triangles blend their corners, segments their two ends.
 // Zero when the set has no such column or the Location is outside the set.
 vec4 LiberaPointSetReadUser(vec4 location, uint column)
 {
     vec4 zero = vec4(0.0, 0.0, 0.0, 0.0);
-    if (!(location.x >= 0.0) || !(location.y >= 0.0) || column >= 16u) return zero;
+    if (!(location.x >= 0.0) || !(location.y >= 0.0)) return zero;
     uint packed = uint(location.x);
     uint domain = packed % 4u;
     uint block = LiberaPointSetBlock(0u);
     uint header = LiberaPointSetHeader(block, packed / 4u);
     if (header == 0u || domain > 1u) return zero;
     uint table = LiberaPointSetWord(header + 24u);
-    if (table == 0u) return zero;
-    uint offset = LiberaPointSetWord(block + table + column);
+    if (table == 0u || column >= LiberaPointSetWord(block + table)) return zero;
+    uint offset = LiberaPointSetWord(block + table + 1u + column);
     uint index = uint(location.y);
     if (offset == 0u || index >= LiberaPointSetWord(header + domain)) return zero;
     uint values = block + offset;
@@ -10587,10 +10587,10 @@ vec4 LiberaPointSetReadUser(vec4 location, uint column)
     return va * (1.0 - location.z - location.w) + vb * location.z + vc * location.w;
 }
 
-// A column at a Location: the built-in columns, then 6 Binormal and 7 Scale, then user columns from 8 (#107). Curves read their frame and
+// A column at a Location: the built-in columns, then 6 Binormal and 7 Scale, 8 and 9 the bones, then user columns from 10 (#107). Curves read their frame and
 // knot scale (a knot as the start of its segment, the last one as the end of the curve); other sets give
 // normal x tangent.xyz * tangent.w and a scale of 1.
-// #101 Bone Indices (24) / Bone Weights (25): a skinned set's four bones and weights of a point; a triangle reads its
+// #101 Bone Indices (8) / Bone Weights (9): a skinned set's four bones and weights of a point; a triangle reads its
 // corner with the largest barycentric weight. Zeros on sets without a skin.
 vec4 LiberaPointSetReadBones(vec4 location, uint column)
 {
@@ -10610,7 +10610,7 @@ vec4 LiberaPointSetReadBones(vec4 location, uint column)
         uint corner = location.z > w0 && location.z >= location.w ? 1u : (location.w > w0 ? 2u : 0u);
         vertex = LiberaPointSetWord(block + LiberaPointSetWord(header + 8u) + index * 3u + corner);
     }
-    if (column == 25u) return LiberaPointSetLanes(block + LiberaPointSetWord(header + 13u), vertex, 4u);
+    if (column == 9u) return LiberaPointSetLanes(block + LiberaPointSetWord(header + 13u), vertex, 4u);
     uint bones = block + LiberaPointSetWord(header + 12u) + vertex * 2u;
     uint low = LiberaPointSetWord(bones);
     uint high = LiberaPointSetWord(bones + 1u);
@@ -10619,8 +10619,8 @@ vec4 LiberaPointSetReadBones(vec4 location, uint column)
 
 vec4 LiberaPointSetRead(vec4 location, uint column)
 {
-    if (column == 24u || column == 25u) return LiberaPointSetReadBones(location, column);
-    if (column >= 8u) return LiberaPointSetReadUser(location, column - 8u);
+    if (column == 8u || column == 9u) return LiberaPointSetReadBones(location, column);
+    if (column >= 10u) return LiberaPointSetReadUser(location, column - 10u);
     vec4 zero = vec4(0.0, 0.0, 0.0, 0.0);
     uint first = column;
     uint count = 1u;
@@ -10792,9 +10792,9 @@ LiberaSceneHit LiberaGpuSceneDepth(uint mapBase, uint aux, vec3 effectPosition)
     vec2 ndc = vec2(view.x * abs(projection.x) / spread, view.y * abs(projection.y) / spread);
     if (abs(ndc.x) > 1.0 || abs(ndc.y) > 1.0) return hit;
     vec2 uv = vec2(ndc.x * 0.5 + 0.5, 0.5 - ndc.y * 0.5);
-    vec2 texel = vec2(projection.w, projection.w * projection.y / projection.x);
 )LFX"
-R"LFX(    vec3 center = LiberaGpuScenePoint(aux, projection, texel, uv);
+R"LFX(    vec2 texel = vec2(projection.w, projection.w * projection.y / projection.x);
+    vec3 center = LiberaGpuScenePoint(aux, projection, texel, uv);
     if (!(center.z > 1e-4)) return hit;
     // Normal from the neighbours on the side with the smaller depth step (keeps silhouettes sharp).
     vec3 left = LiberaGpuScenePoint(aux, projection, texel, uv - vec2(texel.x, 0.0));
@@ -11031,10 +11031,10 @@ void LiberaGpuKeepForOthers(uint i, LiberaGpuStep sim)
     if (!LiberaParticleGetAlive(p)) return;
     for (uint n = 0u; n < LiberaGpuInstructionCount(); ++n)
     {
-        uvec4 first = _Instructions[4u + n * 2u];
-        uvec4 second = _Instructions[5u + n * 2u];
 )LFX"
-R"LFX(        uint op = first.x & 0xffffu;
+R"LFX(        uvec4 first = _Instructions[4u + n * 2u];
+        uvec4 second = _Instructions[5u + n * 2u];
+        uint op = first.x & 0xffffu;
         if (op != LIBERA_OP_READ_ATTRIBUTE_BY_ID && op != LIBERA_OP_READ_PARTICLE_FOUND) continue;
         _Registers[i]=LiberaGpuAttribute(p, second.w >> 16u, at, 2u).x;
         uint type = (first.x >> 16u) & 0xffu;
@@ -11223,10 +11223,10 @@ void LiberaGpuRunParticle(uint i, LiberaGpuStep sim)
         uvec4 b = LiberaGpuLoadOperand(first.w, sim.stride, i);
         uvec4 c = LiberaGpuLoadOperand(second.x, sim.stride, i);
         // Ops 41, 52, 53, 55, 56 and 57: d is the Float4 immediate constant (bounds, default value, thickness, stream).
-        uvec4 d = LiberaGpuLoadOperand(second.y, sim.stride, i);
-        uvec4 result = uvec4(0u, 0u, 0u, 0u);
 )LFX"
-R"LFX(        if (LiberaGpuPureOperation(op, type, first, second, a, b, c, d, result)) { }
+R"LFX(        uvec4 d = LiberaGpuLoadOperand(second.y, sim.stride, i);
+        uvec4 result = uvec4(0u, 0u, 0u, 0u);
+        if (LiberaGpuPureOperation(op, type, first, second, a, b, c, d, result)) { }
         else if (op == LIBERA_OP_READ_ATTRIBUTE) result = LiberaGpuAttribute(p, aux, at, type);
         else if (op == LIBERA_OP_READ_UNIFORM) result = LiberaGpuParticleUniform(aux, integer, p, at, sim, deltaTime, birth, bornNow, part);
         else if (op == LIBERA_OP_WRITE_ATTRIBUTE) LiberaGpuStoreAttribute(p, aux, a, at, type);

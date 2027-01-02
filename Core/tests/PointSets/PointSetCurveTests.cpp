@@ -184,9 +184,8 @@ int main() {
     LIBERAFX_CHECK(set.read(location, static_cast<std::uint32_t>(CurveAttribute::Binormal), value) == Result::Ok && near(value[2], 1));
     LIBERAFX_CHECK(set.read(location, static_cast<std::uint32_t>(CurveAttribute::Scale), value) == Result::Ok && value[0] == 1 && value[2] == 1);
     LIBERAFX_CHECK(set.read(Location{0, Domain::Point, 1, 0, 0}, static_cast<std::uint32_t>(CurveAttribute::Binormal), value) == Result::Ok && near(value[2], 1));
-    // Column 8 (CurveAttribute::End) is the first user column since #107; the bone columns follow them (#101) and
-    // past those is invalid.
-    LIBERAFX_CHECK(set.read(location, liberafx::point_set::kLbBoneWeightsAttribute + 1, value) == Result::InvalidArgument);
+    // 8 and 9 are the bones of a skin (#101), then the user columns (#107); past the numbers of those is invalid.
+    LIBERAFX_CHECK(set.read(location, liberafx::point_set::kLbUserColumnBase + liberafx::point_set::kLbMaxUserColumns, value) == Result::InvalidArgument);
     LIBERAFX_CHECK(!set.curveClosed());
     // Knots read as points; an open curve clamps u, sampling picks u along the segment.
     LIBERAFX_CHECK(set.read(Location{0, Domain::Point, 1, 0, 0}, 0, value) == Result::Ok && value[0] == 10);

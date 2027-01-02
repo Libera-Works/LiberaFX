@@ -118,6 +118,14 @@ int main()
             require(damaged(start + 14, 0) && damaged(start + 14, 4) && damaged(start + 14, 5) && damaged(start + 17, 0x40),
                 "a wrong width is refused");
             require(damaged(start + 21, 0x7f) == false && damaged(start + 21, 0xff) == false, "large finite values are kept");
+            {
+                // #356: as many columns as one wants.
+                const auto two = columns;
+                for (auto index = 0; index < 40; ++index) columns.push_back({"More" + std::to_string(index), 1, {1, 2, static_cast<float>(index)}});
+                require(writeColumns() == Result::Ok && read(bytes.data(), bytes.size(), pd) == Result::Ok && pd.columns.size() == 42 &&
+                    pd.columns[41].values[2] == 39, "42 columns");
+                columns = two;
+            }
             columns[1].name = "Letter";
             require(writeColumns() == Result::InvalidArgument, "two columns of one name are refused");
             columns[1].name = "Place";

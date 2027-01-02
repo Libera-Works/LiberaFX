@@ -415,21 +415,21 @@ float4 LiberaPointSetReadColumn(float4 location, uint column LIBERA_CONTEXT_PARA
     return value;
 }
 
-// #107 user column k (runtime attribute 8 + k) at a Location: header word 24 points at a table of 16 offsets (0 = the
+// #107 user column k (runtime attribute 10 + k) at a Location: header word 24 points at a count and as many offsets (0 = the
 // set has no such column), each column 4 floats a point. Triangles blend their corners, segments their two ends.
 // Zero when the set has no such column or the Location is outside the set.
 float4 LiberaPointSetReadUser(float4 location, uint column LIBERA_CONTEXT_PARAMS)
 {
     float4 zero = float4(0.0, 0.0, 0.0, 0.0);
-    if (!(location.x >= 0.0) || !(location.y >= 0.0) || column >= 16u) return zero;
+    if (!(location.x >= 0.0) || !(location.y >= 0.0)) return zero;
     uint packed = uint(location.x);
     uint domain = packed % 4u;
     uint block = LiberaPointSetBlock(0u LIBERA_CONTEXT_ARGS);
     uint header = LiberaPointSetHeader(block, packed / 4u LIBERA_CONTEXT_ARGS);
     if (header == 0u || domain > 1u) return zero;
     uint table = LiberaPointSetWord(header + 24u LIBERA_CONTEXT_ARGS);
-    if (table == 0u) return zero;
-    uint offset = LiberaPointSetWord(block + table + column LIBERA_CONTEXT_ARGS);
+    if (table == 0u || column >= LiberaPointSetWord(block + table LIBERA_CONTEXT_ARGS)) return zero;
+    uint offset = LiberaPointSetWord(block + table + 1u + column LIBERA_CONTEXT_ARGS);
     uint index = uint(location.y);
     if (offset == 0u || index >= LiberaPointSetWord(header + domain LIBERA_CONTEXT_ARGS)) return zero;
     uint values = block + offset;
@@ -449,10 +449,10 @@ float4 LiberaPointSetReadUser(float4 location, uint column LIBERA_CONTEXT_PARAMS
     return va * (1.0 - location.z - location.w) + vb * location.z + vc * location.w;
 }
 
-// A column at a Location: the built-in columns, then 6 Binormal and 7 Scale, then user columns from 8 (#107). Curves read their frame and
+// A column at a Location: the built-in columns, then 6 Binormal and 7 Scale, 8 and 9 the bones, then user columns from 10 (#107). Curves read their frame and
 // knot scale (a knot as the start of its segment, the last one as the end of the curve); other sets give
 // normal x tangent.xyz * tangent.w and a scale of 1.
-// #101 Bone Indices (24) / Bone Weights (25): a skinned set's four bones and weights of a point; a triangle reads its
+// #101 Bone Indices (8) / Bone Weights (9): a skinned set's four bones and weights of a point; a triangle reads its
 // corner with the largest barycentric weight. Zeros on sets without a skin.
 float4 LiberaPointSetReadBones(float4 location, uint column LIBERA_CONTEXT_PARAMS)
 {
@@ -472,7 +472,7 @@ float4 LiberaPointSetReadBones(float4 location, uint column LIBERA_CONTEXT_PARAM
         uint corner = location.z > w0 && location.z >= location.w ? 1u : (location.w > w0 ? 2u : 0u);
         vertex = LiberaPointSetWord(block + LiberaPointSetWord(header + 8u LIBERA_CONTEXT_ARGS) + index * 3u + corner LIBERA_CONTEXT_ARGS);
     }
-    if (column == 25u) return LiberaPointSetLanes(block + LiberaPointSetWord(header + 13u LIBERA_CONTEXT_ARGS), vertex, 4u LIBERA_CONTEXT_ARGS);
+    if (column == 9u) return LiberaPointSetLanes(block + LiberaPointSetWord(header + 13u LIBERA_CONTEXT_ARGS), vertex, 4u LIBERA_CONTEXT_ARGS);
     uint bones = block + LiberaPointSetWord(header + 12u LIBERA_CONTEXT_ARGS) + vertex * 2u;
     uint low = LiberaPointSetWord(bones LIBERA_CONTEXT_ARGS);
     uint high = LiberaPointSetWord(bones + 1u LIBERA_CONTEXT_ARGS);
@@ -481,8 +481,8 @@ float4 LiberaPointSetReadBones(float4 location, uint column LIBERA_CONTEXT_PARAM
 
 float4 LiberaPointSetRead(float4 location, uint column LIBERA_CONTEXT_PARAMS)
 {
-    if (column == 24u || column == 25u) return LiberaPointSetReadBones(location, column LIBERA_CONTEXT_ARGS);
-    if (column >= 8u) return LiberaPointSetReadUser(location, column - 8u LIBERA_CONTEXT_ARGS);
+    if (column == 8u || column == 9u) return LiberaPointSetReadBones(location, column LIBERA_CONTEXT_ARGS);
+    if (column >= 10u) return LiberaPointSetReadUser(location, column - 10u LIBERA_CONTEXT_ARGS);
     float4 zero = float4(0.0, 0.0, 0.0, 0.0);
     uint first = column;
     uint count = 1u;

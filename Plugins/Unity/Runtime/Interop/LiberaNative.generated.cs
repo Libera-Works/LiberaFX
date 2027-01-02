@@ -3019,7 +3019,6 @@ namespace LiberaFx
         internal const int LIBERA_PROCEDURAL_WROTE_VERTICES = 1;
         internal const int LIBERA_PROCEDURAL_WROTE_TRIANGLES = 2;
         internal const int LIBERA_PROCEDURAL_VERSION = 1;
-        internal const int LIBERA_PROCEDURAL_MAX_MODIFIERS = 16;
         internal const int LIBERA_PROCEDURAL_MAX_VERTICES = 65536;
         internal const int LIBERA_PROCEDURAL_MAX_TRIANGLES = 131072;
         internal const int LIBERA_PROCEDURAL_MAX_ANIMATED_VERTICES = 16384;

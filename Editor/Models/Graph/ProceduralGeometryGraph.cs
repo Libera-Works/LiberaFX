@@ -51,12 +51,8 @@ public static class ProceduralGeometryGraph
 {
     public const string OperatorPrefix = "libera.nodes.geometry/";
     public const string ResultKind = "GeometryResult";
-    /// <summary>The steps of a plan: kLbMaxGeometrySteps in LbGeometryPlan.h.</summary>
-    public const int MaximumNodes = 64;
     public const string ShapeKind = "GeometryShape", MergeKind = "GeometryMerge", CopyKind = "GeometryCopyToPoints", SweepKind = "GeometrySweep", RevolveKind = "GeometryRevolve", MeshKind = "GeometryPointSet", FillKind = "GeometryFill";
     internal const string PointsPort = "points", PointsFrom = "pointsFrom", PointSet = "pointSet", PointSetIndex = "set", FromPointSet = "pointSet", Path = "path", Follows = "follows", PathCurves = "pathCurves", PathCorners = "pathCorners", CopyColumn = "copyColumn", CenterColumn = "centerColumn";
-    /// <summary>The Point Sets one model can read: kLbMaxGeometryPointSets in LbGeometryPlan.h.</summary>
-    public const int MaximumPointSets = 8;
     private const string ShapeOperator = "Shape", MergeOperator = "Merge", CopyOperator = "CopyToPoints", SweepOperator = "Sweep", RevolveOperator = "Revolve", MeshOperator = "PointSet", FillOperator = "Fill";
     internal const double ColumnWidth = 300, ShapeWidth = 400, RowHeight = 280;
     private static readonly Guid ShapeStage = new("89e9b18d-9ea2-48c0-bb26-a890000000fe"), ResultStage = new("89e9b18d-9ea2-48c0-bb26-a890000000ff");
@@ -137,8 +133,6 @@ public static class ProceduralGeometryGraph
             made.Add(current.Node.Id, rows.Count);
             rows.Add(Row(current.Node, current.Sources.Select(source => made[source.Id]).ToArray()));
         }
-        if (rows.Count > MaximumNodes)
-            throw new InvalidDataException($"The graph of a Procedural Model can have {MaximumNodes} nodes; it has {rows.Count}.");
         return rows;
     }
 
@@ -175,12 +169,8 @@ public static class ProceduralGeometryGraph
     }
 
     /// <summary>The steps that read a Point Set, one for each set, in the order of the steps: their place is the slot of the plan.</summary>
-    internal static GeometryRow[] PointSetRows(IReadOnlyList<GeometryRow> rows)
-    {
-        var sets = rows.Where(row => row.PointSet is not null).DistinctBy(row => row.PointSet, StringComparer.Ordinal).ToArray();
-        return sets.Length <= MaximumPointSets ? sets
-            : throw new InvalidDataException($"A Procedural Model can read {MaximumPointSets} Point Sets; it has {sets.Length}.");
-    }
+    internal static GeometryRow[] PointSetRows(IReadOnlyList<GeometryRow> rows) =>
+        [.. rows.Where(row => row.PointSet is not null).DistinctBy(row => row.PointSet, StringComparer.Ordinal)];
 
     /// <summary>The nodes that reach the result and read a Point Set.</summary>
     internal static IEnumerable<GraphNodeSnapshot> PointSetReaders(GraphSnapshot graph) =>

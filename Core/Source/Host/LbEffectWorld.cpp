@@ -72,6 +72,7 @@ struct EffectWorld::Impl final
     std::uint64_t scene = 0; // setScene
     // #201: the shared Point Sets publishers put here, gathered for the readers before each advance.
     shared_points::Registry sharedPoints;
+    std::vector<NameId> publishedAttributes; // of one setSharedPoints; kept, so that a game that calls it each frame takes no memory
     effect_world_budget::State budget; // #233
     // #289: every host this world advanced and that is still alive (game-tag operations); reserved to maximumEffects.
     std::vector<SpawnableHost *> instances;
@@ -812,7 +813,9 @@ Result EffectWorld::setSharedPoints(std::uint64_t publisher, const char *name, c
     if (!shared_points::validName(name) || attributeCount > shared_points::kLbMaxSharedAttributes + 1 || // + Alive
         (attributeCount && !attributeNames))
         return Result::InvalidArgument;
-    auto attributes = std::array<NameId, shared_points::kLbMaxSharedAttributes + 1>{};
+    auto& attributes = impl_->publishedAttributes;
+    try { attributes.resize(attributeCount); }
+    catch (const std::bad_alloc &) { return Result::InsufficientWork; }
     for (auto i = std::size_t{}; i < attributeCount; ++i)
     {
         if (!attributeNames[i]) return Result::InvalidArgument;

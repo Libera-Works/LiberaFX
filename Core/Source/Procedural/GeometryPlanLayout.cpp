@@ -58,9 +58,9 @@ static auto validCopies(const CopyRule& rule) -> bool
 {
     const auto given = rule.source == PointSource::Given;
     const auto last = std::max(rule.copyColumn, rule.centerColumn);
-    return std::min(rule.copyColumn, rule.centerColumn) >= -1 && last < static_cast<std::int32_t>(kLbMaxGeometryColumns) &&
+    return std::min(rule.copyColumn, rule.centerColumn) >= -1 && last < static_cast<std::int32_t>(point_set::kLbMaxUserColumns) &&
         (last < 0 || rule.copyColumn != rule.centerColumn) && (rule.moving == 0 || rule.centerColumn < 0) && rule.source <= PointSource::Given && rule.moving <= 1 && rule.align <= 1 && rule.animated <= 1 &&
-        (given ? rule.slot < kLbMaxGeometryPointSets && rule.count <= LIBERA_PROCEDURAL_MAX_VERTICES &&
+        (given ? rule.count <= LIBERA_PROCEDURAL_MAX_VERTICES &&
                 (rule.count != 0 || rule.moving == 0) :
             rule.slot == 0 && rule.count == 0 && rule.moving == 0) &&
         within(rule.scale, 2, model::kLbMaximumCoordinate) && rule.scale[0] >= 0 && rule.scale[1] >= 0 &&
@@ -396,7 +396,7 @@ static void keepColumns(std::vector<Node>& nodes, std::uint32_t index)
 static auto meshBytes(const Node& node, bool rings) -> std::uint64_t
 {
     const auto& c = node.counts;
-    const auto topologyAndUvs = c.triangles * 12 + c.vertices * (rings ? 25 : 17) + // with `repeats` and `rings`, which few meshes have
+    const auto topologyAndUvs = c.triangles * 12 + c.vertices * (rings ? 26 : 18) + // with `repeats` and `rings`, which few meshes have
         c.vertices * node.columnBytes + (node.columnBytes != 0 ? c.triangles * 4 : 0);
     switch (node.mapping)
     {
@@ -419,17 +419,25 @@ static auto groupBytes(const Node& node, std::uint32_t mask) -> std::uint64_t
     return bytes;
 }
 
-// Some node has columns of its own beside a shape's.
-static auto hasColumns(const Layout& layout) -> bool
+// The most user columns that a mesh of the plan has.
+static auto userColumns(const Step* steps, std::uint32_t stepCount) -> std::uint64_t
 {
-    return std::any_of(layout.nodes.begin(), layout.nodes.end(), [](const Node& node) { return node.columnBytes != 0; });
+    auto out = std::uint32_t{};
+    for (auto i = 0u; i < stepCount; ++i)
+    {
+        const auto& step = steps[i];
+        out = std::max({out, step.mesh.columns, step.sweep.columns,
+            static_cast<std::uint32_t>(std::max(step.copies.copyColumn, step.copies.centerColumn) + 1)});
+    }
+    return out;
 }
 
 static auto retainedBytes(const Layout& layout, const Step* steps, std::uint32_t stepCount) -> std::uint64_t
 {
-    auto bytes = std::uint64_t{2 * stepCount * (sizeof(Step) + sizeof(std::vector<float>)) + sizeof(PlanData) + sizeof(InstanceData)} +
+    // A step: the plan's and the instance's, its values of the rows, whether it is needed, its mark and its repeats.
+    auto bytes = std::uint64_t{stepCount} * (2 * sizeof(Step) + sizeof(std::vector<float>) + 2 + sizeof(double)) + sizeof(PlanData) + sizeof(InstanceData) +
         layout.nodes.size() * (sizeof(Node) + sizeof(Mesh) + 2 * sizeof(Buffers) + 2 * sizeof(Values) + sizeof(Changes) +
-            2 * sizeof(GivenPoints) + (hasColumns(layout) ? 2 * kLbMaxGeometryColumns * sizeof(Shared<Rgba>) : 0));
+            2 * sizeof(GivenPoints) + 2 * userColumns(steps, stepCount) * sizeof(Shared<Rgba>));
     const auto& result = layout.nodes[layout.result];
     for (const auto& node : layout.nodes)
     {
@@ -519,11 +527,12 @@ auto compileLayout(const Step* steps, std::uint32_t count, const Limits& limits,
         failure = {problem, step};
         return problem == Problem::Limit ? Result::InsufficientWork : Result::InvalidArgument;
     };
-    if (steps == nullptr || count == 0 || count > kLbMaxGeometrySteps)
+    if (steps == nullptr || count == 0)
     {
         return fail(Problem::Order, 0);
     }
-    auto nodeOfStep = std::array<std::uint32_t, kLbMaxGeometrySteps>{};
+    auto nodeOfStep = std::vector<std::uint32_t>(count);
+    layout.steps.resize(count);
     layout.nodes.reserve(count);
     for (auto i = 0u; i < count; ++i)
     {
@@ -573,7 +582,10 @@ auto compileLayout(const Step* steps, std::uint32_t count, const Limits& limits,
     for (const auto& node : layout.nodes)
     {
         const auto& step = steps[node.step];
-        layout.steps |= node.used ? std::uint64_t{1} << node.step : 0;
+        if (node.used)
+        {
+            layout.steps[node.step] = 1;
+        }
         layout.tangents |= node.used && (step.operation == Operation::Sweep || takesMesh(step) ||
             (step.operation == Operation::Shape && (step.shape.flags & LIBERA_PROCEDURAL_TANGENTS) != 0));
     }

@@ -513,7 +513,7 @@ public static class ProceduralResourceSchema
             throw new InvalidDataException($"The resolution of a Procedural Texture is a power of two from {MinimumResolution} to {MaximumResolution}; it is {r.Resolution}." +
                 LimitRegistry.Cite("procedural-texture-size"));
         if (r.Version != 1 || r.Modifiers is null || r.Operations is null || !Finite(r.Size, 3) ||
-            !Finite(r.Pivot, 3) || r.Modifiers.Length >= ProceduralGeometryGraph.MaximumNodes ||
+            !Finite(r.Pivot, 3) ||
             r.Shape < 0 || r.Shape >= ShapeNames.Length || r.SegmentsU is < 1 or > 256 || r.SegmentsV is < 1 or > 128 ||
             r.Size.Any(x => x < 0 || x > 10000) || !float.IsFinite(r.InnerRadius) || r.InnerRadius is < 0 or > 1 ||
             !float.IsFinite(r.SweepDegrees) || r.SweepDegrees is <= 0 or > 360 ||

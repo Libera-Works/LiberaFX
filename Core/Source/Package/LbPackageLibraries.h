@@ -57,7 +57,7 @@ auto pointKind(const std::vector<std::uint8_t>& payload) -> std::uint8_t;
 // A soft library file (.lfxpts, #244): "LFPT", u32 version 1, 16-byte library id, u32 + UTF-8 library name,
 // u32 + UTF-8 output name (each 1..1024), u8 kind 2, u8[3] 0, u64 revision, the attribute columns the output gives,
 // u32 + payload (1 byte .. 64 MiB, the rest of the file: one Point Set Output's table source).
-// Columns: u8 count (0..32), per column u8 width (1..4 floats), u8 name length (1..64), ASCII name.
+// Columns: u16 count, per column u8 width (1..4 floats), u8 name length (1..64), ASCII name.
 struct Container final {
     std::array<std::uint8_t, 16> id{};
     std::string name;

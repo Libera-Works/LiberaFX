@@ -28,8 +28,6 @@ public sealed record PointFilePick(string Name, string Value)
             if (picks.Any(other => other.Value == pick.Value)) throw new InvalidDataException($"The value '{pick.Value}' of the file is chosen twice.");
             picks.Add(pick);
         }
-        if (picks.Count > PointAttributeColumns.MaximumColumns)
-            throw new InvalidDataException($"A Point Set has at most {PointAttributeColumns.MaximumColumns} attributes of its own; {picks.Count} values are chosen.");
         return picks;
     }
 
