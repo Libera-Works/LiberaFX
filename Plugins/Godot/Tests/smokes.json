@@ -1253,7 +1253,9 @@
       "engineErrors": [
         {"text": "not enough room in the RESOURCES descriptor heap", "reason": "#617: the smoke fills a small heap on purpose."},
         {"text": "Condition \"!driver_uniform_set\" is true", "reason": "#617, what follows from it."},
-        {"text": "Parameter \"us\" is null", "reason": "#617, what follows from it."}
+        {"text": "Parameter \"us\" is null", "reason": "#617, what follows from it."},
+        {"text": "Condition \"shader_visible_descriptor_allocation.virtual_alloc_handle == 0\" is true", "reason": "#617, what follows from it: Godot takes a descriptor of the same heap for each clear of a buffer or a texture."},
+        {"text": "Uniforms were never supplied for set (3)", "reason": "#617, what follows from it: set 3 is that of a material in the renderer of Godot, which draws on after it was refused one. The plugin binds set 0 only."}
       ],
       "files": [
         {
