@@ -844,7 +844,9 @@ void warmups(const std::filesystem::path& directory)
             LIBERAFX_CHECK(made.stepCount != 0);
             const auto* delta = made.steps[0].values.fieldMappings + gpu::kLbGpuEmitterDeltaRow * 4;
             const auto way = std::abs(delta[16]) + std::abs(delta[17]) + std::abs(delta[18]);
-            LIBERAFX_CHECK(shown ? way > 20 && delta[19] == 1 : way == 0); // the births have none of it
+            LIBERAFX_CHECK(shown ? way > 20 : way == 0);
+            const auto* born = made.steps[0].values.fieldMappings + gpu::kLbGpuSpawnDeltaRow * 4; // the births have none of it
+            LIBERAFX_CHECK(std::equal(kLbIdentity, kLbIdentity + 16, born) && std::all_of(born + 16, born + 20, [](float value) { return value == 0; }));
         });
     }
     LIBERAFX_CHECK(shown);
