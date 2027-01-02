@@ -37,6 +37,7 @@ internal static class NodeContentTests
         EveryChoice();
         IdsAndOrder();
         MistakesNameTheirLine();
+        MistakesInTheKernels();
         FilesAreChecked();
         LivePreview();
         WatchedOutputs();
@@ -395,6 +396,91 @@ internal static class NodeContentTests
         var clock = Made("output Value = particle.read().age", "", "");
         var place = Refusal(() => SpawnableGroupPackage.Compile(Alone(Card(clock), null)));
         Require(place.StartsWith($"'Beam' ({clock.Name}, line 1 of its content): ", StringComparison.Ordinal), place);
+    }
+
+    /// <summary>What only the step that makes the kernels finds is said at the card of the author too, with its line: in a Spawn or Update, in a group there, and in a group that a kernel calls.</summary>
+    private static void MistakesInTheKernels()
+    {
+        const string wrong = "takes a number on 'octaves' in a GPU kernel, not a computed value.";
+        var node = Made("Start : input Scalar\nhalf = Start * 0.5\noutput Value = fbm(position: (0, 1, 2), octaves: Start, gain: half)");
+        var line = $"'first' ({node.Name}, line 3 of its content): ";
+        static (string Text, Guid Node, IReadOnlyList<Guid> Path) Said(GraphSnapshot graph)
+        {
+            try { SpawnableGroupPackage.Compile(graph); }
+            catch (InvalidDataException error) { return NodeAvailability.TryGetNode(error, out var id, out var path) ? (error.Message, id, path) : (error.Message, Guid.Empty, []); }
+            throw new InvalidOperationException("A mistake in a kernel is not refused.");
+        }
+        static int Times(string text, string part) => text.Split(part).Length - 1;
+        static Guid[]? To(GraphSnapshot graph, Guid id) => graph.Nodes.Any(item => item.Id == id) ? []
+            : graph.Nodes.Select(item => item.ChildGraph is { } child && To(child, id) is { } path ? [item.Id, .. path] : (Guid[]?)null).FirstOrDefault(path => path is not null);
+        static GraphSnapshot Changed(GraphSnapshot graph, Guid id, Func<GraphSnapshot, GraphSnapshot> change) => graph.Nodes.Any(item => item.Id == id) ? change(graph)
+            : graph with { Nodes = [.. graph.Nodes.Select(item => item.ChildGraph is { } child ? item with { ChildGraph = Changed(child, id, change) } : item)] };
+        // The card in a group of its own, with the wires that it had.
+        static GraphSnapshot Grouped(GraphSnapshot graph, Guid id)
+        {
+            var (card, input, output) = (graph.Nodes.Single(item => item.Id == id), ValueLogicTests.Node("GroupInputFloat"), ValueLogicTests.Node("GroupOutputFloat"));
+            var port = graph.Connections.First(wire => wire.SourceNodeId == id).SourcePortId;
+            var group = ValueLogicTests.Node("GraphGroup") with { ChildGraph = new([input, card, output], [new(input.Id, id, "start"), new(id, output.Id, null, port)]) };
+            return graph with
+            {
+                Nodes = [.. graph.Nodes.Where(item => item.Id != id), group],
+                Connections = [.. graph.Connections.Select(wire => wire.TargetNodeId == id ? wire with { TargetNodeId = group.Id, TargetPortId = GroupBoundarySchema.InputPortId(input.Id) }
+                    : wire.SourceNodeId == id ? wire with { SourceNodeId = group.Id, SourcePortId = GroupBoundarySchema.OutputPortId(output.Id) } : wire)]
+            };
+        }
+        var id = Given("first");
+        var ids = new Dictionary<string, Guid> { ["first"] = id };
+        foreach (var place in Places.Where(place => place.File == "ContentInGpuParticles"))
+        {
+            var content = Host(place, [$"first = ContentTests.{node.TypeName}(start: NUMBER)", "final = vector3(first, 1, 2)"], ids);
+            foreach (var (name, graph) in new[] { (place.Graph, content), (place.Graph + ", in a group", Changed(content, id, graph => Grouped(graph, id))) })
+            {
+                var (text, at, path) = Said(graph);
+                var particle = graph.Nodes.Single(RunsOnSetting.OnGpu);
+                Require(text.StartsWith($"{line}'{particle.Name}' cannot run on the GPU: ", StringComparison.Ordinal) && text.EndsWith(wrong, StringComparison.Ordinal), $"{name}: {text}");
+                Require(Times(text, "cannot run on the GPU") == 1 && Times(text, wrong) == 1 && Times(text, line) == 1, $"{name} says it twice: {text}");
+                Require(at == id && path.SequenceEqual(To(graph, id)!), $"{name}: the mistake is at {at}, in {string.Join("/", path)}.");
+                // The editor finds it without a conversion, and marks the card.
+                var seen = RunsOnProblems.All(graph);
+                Require(seen is [var problem] && problem.Problem.Node.Id == id && problem.Problem.Path.SequenceEqual(path), $"{name}: the editor marks {string.Join(", ", seen.Select(item => item.Problem.Node.Name))}.");
+                var said = seen[0].Reason.English;
+                Require(said.StartsWith($"{node.Name}, line 3 of its content: ", StringComparison.Ordinal) && said.EndsWith(wrong, StringComparison.Ordinal) && !said.Contains("cannot run on the GPU", StringComparison.Ordinal), $"{name}, in the editor: {said}");
+            }
+            // A node of the author keeps its text and its place.
+            var plain = Host(place, ["first = fbm(position: (0, 1, 2), octaves: NUMBER)", "final = vector3(first, 1, 2)"], ids);
+            var (own, where, above) = Said(plain);
+            var card = plain.Nodes.Single(RunsOnSetting.OnGpu);
+            Require(own == $"'{card.Name}' cannot run on the GPU: 'first' {wrong}" && where == card.Id && above.Count == 0, $"{place}, a plain node: {own}");
+            Require(RunsOnProblems.All(plain) is [var only] && only.Problem.Node.Id == card.Id && only.Reason.English == $"'first' {wrong}", $"{place}: the editor says something else of a plain node.");
+        }
+
+        // A kernel of a GPU particle calls a group.
+        foreach (var right in new[] { false, true })
+        {
+            var used = right ? Node("Mix") : node;
+            var pin = right ? "a" : "start";
+            var (input, output) = (ValueLogicTests.Node("GroupInputFloat"), ValueLogicTests.Node("GroupOutputFloat"));
+            var card = new GraphNodeSnapshot(id, used.Kind, "first", 0, 0, used.PortType, used.PortCategory);
+            var group = ValueLogicTests.Node("GraphGroup") with { ChildGraph = new([input, card, output], [new(input.Id, id, pin), new(id, output.Id, null, used.OutputPorts?[0].Id)]) };
+            var particle = GpuKernelGroupTests.Particle((group, input, output), true);
+            var seen = LiberaFx.Services.Gpu.GpuParticleEditorService.Diagnostics(LiberaFx.Services.Gpu.GpuParticleEditorService.ReadState(particle), particle.ChildGraph);
+            if (right)
+            {
+                Require(seen.Count == 0, "A right content in a group of a kernel: " + string.Join("; ", seen.Select(item => item.Message)));
+                continue;
+            }
+            var (text, at, path) = Said(new([particle], []));
+            Require(text.StartsWith(line, StringComparison.Ordinal) && text.EndsWith(wrong, StringComparison.Ordinal) && Times(text, wrong) == 1 && Times(text, line) == 1, "A group of a kernel: " + text);
+            Require(at == id && path.SequenceEqual([particle.Id, group.Id]), $"A group of a kernel: the mistake is at {at}, in {string.Join("/", path)}.");
+            Require(seen is [var problem] && problem.Message.StartsWith(line, StringComparison.Ordinal) && problem.Message.EndsWith(wrong, StringComparison.Ordinal), "A group of a kernel, in the editor: " + string.Join("; ", seen.Select(item => item.Message)));
+            // And with a node of the author instead.
+            var fbm = ValueLogicTests.Node("Fbm") with { Name = "plain" };
+            var other = group with { ChildGraph = new([input, fbm, output], [new(input.Id, fbm.Id, "octaves"), new(fbm.Id, output.Id, null, "value")]) };
+            var whole = GpuKernelGroupTests.Particle((other, input, output), true);
+            var message = $"Graph Group '{other.Name}' in the kernel 'update': 'plain' {wrong}";
+            Require(Said(new([whole], [])) is var (said, no, _) && said == $"'{whole.Name}': {message}" && no == Guid.Empty, "A plain node in a group of a kernel: " + Said(new([whole], [])).Text);
+            Require(LiberaFx.Services.Gpu.GpuParticleEditorService.Diagnostics(LiberaFx.Services.Gpu.GpuParticleEditorService.ReadState(whole), whole.ChildGraph) is [var own] && own.Message == message, "The editor says something else of a plain node in a group of a kernel.");
+        }
     }
 
     private static void FilesAreChecked()
