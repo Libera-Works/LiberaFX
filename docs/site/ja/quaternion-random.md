@@ -64,7 +64,7 @@ Compose・Conjugate・Multiply は生の代数演算で、
 ゼロを生成できますが、それが有効な回転になるわけではありません。
 共役が逆クォータニオンと一致するのは単位長の場合だけです。
 ジンバルロック時は Decompose Transform と同様に Roll = 0 とし、等価な Yaw を求めます。
-Decompose Transform には **Rotation（Quaternion XYZW）** 出力もあり、Rotation を Quaternion From Euler したもの（TRS でない行列では単位回転）を CPU・GPU の Particle グラフ・GPU Render Graph で返します。
+Decompose Transform には **Rotation (quaternion)** 出力もあり、Rotation を Quaternion From Euler したもの（TRS でない行列では単位回転）を CPU・GPU の Particle グラフ・GPU Render Graph で返します。
 符号の標準化はせず、`q` と `-q` は同じ回転です。
 ちょうど180度では最短経路が2つあり、端点表現で選択が変わり得ます。
 

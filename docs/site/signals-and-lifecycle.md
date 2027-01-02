@@ -59,7 +59,7 @@ In [Fireworks](fireworks.md), **Ignite** (On Start) → **Split the cue** (Seque
 | **Capture Signal Value (Vector4)** | Remembers four numbers at the moment a Signal passes, so the work started by that Signal uses the value of that moment. |
 | **Branch** | Sends each Signal to **True** or to **False**, by **Condition** (True or False) at the moment it arrives. Without a wire, the checkbox on the card decides. |
 
-Several Signals in one update each go one way, with the values they carry. A Signal that the game sends arrives between two updates, so it meets the condition of the last update: a property that the game sets just before counts from the next update on. To branch by the game's quality level, wire **Quality Tier** to **A** of a **Compare**, and its **Condition** to **Branch**. An older effect may have a **Quality Branch**: it keeps working as before, and new effects use **Branch**.
+Several Signals in one update each go one way, with the values they carry. A Signal that the game sends arrives between two updates, so it meets the condition of the last update: a property that the game sets just before counts from the next update on. To branch by the game's quality level, wire **Quality Tier** to **A** of a **Compare**, and its **Condition** to **Branch**. **Quality Branch** does the same for the quality tier alone.
 
 To pick a *value* instead of a path, use [**Select**](#select).
 
@@ -189,7 +189,7 @@ The game plays the effect, moves it, and sends `Hit` ([Signals into the effect](
 * Particle stages (Spawn, Update and so on) cannot hold Delay, Life Time, Enter Start / Loop / End or other nodes that control a lifecycle, and a Render Graph cannot hold Signals at all.
 * On Start, Life Time, Owner Destroy, Spawn Input/Output and Instance Game I/O must be directly in their scope, not inside an ordinary Graph Group.
 * An effect cannot run backwards. When you seek backwards in the editor, the preview replays from the start; signals you sent by hand or that came from an engine are not replayed.
-* **Quality Tier**, and the **Quality Branch** of an older effect, use the tier the game passes; without one it uses the profile's default tier, then the project's default tier, else High ([Quality and platform limits](scalability.md#provide-the-quality-tier)).
+* **Quality Tier** and **Quality Branch** use the tier the game passes; without one it uses the profile's default tier, then the project's default tier, else High ([Quality and platform limits](scalability.md#provide-the-quality-tier)).
 
 ## Next steps
 
