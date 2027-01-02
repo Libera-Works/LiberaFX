@@ -16,7 +16,7 @@ float2 LiberaPostDistortionFrom(float2 uv, float2 offset)
 float4 LiberaPostDistortion(float2 uv, float2 from, float here, float there)
 {
     float4 bent = LIBERA_SAMPLE_LEVEL(Screen, from, 0);
-    float front = saturate(max(here, there));
+    float front = clamp(max(here, there), 0.0, 1.0);
     if (front <= 0.0) return bent;
     return lerp(bent, LIBERA_SAMPLE_LEVEL(Screen, uv, 0), front);
 }

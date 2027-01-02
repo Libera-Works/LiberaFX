@@ -205,7 +205,7 @@ vec2 LiberaPostDistortionFrom(vec2 uv, vec2 offset)
 vec4 LiberaPostDistortion(vec2 uv, vec2 from, float here, float there)
 {
     vec4 bent = textureLod(_Screen,from,float(0));
-    float front = saturate(max(here, there));
+    float front = clamp(max(here, there), 0.0, 1.0);
     if (front <= 0.0) return bent;
     return mix(bent, textureLod(_Screen,uv,float(0)), front);
 }
@@ -275,9 +275,9 @@ vec4 LiberaPostFlash(vec2 uv, vec3 flash, float light)
 // (-1, -1), (3, -1), (-1, 3) in clip space cover the whole target.
 vec4 LiberaPostCorner(uint vertexId)
 {
-    return vec4(vertexId == 1u ? 3.0 : -1.0, vertexId == 2u ? 3.0 : -1.0, 0.5, 1.0);
 )LFX"
-R"LFX(}
+R"LFX(    return vec4(vertexId == 1u ? 3.0 : -1.0, vertexId == 2u ? 3.0 : -1.0, 0.5, 1.0);
+}
 
 vec2 LiberaPostUv(vec2 pixel)
 {
@@ -612,7 +612,7 @@ vec2 LiberaPostDistortionFrom(vec2 uv, vec2 offset)
 vec4 LiberaPostDistortion(vec2 uv, vec2 from, float here, float there)
 {
     vec4 bent = textureLod(_Screen,from,float(0));
-    float front = saturate(max(here, there));
+    float front = clamp(max(here, there), 0.0, 1.0);
     if (front <= 0.0) return bent;
     return mix(bent, textureLod(_Screen,uv,float(0)), front);
 }
@@ -682,9 +682,9 @@ vec4 LiberaPostFlash(vec2 uv, vec3 flash, float light)
 // (-1, -1), (3, -1), (-1, 3) in clip space cover the whole target.
 vec4 LiberaPostCorner(uint vertexId)
 {
-    return vec4(vertexId == 1u ? 3.0 : -1.0, vertexId == 2u ? 3.0 : -1.0, 0.5, 1.0);
 )LFX"
-R"LFX(}
+R"LFX(    return vec4(vertexId == 1u ? 3.0 : -1.0, vertexId == 2u ? 3.0 : -1.0, 0.5, 1.0);
+}
 
 vec2 LiberaPostUv(vec2 pixel)
 {
@@ -1021,7 +1021,7 @@ vec2 LiberaPostDistortionFrom(vec2 uv, vec2 offset)
 vec4 LiberaPostDistortion(vec2 uv, vec2 from, float here, float there)
 {
     vec4 bent = textureLod(_Screen,from,float(0));
-    float front = saturate(max(here, there));
+    float front = clamp(max(here, there), 0.0, 1.0);
     if (front <= 0.0) return bent;
     return mix(bent, textureLod(_Screen,uv,float(0)), front);
 }
@@ -1091,9 +1091,9 @@ vec4 LiberaPostFlash(vec2 uv, vec3 flash, float light)
 // (-1, -1), (3, -1), (-1, 3) in clip space cover the whole target.
 vec4 LiberaPostCorner(uint vertexId)
 {
-    return vec4(vertexId == 1u ? 3.0 : -1.0, vertexId == 2u ? 3.0 : -1.0, 0.5, 1.0);
 )LFX"
-R"LFX(}
+R"LFX(    return vec4(vertexId == 1u ? 3.0 : -1.0, vertexId == 2u ? 3.0 : -1.0, 0.5, 1.0);
+}
 
 vec2 LiberaPostUv(vec2 pixel)
 {
@@ -1428,7 +1428,7 @@ vec2 LiberaPostDistortionFrom(vec2 uv, vec2 offset)
 vec4 LiberaPostDistortion(vec2 uv, vec2 from, float here, float there)
 {
     vec4 bent = textureLod(_Screen,from,float(0));
-    float front = saturate(max(here, there));
+    float front = clamp(max(here, there), 0.0, 1.0);
     if (front <= 0.0) return bent;
     return mix(bent, textureLod(_Screen,uv,float(0)), front);
 }
@@ -1498,9 +1498,9 @@ vec4 LiberaPostFlash(vec2 uv, vec3 flash, float light)
 // (-1, -1), (3, -1), (-1, 3) in clip space cover the whole target.
 vec4 LiberaPostCorner(uint vertexId)
 {
-    return vec4(vertexId == 1u ? 3.0 : -1.0, vertexId == 2u ? 3.0 : -1.0, 0.5, 1.0);
 )LFX"
-R"LFX(}
+R"LFX(    return vec4(vertexId == 1u ? 3.0 : -1.0, vertexId == 2u ? 3.0 : -1.0, 0.5, 1.0);
+}
 
 vec2 LiberaPostUv(vec2 pixel)
 {
@@ -1837,7 +1837,7 @@ vec2 LiberaPostDistortionFrom(vec2 uv, vec2 offset)
 vec4 LiberaPostDistortion(vec2 uv, vec2 from, float here, float there)
 {
     vec4 bent = textureLod(_Screen,from,float(0));
-    float front = saturate(max(here, there));
+    float front = clamp(max(here, there), 0.0, 1.0);
     if (front <= 0.0) return bent;
     return mix(bent, textureLod(_Screen,uv,float(0)), front);
 }
@@ -1907,9 +1907,9 @@ vec4 LiberaPostFlash(vec2 uv, vec3 flash, float light)
 // (-1, -1), (3, -1), (-1, 3) in clip space cover the whole target.
 vec4 LiberaPostCorner(uint vertexId)
 {
-    return vec4(vertexId == 1u ? 3.0 : -1.0, vertexId == 2u ? 3.0 : -1.0, 0.5, 1.0);
 )LFX"
-R"LFX(}
+R"LFX(    return vec4(vertexId == 1u ? 3.0 : -1.0, vertexId == 2u ? 3.0 : -1.0, 0.5, 1.0);
+}
 
 vec2 LiberaPostUv(vec2 pixel)
 {
@@ -2244,7 +2244,7 @@ vec2 LiberaPostDistortionFrom(vec2 uv, vec2 offset)
 vec4 LiberaPostDistortion(vec2 uv, vec2 from, float here, float there)
 {
     vec4 bent = textureLod(_Screen,from,float(0));
-    float front = saturate(max(here, there));
+    float front = clamp(max(here, there), 0.0, 1.0);
     if (front <= 0.0) return bent;
     return mix(bent, textureLod(_Screen,uv,float(0)), front);
 }
@@ -2314,9 +2314,9 @@ vec4 LiberaPostFlash(vec2 uv, vec3 flash, float light)
 // (-1, -1), (3, -1), (-1, 3) in clip space cover the whole target.
 vec4 LiberaPostCorner(uint vertexId)
 {
-    return vec4(vertexId == 1u ? 3.0 : -1.0, vertexId == 2u ? 3.0 : -1.0, 0.5, 1.0);
 )LFX"
-R"LFX(}
+R"LFX(    return vec4(vertexId == 1u ? 3.0 : -1.0, vertexId == 2u ? 3.0 : -1.0, 0.5, 1.0);
+}
 
 vec2 LiberaPostUv(vec2 pixel)
 {
@@ -2653,7 +2653,7 @@ vec2 LiberaPostDistortionFrom(vec2 uv, vec2 offset)
 vec4 LiberaPostDistortion(vec2 uv, vec2 from, float here, float there)
 {
     vec4 bent = textureLod(_Screen,from,float(0));
-    float front = saturate(max(here, there));
+    float front = clamp(max(here, there), 0.0, 1.0);
     if (front <= 0.0) return bent;
     return mix(bent, textureLod(_Screen,uv,float(0)), front);
 }
@@ -2723,9 +2723,9 @@ vec4 LiberaPostFlash(vec2 uv, vec3 flash, float light)
 // (-1, -1), (3, -1), (-1, 3) in clip space cover the whole target.
 vec4 LiberaPostCorner(uint vertexId)
 {
-    return vec4(vertexId == 1u ? 3.0 : -1.0, vertexId == 2u ? 3.0 : -1.0, 0.5, 1.0);
 )LFX"
-R"LFX(}
+R"LFX(    return vec4(vertexId == 1u ? 3.0 : -1.0, vertexId == 2u ? 3.0 : -1.0, 0.5, 1.0);
+}
 
 vec2 LiberaPostUv(vec2 pixel)
 {
@@ -3060,7 +3060,7 @@ vec2 LiberaPostDistortionFrom(vec2 uv, vec2 offset)
 vec4 LiberaPostDistortion(vec2 uv, vec2 from, float here, float there)
 {
     vec4 bent = textureLod(_Screen,from,float(0));
-    float front = saturate(max(here, there));
+    float front = clamp(max(here, there), 0.0, 1.0);
     if (front <= 0.0) return bent;
     return mix(bent, textureLod(_Screen,uv,float(0)), front);
 }
@@ -3130,9 +3130,9 @@ vec4 LiberaPostFlash(vec2 uv, vec3 flash, float light)
 // (-1, -1), (3, -1), (-1, 3) in clip space cover the whole target.
 vec4 LiberaPostCorner(uint vertexId)
 {
-    return vec4(vertexId == 1u ? 3.0 : -1.0, vertexId == 2u ? 3.0 : -1.0, 0.5, 1.0);
 )LFX"
-R"LFX(}
+R"LFX(    return vec4(vertexId == 1u ? 3.0 : -1.0, vertexId == 2u ? 3.0 : -1.0, 0.5, 1.0);
+}
 
 vec2 LiberaPostUv(vec2 pixel)
 {
@@ -3469,7 +3469,7 @@ vec2 LiberaPostDistortionFrom(vec2 uv, vec2 offset)
 vec4 LiberaPostDistortion(vec2 uv, vec2 from, float here, float there)
 {
     vec4 bent = textureLod(_Screen,from,float(0));
-    float front = saturate(max(here, there));
+    float front = clamp(max(here, there), 0.0, 1.0);
     if (front <= 0.0) return bent;
     return mix(bent, textureLod(_Screen,uv,float(0)), front);
 }
@@ -3539,9 +3539,9 @@ vec4 LiberaPostFlash(vec2 uv, vec3 flash, float light)
 // (-1, -1), (3, -1), (-1, 3) in clip space cover the whole target.
 vec4 LiberaPostCorner(uint vertexId)
 {
-    return vec4(vertexId == 1u ? 3.0 : -1.0, vertexId == 2u ? 3.0 : -1.0, 0.5, 1.0);
 )LFX"
-R"LFX(}
+R"LFX(    return vec4(vertexId == 1u ? 3.0 : -1.0, vertexId == 2u ? 3.0 : -1.0, 0.5, 1.0);
+}
 
 vec2 LiberaPostUv(vec2 pixel)
 {
@@ -3876,7 +3876,7 @@ vec2 LiberaPostDistortionFrom(vec2 uv, vec2 offset)
 vec4 LiberaPostDistortion(vec2 uv, vec2 from, float here, float there)
 {
     vec4 bent = textureLod(_Screen,from,float(0));
-    float front = saturate(max(here, there));
+    float front = clamp(max(here, there), 0.0, 1.0);
     if (front <= 0.0) return bent;
     return mix(bent, textureLod(_Screen,uv,float(0)), front);
 }
@@ -3946,9 +3946,9 @@ vec4 LiberaPostFlash(vec2 uv, vec3 flash, float light)
 // (-1, -1), (3, -1), (-1, 3) in clip space cover the whole target.
 vec4 LiberaPostCorner(uint vertexId)
 {
-    return vec4(vertexId == 1u ? 3.0 : -1.0, vertexId == 2u ? 3.0 : -1.0, 0.5, 1.0);
 )LFX"
-R"LFX(}
+R"LFX(    return vec4(vertexId == 1u ? 3.0 : -1.0, vertexId == 2u ? 3.0 : -1.0, 0.5, 1.0);
+}
 
 vec2 LiberaPostUv(vec2 pixel)
 {
@@ -4285,7 +4285,7 @@ vec2 LiberaPostDistortionFrom(vec2 uv, vec2 offset)
 vec4 LiberaPostDistortion(vec2 uv, vec2 from, float here, float there)
 {
     vec4 bent = textureLod(_Screen,from,float(0));
-    float front = saturate(max(here, there));
+    float front = clamp(max(here, there), 0.0, 1.0);
     if (front <= 0.0) return bent;
     return mix(bent, textureLod(_Screen,uv,float(0)), front);
 }
@@ -4355,9 +4355,9 @@ vec4 LiberaPostFlash(vec2 uv, vec3 flash, float light)
 // (-1, -1), (3, -1), (-1, 3) in clip space cover the whole target.
 vec4 LiberaPostCorner(uint vertexId)
 {
-    return vec4(vertexId == 1u ? 3.0 : -1.0, vertexId == 2u ? 3.0 : -1.0, 0.5, 1.0);
 )LFX"
-R"LFX(}
+R"LFX(    return vec4(vertexId == 1u ? 3.0 : -1.0, vertexId == 2u ? 3.0 : -1.0, 0.5, 1.0);
+}
 
 vec2 LiberaPostUv(vec2 pixel)
 {
@@ -4692,7 +4692,7 @@ vec2 LiberaPostDistortionFrom(vec2 uv, vec2 offset)
 vec4 LiberaPostDistortion(vec2 uv, vec2 from, float here, float there)
 {
     vec4 bent = textureLod(_Screen,from,float(0));
-    float front = saturate(max(here, there));
+    float front = clamp(max(here, there), 0.0, 1.0);
     if (front <= 0.0) return bent;
     return mix(bent, textureLod(_Screen,uv,float(0)), front);
 }
@@ -4762,9 +4762,9 @@ vec4 LiberaPostFlash(vec2 uv, vec3 flash, float light)
 // (-1, -1), (3, -1), (-1, 3) in clip space cover the whole target.
 vec4 LiberaPostCorner(uint vertexId)
 {
-    return vec4(vertexId == 1u ? 3.0 : -1.0, vertexId == 2u ? 3.0 : -1.0, 0.5, 1.0);
 )LFX"
-R"LFX(}
+R"LFX(    return vec4(vertexId == 1u ? 3.0 : -1.0, vertexId == 2u ? 3.0 : -1.0, 0.5, 1.0);
+}
 
 vec2 LiberaPostUv(vec2 pixel)
 {
@@ -5101,7 +5101,7 @@ vec2 LiberaPostDistortionFrom(vec2 uv, vec2 offset)
 vec4 LiberaPostDistortion(vec2 uv, vec2 from, float here, float there)
 {
     vec4 bent = textureLod(_Screen,from,float(0));
-    float front = saturate(max(here, there));
+    float front = clamp(max(here, there), 0.0, 1.0);
     if (front <= 0.0) return bent;
     return mix(bent, textureLod(_Screen,uv,float(0)), front);
 }
@@ -5171,9 +5171,9 @@ vec4 LiberaPostFlash(vec2 uv, vec3 flash, float light)
 // (-1, -1), (3, -1), (-1, 3) in clip space cover the whole target.
 vec4 LiberaPostCorner(uint vertexId)
 {
-    return vec4(vertexId == 1u ? 3.0 : -1.0, vertexId == 2u ? 3.0 : -1.0, 0.5, 1.0);
 )LFX"
-R"LFX(}
+R"LFX(    return vec4(vertexId == 1u ? 3.0 : -1.0, vertexId == 2u ? 3.0 : -1.0, 0.5, 1.0);
+}
 
 vec2 LiberaPostUv(vec2 pixel)
 {
@@ -5508,7 +5508,7 @@ vec2 LiberaPostDistortionFrom(vec2 uv, vec2 offset)
 vec4 LiberaPostDistortion(vec2 uv, vec2 from, float here, float there)
 {
     vec4 bent = textureLod(_Screen,from,float(0));
-    float front = saturate(max(here, there));
+    float front = clamp(max(here, there), 0.0, 1.0);
     if (front <= 0.0) return bent;
     return mix(bent, textureLod(_Screen,uv,float(0)), front);
 }
@@ -5578,9 +5578,9 @@ vec4 LiberaPostFlash(vec2 uv, vec3 flash, float light)
 // (-1, -1), (3, -1), (-1, 3) in clip space cover the whole target.
 vec4 LiberaPostCorner(uint vertexId)
 {
-    return vec4(vertexId == 1u ? 3.0 : -1.0, vertexId == 2u ? 3.0 : -1.0, 0.5, 1.0);
 )LFX"
-R"LFX(}
+R"LFX(    return vec4(vertexId == 1u ? 3.0 : -1.0, vertexId == 2u ? 3.0 : -1.0, 0.5, 1.0);
+}
 
 vec2 LiberaPostUv(vec2 pixel)
 {
@@ -5917,7 +5917,7 @@ vec2 LiberaPostDistortionFrom(vec2 uv, vec2 offset)
 vec4 LiberaPostDistortion(vec2 uv, vec2 from, float here, float there)
 {
     vec4 bent = textureLod(_Screen,from,float(0));
-    float front = saturate(max(here, there));
+    float front = clamp(max(here, there), 0.0, 1.0);
     if (front <= 0.0) return bent;
     return mix(bent, textureLod(_Screen,uv,float(0)), front);
 }
@@ -5987,9 +5987,9 @@ vec4 LiberaPostFlash(vec2 uv, vec3 flash, float light)
 // (-1, -1), (3, -1), (-1, 3) in clip space cover the whole target.
 vec4 LiberaPostCorner(uint vertexId)
 {
-    return vec4(vertexId == 1u ? 3.0 : -1.0, vertexId == 2u ? 3.0 : -1.0, 0.5, 1.0);
 )LFX"
-R"LFX(}
+R"LFX(    return vec4(vertexId == 1u ? 3.0 : -1.0, vertexId == 2u ? 3.0 : -1.0, 0.5, 1.0);
+}
 
 vec2 LiberaPostUv(vec2 pixel)
 {
@@ -6324,7 +6324,7 @@ vec2 LiberaPostDistortionFrom(vec2 uv, vec2 offset)
 vec4 LiberaPostDistortion(vec2 uv, vec2 from, float here, float there)
 {
     vec4 bent = textureLod(_Screen,from,float(0));
-    float front = saturate(max(here, there));
+    float front = clamp(max(here, there), 0.0, 1.0);
     if (front <= 0.0) return bent;
     return mix(bent, textureLod(_Screen,uv,float(0)), front);
 }
@@ -6394,9 +6394,9 @@ vec4 LiberaPostFlash(vec2 uv, vec3 flash, float light)
 // (-1, -1), (3, -1), (-1, 3) in clip space cover the whole target.
 vec4 LiberaPostCorner(uint vertexId)
 {
-    return vec4(vertexId == 1u ? 3.0 : -1.0, vertexId == 2u ? 3.0 : -1.0, 0.5, 1.0);
 )LFX"
-R"LFX(}
+R"LFX(    return vec4(vertexId == 1u ? 3.0 : -1.0, vertexId == 2u ? 3.0 : -1.0, 0.5, 1.0);
+}
 
 vec2 LiberaPostUv(vec2 pixel)
 {
