@@ -184,6 +184,63 @@ Warmup はエフェクト全体の設定です。パーティクルごとの設�
 
 <a id="standard-modules"></a>
 
+### 粒ごとの揺れと、みんな同じ風 {#sway-and-wind}
+
+雪、花びら、ほこり、火の粉には、2 つの動きが要ります。粒はそれぞれの速さで揺れ、風はすべての粒に同じように吹きます。
+
+**揺れ** は、**更新** に置く [コード](code-node.md) ノード 1 つです。
+
+```text
+Amount : input Scalar = 0.45
+own   = particle.read()
+aside = own.age * randomScalar(sampleIndex: 11, min: 1.1, max: 2.4) + randomScalar(sampleIndex: 12, max: 6.283)
+front = own.age * randomScalar(sampleIndex: 13, min: 0.9, max: 2) + randomScalar(sampleIndex: 14, max: 6.283)
+output Sway = vector3(sin(aside), 0, sin(front) * 0.7) * Amount
+```
+
+乱数ノードは、同じ粒に一生同じ数を返します。だから、揺れる速さも始まりも粒ごとに違います。**Amount** は、いちばん速いときの速さ（メートル毎秒）です。
+
+**風** は、パーティクルの外、**エフェクトグラフ** に置くコードノード 1 つです。
+
+```text
+now = time()
+output Wind = vector3(0.42 + 0.28 * sin(now * 0.8), 0, 0)
+```
+
+1. **更新** に **パーティクル Vector3 入力** を足し、名前を `Wind` にします。**パーティクル** カードに同じ名前のピンができます。
+2. 風を当てたいすべてのパーティクルカードの、このピンに風をつなぎます。これで、風を変える場所は 1 か所です。
+3. **更新** で **Velocity** ＋ **Sway** ＋ `Wind` を足し、**移動積分** の **Velocity** につなぎます。足した値を粒の Velocity に書き戻さないでください。風がステップごとに積み重なってしまいます。
+
+サンプル `WeatherSnow` がこの作りです。渦を巻く風や、場所で違う風には、[Field](field.md) か **ノイズフォース** モジュールを使います。
+
+### 同じ粒を、奥行きちがいの層で出す {#layers}
+
+雨、雪、ほこりは、手前に大きな粒を少し、奥に小さな粒をたくさん出すと、奥行きが出ます。パーティクルカードを 3 つ作る必要はありません。粒が生まれるときに、自分の層を選ばせます。**生成** に置いた次のコードノードが、層の表になります。
+
+```text
+Place : input Vector3 = (0, 0, 0)
+at    = breakVector3(Place)
+pick  = randomScalar(sampleIndex: 21)
+near  = pick < 0.04
+mid   = pick < 0.32
+//      near          middle       far
+wide  = near ? 6    : mid ? 14   : 40
+deep  = near ? -6   : mid ? 0    : 12
+big   = near ? 0.16 : mid ? 0.09 : 0.06
+clear = near ? 0.9  : mid ? 0.8  : 0.4
+output Position = vector3(at.x * wide, at.y * 7, at.z * 5 + deep)
+output Size     = vector2(big, big)
+output Color    = vector4ToColor(vector4(0.9, 0.95, 1, clear))
+```
+
+1. **Place** に、−0.5 から 0.5 までのランダムな位置をつなぎます。**3D ベクトル乱数** でできます。
+2. **Position** を粒に、**Size** と **Color** を **パーティクルの初期化** につなぎます。
+3. Emission の **レート** は、全部の層を足した数にします。**pick** と比べる数が、層の割合です。ここでは手前が 4 %、中ほどが 28 %、奥が 68 % です。
+
+速さなど、層ごとに変えたい値が増えたら、1 行足します。カードもマテリアルも更新グラフも 1 つなので、直すのも 1 か所です。
+
+**層ごとにマテリアルや更新を変えたいときは、** エフェクトグラフを右クリックして空の Graph Group を作り、その中にパーティクルカードを置きます。違う所をグループのピンにして、[ライブラリに保存](groups.md#reuse-it-in-other-effects) します。それを層の数だけ置きます。ライブラリのグループを直したら、**競合のない Group をすべて更新** で全部に反映されます。
+
 ## 標準モジュール：よく使うモジュールの並び
 
 たいていの層は、同じいくつかの手順でできています。それらは標準モジュール（ふつうのノードでできたロックされた Graph Group。[グループ](groups.md) を参照）として用意されています。ノード一覧から入れて、パーティクルの値（Position・Velocity・Life・Delta）をつなぎ、**設定** はインスペクターで変えます（Group のインスタンスの値なので、定数のノードはいりません）。**Alpha Curve** などのカーブも同じように編集します。

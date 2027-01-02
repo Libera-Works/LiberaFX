@@ -183,6 +183,63 @@ For lights, letters or a shield that should open and then stand, select the **Pa
 
 <a id="standard-modules"></a>
 
+### Sway of its own, and one wind for all {#sway-and-wind}
+
+Snow, petals, dust and embers need two movements. Each particle sways at its own pace, and one wind blows through all of them.
+
+**The sway** is one [Code](code-node.md) node in **Update**:
+
+```text
+Amount : input Scalar = 0.45
+own   = particle.read()
+aside = own.age * randomScalar(sampleIndex: 11, min: 1.1, max: 2.4) + randomScalar(sampleIndex: 12, max: 6.283)
+front = own.age * randomScalar(sampleIndex: 13, min: 0.9, max: 2) + randomScalar(sampleIndex: 14, max: 6.283)
+output Sway = vector3(sin(aside), 0, sin(front) * 0.7) * Amount
+```
+
+Each Random node gives a particle the same number all its life, so every particle has its own pace and its own start. **Amount** is the largest speed in metres a second.
+
+**The wind** is one Code node in the **Effect Graph**, outside the particles:
+
+```text
+now = time()
+output Wind = vector3(0.42 + 0.28 * sin(now * 0.8), 0, 0)
+```
+
+1. In **Update**, add a **Particle Input Vector3** with the name `Wind`. The **Particle** card gets a pin with this name.
+2. Wire the wind into that pin of every Particle card that it blows through. Now you change the wind in one place.
+3. In **Update**, add **Velocity** + **Sway** + `Wind` and wire the sum into the **Velocity** of **Integrate Motion**. Do not write the sum back to the particle's Velocity: then the wind would be added again in each step.
+
+The sample `WeatherSnow` is made like this. For a wind that swirls, or that is different from place to place, use a [Field](field.md) or the **Noise Force** module.
+
+### The same particles in several layers {#layers}
+
+Rain, snow and dust look deep when a few large particles are near and many small ones are far away. That does not need three Particle cards. Let each particle choose its layer when it is born. This Code node in **Spawn** holds the layers as a table:
+
+```text
+Place : input Vector3 = (0, 0, 0)
+at    = breakVector3(Place)
+pick  = randomScalar(sampleIndex: 21)
+near  = pick < 0.04
+mid   = pick < 0.32
+//      near          middle       far
+wide  = near ? 6    : mid ? 14   : 40
+deep  = near ? -6   : mid ? 0    : 12
+big   = near ? 0.16 : mid ? 0.09 : 0.06
+clear = near ? 0.9  : mid ? 0.8  : 0.4
+output Position = vector3(at.x * wide, at.y * 7, at.z * 5 + deep)
+output Size     = vector2(big, big)
+output Color    = vector4ToColor(vector4(0.9, 0.95, 1, clear))
+```
+
+1. Wire a random place from −0.5 to 0.5 into **Place**: a **Random Vector3**.
+2. Wire **Position** into the particle, and **Size** and **Color** into **Initialize Particle**.
+3. Set the **Rate** of the Emission to the sum of all layers. The numbers behind **pick** are their shares: here 4 % are near, 28 % in the middle and 68 % far.
+
+For one more value of a layer, such as its speed, add a line. All layers have one card, one material and one Update, so you change them together.
+
+**When the layers need different materials or Updates,** right-click the Effect Graph, choose **New Graph** and make the **Particle** card inside that group. Give the group pins for what differs, and [save it to the library](groups.md#reuse-it-in-other-effects). Place it once for each layer. When you change the group in the library, **Update all without conflicts** brings the change to all of them.
+
 ## Standard modules: the usual module stack
 
 Most layers need the same few steps. They are standard modules (locked Graph Groups of ordinary nodes, see [Groups](groups.md)): insert one from the node list, wire the particle values (Position, Velocity, Life, Delta) and set its **settings** in the Inspector (they are Group instance values, so no constant nodes are needed). Curves such as **Alpha Curve** are edited the same way.

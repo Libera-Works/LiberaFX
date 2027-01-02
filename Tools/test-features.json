@@ -124,7 +124,7 @@
     ]
   },
   "reads": [
-    { "test": "--guide-recipes", "paths": ["docs/site/point-sets.md", "docs/site/ja/point-sets.md", "Editor/Assets/Samples/CpuPointSetFireworks.lfxproj"],
+    { "test": "--guide-recipes", "paths": ["docs/site/point-sets.md", "docs/site/ja/point-sets.md", "docs/site/cpu-particles.md", "docs/site/ja/cpu-particles.md", "Editor/Assets/Samples/CpuPointSetFireworks.lfxproj"],
       "why": "It plays the lines of text that stand in the guide, and turns the star of the sample to a camera." },
     { "test": "--shader-sdk", "paths": ["Core/Source/**", "Core/Shared/Shaders/**"],
       "why": "It searches these sources for library mathematics that is not deterministic (#144). On 2027-01-01 a std::hypot in Core/Source/Gpu passed the lane, because only the Shader SDK named the test." },

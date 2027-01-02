@@ -199,6 +199,7 @@ An Effect node is a reference: this project saves the file's path, its asset id 
 * An effect that reads **External Points** or **Shared Points** is the exception. These points are places in the game's world, so the effect counts from the origin of the effect around it, and only what reads its owner's matrix follows the node.
 * The [post process values](engine-integration.md#post-process-values) of the other effect become pins of the node, like its other Output Properties. Connect them to Output Properties of this effect to change the screen.
 * An effect with a Field, Topology or Attribute graph cannot be made unique, because an ordinary Spawnable Group cannot hold those graphs.
+* This effect's graph cannot pause the other effect. When the game pauses this effect, both stand still. To pause one part alone, play that part from the game as an effect of its own.
 * **Owner Discontinuity** in the other effect tells of a jump of this effect's owner, also when **Matrix** is wired.
 * Effect nodes that play the same file at the same revision store its programs once in the package. Each one is still its own instance, with its own inputs and Matrix. An Effect node you Make Unique stores its own copy ([Limits and costs](limits-and-costs.md#effect-nodes)).
 * The other effect's engine assets (models, materials, textures) come with it when this effect is exported.
