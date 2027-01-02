@@ -457,7 +457,7 @@ Where this record speaks of a composite or a consumer, §5 replaces it.
   extension's `PrePostProcessPass` (after translucency, before tone mapping): Shader SDK module `RenderTargetSprite`
   (unreal output only until R3) draws one quad per instance, depth-tests against scene depth in the pixel shader,
   and shades with the Procedural module's material evaluator (`LiberaPixelMaterial.ush`), so Procedural Materials
-  need no engine material; a default sprite writes its instance colour. CPU / Direct sprites upload their instance
+  need no engine material; a sprite without a material writes its instance colour (its plain material reads it, [plain-material.md](plain-material.md)). CPU / Direct sprites upload their instance
   rows per frame; GPU sprites build theirs per view on the render thread (`GetRenderTargetSpriteSource`). The
   Distortion slot texture then feeds `AddLiberaPostProcessPass` (resolution scale aware). Models, Ribbons,
   Metaballs and Engine Material sprites under a Render Texture target draw since #132 (R4, below). Test:

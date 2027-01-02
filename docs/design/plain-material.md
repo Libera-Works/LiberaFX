@@ -36,7 +36,7 @@ The two that nobody reaches are gone since #647: from Core's reader and the thre
 
 | Renderer | Operations | Blend |
 | --- | --- | --- |
-| Sprite | white. The renderer multiplies by the particle's colour, as it does for every Procedural Material | alpha, both sides |
+| Sprite | white. The renderer multiplies by the particle's colour, as it does for every Procedural Material. Not in a render target slot, where the material alone says what is written: there it is the particle's colour | alpha, both sides |
 | Ribbon | white, with *Exposure Compensation* when the card has one | alpha, both sides |
 | Metaballs | the colour × (0.3 + 0.7 × how much the surface faces the camera), from *Surface Angle* | opaque |
 

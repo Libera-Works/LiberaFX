@@ -16,7 +16,7 @@ internal static class PlainMaterials
 
     private static GraphSnapshot Lower(GraphSnapshot scope, Guid owner)
     {
-        var plain = new Dictionary<bool, GraphNodeSnapshot>(); // of sprites, and of metaballs
+        var plain = new Dictionary<string, GraphNodeSnapshot>(); // by what draws with them
         var wires = new List<GraphConnectionSnapshot>();
         var gone = new HashSet<string>(); // the pins of cards that are in an old project no more
         var nodes = scope.Nodes.Select(node =>
@@ -40,8 +40,9 @@ internal static class PlainMaterials
                     pin = RendererInputs.OuterPin(child, card.Id, RendererInputs.MaterialPort)!;
                 }
                 else if (scope.Connections.Any(edge => edge.TargetNodeId == node.Id && edge.TargetPortId == pin)) continue;
-                if (!plain.TryGetValue(metaball, out var material))
-                    plain.Add(metaball, material = Material(Id(owner, metaball ? "metaball" : "sprite"), metaball, node));
+                var look = metaball ? "metaball" : RenderTargets.Slot(card) is null ? "sprite" : "slot sprite";
+                if (!plain.TryGetValue(look, out var material))
+                    plain.Add(look, material = Material(Id(owner, look), look, node));
                 wires.Add(new(material.Id, node.Id, pin, "value"));
             }
             return ReferenceEquals(child, node.ChildGraph) ? node : node with { ChildGraph = child };
@@ -50,13 +51,14 @@ internal static class PlainMaterials
         return scope with { Nodes = plain.Count == 0 ? nodes : [.. nodes, .. plain.Values], Connections = plain.Count == 0 ? connections : [.. connections, .. wires] };
     }
 
-    // The engines multiply by the particle's colour. A sprite is white; a metaball has a light from the camera that no lamp of the scene
+    // The engines multiply by the particle's colour, except a sprite that draws into a render target slot, where the material alone says what is
+    // written. So a sprite is white, and in a slot it is the particle's colour. A metaball has a light from the camera that no lamp of the scene
     // changes, the same in every engine: 0.3 + 0.7 x how much the surface faces the camera.
-    private static GraphNodeSnapshot Material(Guid id, bool metaball, GraphNodeSnapshot beside)
+    private static GraphNodeSnapshot Material(Guid id, string look, GraphNodeSnapshot beside)
     {
         var definition = GraphNodeDefinition.All.Single(item => ProceduralResourceSchema.Name(item.Kind) == "ProceduralMaterial");
         var recipe = ProceduralResourceSchema.Default("ProceduralMaterial") with { OutputChannels = null };
-        if (metaball)
+        if (look == "metaball")
         {
             var facing = ProceduralResourceSchema.CreatePixel(ProceduralResourceSchema.FresnelKind, 0) with { Id = Id(id, "facing"), Mode = 1 };
             facing.Values[0] = 1;
@@ -64,8 +66,8 @@ internal static class PlainMaterials
             light.Values[2] = .3f;
             recipe = recipe with { Operations = [facing, light], OutputRegister = 2, Blend = "opaque", DoubleSided = false };
         }
-        else recipe = recipe with { Operations = [ProceduralResourceSchema.CreatePixel(1, 0) with { Id = Id(id, "white") }], OutputRegister = 1 };
-        return ProceduralGraph.WithRecipe(new(id, definition.Kind, metaball ? "Plain metaball" : "Plain sprite", beside.X - 240, beside.Y,
+        else recipe = recipe with { Operations = [ProceduralResourceSchema.CreatePixel(look == "sprite" ? 1u : (uint)PictureKind.ParticleColor, 0) with { Id = Id(id, "white") }], OutputRegister = 1 };
+        return ProceduralGraph.WithRecipe(new(id, definition.Kind, "Plain " + look, beside.X - 240, beside.Y,
             definition.PortType, definition.PortCategory), recipe);
     }
 

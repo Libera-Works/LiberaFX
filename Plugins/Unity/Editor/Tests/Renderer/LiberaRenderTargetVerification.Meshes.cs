@@ -31,6 +31,7 @@ namespace LiberaFx.Unity.Editor
             var submissions = new List<LiberaFxRenderSubmission>();
             var materials = new List<Material>();
             var sprites = new List<LiberaFxRenderTargetSprites>();
+            using var description = Plain();
             try
             {
                 var procedural = Shader.Find("Libera/Procedural");
@@ -57,6 +58,7 @@ namespace LiberaFx.Unity.Editor
             {
                 foreach (var submission in submissions) submission.Dispose();
                 foreach (var sprite in sprites) sprite.Dispose();
+                plain.Dispose();
                 foreach (var material in materials) Object.DestroyImmediate(material);
                 foreach (var buffer in buffers) buffer.Release();
                 buffers.Clear();

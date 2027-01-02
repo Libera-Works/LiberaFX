@@ -121,6 +121,9 @@ internal static class ParticleMaterialTests
         Require(JsonSerializer.Serialize(PlainMaterials.Lower(lowered)) == JsonSerializer.Serialize(lowered) &&
             JsonSerializer.Serialize(PlainMaterials.Lower(graph)) == JsonSerializer.Serialize(lowered), "The plain material is the same each time, and is not added twice.");
         Require(graph.Nodes.Count(IsMaterial) == 1, "The author's graph stays as it is.");
+        var slots = PlainMaterials.Lower(RenderTargetTests.CpuSample(out _, material: false));
+        Require(ProceduralResourceSchema.ReadEffective(slots.Nodes.Single(IsMaterial)).Operations.Single().Kind == (uint)PictureKind.ParticleColor,
+            "In a render target slot no engine multiplies by the particle's colour: the plain sprite writes it itself.");
         foreach (var sample in new[] { "CpuMetaball", "GpuMetaball", "DirectMetaball" })
         {
             var metaballs = PlainMaterials.Lower(DirectDrawSchema.Lower(RunsOnLowering.Lower(BundledSamples.Open(sample))));

@@ -126,7 +126,8 @@ public static class RenderTargetTests
         Write("direct-distortion.lfxp", DirectSample(out _));
         Write("direct-masked-distortion.lfxp", DirectSample(out _, material: MaskedMaterial()));
         Write("framebuffer-default.lfxp", CpuSample(out _, null, material: false));
-        foreach (var file in new[] { "cpu-distortion.lfxp", "gpu-distortion.lfxp", "direct-distortion.lfxp", "direct-masked-distortion.lfxp", "framebuffer-default.lfxp" })
+        Write("slot-default.lfxp", CpuSample(out _, material: false)); // #647: writes the particle's colour into the slot
+        foreach (var file in new[] { "cpu-distortion.lfxp", "gpu-distortion.lfxp", "direct-distortion.lfxp", "direct-masked-distortion.lfxp", "framebuffer-default.lfxp", "slot-default.lfxp" })
             Require(new FileInfo(Path.Combine(directory, file)).Length > 0, $"{file} was written.");
         RenderTargetLayerFixtures.Write(directory); // #132: models, ribbons, Engine Materials under the slot (Godot layers)
         // R4 (#132): models, ribbons, metaballs and Engine Material sprites under the Distortion slot.

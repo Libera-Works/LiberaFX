@@ -6,7 +6,7 @@ using Object = UnityEngine.Object;
 
 namespace LiberaFx.Unity.Editor
 {
-    // Slot mechanics with hand-made sprites (LiberaFxRenderTargetSprites with uploaded instances, default material):
+    // Slot mechanics with hand-made sprites (LiberaFxRenderTargetSprites with uploaded instances, the plain material of slot-default.lfxp, which writes the instance colour):
     // blends and their per-renderer overrides in target.order, the depth test against an opaque cube, EveryFrame and
     // InUse clearing, unbinding, a resolution scale and a game-registered texture. The camera looks down +z at z = 0
     // (orthographic, 16 x 16 units on a 256 x 256 target); every quad is 6 units wide, centred in one quadrant.
@@ -93,6 +93,7 @@ namespace LiberaFx.Unity.Editor
             occluder.transform.position = new Vector3(4, -4, -5);
             occluder.transform.localScale = new Vector3(8, 8, 1);
             var draws = new List<LiberaFxRenderTargetSprites>();
+            using var description = Plain();
             var game = new RenderTexture(128, 128, 0, GraphicsFormat.R16G16B16A16_SFloat);
             game.Create();
             try
@@ -148,6 +149,7 @@ namespace LiberaFx.Unity.Editor
             finally
             {
                 foreach (var draw in draws) draw.Dispose();
+                plain.Dispose();
                 foreach (var buffer in buffers) buffer.Release();
                 buffers.Clear();
                 Object.DestroyImmediate(owner);
@@ -160,12 +162,25 @@ namespace LiberaFx.Unity.Editor
             }
         }
 
-        // One default-material quad (size 6, facing the camera) at centre in slot, drawn in order with blend.
+        static LiberaFxProceduralResource plain;
+
+        // Gives `plain` the material that the compiler adds to a sprite without one in a slot. The caller frees both.
+        static LiberaFxProceduralDescription Plain()
+        {
+            using var host = new NativeSpawnableHost(System.IO.File.ReadAllBytes(System.IO.Path.Combine(Root, "slot-default.lfxp")));
+            Require(host.GetRootPayload(SpawnableTemplatePayloadKind.RenderConfiguration, out var render) == NativeResult.Ok, "slot-default.lfxp: its render configuration.");
+            var description = LiberaFxProceduralDescription.Read(render);
+            plain = new LiberaFxProceduralResource(description, Array.Find(description.resources, item => item.kind == "ProceduralMaterial"));
+            plain.Update(null, true, null, 0, 0);
+            return description;
+        }
+
+        // One plain quad (size 6, facing the camera) at centre in slot, drawn in order with blend.
         static LiberaFxRenderTargetSprites Sprite(List<LiberaFxRenderTargetSprites> draws, GameObject owner, string slot, int order,
             string blend, Vector3 centre, Color color)
         {
             var sort = SlotSort(slot, order, blend);
-            var draw = new LiberaFxRenderTargetSprites(sort, owner.transform, null, false);
+            var draw = new LiberaFxRenderTargetSprites(sort, owner.transform, plain, false);
             draws.Add(draw);
             var instances = Buffer(4, new[] { new Vector4(6, 0, 0, centre.x), new Vector4(0, 6, 0, centre.y), new Vector4(0, 0, 1, centre.z), (Vector4)color });
             var custom = Buffer(4, new Vector4[4]);
