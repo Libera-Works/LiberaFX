@@ -1709,6 +1709,7 @@ FUNCTION(libera_render_description_procedural_count, LiberaResult, LiberaRenderD
 FUNCTION(libera_render_description_procedural, LiberaResult, LiberaRenderDescriptionHandle, uint32_t, LiberaProceduralResource*);
 FUNCTION(libera_render_description_procedural_identity, LiberaResult, LiberaRenderDescriptionHandle, uint32_t, uint8_t*, uint64_t, uint64_t*);
 FUNCTION(libera_render_description_procedural_asset_name, LiberaResult, LiberaRenderDescriptionHandle, uint32_t, uint8_t*, uint64_t, uint64_t*);
+FUNCTION(libera_render_description_procedural_left_out, LiberaResult, LiberaRenderDescriptionHandle, uint32_t, const char*, char*, uint32_t, uint32_t*);
 FUNCTION(libera_procedural_adapter_create, LiberaResult, LiberaRenderDescriptionHandle, uint32_t, LiberaProceduralAdapterHandle*);
 FUNCTION(libera_procedural_adapter_destroy, void, LiberaProceduralAdapterHandle);
 FUNCTION(libera_procedural_adapter_update, LiberaResult, LiberaProceduralAdapterHandle, LiberaSpawnableHostHandle, const LiberaAdapterScope*, double, uint32_t*);

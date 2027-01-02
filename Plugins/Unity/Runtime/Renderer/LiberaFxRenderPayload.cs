@@ -155,6 +155,7 @@ namespace LiberaFx.Unity
             LiberaFxTextureBinding.Apply(textureFiles, procedural);
             foreach (var resource in procedural?.resources ?? Array.Empty<LiberaFxProceduralDefinition>())
                 if (resource.path != null) resource.file = ProjectTexture(resource.path, "Procedural Material");
+            LiberaProceduralNative.LeaveOutPictures(procedural, effectName);
             var info = payload.Info;
             if (info.fluid2DCount != 0) LiberaFluid2DInstance.ValidateAssets();
             if (info.fluid3DCount != 0) LiberaFluid3DInstance.ValidateAssets();

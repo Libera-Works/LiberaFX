@@ -6,12 +6,13 @@ are the same, else red (#348, #405). A ball is red where Fresnel is above 0.4 (#
 have a picture in the Normal slot that leans by (0.6, 0.3) along U and V, or the direction (y, z, x). A model on the points of a spline draws nothing
 until the owner has one, and says so once. Two models of Sweeps and a plate from two
 lines cover each vertex that Core gives; one Sweep follows a spline that moves while it plays (#192), and one sees through the hole of the plate (#651).
-An effect with a texture that moves does not start where there is no compute (#391)."""
+An effect with a texture that moves plays where there is no compute, too: its material reads nothing in the place of the picture, so an additive draw
+shows nothing, and the log names the card once, however often it plays (#645)."""
 import math
 
 from liberatools.engine_tests import LIMITED, Effect, Picture, Record, Scene, View, must
 
-MOVING = ('Slash', 'Shockwave', 'Beam', 'FixedModel', 'ConnectedModel', 'PointModels', 'Tornado', 'EnergyBall')   # their textures need compute
+MOVING = ('Slash', 'Shockwave', 'Beam', 'FixedModel', 'ConnectedModel', 'PointModels', 'Tornado', 'EnergyBall')   # their textures need compute, so there is no picture of theirs to compare without it
 SAMPLES = (*MOVING, 'Petals', 'PointSetPetals', 'Vine')
 NUMBERS = ('LineDistances', 'TileCellsHexagons', 'TileCellsBricks', 'TileCellsTriangles', 'TileCellsRhombuses', 'TileCellsSphere', 'PictureMathsNumbers')
 BALLS = ('FresnelBall', 'TexturesBall5', 'TexturesBall12')
@@ -44,7 +45,8 @@ for name in ('SweepShapes', 'FilledPlate', 'FilledWord'):
 SCENES['SplineBeam'].spline(tuple(((x, y + .5, 0), before, after) for (x, y, _), before, after in KNOTS), closed=False).step(5, seconds=.02, rendered=True)
 SCENES['SplineBeam'].spline(KNOTS, closed=False).step(5, seconds=.02, rendered=True).picture('end')
 
-SCENES['texture that moves'] = Scene(Effect('procedural/Slash.lfxp', plays=False), view=View(5, (4, 3, -6), (0, .8, 0), UP, size=64), also=LIMITED).play(answer='play').step(3)
+SCENES['texture that moves'] = (Scene(Effect('procedural/Slash.lfxp', plays=False), view=View(5, (4, 3, -6), (0, .8, 0), UP, size=240), also=LIMITED)
+                                .play(answer='play').step(6, rendered=True).picture('end').stop().step(2).play(answer='again').step(2))
 
 
 def dot(a, b) -> float:
@@ -119,8 +121,14 @@ def check(records: dict[str, Record]) -> None:
     for name, record in records.items():
         pictures = record.pictures
         if name == 'texture that moves':
-            if (record.answers['play'] == 0) != record.gpu_parts:   # it needs compute
-                wrong.append(f'{name}: Play answers {record.answers["play"]}')
+            if record.answers['play'] or record.answers['again']:
+                wrong.append(f'{name}: Play answers {record.answers}')
+            lit, told = sum(value > .02 for value in pictures['end'].bright()), [text for text in record.told if 'is left out' in text]
+            if (lit > 20) != record.gpu_parts or not record.gpu_parts and lit:
+                wrong.append(f'{name}: {lit} pixels are drawn')
+            # Once in a process, so another test of the same editor may have had the line.
+            if len(told) > (0 if record.gpu_parts else 1) or any("the Procedural Texture 'Slash Procedural Texture' is left out" not in text for text in told):
+                wrong.append(f'{name}: the log says {told}')
             continue
         if name in SAMPLES:
             lit = {when: sum(value > .02 for value in picture.bright()) for when, picture in pictures.items()}

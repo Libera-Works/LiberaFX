@@ -109,7 +109,7 @@ handled, so it is not grey for that renderer either.
 2. The material must be a shader that includes libera_metaball.gdshaderinc. With any other material only the color is drawn.
 3. The 2D surface is not hidden behind objects and not sorted with other transparent objects.
 4. Plays from the picture file that the import makes.
-5. Use a texture without time and without connected inputs. The whole effect does not start.
+5. Its materials read black, fully transparent, in its place. Use a texture without time and without connected inputs.
 6. Above 1 the colour gets stronger, but nothing is taken away from what is behind. Below 0 nothing is drawn.
 7. Needs HDR: a picture with 8 bits takes 0 to 1.
 8. The picture takes 0 to 1 there.
@@ -249,8 +249,8 @@ table, look there.
   what shows a fluid's texture are left out, and the other parts of the effect
   play. A Procedural Material that reads only the `FieldOutput` of a fluid stays, in
   still air. The game warns once for each effect. Render Targets, distortion and Scene
-  Depth do not work there either. An effect with a
-  Procedural Texture that no file shows does not start there. The editor's
+  Depth do not work there either. A
+  Procedural Texture that no file shows is [left out too](procedural-resources.md#no-picture): its materials read black, fully transparent. The editor's
   preview of the mobile renderer shows the same: an effect that plays begins again
   when the preview changes. We test it on a Windows computer; phones are not supported yet (nobody has tried Unreal on a phone).
 * **Compatibility renderer, Godot:** use Forward+ or Mobile. In Compatibility GPU
@@ -261,8 +261,8 @@ table, look there.
   The import of an effect with such parts warns when the project uses
   Compatibility, also when only its Android, iOS or Web export presets do (Android, iOS and Web are not supported yet), and names
   them. The game warns when it plays one, and says when the computer fell back
-  to Compatibility. An effect with
-  a Procedural Texture that no file shows does not start there.
+  to Compatibility. A Procedural Texture
+  that no file shows is [left out too](procedural-resources.md#no-picture): its materials read black, fully transparent.
   [What plays in Compatibility](godot-compatibility.md) lists it all. A ComputeOnly [topology backend](engine-integration.md#topology-backend)
   builds CPU particle topologies on the CPU there (the lines are the same).
 * **Values for materials in Compatibility, Godot:** the [material parameters](material-parameters.md) of all CPU particles

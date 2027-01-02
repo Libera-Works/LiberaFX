@@ -92,7 +92,7 @@
         "gpuSurfaceMaterials": { "is": "no", "from": "code", "then": "leftOut" },
         "fluids": { "is": "no", "from": "run", "check": "godot:compatibility_smoke", "then": "leftOut" },
         "stillTextures": { "is": "yes", "from": "run", "check": "godot:texture_assets_smoke", "why": "EngineWhy.stillTextureFile" },
-        "movingTextures": { "is": "no", "from": "run", "check": "shared:procedural_resources", "then": "effectDoesNotStart", "why": "EngineWhy.movingTexture" },
+        "movingTextures": { "is": "no", "from": "run", "check": "shared:procedural_resources", "then": "leftOut", "why": "EngineWhy.movingTexture" },
         "proceduralMaterials": { "is": "yes", "from": "run", "check": "shared:procedural_resources" },
         "openOpacity": { "is": "limited", "from": "code", "why": "EngineWhy.opacityCut" },
         "depthFade": { "is": "yes", "from": "run", "check": "shared:soft_sprites" },

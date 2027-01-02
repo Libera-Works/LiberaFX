@@ -665,6 +665,11 @@ void proceduralResources()
     require(procedural_adapter::textureMemoryProblem(8192, needed).empty() && procedural_adapter::textureMemoryProblem(8192, 0).empty());
     const auto memory = procedural_adapter::textureMemoryProblem(8192, needed - 1);
     require(memory.find("needs 512 MiB") != std::string::npos && memory.find("only 511 MiB") != std::string::npos);
+    // #645 a picture that the renderer cannot make: one line for each card, which says what to do.
+    const auto moving = pictureLeftOut("Fire", "left-out-1", "Flame noise", true), still = pictureLeftOut("Fire", "left-out-2", "", false);
+    require(moving.find("Fire: the Procedural Texture 'Flame noise' is left out") == 0 && moving.find("without time") != std::string::npos);
+    require(still.find("'Texture'") != std::string::npos && still.find("Import the effect again") != std::string::npos);
+    require(pictureLeftOut("Fire 2", "left-out-1", "Flame noise", true).empty());
     std::puts("procedural: ok");
 }
 

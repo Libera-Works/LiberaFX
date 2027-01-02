@@ -1555,6 +1555,8 @@ namespace LiberaFx.Unity
 
     internal sealed unsafe partial class NativeRenderDescription
     {
+        private static Span<byte> Text(string text, Span<byte> room) => text == null ? default : LiberaFxPackageNames.Text(text, room, Encoding.UTF8);
+
         internal string RenderView()
         {
             var result = LiberaNative.libera_render_description_render_view(Handle, null, 0, out var size);
@@ -1701,6 +1703,21 @@ namespace LiberaFx.Unity
                 result = LiberaNative.libera_render_description_procedural_asset_name(Handle, index, roomAt, size, out size);
             if (result != NativeResult.Ok) throw NativeDescriptions.Failed(result, "libera_render_description_procedural_asset_name");
             return Encoding.UTF8.GetString(room, 0, (int)size);
+        }
+
+        internal string ProceduralLeftOut(uint index, string effect)
+        {
+            fixed (byte* effectAt = Text(effect, stackalloc byte[LiberaFxPackageNames.TextRoom]))
+            {
+                var result = LiberaNative.libera_render_description_procedural_left_out(Handle, index, effectAt, null, 0, out var size);
+                if (result != NativeResult.Ok && result != NativeResult.InsufficientWork) throw NativeDescriptions.Failed(result, "libera_render_description_procedural_left_out");
+                if (size == 0) return "";
+                var room = new byte[(int)size];
+                fixed (byte* roomAt = room)
+                    result = LiberaNative.libera_render_description_procedural_left_out(Handle, index, effectAt, roomAt, size, out size);
+                if (result != NativeResult.Ok) throw NativeDescriptions.Failed(result, "libera_render_description_procedural_left_out");
+                return Encoding.UTF8.GetString(room, 0, (int)size);
+            }
         }
 
         internal byte[] DrawRenderGraph(uint draw)

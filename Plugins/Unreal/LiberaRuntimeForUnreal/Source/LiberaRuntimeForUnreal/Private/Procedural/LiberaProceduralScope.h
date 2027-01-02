@@ -47,14 +47,14 @@ public:
     // fluid has none or is off: then they read black, which is no flow and no colour.
     using FFluidPicture = TFunction<UTexture*(const FGuid& producer, liberafx::draw::TextureOutput output)>;
     void SetFluidPictures(FFluidPicture pictures);
-    bool Create(FLiberaEffectPlay& owner, const TSharedPtr<FLiberaProceduralDefinition>& definition, FString& error);
+    // effect: its name in the log.
+    bool Create(FLiberaEffectPlay& owner, const TSharedPtr<FLiberaProceduralDefinition>& definition, const FString& effect, FString& error);
     // #394: counts the resources of the scope in the memory of its effect, until the scope goes; one that another scope holds too counts once.
     // False: there is no room, and why says so, with the effect's name.
     bool TakeMemory(liberafx::SpawnableHost& host, const std::string& effect, std::string& why);
     // points: the Point Sets of the scope, for the models that copy to them; such a model is empty until they have points.
     bool Update(const liberafx::procedural_adapter::Read& read, const liberafx::procedural_adapter::ReadPoints& points,
         double time, FString& error);
-    UTexture* GetResourceTexture(const FString& resourceId) const;
     // #181: a Model Renderer's Procedural Model (CPU and GPU) as a static mesh in host units with its pivot at the origin, rebuilt
     // when the model's vertices or triangles change (compare the pointer). Null when it is not a model of this scope.
     UStaticMesh* GetModelMesh(const FString& resourceId, FString& error);

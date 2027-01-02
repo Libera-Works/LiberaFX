@@ -325,6 +325,12 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_render_description_pr
     LiberaRenderDescriptionHandle description, uint32_t index, uint8_t destination[], uint64_t capacity,
     uint64_t* outByteCount);
 
+/* #645: this renderer cannot make the picture of a Procedural Texture, and no file shows it. Leave out the picture alone, bind a black,
+   fully transparent one in its place, and play the effect. text receives the line for the log, which names the card, NUL-terminated and
+   cut to capacity; *outBytes is its length without the NUL, 0 when this process has had it for this card. effect: its name there. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_render_description_procedural_left_out(
+    LiberaRenderDescriptionHandle description, uint32_t index, const char* effect, char* text, uint32_t capacity, uint32_t* outBytes);
+
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_procedural_adapter_create(
     LiberaRenderDescriptionHandle description, uint32_t index, LiberaProceduralAdapterHandle* outAdapter);
 LIBERA_INTEROP_API void LIBERA_INTEROP_CALL libera_procedural_adapter_destroy(LiberaProceduralAdapterHandle adapter);

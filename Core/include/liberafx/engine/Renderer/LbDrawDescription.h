@@ -431,6 +431,12 @@ LIBERA_RUNTIME_CORE_API auto findProcedural(const RenderDescription& description
 // the same one: an import adds a number, in the order of the package.
 LIBERA_RUNTIME_CORE_API auto assetName(const ProceduralResource& resource) -> std::string;
 
+// #645: a renderer that cannot make the picture of a Procedural Texture while the game runs, and no file shows it: the picture alone is
+// left out, and the effect plays. Its materials read black, fully transparent, in its place, as of a fluid without a picture (#488): what
+// the picture lights or covers is not there, and the rest of the material stays. White would be a full square.
+// Returns the line for the engine's log, which names the card: once for each card (node) and process, then empty. effect: its name there.
+LIBERA_RUNTIME_CORE_API auto pictureLeftOut(std::string_view effect, std::string_view node, std::string_view card, bool changes) -> std::string;
+
 struct DescribeError final {
     Result result = Result::Ok;
     std::string message; // what was wrong and where (a field path); empty on success

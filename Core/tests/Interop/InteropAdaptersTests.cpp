@@ -184,6 +184,18 @@ void procedural(const char* path)
         std::strstr(problem, "4096 x 4096"));
     require(libera_procedural_texture_problem(8192, 8192, 1024 * 1024, problem, 12, &bytes) == LIBERA_OK && bytes > 12 &&
         std::strcmp(problem, "A Procedura") == 0);
+    // #645 the line about a picture that is left out: for a texture alone, once.
+    for (auto index = 0u; index < count; ++index)
+    {
+        auto resource = LiberaProceduralResource{};
+        require(libera_render_description_procedural(description, index, &resource) == LIBERA_OK);
+        const auto texture = resource.kind == LIBERA_PROCEDURAL_KIND_TEXTURE;
+        require(libera_render_description_procedural_left_out(description, index, "Fire", problem, sizeof(problem), &bytes) ==
+            (texture ? LIBERA_OK : LIBERA_INVALID_ARGUMENT));
+        if (!texture) continue;
+        require(bytes == std::strlen(problem) && std::strstr(problem, "Fire: the Procedural Texture '"));
+        require(libera_render_description_procedural_left_out(description, index, "Fire", problem, sizeof(problem), &bytes) == LIBERA_OK && bytes == 0 && !problem[0]);
+    }
     auto adapter = LiberaProceduralAdapterHandle{};
     require(libera_procedural_adapter_create(description, count, &adapter) == LIBERA_INVALID_ARGUMENT && !adapter);
     libera_render_description_destroy(description);

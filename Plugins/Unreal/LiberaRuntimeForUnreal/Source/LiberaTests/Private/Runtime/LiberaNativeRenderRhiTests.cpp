@@ -773,7 +773,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaProceduralRealRhiTest,
 
 namespace LiberaNativeRenderRhiTests
 {
-// #391: Mobile cannot make a Procedural Texture while the game runs, so an effect with one that no file shows says so and does not start.
+// #645: Mobile cannot make a Procedural Texture while the game runs, so an effect with one that no file shows says so and plays without it.
 static bool NeedsTextureOfGpu(const TArray<uint8>& bytes)
 {
     auto description = liberafx::draw::RenderDescription{};
@@ -784,14 +784,14 @@ static bool NeedsTextureOfGpu(const TArray<uint8>& bytes)
         std::any_of(description.procedural.begin(), description.procedural.end(),
             [](const auto& resource) { return resource.kind == liberafx::draw::ProceduralKind::Texture; });
 }
-static bool RefusesInMobile(FAutomationTestBase& test, const FString& label, const TArray<uint8>& bytes, ULiberaEffectComponent& component)
+// draws: plays the effect and says whether something bright is seen.
+static bool LeavesOutInMobile(FAutomationTestBase& test, const FString& label, const TArray<uint8>& bytes, TFunctionRef<bool()> draws)
 {
     if (LiberaTestRenderer::GpuParts() || !NeedsTextureOfGpu(bytes)) return false;
-    test.AddExpectedErrorPlain(TEXT("A Procedural Texture that no file shows needs Shader Model 5"), EAutomationExpectedErrorFlags::Contains, -1);
-    test.TestNotEqual(*(label + TEXT(" does not start in Mobile")), component.Play(), ELiberaRuntimeResult::Ok);
-    test.TestTrue(*(label + TEXT(" says why: ") + component.LastError), component.LastError.Contains(TEXT("needs Shader Model 5")));
-    test.AddInfo(label + TEXT(" does not start in Mobile"));
-    component.Stop();
+    // Once for each card and process, so another test may have had the line.
+    test.AddExpectedMessagePlain(TEXT("is left out: this renderer cannot make a picture while the game runs"), ELogVerbosity::Warning, EAutomationExpectedMessageFlags::Contains, -1);
+    test.TestFalse(*(label + TEXT(" plays in Mobile, and its additive draw reads black")), draws());
+    test.AddInfo(label + TEXT(" plays without its texture in Mobile"));
     return true;
 }
 }
@@ -853,8 +853,7 @@ bool FLiberaProceduralRealRhiTest::RunTest(const FString&)
         };
         const auto ownIsDrawn = [&](const TCHAR* what)
         {
-            component->Package = package;
-            if (!RefusesInMobile(*this, TEXT("TextureImport"), bytes, *component)) TestTrue(what, draws());
+            if (!LeavesOutInMobile(*this, TEXT("TextureImport"), bytes, draws)) TestTrue(what, draws());
         };
         ownIsDrawn(TEXT("Its own texture is drawn"));
         auto description = liberafx::draw::RenderDescription{};

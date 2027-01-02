@@ -160,7 +160,7 @@ namespace LiberaFx.Unity
                 else
                 {
                     ReadProgram(true);
-                    if (!SystemInfo.supportsComputeShaders || !SystemInfo.SupportsRenderTextureFormat(RenderTextureFormat.ARGBHalf))
+                    if (!SystemInfo.supportsComputeShaders || definition.kind == "ProceduralTexture" && !LiberaProceduralNative.MakesPictures)
                         throw new NotSupportedException("Procedural textures require compute shaders and RGBA16F output.");
                     LoadCompute();
                     rowBuffer = new ComputeBuffer(Math.Max(1, rows.Length), 16, ComputeBufferType.Structured);

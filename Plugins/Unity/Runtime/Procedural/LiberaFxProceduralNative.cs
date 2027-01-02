@@ -28,6 +28,29 @@ namespace LiberaFx.Unity
                 (ulong)Math.Max(0, SystemInfo.graphicsMemorySize) << 20, text, 512, out var length), "texture");
             return length == 0 ? null : System.Text.Encoding.UTF8.GetString(text, (int)Math.Min(length, 511));
         }
+
+        /// <summary>A test sets it, to play as on a device that cannot make the picture of a Procedural Texture.</summary>
+        internal static bool noPictures;
+
+        /// <summary>This device makes the pictures of Procedural Textures while the game runs.</summary>
+        internal static bool MakesPictures => !noPictures && SystemInfo.supportsComputeShaders &&
+            SystemInfo.SupportsRenderTextureFormat(RenderTextureFormat.ARGBHalf) && SystemInfo.SupportsRandomWriteOnRenderTextureFormat(RenderTextureFormat.ARGBHalf);
+
+        /// <summary>#645: without them, and without a file, a material reads nothing in the place of the picture, and the effect plays. Core says
+        /// it in one line for each card.</summary>
+        internal static void LeaveOutPictures(LiberaFxProceduralDescription description, string effectName)
+        {
+            if (description == null || MakesPictures) return;
+            var text = stackalloc byte[1024];
+            foreach (var definition in description.resources)
+            {
+                if (definition.kind != "ProceduralTexture" || definition.file) continue;
+                definition.file = Texture2D.blackTexture; // transparent, as for a fluid without a picture
+                fixed (byte* effect = System.Text.Encoding.UTF8.GetBytes((effectName ?? "") + "\0"))
+                    Check(LiberaNative.libera_render_description_procedural_left_out(description.Handle, definition.index, effect, text, 1024, out var length), "texture");
+                if (text[0] != 0) Debug.LogWarning("LIBERA FX: " + Marshal.PtrToStringUTF8((IntPtr)text));
+            }
+        }
     }
 
     /// <summary>LIBERA_PROCEDURAL_BLEND_*: how a Procedural Material goes onto what is behind it.</summary>

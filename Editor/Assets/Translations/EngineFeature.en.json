@@ -42,7 +42,7 @@
   "EngineWhy.opacityUnreal": "Above 1 the colour gets stronger, but nothing is taken away from what is behind. Below 0 nothing is drawn.",
   "EngineWhy.opacityNeedsHdr": "Needs HDR: a picture with 8 bits takes 0 to 1.",
   "EngineWhy.opacityCut": "The picture takes 0 to 1 there.",
-  "EngineWhy.movingTexture": "Use a texture without time and without connected inputs.",
+  "EngineWhy.movingTexture": "Its materials read black, fully transparent, in its place. Use a texture without time and without connected inputs.",
   "EngineThen.leftOut": "The other parts of the effect play.",
   "EngineThen.effectDoesNotStart": "The whole effect does not start.",
   "EngineNote.compatibilityFallback": "Old computers fall back to Compatibility unless the Godot project switches that off. If yours does not, check Compatibility too."

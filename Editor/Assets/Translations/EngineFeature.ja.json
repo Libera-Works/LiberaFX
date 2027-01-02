@@ -42,7 +42,7 @@
   "EngineWhy.opacityUnreal": "1 を超えると色は強くなりますが、後ろの色は引きません。0 より小さいと何も描きません。",
   "EngineWhy.opacityNeedsHdr": "HDR が必要です。8 ビットの絵では 0〜1 に収まります。",
   "EngineWhy.opacityCut": "描く絵の側で 0〜1 に収まります。",
-  "EngineWhy.movingTexture": "時間を使わず、入力もつながないテクスチャにしてください。",
+  "EngineWhy.movingTexture": "マテリアルは、代わりに完全に透明な黒を読みます。時間を使わず、入力もつながないテクスチャにしてください。",
   "EngineThen.leftOut": "エフェクトのほかの部分は再生します。",
   "EngineThen.effectDoesNotStart": "エフェクト全体が再生を始めません。",
   "EngineNote.compatibilityFallback": "古いパソコンでは、Godot のプロジェクトで無効にしないかぎり、自動で Compatibility に切り替わります。無効にしていないなら、Compatibility にもチェックを入れてください。"

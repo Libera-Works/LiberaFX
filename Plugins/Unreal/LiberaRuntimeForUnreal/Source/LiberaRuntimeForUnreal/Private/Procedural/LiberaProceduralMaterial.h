@@ -6,7 +6,7 @@ class UTexture2D;
 namespace LiberaProceduralMaterial
 {
     LIBERARUNTIMEFORUNREAL_API UTexture2D* WhiteTexture();
-    UTexture2D* ClearTexture(); // black and transparent: a fluid without a picture (#488)
+    UTexture2D* ClearTexture(); // black and transparent, for a picture that is not there: of a fluid (#488) or of a Procedural Texture (#645)
     // The parameter of a master that holds the texture in this slot (below LIBERA_PIXEL_MAX_TEXTURES).
     LIBERARUNTIMEFORUNREAL_API FName TextureParameter(int32 slot);
 // fog (#647): false for a material that does not receive the scene's fog. That is a setting of the master, so there is a second one of each alpha
