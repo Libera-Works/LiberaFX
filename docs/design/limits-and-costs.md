@@ -242,10 +242,15 @@ Godot) by a plain reference, and not to the plays. The rule is the same in the t
 | a Procedural Model, a Procedural Texture, the program of a Procedural Material: constant ones, which all plays share | one that changes with time or with a value: it is its play's own |
 | the model and the texture of a Vertex Animation | a texture of the project that shows a picture of the effect, and a material that reads one: it may be of somebody else |
 | in Unreal, a material with the values of a renderer | the material of a component that has its own assets: they may be of a level |
+| in Unity, what is read about the draws (`LiberaFxPreparedDraws`: the scopes with the assets in them) and the quad of the sprites | the draws of a component that has its own bindings, of a transferred package, and of a package with bound Point Set libraries |
 
 The pools of prepared playbacks (`host::PreparedPools`) belong to the asset in the same way, beside its `EffectPlan` (#135): no count and no time
 limit, only `preparedPoolMemoryMiB`. They outlive a level, and go when Play ends in the editor (Unreal: `EndPlayMapDelegate`, Unity: `Application.quitting`; in Godot the game is a
 process of its own). The worlds of a process share them: statistics count all, and a trim frees idle hosts only. The questions are `prepared_pool` and, for a level that goes, `Libera.Runtime.AssetKeepsWhatIsShared`.
+
+In Unity what was read about the draws also goes when Play ends and when the project imports anything, as it was read from the project's
+shaders, meshes and textures. A start compares the asset's bindings with those that were read (`LiberaFxDrawInputs`), since a game can
+change a material there in place. An effect that plays keeps what it started with.
 
 It goes with the asset, and when the asset gets another package. Unity does not tell an asset that it is imported again, deleted or
 unloaded with its bundle (`AssetBundle.Unload(true)`), so the plugin looks itself: at one asset in a frame, and at all when an effect is read. The asset keeps what was built for the axes and units of its last

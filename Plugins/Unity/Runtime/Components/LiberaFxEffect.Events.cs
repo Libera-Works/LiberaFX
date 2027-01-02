@@ -95,7 +95,7 @@ namespace LiberaFx.Unity
         private LiberaFxRenderScope MakeScope(NativeSpawnableHost current, SpawnableHostEvent item, bool late)
         {
             var templateId = new LiberaFxTemplateKey(item.ContainerId);
-            if (!templateDefinitions.TryGetValue(templateId, out var definition))
+            if (!prepared.templates.TryGetValue(templateId, out var definition))
                 throw new InvalidOperationException("Spawn event references unknown template " + templateId + ".");
             if (late && current.ReadScopeEmissionEnd(item.ContainerId, item.InstanceId, out _) == NativeResult.InvalidHandle) return null; // gone since
             var scope = LiberaFxRenderScope.CreatePending(transform, definition, false,
@@ -188,10 +188,8 @@ namespace LiberaFx.Unity
         // #439: what Core described and copied for this play is native memory. The scopes that read it are gone.
         private void ReleaseDefinitions()
         {
-            rootDefinition?.procedural?.Dispose();
-            foreach (var template in templateDefinitions.Values) template.procedural?.Dispose();
-            rootDefinition = null;
-            templateDefinitions.Clear();
+            prepared?.Dispose();
+            prepared = null;
         }
 
         private LiberaGpuFrames gpuFrames; // while there are scopes

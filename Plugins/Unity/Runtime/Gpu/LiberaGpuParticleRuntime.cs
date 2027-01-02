@@ -334,7 +334,9 @@ namespace LiberaFx.Unity
             return result;
         }
 
-        static Mesh CreateQuad() => LiberaFxCpuParticleRenderInstance.CreateQuad();
+        /// <summary>The quad of the effect's sprites, set before Configure; null: this runtime makes its own.</summary>
+        internal LiberaFxSpriteQuad Quad { private get; set; }
+        LiberaFxSpriteQuad CreateQuad() => Quad?.Lease() ?? new LiberaFxSpriteQuad();
 
         public void Step(float deltaTime, uint spawnStart, uint spawnCount, Vector3 emitterPosition, Camera camera = null)
         {
@@ -788,6 +790,5 @@ namespace LiberaFx.Unity
             spawnableStepMode = false;
             DrawCount = 0;
         }
-        static void DestroyOwnedObject(UnityEngine.Object o) { if (Application.isPlaying) UnityEngine.Object.Destroy(o); else UnityEngine.Object.DestroyImmediate(o); }
     }
 }

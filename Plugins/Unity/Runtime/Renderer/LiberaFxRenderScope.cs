@@ -233,6 +233,7 @@ namespace LiberaFx.Unity
                     }
                     var runtime = new LiberaGpuParticleRuntime(scope.scopeObject.transform, gpu.nodeId);
                     scope.gpuPrograms.Add(runtime); // now: what follows may throw, and the scope gives back what it holds
+                    runtime.Quad = gpu.quad;
                     runtime.ConfigureForSpawnable(gpu.program, null, textures.ToArray(), 0, 0, gpu.sizeScale, gpu.borrows ? simulated : null,
                         gpu.spriteAnimation);
                     runtime.FrameSystem = system;

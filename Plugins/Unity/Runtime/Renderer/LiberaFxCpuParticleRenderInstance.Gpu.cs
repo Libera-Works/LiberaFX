@@ -72,7 +72,7 @@ namespace LiberaFx.Unity
                 member.sprites = gpuSprites;
                 member.material = spriteMaterial.material;
                 member.prepared = definition.spriteMaterial;
-                member.quad = quad;
+                member.quad = quad.Mesh;
                 member.owner = parent;
                 member.layer = parent.gameObject.layer;
                 member.sort = definition.sort;

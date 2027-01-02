@@ -53,6 +53,8 @@ namespace LiberaFx.Unity
 
         static LiberaFxRenderTargetSlotDefinition[] definitions;
         static readonly Dictionary<string, Binding> bindings = new Dictionary<string, Binding>(StringComparer.Ordinal);
+        /// <summary>The list in use, to see whether it is another one; null: not read yet.</summary>
+        internal static object Definitions => definitions;
         static bool bindingsInitialized, autoCreate = true, given; // given: definitions are of SetSlotDefinitions
 
         /// <summary>The project's slots: those of SetSlotDefinitions, else of project.lfxsettings in Resources, else the default one (Distortion).</summary>
