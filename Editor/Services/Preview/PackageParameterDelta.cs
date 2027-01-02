@@ -106,7 +106,7 @@ internal static class PackageParameterDelta
         foreach (var change in curves)
         {
             var node = FindNode(current, change.GraphPath, change.NodeId, out var containerId);
-            if (node is null || node.Kind != GraphNodeKind.FloatFCurve)
+            if (node?.Curve is null)
             {
                 return false;
             }
