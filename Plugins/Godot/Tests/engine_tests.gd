@@ -138,7 +138,7 @@ func play(scene: Dictionary, fixtures: String, record: Dictionary) -> String:
 				var texel := Color(texels[index * 4], texels[index * 4 + 1], texels[index * 4 + 2], texels[index * 4 + 3])
 				# Compatibility takes the numbers of every texture for sRGB, also of one with floats
 				image.set_pixel(index % width, index / width, texel.linear_to_srgb() if RenderingServer.get_current_rendering_method() == "gl_compatibility" else texel)
-			if texture["mips"]:
+			if texture["mips"] or texture["streamed"]:
 				image.generate_mipmaps()
 			var picture: Texture2D = ImageTexture.create_from_image(image)
 			if texture["painted"]:

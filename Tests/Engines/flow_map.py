@@ -2,7 +2,7 @@
 
 20 groups with a Flow Map each are started at once: they are not among the 16 fluids that an effect may step. Then a group that ends after 1.5 s and
 starts again after 3 s is the only reader. Without its texture the effect does not start, and tells which one is missing. A picture of 5000 texels in
-a row is read like a small one (#647)."""
+a row is read like a small one (#647). An engine that loads the large copies of a picture only when somebody shows it loads them for a Flow Map too (#535)."""
 from liberatools.engine_tests import OK, Effect, Record, Scene, must
 
 GROUPS = 20
@@ -19,13 +19,14 @@ SCENES = {'missing': Scene(effect('again', plays=False)).play(answer='play').rea
           'many': Scene(effect('many', textures=FLOW)).step(60, rendered=True).read('end'),
           'lost': Scene(effect('many', textures=FLOW, plays=False)).lose(GROUPS).play().step(60, rendered=True).read('end'),
           'wide': Scene(effect('many', textures=WIDE)).step(60, rendered=True).read('end'),
+          'streamed': Scene(effect('many', textures=FLOW, streamed=True)).step(180, rendered=True).read('end'),
           'again': Scene(effect('again', textures=FLOW)).step(45, rendered=True).read('first').step(165, rendered=True).read('second')}
 
 
 def check(records: dict[str, Record]) -> None:
     must(records['missing'].answers['play'] != OK and NAME in records['missing']['refused'].effects[0].error,
          f'the missing texture is named: {records["missing"]["refused"].effects[0].error}')
-    for name in ('many', 'lost', 'wide'):
+    for name in ('many', 'lost', 'wide', 'streamed'):
         maps = records[name]['end'].effects[0].fluids
         must(len(maps) == GROUPS, f'{name}: {len(maps)} Flow Maps for {GROUPS} groups')
         must(all(one.deliveries == 1 and one.speed > .8 for one in maps), f'{name}: each comes back once, with its flow: {maps}')
