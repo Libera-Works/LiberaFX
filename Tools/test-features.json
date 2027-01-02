@@ -6419,6 +6419,28 @@
       }
     },
     {
+      "id": "node-content",
+      "title": "Content of nodes",
+      "group": "core",
+      "summary": "#648: a node whose definition holds what it does, as lines of Carina, which the converter puts in the place of the card.",
+      "paths": [
+        "Converter/Cpu/NodeContent.cs",
+        "Converter/Cpu/ContentReading.cs",
+        "Converter/Compiler/Language/ContentText.cs",
+        "Editor/Models/Graph/GraphNodeDefinition.Content.cs",
+        "Tests/NodeContentTests.cs",
+        "Tests/Fixtures/ContentNodes/**",
+        "docs/design/carina-grammar.md"
+      ],
+      "dependsOn": ["graph-model", "effect-language"],
+      "tests": {
+        "dotnet": ["--node-content", "--ir-owners"]
+      },
+      "smoke": {
+        "dotnet": ["--node-content"]
+      }
+    },
+    {
       "id": "runs-on",
       "title": "Runs on: CPU or GPU",
       "group": "authoring",

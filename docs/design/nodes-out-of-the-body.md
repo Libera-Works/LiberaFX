@@ -175,8 +175,8 @@ inside of a solid in Emit from Shape. A test counts the handlers.
 6. The card is written down as the owner of its lines, in a table beside the graph: the line keeps its own id, and a mistake, `--ir-owners` and the debugger find the card through the table. Today this is lost for nodes made before a
    kernel ([effect-ir.md](effect-ir.md), section 2.4).
 
-**Limits.** A content may use nodes with content. A circle is refused by name while the definitions load. One card gives at most 256 lines, all levels together, as `NodePackFormula.MaximumNodes` today. `places` of a content is checked
-against the lines in it when the pack loads, not when an effect is converted.
+**Limits.** A content may use nodes with content. A circle is refused at the first use, with the card and the line, and by `ContentReading.Check`, which a test runs over every definition. One card gives at most 256 lines, all levels together, as `NodePackFormula.MaximumNodes` today. `places` of a content is checked
+against the lines in it by the same check, and for an effect as if the lines stood there by hand.
 
 **The one place.** In `SpawnableGroupPackage.cs`, between `:261` and `:262`, for all graphs of the document at once: effect, groups, stages, emission, kernels, Render Graphs. The exposed items of groups get their values just before it
 (`GroupExposedItems.Materialize`), as an exposed number may sit in a card with content.
@@ -195,7 +195,7 @@ against the lines in it when the pack loads, not when an effect is converted.
 | *after:* `LowerWithOutputs`: widths and types | yes | yes | yes | yes | it gives Add its width, also in a content |
 
 Callers that do not come through a package (card pictures, `RunsOnLowering.cs:51`, `GpuProgramDelivery.cs:502`, `PackageParameterDelta.cs:32`, `VfxProgram.Compile`) call the same function first. On a graph without content it does
-nothing. Pictures join later. A width is not known at this place, so a content with `Any` keeps its plain Add, and `LowerWithOutputs` widens it as it does for the author's.
+nothing. Pictures join later. A width is not known at this place, so a content with `Any` keeps its plain Add, and `LowerWithOutputs` widens it as it does for the author's. Only for the check of its types the step asks the wires of the card.
 
 **Random inside a content gets its seed as a node outside gets it**, because the step that wires the particle's Seed comes later, in every target. The sample number comes from the id of the line, so each card has another one, the same
 at each conversion. Test: the same Random once as a card and once in a content, on CPU and GPU, differs between particles and between two cards, and repeats.

@@ -224,7 +224,8 @@ internal sealed partial class LineParser
             }
             var pins = definition is null ? null : NodePins.Of(definition, null, static _ => null);
             var taken = (arguments[index].Pin ?? pins?.Positional(index)) is { } pin ? pins?.Value(pin) : null;
-            if (taken is not null && taken.Type != setting.Parameter.Type) throw Error(setting.Column, $"'{setting.Name}' does not fit here: '{taken.Id}' takes another kind of setting.");
+            // A name of a Point Set goes only to where one is asked for: who renames the Point Set looks for both.
+            if (taken is not null && (taken.Type != setting.Parameter.Type || taken.Names != setting.Parameter.Names)) throw Error(setting.Column, $"'{setting.Name}' does not fit here: '{taken.Id}' takes another kind of setting.");
             arguments[index] = arguments[index] with
             {
                 Value = setting.Parameter.Type == "string" ? new LiteralOperand(LiteralKind.Text, JsonSerializer.Serialize(setting.Value.GetString()), 1, null, setting.Column)

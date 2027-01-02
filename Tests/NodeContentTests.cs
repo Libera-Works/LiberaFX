@@ -39,12 +39,33 @@ internal static class NodeContentTests
         LivePreview();
         WatchedOutputs();
         EditorWires();
+        TheGrammarPage();
         Console.WriteLine("PASS content of nodes");
+    }
+
+    /// <summary>What the first content of a program costs, part by part: each part is there for every text and is made once.</summary>
+    public static void Time()
+    {
+        void Took(string what, Action run)
+        {
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            run();
+            Console.WriteLine($"{clock.Elapsed.TotalMilliseconds,8:F1} ms  {what}");
+        }
+        Took("the definitions of the standard nodes", () => _ = GraphNodeDefinition.All.Count);
+        Took("the definitions of this test", () => _ = Node("Steer"));
+        Took("the table of the calls", () => _ = EffectCalls.Find("sin"));
+        Took("the words of the types of inputs", () => _ = EffectReader.InputDefinition("GroupInput", "Scalar"));
+        Took("the families of the widths", () => _ = GraphPolymorphism.Families.Count());
+        Took("the first text of one line", () => _ = CodeText.Read("output a = 1", Guid.NewGuid()));
+        Took("the second", () => _ = CodeText.Read("output a = 2", Guid.NewGuid()));
+        foreach (var name in new[] { "Steer", "Choose", "Mix", "Inside" }) Took("the content " + name, () => _ = ContentReading.Of(Node(name), new Dictionary<string, JsonElement>(), "Float"));
+        Took("the content Inside again", () => _ = ContentReading.Of(Node("Inside"), new Dictionary<string, JsonElement>(), "Float"));
     }
 
     private static void EveryContentIsRight()
     {
-        foreach (var name in new[] { "Steer", "Choose", "Reads", "Mix", "Echo", "Inside" }) _ = Node(name);
+        _ = Node("Steer");
         foreach (var node in GraphNodeDefinition.All.Where(item => item.Content is not null && item.Group != "Broken"))
             Require(ContentReading.Check(node) is { Count: 0 } problems, $"{node.Name}: {string.Join("\n", ContentReading.Check(node))}");
     }
@@ -121,6 +142,7 @@ internal static class NodeContentTests
     /// <summary>One of the effects with these lines in one of its graphs, and with what they calculate in the place of what was there.</summary>
     internal static GraphSnapshot Host((string File, string Graph) place, IReadOnlyList<string> lines, IReadOnlyDictionary<string, Guid>? ids = null, string last = "final")
     {
+        _ = Node("Steer"); // the definitions are known from here on
         var file = EffectFile.Read(File.ReadAllText(Path.Combine(Folder, "Nodes", place.File + ".lfxproj")));
         var graph = file.Graphs[place.Graph];
         var number = place.Graph == "main" ? "age1" : "numberA";
@@ -192,7 +214,10 @@ internal static class NodeContentTests
         Console.WriteLine($"PASS a content is the same bytes as its lines by hand in {Places.Length} graphs");
     }
 
-    private static IEnumerable<GraphSnapshot> Everything(GraphSnapshot graph) => graph.Nodes.Where(node => node.ChildGraph is not null).SelectMany(node => Everything(node.ChildGraph!)).Prepend(graph);
+    /// <summary>The cards in each place, for <see cref="IrOwnerTests"/>.</summary>
+    internal static IEnumerable<(string Name, GraphSnapshot Graph)> ForOwners() => Places.Select(place => ($"{place.File}, {place.Graph}", Host(place, Cards, CardIds())));
+
+    internal static IEnumerable<GraphSnapshot> Everything(GraphSnapshot graph) => graph.Nodes.Where(node => node.ChildGraph is not null).SelectMany(node => Everything(node.ChildGraph!)).Prepend(graph);
 
     /// <summary>Each choice of the settings against what it says.</summary>
     private static void EveryChoice()
@@ -293,6 +318,13 @@ internal static class NodeContentTests
         Wrong("Shape : input Scalar\noutput Value = 1", "Write 'Shape : setting'", "", shape);
         Wrong("Shape : setting\nShape : setting\noutput Value = 1", "stands here twice", "", shape);
         Wrong("Start : input Scalar\nStart = 2\noutput Value = 1", "'Start' is an input of the node");
+        Wrong("Start : input Scalar\noutput Value = scalar -1", "line 2 of its content): There is no line 'scalar'. For a number write scalar (-1).");
+        // A line may be called as a type.
+        foreach (var word in Words.Types)
+        {
+            var problems = ContentReading.Check(Made($"Start : input Scalar\n{word} = Start * 2\nless = {word} - 1\nmore = {word} -1 + sin({word})\noutput Value = clamp(less + more, min: scalar (-1), max: {word} * 2)"));
+            Require(problems.Count == 0, $"A line called {word}: {string.Join("; ", problems)}");
+        }
         // Only the other choice is wrong: the check reads every one.
         var other = Made("Shape : setting\noutput Value = Shape == .bee ? (1, 2) : 2", "", shape);
         Require(ContentReading.Check(other) is [var found] && found == "Line 2: The output 'Value' is Scalar, and this line gives Vector2.", string.Join("; ", ContentReading.Check(other)));
@@ -335,6 +367,21 @@ internal static class NodeContentTests
         Wrong("needs an input of that type", () => Made("output Value = 1", "", "", portType: "Any"));
         Wrong("Did you mean content?", () => Made("output Value = 1", "", "", "\"contnet\": [],"));
         Require(GraphNodeDefinition.LoadWarnings.Count == 0, string.Join("; ", GraphNodeDefinition.LoadWarnings));
+
+        // The file of a standard node: the list of warnings says which one is not used, and why.
+        var (own, changed) = (Path.Combine(AppContext.BaseDirectory, "Assets", "Nodes", "Clamp.json"), Path.Combine(AppDataDirectory(), "Clamp.json"));
+        Directory.CreateDirectory(AppDataDirectory());
+        string? Warning(Action<System.Text.Json.Nodes.JsonObject> change)
+        {
+            var file = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(own))!.AsObject();
+            change(file);
+            File.WriteAllText(changed, file.ToJsonString());
+            return GraphNodeDefinition.StandardWarning(changed, "Clamp");
+        }
+        Require(GraphNodeDefinition.StandardWarning(own, "Clamp") is null && Warning(file => file["order"] = 7) is null, "A standard file with another place in the list is not used.");
+        foreach (var said in new[] { Warning(file => file["content"] = new System.Text.Json.Nodes.JsonArray("output Value = 1")), Warning(file => file["resultLine"] = "a") })
+            Require(said == "Clamp.json: The \"content\" of a standard node cannot be changed. Write a node of the project. (using built-in definition)", $"The warning says: {said}");
+        Require(Warning(file => file["typeId"] = Guid.NewGuid().ToString()) == "Clamp.json: The file holds another node. (using built-in definition)", "A file with another node has no warning.");
     }
 
     // ---- Around the converter
@@ -370,6 +417,52 @@ internal static class NodeContentTests
         var (vector, number, card) = (workspace.CreateNode(GraphNodeKind.FloatX3), workspace.CreateNode(GraphNodeKind.Float), workspace.CreateNode(catalog.Kind));
         Require(workspace.TryConnectNodes(number, card, out _, "a") && workspace.TryConnectNodes(vector, card, out _, "b"), "A number and a vector on one card.");
         Require(card.Definition.GetInputPortType("a") == "FloatX3" && card.Definition.GetOutputPortType(null) == "FloatX3", "The card is as wide as its vector.");
+    }
+
+    /// <summary>docs/design/carina-grammar.md: every example is read as what it says it is.</summary>
+    private static void TheGrammarPage()
+    {
+        var seen = new Dictionary<string, int>();
+        var lines = File.ReadAllLines(Path.Combine(GodotPackagePreviewTests.FindRepositoryRoot(), "docs", "design", "carina-grammar.md"));
+        for (var start = 0; start < lines.Length; start++)
+        {
+            if (!lines[start].StartsWith("```", StringComparison.Ordinal)) continue;
+            var (kind, block) = (lines[start][3..], lines.Skip(start + 1).TakeWhile(line => line != "```").ToArray());
+            start += block.Length + 1;
+            var text = string.Join('\n', block);
+            seen[kind] = seen.GetValueOrDefault(kind) + 1;
+            switch (kind)
+            {
+                case "text": break;
+                case "carina code":
+                    Require(CodeText.Read(text, Guid.NewGuid()) is { HasMistakes: false }, $"The grammar page: {string.Join("; ", CodeText.Read(text, Guid.NewGuid()).Problems)}");
+                    break;
+                case "carina graph":
+                    var file = EffectFile.Read(File.ReadAllText(Path.Combine(Folder, "Nodes", "ContentInCpuParticles.lfxproj")));
+                    var emission = file.Graphs["Fountain/emission"];
+                    emission.Code.Clear();
+                    emission.Code.AddRange(block);
+                    emission.Ids.Clear();
+                    Require(EffectReader.Read(file).Problems is { Count: 0 }, $"The grammar page: {string.Join("; ", EffectReader.Read(file).Problems)}");
+                    break;
+                case "json definition":
+                    var directory = Directory.CreateDirectory(Path.Combine(AppDataDirectory(), "grammar")).FullName;
+                    File.WriteAllText(Path.Combine(directory, "Example.json"), text);
+                    var loaded = GraphNodeDefinition.LoadDirectory(directory, out var warnings);
+                    Require(loaded.Count == 1 && ContentReading.Check(loaded[0]).Count == 0, $"The grammar page: {string.Join("; ", warnings.Concat(loaded.SelectMany(ContentReading.Check)))}");
+                    break;
+                case "carina wrong":
+                    foreach (var line in block)
+                    {
+                        var (wrong, says) = (line[..line.IndexOf(" // ", StringComparison.Ordinal)], line[(line.IndexOf(" // ", StringComparison.Ordinal) + 4)..]);
+                        var problems = CodeText.Read(wrong, Guid.NewGuid()).Problems;
+                        Require(problems.Any(problem => problem.Message.Contains(says, StringComparison.Ordinal)), $"The grammar page: '{wrong}' says: {string.Join("; ", problems)}");
+                    }
+                    break;
+                default: throw new InvalidOperationException($"The grammar page has an example that nobody reads: {kind}");
+            }
+        }
+        Require(new[] { "carina code", "carina graph", "carina wrong", "json definition" }.All(seen.ContainsKey), "The grammar page has an example of each place.");
     }
 
     private static void Require(bool condition, string message)

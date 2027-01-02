@@ -18,8 +18,8 @@ public static class NodeContent
     /// <param name="Line">"length", or "matrix/part" for a content inside.</param>
     public sealed record Owner(Guid Card, IReadOnlyList<Guid> Path, string CardName, string Where, string Line);
 
-    /// <summary>Nodes that one card can become, with the contents inside, as for the formula of a pack.</summary>
-    private const int Most = NodePackFormula.MaximumNodes;
+    /// <summary>Nodes that one card can become, with the contents inside.</summary>
+    private const int Most = 256;
 
     public static bool Is(GraphNodeKind kind) => GraphNodeDefinition.Find(kind) is { Content: not null };
     public static bool Contains(GraphSnapshot graph) => graph.Nodes.Any(node => Is(node.Kind) || node.ChildGraph is { } child && Contains(child));

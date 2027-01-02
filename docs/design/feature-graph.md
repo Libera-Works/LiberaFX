@@ -53,6 +53,7 @@ flowchart LR
     game_api_signals["Hear one Signal by name"]
     global_game_io["Global Game I/O"]
     csharp_declarations["C# Declarations"]
+    node_content["Content of nodes"]
     file_conversion["File Conversion"]
   end
   subgraph authoring_group ["Editor and authoring"]
@@ -448,6 +449,8 @@ flowchart LR
   node_availability --> builtin_nodes
   node_availability --> graph_editor
   node_availability --> render_graph
+  node_content --> graph_model
+  node_content --> effect_language
   runs_on --> cpu_particles
   runs_on --> gpu_particles
   runs_on --> node_availability
@@ -531,7 +534,7 @@ Version constants and compatibility contract shared by the editor, the package w
 Node definitions, value types, polymorphism, conversions, validation, tags and the graph snapshot every editor and compiler feature reads.
 
 - Depends on: nothing
-- Used by: `effect-language`, `engine-resources`, `graph-editor`, `graph-groups`, `node-availability`, `project-files`, `target-renderers`, `vfx-program`
+- Used by: `effect-language`, `engine-resources`, `graph-editor`, `graph-groups`, `node-availability`, `node-content`, `project-files`, `target-renderers`, `vfx-program`
 - Files: `Editor/Models/Graph/BuiltInAssets.cs`, `Editor/Services/Assets/EditorAssets.cs`, `Editor/Services/WholeFile.cs`, `Tests/WholeFileTests.cs`, `Editor/Models/Graph/CommentImage.cs`, `Editor/Models/Graph/CommentMarkup.cs`, `Editor/Models/Graph/DynamicPinSchema.cs`, `Editor/Models/Graph/GraphConversionRegistry.cs`, `Editor/Models/Graph/GraphDefaults.cs`, `Editor/Models/Graph/GraphEnumDefinition.cs`, `Editor/Models/Graph/GraphLayers.cs`, `Editor/Models/Graph/GraphNodeDefinition.cs`, `Editor/Models/Graph/GraphPolymorphism.cs`, `Editor/Models/Graph/GraphSnapshot.cs`, `Editor/Models/Graph/GraphTypeDiagnostics.cs`, `Editor/Models/Graph/GraphValidator.cs`, `Editor/Models/Graph/GraphValueType.cs`, `Editor/Models/Graph/WireTypes.cs`, `Editor/Models/Graph/LiberaGraphEditPlan.cs`, `Editor/Models/Graph/LiberaTags.cs`, `Editor/Models/Graph/NodeParameter.cs`, `Editor/Models/Graph/RgbaColor.cs`, `Editor/Models/Graph/PackNodes.cs`, `Editor/Models/Graph/UnknownNodes.cs`, `Editor/Services/Gpu/MissingOperatorTexts.cs`, `Editor/Models/Commands/**`, `Editor/Assets/Polymorphism/**`, `Editor/Assets/Enums/**`, `Editor/Assets/Tags/**`, `Editor/Services/Assets/NodeDefinitionCatalog.cs`, `Editor/Services/Assets/TagCatalog.cs`, `Editor/Services/Assets/FolderWatch.cs`, `Tests/FolderWatchTests.cs`, `Tests/GraphTypeDiagnosticsTests.cs`, `Tests/GraphConversionRegistryTests.cs`, `Tests/PolymorphicMathTests.cs`, `Tests/UnknownNodeTests.cs`, `Tests/NodePackTests.cs`, `Tests/NodePackCpuTests.cs`, `Tests/NodePackSampleTests.cs`, `Tests/NodePackHandlerSampleTests.cs`, `Samples/NodePack.Studio.Handler/**`, `Samples/NodePack.Studio/**`, `Converter/Cpu/PackNodeLowering.cs`, `Editor/Views/Windows/SettingsWindow.NodePacks.cs`, `Editor/Services/Extensions/NodePackTrustStore.cs`, `Tests/LiberaTagTests.cs`, `Tests/Fixtures/PolymorphicQuaternion.json`, `Tests/UndoHistoryArchiveTests.cs`, `Tests/UndoHistoryFileTests.cs`, `Editor/ViewModels/Main/ProjectHistorySettings.cs`, `Tools/Relayout-Samples.py`, `Tests/GraphLayerTests.cs`, `Tests/EnumCatalogTests.cs`, `Tests/CommentMarkupTests.cs`
 - Translations: `Conversions.*`, `Layers.*`, `NodePacks.*`
 
@@ -575,7 +578,7 @@ Also asks: `package_plays` (smoke)
 #395: a graph as text and back (docs/design/effect-ir.md): every node and every bundled sample gives the same graph and the same package bytes, and damaged text is an error with its place.
 
 - Depends on: `graph-model`, `vfx-program`
-- Used by: nothing
+- Used by: `node-content`
 - Files: `Converter/Compiler/Language/**`, `Editor/ViewModels/Graph/GraphWorkspaceViewModel.Expressions.cs`, `Tests/EffectLanguageTests.cs`, `Tests/EffectExpressionTests.cs`, `Tests/CodePictureTests.cs`, `Tests/CodeTextTests.cs`, `Tests/ExpressionNodesTests.cs`, `Editor/Services/Language/Completion.cs`, `Editor/Services/Language/FormulaCompletion.cs`, `Editor/Services/Preview/FormulaClock.cs`, `Editor/Services/Preview/FormulaSampler.cs`, `Editor/ViewModels/Graph/FormulaValue.cs`, `Editor/ViewModels/Graph/GraphWorkspaceViewModel.Formulas.cs`, `Editor/ViewModels/Graph/NodeParameterEditorViewModel.Formula.cs`, `Editor/Views/Controls/CompletionPopup.cs`, `Editor/Views/Controls/FormulaField.cs`, `Editor/Views/Controls/FormulaInk.cs`, `Editor/Views/Controls/CodeInk.cs`, `Editor/Views/Controls/FormulaNowLine.cs`, `Editor/Services/Language/CodeCompletion.cs`, `Editor/Services/Language/CodePins.cs`, `Editor/Services/Preview/CodeValues.cs`, `Editor/Services/Preview/PictureValue.cs`, `Editor/ViewModels/Graph/GraphNodeViewModel.Code.cs`, `Editor/ViewModels/Graph/GraphWorkspaceViewModel.Code.cs`, `Editor/ViewModels/Graph/GraphWorkspaceViewModel.CodeCards.cs`, `Editor/Services/Mcp/LiberaFxMcpTools.Code.cs`, `Editor/Views/Graph/CodeCardLines.cs`, `Editor/Views/Graph/CodeInspectorView.cs`, `Editor/Views/Graph/CodeView.cs`, `Tests/CodeNodeTests.cs`, `Tests/CodeNodeTests.More.cs`, `Tests/CodeNodeTests.Shared.cs`, `Tests/CodeSignTests.cs`, `Tests/FormulaFieldTests.cs`, `Tests/FormulaManyTests.cs`, `Tests/FormulaPictures.cs`, `Tests/ProjectTextTests.cs`, `Tests/SaveBesideWindowTests.cs`, `Editor/Services/Project/ProjectFileService.cs`, `Editor/ViewModels/Main/MainViewModel.ProjectPaths.cs`, `Tests/SavedGraph.cs`, `Converter/Compiler/Language/CodeTurns.cs`, `Converter/Compiler/Language/LineParser.Turns.cs`, `Tests/CodeTurnsTests.cs`, `Tests/CodeNodeTests.Turns.cs`, `Editor/Services/Project/GraphSteps.cs`, `Editor/Services/Project/GpuParticleCards.cs`, `Editor/Services/Project/ProjectDocumentWriter.cs`, `docs/design/effect-ir.md`
 - Translations: `Code.*`, `Formula.*`
 
@@ -932,6 +935,18 @@ The C# declarations of the C interface, generated from the C headers (#607), che
 | --- | --- | --- |
 | Logic | .NET | `--csharp-declarations` (smoke) |
 | Native | ctest | `liberafx_csharp_declarations_tests` (smoke) |
+
+#### Content of nodes (`node-content`)
+
+#648: a node whose definition holds what it does, as lines of Carina, which the converter puts in the place of the card.
+
+- Depends on: `graph-model`, `effect-language`
+- Used by: nothing
+- Files: `Converter/Cpu/NodeContent.cs`, `Converter/Cpu/ContentReading.cs`, `Converter/Compiler/Language/ContentText.cs`, `Editor/Models/Graph/GraphNodeDefinition.Content.cs`, `Tests/NodeContentTests.cs`, `Tests/Fixtures/ContentNodes/**`, `docs/design/carina-grammar.md`
+
+| Layer | Kind | Tests |
+| --- | --- | --- |
+| Logic | .NET | `--node-content` (smoke), `--ir-owners` |
 
 #### File Conversion (`file-conversion`)
 

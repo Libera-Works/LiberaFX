@@ -83,13 +83,13 @@ internal sealed record EffectExpression(IReadOnlyList<EffectLine> Lines, Operand
     {
         if (operand is WireOperand wire) return Words.Name(wire.Name) + (wire.Pin is null ? "" : "." + wire.Pin);
         var literal = (LiteralOperand)operand;
-        var type = literal.Type is null ? "" : literal.Type + " ";
+        string Typed(string constant) => literal.Type is { } type ? Words.Typed(Words.TypeWord(type), constant) : constant;
         return literal.Kind switch
         {
-            LiteralKind.Number => type.Length == 0 && inside && literal.Json[0] == '-' ? $"({literal.Json})" : type + literal.Json,
-            LiteralKind.Bool => type + literal.Json,
-            LiteralKind.Text => type + Words.Text(JsonSerializer.Deserialize<string>(literal.Json)!),
-            LiteralKind.Tuple => type + "(" + literal.Json[1..^1].Replace(",", ", ") + ")",
+            LiteralKind.Number => literal.Type is null && inside && literal.Json[0] == '-' ? $"({literal.Json})" : Typed(literal.Json),
+            LiteralKind.Bool => Typed(literal.Json),
+            LiteralKind.Text => Typed(Words.Text(JsonSerializer.Deserialize<string>(literal.Json)!)),
+            LiteralKind.Tuple => Typed("(" + literal.Json[1..^1].Replace(",", ", ") + ")"),
             LiteralKind.Choice => "." + (literal.Json[0] == '#' ? literal.Json : Words.Pin(literal.Json)),
             _ => "@"
         };

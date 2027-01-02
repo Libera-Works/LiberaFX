@@ -29,6 +29,7 @@ internal static class CodeTextTests
         PinsStay();
         NamesThatAreRead();
         Mistakes();
+        WordsOfTypes();
         Limits();
         NodesToText();
         GroupsOfTheSamples();
@@ -168,6 +169,31 @@ internal static class CodeTextTests
         if (!(found.Length == expected.Length && found.Zip(expected).All(pair => pair.First.Line == pair.Second.Line && pair.First.Column == pair.Second.Column && pair.First.Message.Contains(pair.Second.Says, StringComparison.Ordinal))))
             Other.Add($"'{text}' says:\n  {string.Join("\n  ", found.Select(problem => problem.ToString()))}");
         Require(read.HasMistakes && read.Graph.Code == text, "A wrong text is not kept.");
+    }
+
+    // No type is a kept word: it is one only with a constant directly behind it. A minus is none.
+    private static void WordsOfTypes()
+    {
+        Require(Words.Types.Count == 8, "There is another word of a type.");
+        foreach (var word in Words.Types)
+        {
+            var read = Good($"{word} : input Scalar = 2\na = {word} - 1\nb = {word}-1\nc = {word} -1\nd = {word} * 2\ne = sin({word})\nf = clamp({word}, min: scalar (-1), max: scalar 3)\ng = {word}\noutput h = a + b + c + d + e + f + g");
+            var source = CodeText.Id(Card, word);
+            foreach (var name in new[] { "a", "b", "c", "d", "e", "f" })
+                Require(read.Graph.Connections.Any(wire => wire.SourceNodeId == source && wire.TargetNodeId == CodeText.Id(Card, name)), $"The line {name} does not read {word}.");
+            Require(Node(read, "a").Kind == Node(read, "b").Kind && Node(read, "a").Kind == Node(read, "c").Kind && Node(read, "a").Kind.Value.StartsWith("Subtract", StringComparison.Ordinal), $"A minus behind {word} is no calculation everywhere.");
+            // From the cards to a text, and the cards of that text again.
+            var written = CodeText.Write(read.Graph with { Code = null }).Text;
+            Require(written is not null && !written.Contains('`') && Kinds(Good(written).Graph) == Kinds(read.Graph) && CodeText.Write(Good(written).Graph with { Code = null }).Text == written, $"{word} comes back as:\n{written}");
+
+            Good($"output {word} = 1");
+            Good($"a = sum 3 {{\n  {word} = index * 2\n  {word} - 1\n}}\noutput b = a");
+            Wrong($"a = {word} -1", (1, 5, $"There is no line '{word}'. For a "));
+        }
+        Wrong("a = scalar -1", (1, 5, "There is no line 'scalar'. For a number write scalar (-1)."));
+        // vector3(…) is a call here, as every name before a bracket.
+        Good("vector3 = vector3(1, 2, 3)\na = lengthVector3(vector3 (1, 2, 3)) + lengthVector3(vector3)\noutput b = a");
+        Require(Other.Count == 0, string.Join('\n', Other));
     }
 
     private static void Mistakes()

@@ -57,8 +57,20 @@ internal static partial class Words
 {
     /// <summary>Types that can stand before a value, when it is not the one that the pin takes: <c>mode: int 1</c>.</summary>
     public static readonly IReadOnlySet<string> Types = new HashSet<string>(StringComparer.Ordinal)
-        { "float", "int", "bool", "string", "vector2", "vector3", "vector4", "color" };
-    private static readonly HashSet<string> Kept = new(Types, StringComparer.Ordinal) { "on", "input", "output", "capture", "signal", "true", "false", "and", "or", "not" };
+        { "scalar", "int", "bool", "string", "vector2", "vector3", "vector4", "color" };
+    /// <summary>A number has the word of its card and of an input; a value in a file says float.</summary>
+    public static string ValueType(string word) => word == "scalar" ? "float" : word;
+    public static string TypeWord(string type) => type == "float" ? "scalar" : type;
+    /// <summary>A type is no kept word: it is one only with a constant directly behind it, where a name never has one. A minus is none, so <c>scalar -1</c> takes one from
+    /// the line scalar, and the number is <c>scalar (-1)</c>.</summary>
+    public static string TypeHint(string name) => !Types.Contains(name) ? "" : name switch
+    {
+        "scalar" or "int" => $" For a number write {name} (-1).",
+        "bool" => " For a value write bool true.",
+        "string" => " For a text write string 'a'.",
+        _ => $" For a constant write {name} ({string.Join(", ", Enumerable.Range(1, name == "color" ? 4 : name[^1] - '0'))})."
+    };
+    private static readonly HashSet<string> Kept = new(StringComparer.Ordinal) { "on", "input", "output", "capture", "signal", "true", "false", "and", "or", "not" };
 
     [GeneratedRegex(@"^-?(0|[1-9][0-9]*)(\.[0-9]+)?([eE][+-]?[0-9]+)?\z", RegexOptions.CultureInvariant)]
     public static partial Regex Number();
@@ -68,6 +80,9 @@ internal static partial class Words
         char.GetUnicodeCategory(c) is UnicodeCategory.NonSpacingMark or UnicodeCategory.SpacingCombiningMark;
     public static bool IsPlain(string name) => name.Length > 0 && IsStart(name[0]) && name.All(IsPart);
     public static bool IsKept(string name) => Kept.Contains(name);
+
+    /// <summary>A constant with its type.</summary>
+    public static string Typed(string word, string constant) => constant[0] == '-' ? $"{word} ({constant})" : $"{word} {constant}";
 
     /// <summary>A name as the text has it: as it is, or in backticks when it is no plain word.</summary>
     public static string Name(string name) => IsPlain(name) && !IsKept(name) ? name : Quote(name, '`');
@@ -236,10 +251,18 @@ internal sealed partial class LineParser
 
     private static bool IsOperator(Token token) => token.Is('+') || token.Is('-') || token.Is('*') || token.Is('/');
 
+    /// <summary><c>scalar (-1)</c></summary>
+    private bool IsNumber(int at)
+    {
+        if (_tokens[at] is not { Kind: Kind.Word, Text: "scalar" or "int" } || !_tokens[at + 1].Is('(')) return false;
+        at += _tokens[at + 2].Is('-') ? 3 : 2;
+        return _tokens[at].Kind == Kind.Number && _tokens[at + 1].Is(')');
+    }
+
     private bool IsCall()
     {
         var at = _at;
-        if (_tokens[at].Kind != Kind.Word) return false;
+        if (_tokens[at].Kind != Kind.Word || IsNumber(at)) return false;
         while (_tokens[at + 1].Is('.') && _tokens[at + 2].Kind == Kind.Word) at += 2;
         return _tokens[at + 1].Is('(');
     }
@@ -270,7 +293,7 @@ internal sealed partial class LineParser
             if (pin is null && arguments.Any(item => item.Pin is not null)) throw Error(at, "A value without a name of its pin stands before those that have one.");
             arguments.Add(new(pin, value, at));
             if (Now.Is(',')) _at++;
-            else if (!Now.Is(')')) throw Wrong(IsOperator(Now) ? "One line is one node: give the calculation a line of its own." : $"',' or ')' is missing; here is {Now}.");
+            else if (!Now.Is(')')) throw Wrong(IsOperator(Now) ? "One line is one node: give the calculation a line of its own." + (Now.Is('-') && value is WireOperand { Pin: null } wire ? Words.TypeHint(wire.Name) : "") : $"',' or ')' is missing; here is {Now}.");
         }
         _at++;
         return new(LineForm.Call, name, word, start, arguments);
@@ -302,10 +325,18 @@ internal sealed partial class LineParser
         var first = Now;
         string? type = null;
         if (first.Kind == Kind.Word && Words.Types.Contains(first.Text) &&
-            (Next.Kind is Kind.Number or Kind.Text || Next.Is('-') || Next.Is('(') || Next.Kind == Kind.Word && Next.Text is "true" or "false"))
+            (Next.Kind is Kind.Number or Kind.Text || Next.Is('(') || Next.Kind == Kind.Word && Next.Text is "true" or "false"))
         {
-            type = first.Text;
+            var isNumber = IsNumber(_at);
+            type = Words.ValueType(first.Text);
             _at++;
+            if (isNumber)
+            {
+                _at++;
+                var number = new LiteralOperand(LiteralKind.Number, Number(), 1, type, first.Column);
+                _at++;
+                return number;
+            }
         }
         var token = Now;
         if (token.Kind == Kind.Number || token.Is('-')) return new LiteralOperand(LiteralKind.Number, Number(), 1, type, first.Column);

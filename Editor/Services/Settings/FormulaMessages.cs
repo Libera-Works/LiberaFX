@@ -25,7 +25,7 @@ internal static class FormulaMessages
         ("Formula.Mistake.Itself", Of(@"A line cannot use its own value\.")),
         ("Formula.Mistake.Cycle", Of(@"The wires would make a cycle\.")),
         ("Formula.Mistake.TakesValue", Of(@"This pin takes a value, and '(.+)' gives a Signal\.")),
-        ("Formula.Mistake.NoLine", Of(@"There is no line '(.+)'\.")),
+        ("Formula.Mistake.NoLine", Of(@"There is no line '(.+?)'\.(?: For .+)?")),
         ("Formula.Mistake.NoCall", Of(@"There is no call '(.+?)'\.(?: This node is called (.+)\.)?")),
         ("Formula.Mistake.NoOutput", Of(@"'(.+)' has no output (.+?)\. It has: (.+)\.")),
         ("Formula.Mistake.NoPin", Of(@"This node has no pin (.+?)\. It has: (.+)\.")),

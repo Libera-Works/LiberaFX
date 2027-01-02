@@ -21,6 +21,9 @@ internal static partial class CodePins
     [GeneratedRegex(@"^(?<lead>\s*output\s+)(?<name>" + Name + @")(?<is>\s*=\s*)(?<value>.*?)(?<rest>\s*)$", RegexOptions.CultureInvariant | RegexOptions.Singleline)]
     private static partial Regex Output();
 
+    [GeneratedRegex(@"\G(?:true|false)\b", RegexOptions.CultureInvariant)]
+    private static partial Regex TrueOrFalse();
+
     /// <summary>The types that an input can have, as the text says them.</summary>
     public static IReadOnlyList<string> Types { get; } = [.. new[] { "Float", "Int32", "Bool", "FloatX2", "FloatX3", "FloatX4", "Color", "Matrix" }.Select(TypeWord)];
 
@@ -173,7 +176,9 @@ internal static partial class CodePins
                 while (next < line.Length && line[next] == ' ') next++;
                 var follows = next < line.Length ? line[next] : '\0';
                 var isLabel = follows == ':' && choices.Peek() == 0;
-                var reads = c != '\'' && !isOpen && !afterDot && !isLabel && follows != '(' && !(start && (isOwn || follows == '=')) && (Words.Raw(word) ?? word) == old;
+                // 'scalar 2' is a number, also where a line is called scalar.
+                var isType = Words.Types.Contains(word) && next < line.Length && (char.IsAsciiDigit(follows) || follows == '\'' || TrueOrFalse().IsMatch(line, next));
+                var reads = !isType && c != '\'' && !isOpen && !afterDot && !isLabel && follows != '(' && !(start && (isOwn || follows == '=')) && (Words.Raw(word) ?? word) == old;
                 result.Append(reads ? now : word);
                 if (!(start && word == "output")) start = false;
                 afterDot = false;
