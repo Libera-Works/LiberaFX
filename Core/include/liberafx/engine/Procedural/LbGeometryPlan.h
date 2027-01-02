@@ -128,11 +128,19 @@ struct SweepRule {
 // material section of each triangle. Its pivot is its origin. The normals are kept while no step moves a point; after that
 // they are made from the triangles, with a hard edge where vertices at one place had different normals.
 inline constexpr std::uint32_t kLbMaxGeometryColumns = 16;
+inline constexpr float kLbMinimumFillLength = 1.e-5f; // of precision and distance
 struct MeshRule {
     std::uint32_t slot = 0; // which of the points handed over
     // What describeMesh finds in the set. All 0: not known yet, as in a packet; create refuses that.
     std::uint32_t points = 0, triangles = 0, columns = 0; // columns: one more than the last user column
     std::uint32_t edges = 0, boundary = 0, places = 0;
+    // 1: the slot holds lines (Points::curve), and the mesh is the surface inside them (#651, docs/design/fill.md).
+    // Else everything from here on is 0.
+    std::uint32_t fill = 0;
+    std::uint32_t everyInnerLine = 0; // 1: each line inside another one turns inside and outside round; 0: only one of the other direction
+    std::uint32_t flip = 0;
+    float precision = 0; // how far the edge may lie beside the line
+    float distance = 0;  // of the points inside; 0: only points on the edge
 };
 
 // Points from outside, three floats each. No normals: all point along +Y. Or the curve set of a Sweep, or the set of a
@@ -195,6 +203,24 @@ struct Limits {
 // Fills everything but the slot. InvalidArgument for a set without triangles (points, lines, a curve) and for one whose points
 // a skeleton or morphs move. A set over the limits gets counts that predict refuses.
 LIBERA_RUNTIME_CORE_API Result describeMesh(const point_set::PointSet& set, MeshRule& rule) noexcept;
+
+enum class FillProblem : std::uint32_t {
+    None,
+    NotCurves,
+    NotFinite,
+    TooMany, // more than the points and triangles of a model, or lines that cross almost everywhere
+    NoSurface, // the lines enclose nothing
+};
+struct FillNotes {
+    FillProblem problem = FillProblem::None;
+    std::uint32_t openLines = 0;   // joined by a straight edge
+    std::uint32_t hiddenLines = 0; // inside the surface, and no hole
+};
+
+// The surface inside the lines of a curve set, by the fill members of the rule. describeMesh gives the counts of it. As long as
+// somebody holds it, the same lines with the same settings give the same one without work: hold it until create has the plan.
+LIBERA_RUNTIME_CORE_API Result fillCurves(const point_set::PointSet& lines, const MeshRule& rule,
+    std::shared_ptr<const point_set::PointSet>& mesh, FillNotes& notes) noexcept;
 
 // Fills strips and closed. InvalidArgument for a set that is not a curve. A moving Sweep follows the first curve alone.
 LIBERA_RUNTIME_CORE_API Result describeCurves(const point_set::PointSet& set, SweepRule& rule) noexcept;

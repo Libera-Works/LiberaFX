@@ -443,6 +443,7 @@ private:
                 given[slot].curve() ? &given[slot] : nullptr, mesh ? &given[slot] : nullptr};
         }
         auto moving = std::uint32_t{};
+        auto surfaces = std::vector<std::shared_ptr<const point_set::PointSet>>{}; // held until the model has them
         for (auto& step : definition_.steps)
         {
             if (step.operation == geometry_plan::Operation::CopyToPoints && step.copies.source == geometry_plan::PointSource::Given)
@@ -457,7 +458,19 @@ private:
             else if (step.operation == geometry_plan::Operation::PointSet)
             {
                 const auto slot = step.mesh.slot;
-                if (geometry_plan::describeMesh(given[slot], step.mesh) == Result::InvalidArgument)
+                if (step.mesh.fill != 0)
+                {
+                    auto notes = geometry_plan::FillNotes{};
+                    auto& surface = surfaces.emplace_back();
+                    if (geometry_plan::fillCurves(given[slot], step.mesh, surface, notes) != Result::Ok)
+                    {
+                        message_ = about(refusal() + "the Point Set '" + definition_.pointSets[slot].name + "' " + fillProblem(notes.problem));
+                        state_ = State::Refused;
+                        return false;
+                    }
+                    geometry_plan::describeMesh(*surface, step.mesh); // too much memory: predict refuses the counts that are missing
+                }
+                else if (geometry_plan::describeMesh(given[slot], step.mesh) == Result::InvalidArgument)
                 {
                     message_ = about(refusal() + "the Point Set '" + definition_.pointSets[slot].name + (given[slot].animated() ?
                         "' is moved by a skeleton or by morphs. Draw the engine's model instead; an emitter can follow it." :
@@ -500,6 +513,16 @@ private:
                 " it has too many vertices or triangles, or takes too much memory." : " a point is too far away or not a number, or the Point Set of a Sweep is not a spline."));
         }
         return state_ == State::Built;
+    }
+    static auto fillProblem(geometry_plan::FillProblem problem) -> const char*
+    {
+        switch (problem)
+        {
+        case geometry_plan::FillProblem::NotCurves: return "has no lines to fill: it is not a spline.";
+        case geometry_plan::FillProblem::NoSurface: return "has lines that enclose no surface.";
+        case geometry_plan::FillProblem::NotFinite: return "has a point that is too far away or not a number.";
+        default: return "has too many lines to fill, or they cross in too many places. A larger Precision or Distance makes fewer points.";
+        }
     }
     auto reads(std::size_t slot, geometry_plan::Operation operation) const -> bool
     {

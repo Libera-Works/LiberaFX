@@ -1,0 +1,367 @@
+// #651 Fill: the lines of a curve set as the mesh of a PointSet step. SurfaceFillTests.cpp asks the triangles themselves.
+#include "liberafx/engine/PointSets/LbPointSet.h"
+#include "liberafx/engine/Procedural/LbGeometryPlan.h"
+#include "../TestCheck.h"
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <iostream>
+#include <limits>
+#include <vector>
+
+namespace fill_step_tests {
+
+using namespace liberafx::geometry_plan;
+using liberafx::Result;
+using liberafx::point_set::CurveKnot;
+using liberafx::point_set::CurveType;
+using liberafx::point_set::Domain;
+using liberafx::point_set::PointSet;
+using Place = std::array<float, 3>;
+using Mesh = std::shared_ptr<const PointSet>;
+
+struct Shape {
+    std::vector<CurveKnot> knots;
+    std::vector<std::uint32_t> counts;
+    std::vector<std::uint8_t> closed;
+    CurveType type = CurveType::Bezier;
+    auto line(const std::vector<Place>& places, bool close = true, const Place& up = {0, 0, -1}) -> Shape&
+    {
+        for (const auto& place : places)
+        {
+            auto knot = CurveKnot{};
+            std::copy(place.begin(), place.end(), knot.position);
+            std::copy(up.begin(), up.end(), knot.up);
+            knots.push_back(knot);
+        }
+        counts.push_back(static_cast<std::uint32_t>(places.size()));
+        closed.push_back(close ? 1 : 0);
+        return *this;
+    }
+    auto set() const -> PointSet
+    {
+        auto out = PointSet{};
+        LIBERAFX_CHECK(out.configureCurves(knots.data(), counts.data(), closed.data(), static_cast<std::uint32_t>(counts.size()), type) == Result::Ok);
+        return out;
+    }
+};
+
+// Counter-clockwise for somebody who looks along +Z with Y up and X to the right.
+static auto square(float half, bool backwards = false) -> std::vector<Place>
+{
+    auto out = std::vector<Place>{{-half, -half, 0}, {half, -half, 0}, {half, half, 0}, {-half, half, 0}};
+    return backwards ? std::vector<Place>(out.rbegin(), out.rend()) : out;
+}
+
+static auto rule(float precision = .002f, float distance = 0) -> MeshRule
+{
+    auto out = MeshRule{};
+    out.fill = 1;
+    out.precision = precision;
+    out.distance = distance;
+    return out;
+}
+
+static auto filled(const PointSet& lines, const MeshRule& settings, FillNotes* notes = nullptr) -> Mesh
+{
+    auto mesh = Mesh{};
+    auto found = FillNotes{};
+    LIBERAFX_CHECK(fillCurves(lines, settings, mesh, found) == Result::Ok && mesh && found.problem == FillProblem::None);
+    if (notes != nullptr)
+    {
+        *notes = found;
+    }
+    return mesh;
+}
+
+static auto refusal(const PointSet& lines, const MeshRule& settings) -> FillProblem
+{
+    auto mesh = Mesh{};
+    auto notes = FillNotes{};
+    LIBERAFX_CHECK(fillCurves(lines, settings, mesh, notes) != Result::Ok && !mesh);
+    return notes.problem;
+}
+
+static auto near(double a, double b, double by = 1.e-5) -> bool { return std::abs(a - b) <= by; }
+
+static auto read(const PointSet& set, liberafx::point_set::Attribute attribute, std::uint32_t point) -> std::array<double, 4>
+{
+    auto location = liberafx::point_set::Location{};
+    location.index = point;
+    double lanes[4]{};
+    LIBERAFX_CHECK(set.read(location, static_cast<std::uint32_t>(attribute), lanes) == Result::Ok);
+    return {lanes[0], lanes[1], lanes[2], lanes[3]};
+}
+
+static void checkNormals(const PointSet& mesh, const Place& front)
+{
+    for (auto i = 0u; i < mesh.count(Domain::Point); ++i)
+    {
+        const auto normal = read(mesh, liberafx::point_set::Attribute::Normal, i);
+        LIBERAFX_CHECK(near(normal[0], front[0]) && near(normal[1], front[1]) && near(normal[2], front[2]));
+    }
+    for (auto i = 0u; i < mesh.count(Domain::Primitive); ++i) // the triangles turn the same way
+    {
+        std::uint32_t c[3]{};
+        LIBERAFX_CHECK(mesh.corners(i, c));
+        const auto a = read(mesh, liberafx::point_set::Attribute::Position, c[0]), b = read(mesh, liberafx::point_set::Attribute::Position, c[1]),
+            d = read(mesh, liberafx::point_set::Attribute::Position, c[2]);
+        const double u[]{b[0] - a[0], b[1] - a[1], b[2] - a[2]}, v[]{d[0] - a[0], d[1] - a[1], d[2] - a[2]};
+        const auto along = (u[1] * v[2] - u[2] * v[1]) * front[0] + (u[2] * v[0] - u[0] * v[2]) * front[1] + (u[0] * v[1] - u[1] * v[0]) * front[2];
+        LIBERAFX_CHECK(along > 0);
+    }
+}
+
+static auto checkedNormals(const Shape& shape, const Place& front) -> Mesh
+{
+    const auto mesh = filled(shape.set(), rule());
+    checkNormals(*mesh, front);
+    return mesh;
+}
+
+// A text stands with its front to -Z: X goes to the right, Y up, and the top of a picture is V = 0.
+static void frontAndPicture()
+{
+    const auto lines = Shape{}.line(square(1)).set();
+    const auto mesh = filled(lines, rule());
+    LIBERAFX_CHECK(mesh->count(Domain::Point) == 4 && mesh->count(Domain::Primitive) == 2 && near(mesh->area(), 4));
+    checkNormals(*mesh, {0, 0, -1});
+    for (auto i = 0u; i < 4; ++i)
+    {
+        const auto place = read(*mesh, liberafx::point_set::Attribute::Position, i), uv = read(*mesh, liberafx::point_set::Attribute::UV0, i);
+        LIBERAFX_CHECK(near(uv[0], (place[0] + 1) / 2) && near(uv[1], (1 - place[1]) / 2) && place[2] == 0);
+    }
+    auto flipped = rule();
+    flipped.flip = 1;
+    checkNormals(*filled(lines, flipped), {0, 0, 1});
+    checkedNormals(Shape{}.line(square(1, true)), {0, 0, -1}); // the direction of the line does not turn the front
+
+    // The Normals of the lines win. Without a clear one: up, or -Z for an upright surface.
+    checkedNormals(Shape{}.line(square(1), true, {0, 0, 1}), {0, 0, 1});
+    checkedNormals(Shape{}.line(square(1), true, {0, 1, 0}), {0, 0, -1});
+    const auto floor = std::vector<Place>{{-1, 2, -1}, {1, 2, -1}, {1, 2, 1}, {-1, 2, 1}};
+    const auto lying = checkedNormals(Shape{}.line(floor, true, {0, 1, 0}), {0, 1, 0});
+    const auto uv = read(*lying, liberafx::point_set::Attribute::UV0, 2); // the corner at +X, +Z is top right
+    LIBERAFX_CHECK(near(uv[0], 1) && near(uv[1], 0));
+    checkedNormals(Shape{}.line(floor, true, {0, -1, 0}), {0, -1, 0});
+    checkedNormals(Shape{}.line(floor, true, {1, 0, 0}), {0, 1, 0});
+}
+
+static void holesAndNotes()
+{
+    auto notes = FillNotes{};
+    const auto ring = Shape{}.line(square(1)).line(square(.5f, true)).set();
+    LIBERAFX_CHECK(near(filled(ring, rule(), &notes)->area(), 3) && notes.hiddenLines == 0 && notes.openLines == 0);
+    const auto same = Shape{}.line(square(1)).line(square(.5f)).set();
+    LIBERAFX_CHECK(near(filled(same, rule(), &notes)->area(), 4) && notes.hiddenLines == 1);
+    auto every = rule();
+    every.everyInnerLine = 1;
+    LIBERAFX_CHECK(near(filled(same, every, &notes)->area(), 3) && notes.hiddenLines == 0);
+    // An open line is joined, and the note says so; one that only ends where it starts is closed already.
+    LIBERAFX_CHECK(near(filled(Shape{}.line(square(1), false).set(), rule(), &notes)->area(), 4) && notes.openLines == 1);
+    auto back = square(1);
+    back.push_back(back.front());
+    LIBERAFX_CHECK(near(filled(Shape{}.line(back, false).set(), rule(), &notes)->area(), 4) && notes.openLines == 0);
+}
+
+// A circle of four cubics: no point of the edge is farther from it than the precision.
+static auto circle(float radius) -> Shape
+{
+    constexpr auto kLbHandle = .5522847498f;
+    auto out = Shape{};
+    out.line({{radius, 0, 0}, {0, radius, 0}, {-radius, 0, 0}, {0, -radius, 0}});
+    for (auto i = std::size_t{}; i < 4; ++i)
+    {
+        auto& knot = out.knots[i];
+        const float along[]{-knot.position[1] * kLbHandle, knot.position[0] * kLbHandle, 0};
+        for (auto lane = 0; lane < 3; ++lane)
+        {
+            knot.arrive[lane] = -along[lane];
+            knot.leave[lane] = along[lane];
+        }
+    }
+    return out;
+}
+
+static void precisionAndInnerPoints()
+{
+    const auto lines = circle(1).set();
+    auto before = 0u;
+    for (const auto precision : {.05f, .005f, .0005f})
+    {
+        const auto mesh = filled(lines, rule(precision));
+        const auto count = mesh->count(Domain::Point);
+        const auto half = 3.14159265358979 / count;
+        LIBERAFX_CHECK(count > before && count % 4 == 0 && 1 - std::cos(half) <= precision && 1 - std::cos(half * 1.8) > precision * .5);
+        before = count;
+    }
+    const auto net = filled(lines, rule(.002f, .1f));
+    LIBERAFX_CHECK(net->count(Domain::Point) > 300 && near(net->area(), 3.14159, .01));
+    auto longest = 0.0;
+    for (auto i = 0u; i < net->count(Domain::Primitive); ++i)
+    {
+        std::uint32_t c[3]{};
+        net->corners(i, c);
+        for (auto k = 0; k < 3; ++k)
+        {
+            const auto a = read(*net, liberafx::point_set::Attribute::Position, c[k]), b = read(*net, liberafx::point_set::Attribute::Position, c[(k + 1) % 3]);
+            longest = std::max(longest, std::hypot(a[0] - b[0], a[1] - b[1]));
+        }
+    }
+    std::cout << "longest edge for a distance of 0.1: " << longest << std::endl;
+    LIBERAFX_CHECK(longest < .2);
+    // The straight edge that closes an open line gets points too.
+    LIBERAFX_CHECK(filled(Shape{}.line(square(1), false).set(), rule(.002f, .25f))->count(Domain::Point) >= 32);
+}
+
+// A tilted plane far from the origin, and lines that leave their plane.
+static void planes()
+{
+    auto shape = Shape{};
+    auto places = square(1);
+    for (auto& p : places)
+    {
+        p = {p[0] * .6f + 100, p[1] + 50, p[0] * .8f - 30};
+    }
+    const auto tilted = filled(shape.line(places, true, {.8f, 0, -.6f}).set(), rule());
+    LIBERAFX_CHECK(near(tilted->area(), 4, 1.e-4));
+    for (auto i = 0u; i < 4; ++i)
+    {
+        const auto place = read(*tilted, liberafx::point_set::Attribute::Position, i);
+        LIBERAFX_CHECK(place[0] == places[i][0] && place[1] == places[i][1] && place[2] == places[i][2]); // exactly where they were
+    }
+    auto bent = square(1);
+    bent[2][2] = .2f;
+    const auto mesh = filled(Shape{}.line(bent).set(), rule());
+    auto flat = PointSet{*mesh};
+    const auto normal = read(flat, liberafx::point_set::Attribute::Normal, 0);
+    const auto depth = [&](std::uint32_t i)
+    {
+        const auto place = read(flat, liberafx::point_set::Attribute::Position, i);
+        return place[0] * normal[0] + place[1] * normal[1] + place[2] * normal[2];
+    };
+    for (auto i = 1u; i < flat.count(Domain::Point); ++i)
+    {
+        LIBERAFX_CHECK(near(depth(i), depth(0)));
+    }
+}
+
+static void refusals()
+{
+    LIBERAFX_CHECK(refusal(Shape{}.line({{0, 0, 0}, {1, 0, 0}, {2, 0, 0}}).set(), rule()) == FillProblem::NoSurface);
+    LIBERAFX_CHECK(refusal(*filled(Shape{}.line(square(1)).set(), rule()), rule()) == FillProblem::NotCurves);
+    LIBERAFX_CHECK(refusal(circle(1000).set(), rule(.002f, .01f)) == FillProblem::TooMany);
+    LIBERAFX_CHECK(refusal(Shape{}.line(square(1000)).set(), rule(.002f, .01f)) == FillProblem::TooMany);
+    LIBERAFX_CHECK(refusal(Shape{}.line(square(1)).set(), rule(0)) == FillProblem::None); // settings out of range
+    LIBERAFX_CHECK(refusal(Shape{}.line(square(1)).set(), rule(std::numeric_limits<float>::quiet_NaN())) == FillProblem::None);
+}
+
+static auto step(const PointSet& lines, const MeshRule& settings) -> Step
+{
+    auto out = Step{};
+    out.operation = Operation::PointSet;
+    out.mesh = settings;
+    LIBERAFX_CHECK(describeMesh(*filled(lines, settings), out.mesh) == Result::Ok && out.mesh.fill == 1 && out.mesh.precision == settings.precision);
+    return out;
+}
+
+static auto create(const std::vector<Step>& steps, const PointSet& lines, Plan& plan) -> Instance
+{
+    auto points = Points{};
+    points.curve = &lines;
+    auto failure = Failure{};
+    auto counts = Counts{};
+    const auto count = static_cast<std::uint32_t>(steps.size());
+    LIBERAFX_CHECK(Plan::create(steps.data(), count, {}, plan, &failure, &points, 1) == Result::Ok);
+    LIBERAFX_CHECK(predict(steps.data(), count, {}, counts) == Result::Ok);
+    auto out = Instance{};
+    LIBERAFX_CHECK(Instance::create(plan, out) == Result::Ok);
+    LIBERAFX_CHECK(out.view().vertexCount <= counts.vertices && out.view().indexCount <= counts.indices);
+    LIBERAFX_CHECK(out.statistics().planBytes + out.statistics().instanceBytes <= counts.retainedBytes);
+    return out;
+}
+
+// In a plan the surface is a model like any other: it gets thickness, and two Fills read the same lines in two ways.
+static void inAPlan()
+{
+    const auto lines = Shape{}.line(square(1)).line(square(.5f)).set();
+    auto every = rule();
+    every.everyInnerLine = 1;
+    auto steps = std::vector<Step>{step(lines, every)};
+    auto thick = Step{};
+    thick.operation = Operation::Modifier;
+    thick.inputCount = 1;
+    thick.modifier.kind = LIBERA_MOD_SOLIDIFY;
+    thick.modifier.flags = LIBERA_MOD_ENABLED;
+    thick.modifier.count = 1;
+    thick.modifier.values[0] = .2f;
+    steps.push_back(thick);
+    auto plan = Plan{};
+    const auto ring = create(steps, lines, plan);
+    const auto view = ring.view();
+    LIBERAFX_CHECK(near(view.boundsMax[2] - view.boundsMin[2], .2));
+    // Two faces of 8 points and 8 triangles each, and 8 sides.
+    LIBERAFX_CHECK(view.vertexCount == 2 * 8 + 8 * 4 && view.indexCount == (2 * 8 + 8 * 2) * 3);
+
+    auto both = std::vector<Step>{step(lines, rule()), step(lines, every), Step{}};
+    both[2].operation = Operation::Merge;
+    both[2].inputCount = 2;
+    both[2].inputs[1] = 1;
+    auto merged = Plan{};
+    const auto two = create(both, lines, merged);
+    LIBERAFX_CHECK(two.view().vertexCount == filled(lines, rule())->count(Domain::Point) + 8);
+}
+
+// Many copies of an effect fill once: while a plan lives, the same lines give the same surface, also through a copy of the set.
+static void sharedByCopies()
+{
+    const auto lines = Shape{}.line(square(1)).set();
+    const auto copy = PointSet{lines};
+    auto one = Plan{}, two = Plan{};
+    {
+        const auto first = create({step(lines, rule())}, lines, one);
+        const auto again = filled(copy, rule());
+        LIBERAFX_CHECK(again->geometry() == filled(lines, rule())->geometry());
+        const auto second = create({step(copy, rule())}, copy, two);
+        LIBERAFX_CHECK(first.view().definitionId == second.view().definitionId);
+    }
+    auto other = rule();
+    other.flip = 1;
+    LIBERAFX_CHECK(filled(lines, other)->geometry() != filled(lines, rule())->geometry());
+    // Lines of the same shape that were made again are other lines for the plan; the result is the same.
+    const auto made = Shape{}.line(square(1)).set();
+    LIBERAFX_CHECK(filled(made, rule())->count(Domain::Point) == 4);
+}
+
+static void wrongPoints()
+{
+    const auto lines = Shape{}.line(square(1)).set();
+    const auto good = step(lines, rule());
+    auto plan = Plan{};
+    auto failure = Failure{};
+    auto points = Points{};
+    LIBERAFX_CHECK(Plan::create(&good, 1, {}, plan, &failure, &points, 1) == Result::InvalidArgument && failure.problem == Problem::Points);
+    const auto other = circle(1).set(); // not the lines that were described
+    points.curve = &other;
+    LIBERAFX_CHECK(Plan::create(&good, 1, {}, plan, &failure, &points, 1) == Result::InvalidArgument && failure.problem == Problem::Points);
+    auto unknown = good;
+    unknown.mesh = rule();
+    points.curve = &lines;
+    LIBERAFX_CHECK(Plan::create(&unknown, 1, {}, plan, &failure, &points, 1) == Result::InvalidArgument && failure.problem == Problem::Points);
+}
+
+}
+
+int main()
+{
+    using namespace fill_step_tests;
+    frontAndPicture();
+    holesAndNotes();
+    precisionAndInnerPoints();
+    planes();
+    refusals();
+    inAPlan();
+    sharedByCopies();
+    wrongPoints();
+    std::cout << "fill step: all tests passed" << std::endl;
+}

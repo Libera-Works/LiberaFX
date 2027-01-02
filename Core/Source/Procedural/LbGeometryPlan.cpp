@@ -48,7 +48,9 @@ static auto planBytes(const PlanData& plan) -> std::uint64_t
     for (auto i = std::size_t{}; i < plan.meshes.size(); ++i)
     {
         const auto& mesh = plan.meshes[i];
-        bytes += mesh.path ? sweepPathBytes(plan.steps[plan.layout.nodes[i].step].sweep) : 0;
+        const auto& step = plan.steps[plan.layout.nodes[i].step];
+        bytes += plan.given[i].mesh ? fillBytes(step.mesh) : 0;
+        bytes += mesh.path ? sweepPathBytes(step.sweep) : 0;
         if (mesh.topology && plan.layout.nodes[i].mapping != Mapping::Same)
         {
             const auto& t = *mesh.topology;
@@ -72,6 +74,26 @@ struct PointSets {
     auto of(const Step& step) const -> const Points& { return sets[slotOf(step)]; }
 };
 
+// Whether the mesh is the one that the rule was described with.
+static auto fits(const MeshRule& rule, const point_set::PointSet& mesh) -> bool
+{
+    return !mesh.lines() && !mesh.animated() && mesh.count(point_set::Domain::Point) == rule.points &&
+        mesh.count(point_set::Domain::Primitive) == rule.triangles;
+}
+
+static auto giveMesh(const MeshRule& rule, const Points& points, GivenPoints& given) -> Result
+{
+    if (rule.fill == 0)
+    {
+        given.mesh = std::make_shared<const point_set::PointSet>(*points.mesh);
+        return Result::Ok;
+    }
+    auto notes = FillNotes{};
+    given.curve = std::make_shared<point_set::PointSet>(*points.curve);
+    const auto status = fillCurves(*points.curve, rule, given.mesh, notes);
+    return status != Result::Ok || fits(rule, *given.mesh) ? status : Result::InvalidArgument;
+}
+
 static auto vectorAt(const float* values, std::uint32_t i) -> model::Vec3
 {
     return {values[i * 3], values[i * 3 + 1], values[i * 3 + 2]};
@@ -84,10 +106,11 @@ static auto checkPoints(const Step* steps, std::uint32_t count, bool moving, con
     {
         if (takesMesh(steps[i]) && !moving)
         {
-            const auto* mesh = points.sets != nullptr && steps[i].mesh.slot < points.count ? points.of(steps[i]).mesh : nullptr;
-            if (mesh == nullptr || steps[i].mesh.points == 0 || mesh->lines() || mesh->curve() || mesh->animated() ||
-                mesh->count(point_set::Domain::Point) != steps[i].mesh.points ||
-                mesh->count(point_set::Domain::Primitive) != steps[i].mesh.triangles)
+            const auto& rule = steps[i].mesh;
+            const auto there = points.sets != nullptr && rule.slot < points.count && rule.points != 0;
+            const auto* mesh = there ? points.of(steps[i]).mesh : nullptr;
+            const auto* lines = there ? points.of(steps[i]).curve : nullptr;
+            if (rule.fill != 0 ? lines == nullptr || !lines->curve() : mesh == nullptr || mesh->curve() || !fits(rule, *mesh))
             {
                 failure = {Problem::Points, i};
                 return Result::InvalidArgument;
@@ -232,7 +255,12 @@ static auto build(const Step* steps, std::uint32_t count, const Limits& limits, 
         }
         if (takesMesh(step))
         {
-            plan->given[i].mesh = std::make_shared<const point_set::PointSet>(*points.of(step).mesh);
+            const auto given = giveMesh(step.mesh, points.of(step), plan->given[i]);
+            if (given != Result::Ok)
+            {
+                failure = {given == Result::InsufficientWork ? Problem::Limit : Problem::Points, node.step};
+                return given;
+            }
         }
         const auto built = buildMesh(*plan, i, step, scratch, plan->meshes[i]);
         if (built != Result::Ok)
@@ -308,11 +336,12 @@ static auto holdsPoints(const PlanData& plan, const PointSets& points) -> bool
         {
             return false;
         }
-        if (node.used && takesMesh(step) && !plan.given[i].mesh->shares(*points.of(step).mesh))
+        if (node.used && takesMesh(step) && step.mesh.fill == 0 && !plan.given[i].mesh->shares(*points.of(step).mesh))
         {
             return false;
         }
-        if (node.used && takesCurve(step, false) && plan.given[i].curve->geometry() != points.of(step).curve->geometry())
+        const auto lines = takesCurve(step, false) || (takesMesh(step) && step.mesh.fill != 0);
+        if (node.used && lines && plan.given[i].curve->geometry() != points.of(step).curve->geometry())
         {
             return false;
         }

@@ -433,6 +433,14 @@ auto PointSet::curveKnots(std::uint32_t strip) const noexcept -> std::uint32_t {
     return geometry_->curve ? partOf(*geometry_->curve, geometry_->areaEnd, geometry_->points, strip).knots : 0;
 }
 
+auto PointSet::curveControls(std::uint32_t strip, std::uint32_t segment, double (&output)[12]) const noexcept -> bool {
+    if (!geometry_->curve) return false;
+    const auto part = partOf(*geometry_->curve, geometry_->areaEnd, geometry_->points, strip);
+    if (segment >= part.segments) return false;
+    std::copy_n(geometry_->curve->controls[part.segment + segment].data(), 12, output);
+    return true;
+}
+
 auto PointSet::curveCorner(std::uint32_t strip, std::uint32_t knot, CurveCorner& output) const noexcept -> bool {
     if (!geometry_->curve) return false;
     const auto& curve = *geometry_->curve;
