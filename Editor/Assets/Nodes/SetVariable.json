@@ -8,6 +8,7 @@
   "descriptionKey": "Variable.Description.SetVariable",
   "groupNameKey": "Editor.NodeGroup.Logic",
   "group": "Logic",
+  "order": 1510,
   "keywords": [
     "write variable",
     "local variable",

@@ -5,6 +5,7 @@
   "kind": "GameIoRuntimeOutputSignal",
   "name": "Game I/O Output Signal Runtime",
   "group": "Internal runtime",
+  "order": 1210,
   "portType": "Signal",
   "portCategory": "Signal",
   "places": { "default": "usable", "cpuRender": "unusable", "customTopology": "unusable", "pointAttributes": "unusable", "previewMotion": "unusable", "field": "unusable", "localField": "unusable" },

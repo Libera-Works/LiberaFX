@@ -7,6 +7,7 @@
   "name": "CPU Light Renderer",
   "displayNameKey": "Editor.Node.CpuParticleLightRenderer",
   "group": "Rendering",
+  "order": 3990,
   "rendererTarget": "Cpu",
   "rendererCards": {
     "cpuParticle": { "name": "CPU Light Renderer", "displayNameKey": "Editor.Node.CpuParticleLightRenderer", "targets": ["framebuffer"] },

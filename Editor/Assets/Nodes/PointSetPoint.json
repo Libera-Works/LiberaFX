@@ -7,6 +7,7 @@
   "displayNameKey": "PointSet.Node.Point",
   "descriptionKey": "PointSet.Help.Point",
   "group": "Point Attributes",
+  "order": 220,
   "groupNameKey": "PointSet.Attributes.Group",
   "portType": "Float",
   "portCategory": "Parameter",

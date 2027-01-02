@@ -8,6 +8,7 @@
   "descriptionKey": "Variable.Description.ReadVariable",
   "groupNameKey": "Editor.NodeGroup.Logic",
   "group": "Logic",
+  "order": 1490,
   "keywords": [
     "get variable",
     "local variable",

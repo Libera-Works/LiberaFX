@@ -7,6 +7,7 @@
   "displayNameKey": "Editor.Node.WorldFieldCollectParticles",
   "descriptionKey": "Field.Help.CollectParticles",
   "group": "Field",
+  "order": 360,
   "groupNameKey": "Field.Group",
   "portType": "Float",
   "portCategory": "Parameter",

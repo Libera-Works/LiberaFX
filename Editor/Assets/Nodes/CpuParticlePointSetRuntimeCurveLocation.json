@@ -5,6 +5,7 @@
   "kind": "CpuParticlePointSetRuntimeCurveLocation",
   "name": "CpuParticlePointSetRuntimeCurveLocation",
   "group": "CPU Particles",
+  "order": 4770,
   "portType": "Location",
   "portCategory": "Parameter", "places": { "default": "usable", "field": "unusable", "localField": "unusable" },
   "inputPorts": [

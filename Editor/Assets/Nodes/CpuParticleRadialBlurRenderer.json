@@ -7,6 +7,7 @@
   "name": "CPU Radial Blur Renderer",
   "displayNameKey": "Editor.Node.CpuParticleRadialBlurRenderer",
   "group": "Rendering",
+  "order": 4000,
   "rendererTarget": "Cpu",
   "rendererCards": {
     "cpuParticle": { "name": "CPU Radial Blur Renderer", "displayNameKey": "Editor.Node.CpuParticleRadialBlurRenderer", "targets": ["framebuffer"] },

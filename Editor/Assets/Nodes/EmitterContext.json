@@ -5,6 +5,7 @@
   "kind": "EmitterContext",
   "name": "Emitter Context",
   "group": "Emission",
+  "order": 1530,
   "portType": "Float",
   "portCategory": "Parameter",
   "places": { "emission": "usable" },

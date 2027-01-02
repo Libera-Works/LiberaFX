@@ -6,6 +6,7 @@
   "descriptionKey": "NodeHelp.Abs.Vector",
   "name": "AbsVector3",
   "group": "Vectors",
+  "order": 2900,
   "portType": "FloatX3",
   "portCategory": "Parameter",
   "places": { "default": "usable", "gpuRender": "usable" },

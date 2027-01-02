@@ -7,6 +7,7 @@
   "displayNameKey": "PointSet.Node.Events",
   "descriptionKey": "PointSet.Help.Events",
   "group": "Point Sets",
+  "order": 130,
   "groupNameKey": "PointSet.Group",
   "portType": "Model",
   "portCategory": "Parameter",

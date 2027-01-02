@@ -8,6 +8,7 @@
   "descriptionKey": "ValueLogic.Description.Branch",
   "groupNameKey": "Editor.NodeGroup.Logic",
   "group": "Logic",
+  "order": 1450,
   "keywords": ["if", "condition", "gate", "quality branch", "分岐", "条件", "もし", "品質による分岐"],
   "portType": "Signal",
   "portCategory": "Signal",

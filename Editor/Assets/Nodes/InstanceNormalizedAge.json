@@ -7,6 +7,7 @@
   "descriptionKey": "NodeHelp.InstanceNormalizedAge",
   "displayNameKey": "Editor.Node.InstanceNormalizedAge",
   "group": "Lifecycle",
+  "order": 1650,
   "groupNameKey": "Editor.NodeGroup.Lifecycle",
   "portType": "Float",
   "portCategory": "Parameter",

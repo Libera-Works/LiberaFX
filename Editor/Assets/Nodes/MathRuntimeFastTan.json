@@ -5,6 +5,7 @@
   "kind": "MathRuntimeFastTan",
   "name": "MathRuntimeFastTan",
   "group": "Math Runtime",
+  "order": 3120,
   "portType": "Float",
   "portCategory": "Parameter",
   "places": {

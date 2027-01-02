@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1, "typeId": "b0af61d2-29f6-4cc9-a71e-00000000000d",
   "namespace": "LiberaFx", "kind": "MatrixRuntimeDecomposeValid", "name": "Internal Decompose Valid",
-  "group": "Matrix Runtime", "portType": "Float", "portCategory": "Parameter",
+  "group": "Matrix Runtime", "order": 3650, "portType": "Float", "portCategory": "Parameter",
   "runtime": { "kind": "custom", "abiVersion": 1, "execution": "parameter" },
   "inputPorts": [
     { "id": "row0", "name": "Row 0", "portType": "FloatX4", "defaultValue": [1,0,0,0] },

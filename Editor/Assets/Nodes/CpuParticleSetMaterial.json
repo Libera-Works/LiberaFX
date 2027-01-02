@@ -5,6 +5,7 @@
   "kind": "CpuParticleSetMaterial",
   "name": "Set Material Param",
   "group": "CPU Particles",
+  "order": 4010,
   "descriptionKey": "Cpu.Help.SetMaterial",
   "groupNameKey": "Editor.NodeGroup.CpuParticles",
   "portType": "Signal",

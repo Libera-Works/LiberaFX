@@ -6,6 +6,7 @@
   "name": "Direct Draw",
   "displayNameKey": "Editor.Node.DirectDraw",
   "group": "Rendering",
+  "order": 700,
   "groupNameKey": "Assets.Rendering",
   "descriptionKey": "DirectDraw.Help",
   "portType": "Float",

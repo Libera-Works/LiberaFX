@@ -6,6 +6,7 @@
   "name": "Attribute Graph",
   "displayNameKey": "Layers.Attribute",
   "group": "Layers",
+  "order": 80,
   "portType": "Float",
   "portCategory": "Parameter",
   "places": { "effect": "usable" }

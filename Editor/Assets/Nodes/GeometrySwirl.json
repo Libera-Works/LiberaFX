@@ -7,6 +7,7 @@
   "displayNameKey": "Procedural.Modifier.Swirl",
   "descriptionKey": "Procedural.ModifierDesc.Swirl",
   "group": "Procedural",
+  "order": 5690,
   "groupNameKey": "Procedural.Group",
   "portType": "Geometry",
   "portCategory": "Parameter",

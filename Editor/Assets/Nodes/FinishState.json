@@ -7,6 +7,7 @@
   "displayNameKey": "Lifecycle.FinishState",
   "descriptionKey": "Lifecycle.FinishStateHelp",
   "group": "Lifecycle",
+  "order": 1820,
   "groupNameKey": "Editor.NodeGroup.Lifecycle",
   "portType": "Bool",
   "portCategory": "Parameter",

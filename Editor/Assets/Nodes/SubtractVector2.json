@@ -8,6 +8,7 @@
   "displayNameKey": "Vectors.Node.SubtractVector2",
   "groupNameKey": "Vectors.Group",
   "group": "Vectors",
+  "order": 2160,
   "portType": "FloatX2",
   "portCategory": "Parameter",
   "places": { "default": "usable", "gpuRender": "usable" },

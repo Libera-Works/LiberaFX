@@ -7,6 +7,7 @@
   "displayNameKey": "Emission.Node.BurstPerEvent",
   "descriptionKey": "Emission.Help.BurstPerEvent",
   "group": "Emission",
+  "order": 1920,
   "portType": "Float",
   "portCategory": "Parameter",
   "places": { "emission": "usable" },

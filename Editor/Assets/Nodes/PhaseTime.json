@@ -7,6 +7,7 @@
   "displayNameKey": "Lifecycle.PhaseTime",
   "descriptionKey": "Lifecycle.PhaseReadHelp",
   "group": "Lifecycle",
+  "order": 1260,
   "groupNameKey": "Editor.NodeGroup.Lifecycle",
   "portType": "Float",
   "portCategory": "Parameter",

@@ -8,6 +8,7 @@
   "displayNameKey": "Matrix.Node.Owner",
   "groupNameKey": "Matrix.Group",
   "group": "Matrices / Transforms",
+  "order": 3310,
   "portType": "Matrix",
   "portCategory": "Parameter",
   "places": { "effect": "usable", "spawnable": "usable", "localField": "usable", "constraint": "usable", "attribute": "usable" },

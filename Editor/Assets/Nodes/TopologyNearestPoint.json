@@ -7,6 +7,7 @@
   "displayNameKey": "Editor.Node.TopologyNearestPoint",
   "descriptionKey": "Topology.Help.NearestPoint",
   "group": "Custom Topology",
+  "order": 660,
   "groupNameKey": "Topology.Custom.Group",
   "portType": "Float",
   "portCategory": "Parameter",

@@ -7,6 +7,7 @@
   "name": "CPU Particle Model Draw",
   "displayNameKey": "Editor.Node.CpuParticleModelDraw",
   "group": "Rendering",
+  "order": 3960,
   "rendererTarget": "Cpu",
   "rendererCards": {
     "cpuParticle": { "name": "CPU Model Renderer", "displayNameKey": "Editor.Node.CpuParticleModelDraw", "targets": ["framebuffer", "renderTexture"] },

@@ -7,6 +7,7 @@
   "displayNameKey": "PointSet.Node.EmitFromShape",
   "descriptionKey": "PointSet.Help.EmitFromShape",
   "group": "Emitters",
+  "order": 4680,
   "groupNameKey": "Editor.NodeGroup.Emitters",
   "portType": "FloatX3",
   "portCategory": "Parameter",

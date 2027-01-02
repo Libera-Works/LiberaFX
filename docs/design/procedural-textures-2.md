@@ -572,7 +572,7 @@ Each stage lands alone with green tests. A letter is one agent's work. Engine sm
 | **N** Noise functions | The seven functions in a new file, with tests as C++ | New `Core/Shared/Shaders/Procedural/PixelNoise.lsl`, `Core/tests/Procedural` | Nothing |
 | **E** Editor parts | Picture list, ramp editor with many keys, curve on a card, 2 × 2 tiles, PNG, cost marks (first with made-up numbers) | `Editor/Views/Procedural`, new view files | Nothing |
 | **A + B** join | One merge; measured times set the registers and the two cost borders | | A, B |
-| **C** Displace and Curve | Two nodes, and the ramp with many keys | `ImageNodeCatalog.cs`, `ProceduralResourceSchema.cs`, node JSON, interpreter | A + B |
+| **C** Displace and Curve | Two nodes, and the ramp with many keys | `ProceduralResourceSchema.cs`, node JSON, interpreter | A + B |
 | **D** Noise card | The node, presets, seed pin, scroll; the old six noise nodes convert once and go | The same catalogue files, `PixelNoise.lsl` import, samples | A + B, N |
 | **F** Limits | 8,192 textures, `Limits.json`, texts, the docs page | `Limits.json`, `ProceduralResourceSchema.cs`, engine texture creation | A + B |
 | **G** Images | 16 images in one material; Unreal materials are rebuilt once | Snippets, engine binding code, 24 `M_Procedural_*` assets | A + B |

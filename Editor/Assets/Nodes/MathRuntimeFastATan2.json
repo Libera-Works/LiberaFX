@@ -5,6 +5,7 @@
   "kind": "MathRuntimeFastATan2",
   "name": "MathRuntimeFastATan2",
   "group": "Math Runtime",
+  "order": 3150,
   "portType": "Float",
   "portCategory": "Parameter",
   "places": {

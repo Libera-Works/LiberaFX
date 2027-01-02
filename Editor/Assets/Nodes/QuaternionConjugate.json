@@ -2,7 +2,7 @@
   "schemaVersion": 1, "typeId": "9bd7a620-c8e1-4f35-a962-000000000004",
   "namespace": "LiberaFx", "kind": "QuaternionConjugate", "name": "Quaternion Conjugate",
   "displayNameKey": "QuaternionRandom.Node.QuaternionConjugate", "descriptionKey": "QuaternionRandom.Help.QuaternionConjugate",
-  "group": "Quaternion", "groupNameKey": "QuaternionRandom.Group.Quaternion", "portType": "FloatX4", "portCategory": "Parameter",
+  "group": "Quaternion", "order": 3760, "groupNameKey": "QuaternionRandom.Group.Quaternion", "portType": "FloatX4", "portCategory": "Parameter",
   "places": { "default": "usable", "gpuRender": "usable" },
   "runtime": { "kind": "custom", "abiVersion": 1, "execution": "parameter" },
   "inputPorts": [{ "id": "q", "call": "quaternion", "name": "Quaternion XYZW" }], "outputPorts": [{ "id": "value", "name": "Quaternion XYZW" }],

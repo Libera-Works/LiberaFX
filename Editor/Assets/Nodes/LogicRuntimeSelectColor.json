@@ -5,6 +5,7 @@
   "kind": "LogicRuntimeSelectColor", "call": "selectColor",
   "name": "Internal Select of two (Color)",
   "group": "Logic Runtime",
+  "order": 1410,
   "portType": "Color",
   "portCategory": "Parameter",
   "places": {

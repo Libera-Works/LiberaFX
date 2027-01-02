@@ -7,6 +7,7 @@
   "displayNameKey": "Editor.Node.WorldFieldProcedural",
   "descriptionKey": "Field.Help.Procedural",
   "group": "Field",
+  "order": 430,
   "groupNameKey": "Field.Group",
   "portType": "Float",
   "portCategory": "Parameter",

@@ -128,7 +128,7 @@ public static partial class EffectReader
 
         private (GraphNodeDefinition? Definition, GraphNodeKind Kind) IdentifyCode(EffectLine line)
         {
-            if (IsPicture(owner) && line.Form == LineForm.Call && EffectCalls.Find(line.Word) is var called && (called is null || !ImageNodeCatalog.Has(called.Kind) && CodeText.Refusal(called) is null))
+            if (IsPicture(owner) && line.Form == LineForm.Call && EffectCalls.Find(line.Word) is var called && (called is null || !PictureTypes.Has(called.Kind) && CodeText.Refusal(called) is null))
                 throw LineParser.Error(line.WordColumn, CodePictures.NoCall(line.Word));
             if (line.Form == LineForm.Call && line.Word == EffectCalls.Unknown) throw LineParser.Error(line.WordColumn, $"There is no call '{line.Word}'.");
             (GraphNodeDefinition? Definition, GraphNodeKind Kind) found;

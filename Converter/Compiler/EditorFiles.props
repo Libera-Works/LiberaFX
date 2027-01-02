@@ -22,7 +22,6 @@
     <LiberaFxCompilerFile Include="$(MSBuildThisFileDirectory)..\..\Editor\Models\Graph\ColorKeysParameter.cs" />
     <LiberaFxCompilerFile Include="$(MSBuildThisFileDirectory)..\..\Editor\Models\Graph\CommentImage.cs" />
     <LiberaFxCompilerFile Include="$(MSBuildThisFileDirectory)..\..\Editor\Models\Graph\CoreCurve.cs" />
-    <LiberaFxCompilerFile Include="$(MSBuildThisFileDirectory)..\..\Editor\Models\Graph\CpuParticleNodeCatalog.cs" />
     <LiberaFxCompilerFile Include="$(MSBuildThisFileDirectory)..\..\Editor\Models\Graph\CpuParticleSchema.cs" />
     <LiberaFxCompilerFile Include="$(MSBuildThisFileDirectory)..\..\Editor\Models\Graph\CurveLutSettings.cs" />
     <LiberaFxCompilerFile Include="$(MSBuildThisFileDirectory)..\..\Editor\Models\Graph\CurveParameter.cs" />
@@ -50,7 +49,6 @@
     <LiberaFxCompilerFile Include="$(MSBuildThisFileDirectory)..\..\Editor\Models\Graph\GameTags.cs" />
     <LiberaFxCompilerFile Include="$(MSBuildThisFileDirectory)..\..\Editor\Models\Graph\GeometryBudget.cs" />
     <LiberaFxCompilerFile Include="$(MSBuildThisFileDirectory)..\..\Editor\Models\Graph\GeometryGraphEdits.cs" />
-    <LiberaFxCompilerFile Include="$(MSBuildThisFileDirectory)..\..\Editor\Models\Graph\GeometryNodeCatalog.cs" />
     <LiberaFxCompilerFile Include="$(MSBuildThisFileDirectory)..\..\Editor\Models\Graph\GeometrySweep.cs" />
     <LiberaFxCompilerFile Include="$(MSBuildThisFileDirectory)..\..\Editor\Models\Graph\GlobalGameIo.cs" />
     <LiberaFxCompilerFile Include="$(MSBuildThisFileDirectory)..\..\Editor\Models\Graph\GlobalGameIoCard.cs" />
@@ -78,7 +76,6 @@
     <LiberaFxCompilerFile Include="$(MSBuildThisFileDirectory)..\..\Editor\Models\Graph\GroupBoundarySchema.cs" />
     <LiberaFxCompilerFile Include="$(MSBuildThisFileDirectory)..\..\Editor\Models\Graph\GroupExposedItem.cs" />
     <LiberaFxCompilerFile Include="$(MSBuildThisFileDirectory)..\..\Editor\Models\Graph\GroupPlaces.cs" />
-    <LiberaFxCompilerFile Include="$(MSBuildThisFileDirectory)..\..\Editor\Models\Graph\ImageNodeCatalog.cs" />
     <LiberaFxCompilerFile Include="$(MSBuildThisFileDirectory)..\..\Editor\Models\Graph\InnerGameIoLowering.cs" />
     <LiberaFxCompilerFile Include="$(MSBuildThisFileDirectory)..\..\Editor\Models\Graph\InstanceMatrixLowering.cs" />
     <LiberaFxCompilerFile Include="$(MSBuildThisFileDirectory)..\..\Editor\Models\Graph\LiberaTags.cs" />
@@ -125,7 +122,6 @@
     <LiberaFxCompilerFile Include="$(MSBuildThisFileDirectory)..\..\Editor\Models\Graph\ProjectRenderers.cs" />
     <LiberaFxCompilerFile Include="$(MSBuildThisFileDirectory)..\..\Editor\Models\Graph\QualityLevels.cs" />
     <LiberaFxCompilerFile Include="$(MSBuildThisFileDirectory)..\..\Editor\Models\Graph\QuaternionConstantLowering.cs" />
-    <LiberaFxCompilerFile Include="$(MSBuildThisFileDirectory)..\..\Editor\Models\Graph\QuaternionRandomNodeCatalog.cs" />
     <LiberaFxCompilerFile Include="$(MSBuildThisFileDirectory)..\..\Editor\Models\Graph\RendererBounds.cs" />
     <LiberaFxCompilerFile Include="$(MSBuildThisFileDirectory)..\..\Editor\Models\Graph\RendererCards.cs" />
     <LiberaFxCompilerFile Include="$(MSBuildThisFileDirectory)..\..\Editor\Models\Graph\RendererInputs.cs" />

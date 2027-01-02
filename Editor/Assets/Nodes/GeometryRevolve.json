@@ -7,6 +7,7 @@
   "displayNameKey": "Procedural.Modifier.Revolve",
   "descriptionKey": "Procedural.ModifierDesc.Revolve",
   "group": "Procedural",
+  "order": 5820,
   "groupNameKey": "Procedural.Group",
   "portType": "Geometry",
   "portCategory": "Parameter",

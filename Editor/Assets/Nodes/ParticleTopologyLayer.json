@@ -6,6 +6,7 @@
   "name": "Topology Graph",
   "displayNameKey": "Layers.ParticleTopology",
   "group": "Layers",
+  "order": 320,
   "portType": "Float",
   "portCategory": "Parameter",
   "places": { "particle": "usable" }

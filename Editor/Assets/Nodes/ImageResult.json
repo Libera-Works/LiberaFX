@@ -7,6 +7,7 @@
   "displayNameKey": "Procedural.Result",
   "descriptionKey": "Procedural.ResultHint",
   "group": "Procedural",
+  "order": 5630,
   "groupNameKey": "Procedural.Group",
   "portType": "FloatX4",
   "portCategory": "Parameter",

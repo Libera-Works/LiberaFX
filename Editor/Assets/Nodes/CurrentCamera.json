@@ -7,6 +7,7 @@
   "displayNameKey": "Modules.CurrentCamera.Name",
   "descriptionKey": "Modules.CurrentCamera.Help",
   "group": "Orientation",
+  "order": 3330,
   "groupNameKey": "Modules.Category.Orientation",
   "portType": "Matrix",
   "portCategory": "Parameter",

@@ -3,7 +3,7 @@
   "typeId": "4e7d6a10-5c1f-4b7e-9a10-000000000003",
   "namespace": "LiberaFx", "kind": "RenderParticleCustom", "name": "Render Particle Custom",
   "displayNameKey": "RenderGraph.Node.ParticleCustom", "descriptionKey": "RenderGraph.Help.ParticleCustom",
-  "group": "Render Graph", "groupNameKey": "RenderGraph.Group",
+  "group": "Render Graph", "order": 3410, "groupNameKey": "RenderGraph.Group",
   "portType": "Float", "portCategory": "Parameter",
   "places": { "cpuRender": "usable", "gpuRender": "usable", "gpuStage": "unusable" },
   "inputPorts": [],

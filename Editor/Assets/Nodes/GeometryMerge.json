@@ -7,6 +7,7 @@
   "displayNameKey": "Procedural.GeometryMerge",
   "descriptionKey": "Procedural.GeometryMergeDesc",
   "group": "Procedural",
+  "order": 5780,
   "groupNameKey": "Procedural.Group",
   "portType": "Geometry",
   "portCategory": "Parameter",

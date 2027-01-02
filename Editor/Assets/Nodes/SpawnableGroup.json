@@ -9,6 +9,7 @@
   "descriptionKey": "Editor.NodeHelp.SpawnableGroup",
   "groupNameKey": "Editor.NodeGroup.Graphs",
   "group": "Graph nodes",
+  "order": 910,
   "portType": "Signal",
   "portCategory": "Signal",
   "places": { "effect": "usable", "spawnable": "usable" },

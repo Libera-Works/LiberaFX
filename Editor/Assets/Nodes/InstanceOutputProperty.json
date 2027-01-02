@@ -7,6 +7,7 @@
   "displayNameKey": "Editor.Node.InstanceOutputProperty",
   "groupNameKey": "Editor.NodeGroup.InstanceGameIO",
   "group": "Instance Game I/O",
+  "order": 1150,
   "portType": "Float",
   "portCategory": "Parameter",
   "places": { "spawnable": "usable" },

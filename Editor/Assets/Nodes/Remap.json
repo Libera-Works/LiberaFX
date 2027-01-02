@@ -10,6 +10,7 @@
     "Map Range"
   ],
   "group": "Math",
+  "order": 3170,
   "portType": "Float",
   "portCategory": "Parameter",
   "places": {

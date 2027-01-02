@@ -7,6 +7,7 @@
   "displayNameKey": "Procedural.Pixel.ParticleAge",
   "descriptionKey": "Procedural.PixelDesc.ParticleAge",
   "group": "Procedural",
+  "order": 5190,
   "groupNameKey": "Procedural.Group",
   "portType": "FloatX4",
   "portCategory": "Parameter",

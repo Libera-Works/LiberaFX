@@ -9,6 +9,7 @@
   "descriptionKey": "Gpu.Help.Container",
   "groupNameKey": "Gpu.Group",
   "group": "GPU",
+  "order": 30,
   "portType": "Float",
   "portCategory": "Parameter",
   "needs": ["gpuParticles"],

@@ -6,6 +6,7 @@
   "name": "Pow",
   "descriptionKey": "ScalarMath.Help.Pow",
   "group": "Math",
+  "order": 2570,
   "portType": "Float",
   "portCategory": "Parameter",
   "places": {

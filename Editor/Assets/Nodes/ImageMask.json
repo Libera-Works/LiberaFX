@@ -8,6 +8,7 @@
   "descriptionKey": "Procedural.PixelDesc.Mask",
   "keywords": ["Swizzle"],
   "group": "Procedural",
+  "order": 5560,
   "groupNameKey": "Procedural.Group",
   "portType": "FloatX4",
   "portCategory": "Parameter",

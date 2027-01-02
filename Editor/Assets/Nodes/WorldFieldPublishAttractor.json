@@ -7,6 +7,7 @@
   "displayNameKey": "Editor.Node.WorldFieldPublishAttractor",
   "descriptionKey": "Field.Help.PublishAttractor",
   "group": "Field",
+  "order": 370,
   "groupNameKey": "Field.Group",
   "portType": "Float",
   "portCategory": "Parameter",

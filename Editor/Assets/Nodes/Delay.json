@@ -7,6 +7,7 @@
   "displayNameKey": "Editor.Node.Delay",
   "descriptionKey": "Editor.NodeHelp.Delay",
   "group": "Lifecycle",
+  "order": 1670,
   "groupNameKey": "Editor.NodeGroup.Lifecycle",
   "portType": "Signal",
   "portCategory": "Signal",

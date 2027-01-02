@@ -7,6 +7,7 @@
   "displayNameKey": "Emission.Node.EventOfParticle",
   "descriptionKey": "Emission.Help.EventOfParticle",
   "group": "Emitters",
+  "order": 1930,
   "groupNameKey": "Editor.NodeGroup.Emitters",
   "portType": "Location",
   "portCategory": "Parameter",

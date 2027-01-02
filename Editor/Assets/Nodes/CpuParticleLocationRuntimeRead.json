@@ -5,6 +5,7 @@
   "kind": "CpuParticleLocationRuntimeRead",
   "name": "CpuParticleLocationRuntimeRead",
   "group": "CPU Particles",
+  "order": 4750,
   "portType": "Location",
   "portCategory": "Parameter", "places": { "default": "usable", "field": "unusable", "localField": "unusable" },
   "inputPorts": [

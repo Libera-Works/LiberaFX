@@ -5,6 +5,7 @@
   "kind": "VariableRuntimeValue",
   "name": "VariableRuntimeValue",
   "group": "Internal",
+  "order": 1470,
   "portType": "FloatX4",
   "portCategory": "Parameter",
   "places": {

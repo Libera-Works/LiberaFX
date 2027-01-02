@@ -7,6 +7,7 @@
   "displayNameKey": "Procedural.Result",
   "descriptionKey": "Procedural.GeometryResultDesc",
   "group": "Procedural",
+  "order": 5830,
   "groupNameKey": "Procedural.Group",
   "portType": "Geometry",
   "portCategory": "Parameter",

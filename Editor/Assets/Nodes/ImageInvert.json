@@ -7,6 +7,7 @@
   "displayNameKey": "Procedural.Pixel.Invert",
   "descriptionKey": "Procedural.PixelDesc.Invert",
   "group": "Procedural",
+  "order": 5100,
   "groupNameKey": "Procedural.Group",
   "portType": "FloatX4",
   "portCategory": "Parameter",

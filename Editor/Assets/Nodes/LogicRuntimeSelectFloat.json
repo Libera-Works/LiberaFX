@@ -5,6 +5,7 @@
   "kind": "LogicRuntimeSelectFloat", "call": "selectScalar",
   "name": "Internal Select of two (Scalar)",
   "group": "Logic Runtime",
+  "order": 1370,
   "portType": "Float",
   "portCategory": "Parameter",
   "places": {

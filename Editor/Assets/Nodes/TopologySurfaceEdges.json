@@ -7,6 +7,7 @@
   "displayNameKey": "Editor.Node.TopologySurfaceEdges",
   "descriptionKey": "Topology.Help.SurfaceEdges",
   "group": "Topology",
+  "order": 610,
   "groupNameKey": "Topology.Group",
   "portType": "Topology",
   "portCategory": "Parameter",

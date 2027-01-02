@@ -6,6 +6,7 @@
   "name": "Constraint",
   "displayNameKey": "Layers.ParticleConstraint",
   "group": "Layers",
+  "order": 330,
   "portType": "Float",
   "portCategory": "Parameter",
   "places": { "particle": "usable" }

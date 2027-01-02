@@ -7,6 +7,7 @@
   "displayNameKey": "Procedural.Pixel.DistortionRing",
   "descriptionKey": "Procedural.PixelDesc.DistortionRing",
   "group": "Procedural",
+  "order": 5310,
   "groupNameKey": "Procedural.Group",
   "portType": "FloatX4",
   "portCategory": "Parameter",

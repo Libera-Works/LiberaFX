@@ -7,6 +7,7 @@
   "descriptionKey": "NodeHelp.EffectAge",
   "displayNameKey": "Editor.Node.EffectAge",
   "group": "Lifecycle",
+  "order": 1740,
   "groupNameKey": "Editor.NodeGroup.Lifecycle",
   "portType": "Float",
   "portCategory": "Parameter",

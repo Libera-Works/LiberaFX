@@ -9,6 +9,7 @@
   "displayNameKey": "Fluid3D.Node",
   "groupNameKey": "Gpu.Group",
   "group": "GPU",
+  "order": 50,
   "portType": "Float",
   "portCategory": "Parameter",
   "needs": ["fluids"],

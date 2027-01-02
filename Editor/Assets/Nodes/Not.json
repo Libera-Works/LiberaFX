@@ -8,6 +8,7 @@
   "descriptionKey": "ValueLogic.Description.Not",
   "groupNameKey": "Editor.NodeGroup.Logic",
   "group": "Logic",
+  "order": 1350,
   "keywords": ["!", "invert", "false", "否定", "反転", "ではない"],
   "portType": "Bool",
   "portCategory": "Parameter",

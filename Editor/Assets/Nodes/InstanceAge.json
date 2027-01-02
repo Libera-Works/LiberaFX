@@ -7,6 +7,7 @@
   "descriptionKey": "NodeHelp.InstanceAge",
   "displayNameKey": "Editor.Node.InstanceAge",
   "group": "Spawnable Group",
+  "order": 1630,
   "portType": "Float",
   "portCategory": "Parameter",
   "places": { "gpuRender": "usable", "gpuStage": "usable", "default": "usable", "previewMotion": "unusable" },

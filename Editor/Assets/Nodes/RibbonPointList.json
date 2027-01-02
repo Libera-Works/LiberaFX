@@ -8,6 +8,7 @@
   "descriptionKey": "Ribbon.ListDescription",
   "groupNameKey": "Ribbon.Group",
   "group": "Ribbon",
+  "order": 760,
   "portType": "RibbonPoints",
   "portCategory": "Parameter",
   "places": { "default": "usable", "cpuRender": "unusable", "customTopology": "unusable", "pointAttributes": "unusable", "previewMotion": "unusable", "field": "unusable", "localField": "unusable" },

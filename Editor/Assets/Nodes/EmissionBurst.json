@@ -8,6 +8,7 @@
   "displayNameKey": "Emission.Node.EmissionBurst",
   "descriptionKey": "Emission.Help.Burst",
   "group": "Emission",
+  "order": 1610,
   "portType": "Float",
   "portCategory": "Parameter",
   "places": { "emission": "usable" },

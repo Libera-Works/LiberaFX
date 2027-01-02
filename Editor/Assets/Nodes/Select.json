@@ -8,6 +8,7 @@
   "descriptionKey": "ValueLogic.Description.Select",
   "groupNameKey": "Editor.NodeGroup.Logic",
   "group": "Logic",
+  "order": 1440,
   "keywords": [
     "select",
     "if",

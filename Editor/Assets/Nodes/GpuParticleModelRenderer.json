@@ -7,6 +7,7 @@
   "displayNameKey": "RenderGraph.Node.GpuModel",
   "descriptionKey": "RenderGraph.Help.GpuModel",
   "group": "GPU",
+  "order": 3520,
   "groupNameKey": "Gpu.Group",
   "rendererTarget": "Gpu",
   "rendererCards": {

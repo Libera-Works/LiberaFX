@@ -5,6 +5,7 @@
   "kind": "LifecycleRuntimeNormalizedAge",
   "name": "Lifecycle Runtime Normalized Age",
   "group": "Internal runtime",
+  "order": 1760,
   "portType": "Float",
   "portCategory": "Parameter",
   "runtime": { "kind": "custom", "abiVersion": 1, "execution": "parameter" },

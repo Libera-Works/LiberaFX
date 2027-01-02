@@ -6,6 +6,7 @@
   "sharedNode": "CrossVector3",
   "descriptionKey": "Procedural.PixelDesc.Cross",
   "group": "Procedural",
+  "order": 5530,
   "groupNameKey": "Procedural.Group",
   "portType": "FloatX4",
   "portCategory": "Parameter",

@@ -5,6 +5,7 @@
   "kind": "LogicRuntimeSelectVector3", "call": "selectVector3",
   "name": "Internal Select of two (Vector3)",
   "group": "Logic Runtime",
+  "order": 1390,
   "portType": "FloatX3",
   "portCategory": "Parameter",
   "places": {

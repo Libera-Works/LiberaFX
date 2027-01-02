@@ -3,7 +3,7 @@
   "typeId": "b0af61d2-29f6-4cc9-a71e-000000000104",
   "namespace": "LiberaFx", "kind": "MatrixMultiply", "name": "Matrix Multiply (Parent x Local)",
   "descriptionKey": "NodeHelp.MatrixMultiply",
-  "displayNameKey": "Matrix.Node.Multiply", "group": "Matrices", "groupNameKey": "Matrix.Group",
+  "displayNameKey": "Matrix.Node.Multiply", "group": "Matrices", "order": 3260, "groupNameKey": "Matrix.Group",
   "portType": "Matrix", "portCategory": "Parameter",
   "places": { "default": "usable", "gpuRender": "usable", "localField": "usable", "constraint": "usable", "attribute": "usable" },
   "inputPorts": [

@@ -196,7 +196,7 @@ internal sealed partial class LineParser
         var written = word;
         if (_isPicture) word = CodePictures.Resolve(word);
         var definition = EffectCalls.Find(word);
-        if (_isPicture && definition is not null && ImageNodeCatalog.Has(definition.Kind)) CodePictures.Name(written, definition, arguments);
+        if (_isPicture && definition is not null && PictureTypes.Has(definition.Kind)) CodePictures.Name(written, definition, arguments);
         if (_isCode) FixWired(definition, arguments);
         var call = Add(LineForm.Call, word, start, arguments, start);
         if (!Now.Is('.')) return call;

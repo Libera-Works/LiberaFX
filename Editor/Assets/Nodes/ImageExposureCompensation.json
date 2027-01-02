@@ -7,6 +7,7 @@
   "displayNameKey": "Procedural.Pixel.ExposureCompensation",
   "descriptionKey": "Procedural.PixelDesc.ExposureCompensation",
   "group": "Procedural",
+  "order": 5430,
   "groupNameKey": "Procedural.Group",
   "portType": "FloatX4",
   "portCategory": "Parameter",

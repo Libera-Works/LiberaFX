@@ -8,6 +8,7 @@
   "descriptionKey": "ParticleAttribute.Description.Read",
   "groupNameKey": "Editor.NodeGroup.CpuParticles",
   "group": "CPU Particles",
+  "order": 4240,
   "keywords": [
     "read attribute",
     "get attribute",

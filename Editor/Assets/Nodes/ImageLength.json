@@ -8,6 +8,7 @@
   "displayNameKey": "Editor.Node.Length",
   "descriptionKey": "Procedural.PixelDesc.Length",
   "group": "Procedural",
+  "order": 5540,
   "groupNameKey": "Procedural.Group",
   "portType": "FloatX4",
   "portCategory": "Parameter",

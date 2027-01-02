@@ -7,6 +7,7 @@
   "name": "Particle Input Model",
   "displayNameKey": "Editor.Node.CpuParticleInputModel",
   "group": "CPU Particles",
+  "order": 4530,
   "groupNameKey": "Editor.NodeGroup.CpuParticles",
   "portType": "Model",
   "portCategory": "Parameter",

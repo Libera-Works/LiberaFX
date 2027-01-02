@@ -9,6 +9,7 @@
   "displayNameKey": "Editor.Node.GraphGroup",
   "groupNameKey": "Editor.NodeGroup.Graphs",
   "group": "Graph nodes",
+  "order": 900,
   "portType": "Float",
   "portCategory": "Parameter",
   "places": { "all": "usable" }

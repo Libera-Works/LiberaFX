@@ -8,6 +8,7 @@
   "descriptionKey": "Matrix.NodeHelp.Instance",
   "groupNameKey": "Matrix.Group",
   "group": "Matrices / Transforms",
+  "order": 3320,
   "portType": "Matrix",
   "portCategory": "Parameter",
   "places": { "spawnable": "usable" },

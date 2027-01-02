@@ -8,6 +8,7 @@
   "displayNameKey": "Vectors.Node.Vector4ToColor",
   "groupNameKey": "Vectors.Group",
   "group": "Vectors",
+  "order": 2430,
   "portType": "Color",
   "portCategory": "Parameter",
   "places": { "default": "usable", "gpuRender": "usable" },

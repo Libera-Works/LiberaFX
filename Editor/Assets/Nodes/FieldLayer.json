@@ -6,6 +6,7 @@
   "name": "World Field",
   "displayNameKey": "Layers.Field",
   "group": "Layers",
+  "order": 60,
   "portType": "Float",
   "portCategory": "Parameter",
   "places": { "effect": "usable" }

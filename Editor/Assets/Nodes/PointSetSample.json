@@ -7,6 +7,7 @@
   "displayNameKey": "PointSet.Node.Sample",
   "descriptionKey": "PointSet.Help.Sample",
   "group": "Emitters",
+  "order": 4620,
   "groupNameKey": "Editor.NodeGroup.Emitters",
   "portType": "Location",
   "portCategory": "Parameter",

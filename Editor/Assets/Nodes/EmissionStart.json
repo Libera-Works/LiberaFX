@@ -7,6 +7,7 @@
   "displayNameKey": "Emission.Node.EmissionStart",
   "descriptionKey": "Emission.Help.Start",
   "group": "Emission",
+  "order": 1600,
   "portType": "Signal",
   "portCategory": "Signal",
   "places": { "emission": "usable" },

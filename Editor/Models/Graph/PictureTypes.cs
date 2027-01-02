@@ -47,5 +47,8 @@ public static class PictureTypes
     public static bool Takes(string source, string target) => target != "FloatX3" || source is not ("Float" or "FloatX2" or "Int32" or "Bool") && !GraphEnumBranchSchema.IsEnumPort(source);
 
     /// <summary>The level has nodes of a picture: a graph on its own does not say where it stands.</summary>
-    public static bool IsPicture(IEnumerable<GraphNodeSnapshot> level) => level.Any(node => ImageNodeCatalog.Has(node.Kind));
+    public static bool IsPicture(IEnumerable<GraphNodeSnapshot> level) => level.Any(node => Has(node.Kind));
+
+    /// <summary>A node that stands in pictures only.</summary>
+    public static bool Has(GraphNodeKind kind) => GraphNodeDefinition.Find(kind)?.Places.IsPictureOnly == true;
 }

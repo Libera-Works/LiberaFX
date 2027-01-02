@@ -3,7 +3,7 @@
   "typeId": "b0af61d2-29f6-4cc9-a71e-000000000102",
   "namespace": "LiberaFx", "kind": "MatrixBreak", "call": "breakMatrix", "name": "Break Matrix",
   "descriptionKey": "NodeHelp.MatrixBreak",
-  "displayNameKey": "Matrix.Node.Break", "group": "Matrices", "groupNameKey": "Matrix.Group",
+  "displayNameKey": "Matrix.Node.Break", "group": "Matrices", "order": 3240, "groupNameKey": "Matrix.Group",
   "portType": "FloatX4", "portCategory": "Parameter",
   "places": { "default": "usable", "gpuRender": "usable" },
   "inputPorts": [{ "id": "matrix", "name": "Matrix", "portType": "Matrix" }],

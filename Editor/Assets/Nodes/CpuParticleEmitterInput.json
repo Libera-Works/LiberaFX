@@ -7,6 +7,7 @@
   "name": "Emitter Input",
   "displayNameKey": "Editor.Node.CpuParticleEmitterInput",
   "group": "CPU Particles",
+  "order": 4460,
   "groupNameKey": "Editor.NodeGroup.CpuParticles",
   "portType": "Matrix",
   "portCategory": "Parameter",

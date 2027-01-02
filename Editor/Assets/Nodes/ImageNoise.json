@@ -7,6 +7,7 @@
   "displayNameKey": "Procedural.Pixel.Noise",
   "descriptionKey": "Procedural.PixelDesc.Noise",
   "group": "Procedural",
+  "order": 5360,
   "groupNameKey": "Procedural.Group",
   "portType": "FloatX4",
   "portCategory": "Parameter",

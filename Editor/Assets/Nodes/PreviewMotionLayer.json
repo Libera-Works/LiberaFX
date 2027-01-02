@@ -6,6 +6,7 @@
   "name": "Motion Graph",
   "displayNameKey": "Layers.PreviewMotion",
   "group": "Layers",
+  "order": 90,
   "rendererTarget": "Preview",
   "portType": "Float",
   "portCategory": "Parameter",

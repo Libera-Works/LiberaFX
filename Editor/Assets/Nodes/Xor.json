@@ -8,6 +8,7 @@
   "descriptionKey": "ValueLogic.Description.Xor",
   "groupNameKey": "Editor.NodeGroup.Logic",
   "group": "Logic",
+  "order": 1340,
   "keywords": ["exclusive or", "different", "排他的論理和", "どちらか一方"],
   "portType": "Bool",
   "portCategory": "Parameter",

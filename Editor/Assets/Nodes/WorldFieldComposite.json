@@ -7,6 +7,7 @@
   "displayNameKey": "Editor.Node.WorldFieldComposite",
   "descriptionKey": "Field.Help.Composite",
   "group": "Field",
+  "order": 410,
   "groupNameKey": "Field.Group",
   "portType": "Float",
   "portCategory": "Parameter",

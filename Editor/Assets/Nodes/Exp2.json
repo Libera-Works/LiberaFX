@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1, "typeId": "74305ac1-91b2-4c33-8d44-000000000034",
   "namespace": "LiberaFx", "kind": "Exp2", "name": "Exp2", "displayNameKey": "ScalarMath.Node.Exp2", "descriptionKey": "ScalarMath.Help.Exp2",
-  "group": "Math", "portType": "Float", "portCategory": "Parameter",
+  "group": "Math", "order": 3030, "portType": "Float", "portCategory": "Parameter",
   "places": { "default": "usable", "gpuRender": "usable" },
   "runtime": { "kind": "custom", "abiVersion": 1, "execution": "parameter" },
   "inputPorts": [{ "id": "a", "call": "value", "name": "Value" }],

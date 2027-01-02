@@ -5,6 +5,7 @@
   "kind": "MathRuntimeFastPow",
   "name": "MathRuntimeFastPow",
   "group": "Math Runtime",
+  "order": 3160,
   "portType": "Float",
   "portCategory": "Parameter",
   "places": {

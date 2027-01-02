@@ -6,6 +6,7 @@
   "descriptionKey": "NodeHelp.Floor",
   "name": "Floor",
   "group": "Math",
+  "order": 2530,
   "portType": "Float",
   "portCategory": "Parameter",
   "places": { "default": "usable", "gpuRender": "usable" },

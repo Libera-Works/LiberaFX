@@ -7,6 +7,7 @@
   "displayNameKey": "Editor.Node.OnDestroy",
   "descriptionKey": "Editor.NodeHelp.OnDestroy",
   "group": "Lifecycle",
+  "order": 1680,
   "groupNameKey": "Editor.NodeGroup.Lifecycle",
   "portType": "Signal",
   "portCategory": "Signal",

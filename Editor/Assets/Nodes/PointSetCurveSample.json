@@ -7,6 +7,7 @@
   "displayNameKey": "PointSet.Node.CurveSample",
   "descriptionKey": "PointSet.Help.CurveSample",
   "group": "Emitters",
+  "order": 4650,
   "groupNameKey": "Editor.NodeGroup.Emitters",
   "portType": "FloatX3",
   "portCategory": "Parameter",

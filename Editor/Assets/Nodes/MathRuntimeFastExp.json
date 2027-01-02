@@ -5,6 +5,7 @@
   "kind": "MathRuntimeFastExp",
   "name": "MathRuntimeFastExp",
   "group": "Math Runtime",
+  "order": 3130,
   "portType": "Float",
   "portCategory": "Parameter",
   "places": {

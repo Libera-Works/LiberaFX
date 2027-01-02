@@ -28,6 +28,7 @@ internal static class NodeAvailabilityTests
             throw new InvalidOperationException("Node definitions failed to load: " + string.Join("; ", GraphNodeDefinition.LoadWarnings));
         var directory = Path.Combine(AppContext.BaseDirectory, "Assets", "Nodes");
         var loaded = GraphNodeDefinition.All.Select(item => item.TypeName).ToHashSet(StringComparer.Ordinal);
+        var orders = new Dictionary<int, string>();
         foreach (var path in Directory.EnumerateFiles(directory, "*.json"))
         {
             if (Path.GetFileName(path).Equals("nodes.json", StringComparison.OrdinalIgnoreCase)) continue;
@@ -35,6 +36,11 @@ internal static class NodeAvailabilityTests
             if (!document.RootElement.TryGetProperty("kind", out var kind)) continue;
             if (!loaded.Contains(kind.GetString()!))
                 throw new InvalidOperationException($"{Path.GetFileName(path)} did not load as a node definition.");
+            // The file is the one place that says what a node is called and where it stands in the lists (#648).
+            if (kind.GetString() != Path.GetFileNameWithoutExtension(path))
+                throw new InvalidOperationException($"{Path.GetFileName(path)} holds the node {kind.GetString()}: a file has the name of its node.");
+            if (document.RootElement.TryGetProperty("order", out var order) && !orders.TryAdd(order.GetInt32(), kind.GetString()!))
+                throw new InvalidOperationException($"{kind.GetString()} and {orders[order.GetInt32()]} both have the order {order.GetInt32()}. Take a number between two others.");
         }
     }
 

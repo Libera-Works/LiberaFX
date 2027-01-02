@@ -5,6 +5,7 @@
   "kind": "CpuParticleEmitterRuntimeBox",
   "name": "CpuParticleEmitterRuntimeBox",
   "group": "CPU Particles",
+  "order": 4390,
   "portType": "FloatX3",
   "portCategory": "Parameter",
   "places": {

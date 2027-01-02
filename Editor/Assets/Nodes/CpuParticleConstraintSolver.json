@@ -7,6 +7,7 @@
   "name": "Constraint Solver",
   "displayNameKey": "Constraint.Node.Solver",
   "group": "CPU Particles",
+  "order": 4900,
   "groupNameKey": "Editor.NodeGroup.CpuParticles",
   "portType": "ConstraintSolver",
   "portCategory": "Parameter",

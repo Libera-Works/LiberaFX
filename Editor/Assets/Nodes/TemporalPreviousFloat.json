@@ -5,6 +5,7 @@
   "kind": "TemporalPreviousFloat",
   "name": "TemporalPreviousFloat",
   "group": "Internal",
+  "order": 1550,
   "portType": "Float",
   "portCategory": "Parameter",
   "places": { "default": "usable", "cpuRender": "unusable", "customTopology": "unusable", "pointAttributes": "unusable", "previewMotion": "unusable", "field": "unusable", "localField": "unusable" },

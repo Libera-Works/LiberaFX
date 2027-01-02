@@ -5,6 +5,7 @@
   "kind": "CpuParticlePointSetRuntimeRead3",
   "name": "CpuParticlePointSetRuntimeRead3",
   "group": "CPU Particles",
+  "order": 4710,
   "portType": "FloatX3",
   "portCategory": "Parameter", "places": { "default": "usable", "field": "unusable", "localField": "unusable" },
   "inputPorts": [

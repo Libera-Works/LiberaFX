@@ -7,6 +7,7 @@
   "displayNameKey": "Collide.Node.CollidePlane",
   "descriptionKey": "Collide.Help.CollidePlane",
   "group": "Collision",
+  "order": 1870,
   "groupNameKey": "Editor.NodeGroup.Collision",
   "portType": "FloatX3",
   "portCategory": "Parameter",

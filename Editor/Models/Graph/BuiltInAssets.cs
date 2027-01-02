@@ -28,6 +28,14 @@ internal static class BuiltInAssets
         return read(stream);
     }
 
+    /// <summary>The names of the copies in this library.</summary>
+    public static IEnumerable<string> Names(string directory, string extension = ".json")
+    {
+        var start = $"LiberaFx.Assets.{directory}.";
+        return typeof(BuiltInAssets).Assembly.GetManifestResourceNames().Where(name => name.StartsWith(start, StringComparison.Ordinal) && name.EndsWith(extension, StringComparison.Ordinal))
+            .Select(name => name[start.Length..^extension.Length]);
+    }
+
     /// <summary>The copy in this library (LiberaFx.Compiler.csproj). What only the editor has comes through EditorAssets.</summary>
     public static Stream Open(string directory, string name, string extension = ".json")
     {

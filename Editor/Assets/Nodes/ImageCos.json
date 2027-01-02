@@ -6,6 +6,7 @@
   "sharedNode": "Cos",
   "descriptionKey": "Procedural.PixelDesc.Cos",
   "group": "Procedural",
+  "order": 5510,
   "groupNameKey": "Procedural.Group",
   "portType": "FloatX4",
   "portCategory": "Parameter",

@@ -7,6 +7,7 @@
   "displayNameKey": "PointSet.Node.Particles",
   "descriptionKey": "PointSet.Help.Particles",
   "group": "Point Sets",
+  "order": 120,
   "groupNameKey": "PointSet.Group",
   "portType": "Model",
   "portCategory": "Parameter",

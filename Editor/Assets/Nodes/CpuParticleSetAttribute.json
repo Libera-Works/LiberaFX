@@ -8,6 +8,7 @@
   "descriptionKey": "ParticleAttribute.Description.Set",
   "groupNameKey": "Editor.NodeGroup.CpuParticles",
   "group": "CPU Particles",
+  "order": 4250,
   "keywords": [
     "set attribute",
     "write attribute",

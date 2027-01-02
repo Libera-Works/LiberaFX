@@ -7,6 +7,7 @@
   "displayNameKey": "Procedural.Pixel.Smoothstep",
   "descriptionKey": "Procedural.PixelDesc.Smoothstep",
   "group": "Procedural",
+  "order": 5110,
   "groupNameKey": "Procedural.Group",
   "portType": "FloatX4",
   "portCategory": "Parameter",
