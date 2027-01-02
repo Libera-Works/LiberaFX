@@ -362,6 +362,10 @@
   "Text.Font": "Font",
   "Text.SecondFont": "Second font",
   "Text.Weight": "Weight",
+  "Text.Pairs": "Pairs",
+  "Text.Pairs.Help": "Letters that fit into each other, such as A and V, stand closer, as the font says.",
+  "Text.Vertical": "Vertical",
+  "Text.Vertical.Help": "Lines go down, and from right to left. Latin words and half-width numbers are turned; full-width ones stand.",
   "Text.Curves": "Letters",
   "Text.Size": "Size",
   "Text.LetterSpacing": "Letter spacing",
@@ -389,7 +393,6 @@
   "Text.Dialog.NotHere": "This font is not here. The letters of the text stay as they are; a new letter needs the font.",
   "Text.Dialog.Licence": "Check that your licence allows use in games.",
   "Text.Problem.Missing": "The font has no letter: {0}. Choose a second font that has it.",
-  "Text.Problem.Joined": "Scripts whose letters join are not possible yet: {0}",
   "Text.Problem.Picture": "These are pictures and have no outline: {0}",
   "Text.Problem.NoFont": "These letters are new and need the font: {0}",
   "Text.Problem.TooMany": "The text has {0} letters. The most is {1}."

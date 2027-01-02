@@ -21,28 +21,25 @@ internal sealed class TextPreview : Control
     {
         context.FillRectangle(Brush("EffectSurfaceBrush", Brushes.Transparent), new Rect(Bounds.Size));
         if (_letters is not { Lines.Count: > 0 } letters) return;
-        double Advance(int index) => letters.Letters[index] is { State: TextLetterState.Drawn } letter ? (double)letter.Advance / TextCurves.Em : NoLetter;
-        var wide = Math.Max(0.5, letters.Lines.Max(line => line.Sum(Advance)));
-        var tall = (letters.Lines.Count - 1) * LineStep + 1.3;
+        // The same places as the card's, one size high. Between the two ends of a line lies its length.
+        List<(int Letter, double X, double Y, int Line)> At(double align) => letters.Layout(1, 0, LineStep, align, NoLetter);
+        var longest = At(0).Zip(At(1)).Select(pair => letters.Vertical ? pair.Second.Y - pair.First.Y : pair.First.X - pair.Second.X).Append(0.5).Max();
+        var across = (letters.Lines.Count - 1) * LineStep + 1.3;
+        var (wide, tall) = letters.Vertical ? (across, longest) : (longest, across);
         var size = Math.Min((Bounds.Width - 2 * Edge) / wide, (Bounds.Height - 2 * Edge) / tall);
         if (!(size > 0)) return;
         size = Math.Min(size, 160);
-        var top = (Bounds.Height - tall * size) / 2;
         var ink = Brush("EffectForegroundBrush", Brushes.Gray);
         var wrong = new Pen(Brush("EffectErrorBrush", Brushes.Red), 1.5);
         using var clip = context.PushClip(new Rect(Bounds.Size));
-        for (var line = 0; line < letters.Lines.Count; line++)
+        foreach (var (index, px, py, _) in At(0.5))
         {
-            var pen = (Bounds.Width - letters.Lines[line].Sum(Advance) * size) / 2;
-            var ground = top + (1 + line * LineStep) * size;
-            foreach (var index in letters.Lines[line])
-            {
-                var letter = letters.Letters[index];
-                if (letter.State != TextLetterState.Drawn)
-                    context.DrawRectangle(null, wrong, new Rect(pen + size * .06, ground - size * .7, size * (NoLetter - .12), size * .7));
-                else if (letter.Curves.Count > 0) context.DrawGeometry(ink, null, Shape(letter, pen, ground, size / TextCurves.Em));
-                pen += Advance(index) * size;
-            }
+            var (x, y) = (Bounds.Width / 2 + px * size, Bounds.Height / 2 - py * size);
+            var letter = letters.Letters[index];
+            if (letter.State != TextLetterState.Drawn)
+                context.DrawRectangle(null, wrong, letters.Vertical ? new Rect(x - size * .35, y + size * .06, size * .7, size * (NoLetter - .12))
+                    : new Rect(x + size * .06, y - size * .7, size * (NoLetter - .12), size * .7));
+            else if (letter.Curves.Count > 0) context.DrawGeometry(ink, null, Shape(letter, x, y, size / TextCurves.Em));
         }
     }
 

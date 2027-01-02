@@ -362,6 +362,10 @@
   "Text.Font": "フォント",
   "Text.SecondFont": "2つ目のフォント",
   "Text.Weight": "太さ",
+  "Text.Pairs": "文字詰め",
+  "Text.Pairs.Help": "A と V のようにかみ合う文字を、フォントの指定どおりに近づけます。",
+  "Text.Vertical": "縦書き",
+  "Text.Vertical.Help": "行は上から下へ、右から左へ並びます。半角の英単語と数字は横に倒れ、全角のものは立ちます。",
   "Text.Curves": "文字の形",
   "Text.Size": "サイズ",
   "Text.LetterSpacing": "字間",
@@ -389,7 +393,6 @@
   "Text.Dialog.NotHere": "このフォントはこの PC にありません。今ある文字はそのままです。新しい文字にはフォントが要ります。",
   "Text.Dialog.Licence": "ゲームで使えるライセンスか確認してください。",
   "Text.Problem.Missing": "フォントにない文字: {0}。その文字がある2つ目のフォントを選んでください。",
-  "Text.Problem.Joined": "文字どうしがつながる言語はまだ使えません: {0}",
   "Text.Problem.Picture": "絵の文字で、輪郭がありません: {0}",
   "Text.Problem.NoFont": "新しい文字にはフォントが要ります: {0}",
   "Text.Problem.TooMany": "文字が {0} 個あります。{1} 個までです。"

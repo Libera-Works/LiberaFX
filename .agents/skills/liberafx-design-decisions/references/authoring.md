@@ -51,6 +51,10 @@
   - Cards that make new points refuse such a value with their name.
 - **Copy to Points gives `Copy` and `CopyCenter`** (#539; coordinator for the user, 2027-01-02; `docs/design/geometry-plan.md`): the number of the copy and the place of its point, as attributes of the scope, so pins of geometry
   cards and particles that are born on the model read them alike. Written only when something reads them. *Why the point and not the middle of the box:* the copy is scaled and turned about its pivot, which is on the point; the author chose that place.
+- **Pairs, joined letters and vertical writing in a Text** (#540; decided by recommendation, 2027-01-02; `docs/design/text-layout.md`): laid out once in the editor with HarfBuzzSharp, which the editor already ships; the card keeps a place for each letter.
+  - *Pairs* is on for a new text and off for a saved one (*why:* no point of a saved text moves). *Vertical* is off. Joined scripts need no switch.
+  - One shape that a reader sees is one `Letter`, counted in reading order; letters that only touch stay one each, and ornamental ligatures are not used (*why:* a text is here to move letter by letter).
+  - In a vertical line Latin words and half-width numbers are turned, full-width ones stand. Nothing guesses which numbers should stand side by side.
 - **Solidify: Smooth below** (#651; coordinator, 2027-01-02): 30 degrees by default, for every mesh; the corners are chosen when the model is built (*why:* a round plate had a side of flat facets, and the index list must not change while playing).
 - **Twist has a Speed** (#192; user, 2026-12-20): degrees per second, 0 by default, a pin like the Speed of Wave. It adds the same turn at every place, so the twist travels along the axis and never gets tighter (*why:* a band whose edge-on places run along it, without turning the whole effect).
 - **Geometry graphs of a Procedural Model: the order** (#192; user, 2026-12-20; `docs/design/procedural-nodes.md` §8, P6): Merge and Copy to Points first, then Sweep, then Point Compute (*why:* the first two work with every shape of today, so they give the most new looks for the least work).

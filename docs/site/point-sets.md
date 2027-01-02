@@ -528,6 +528,10 @@ At most 256 MB of file, 8,000,000 points of a cloud, 1,000,000 points and 2,000,
 
 [![The Text dialog: the font list, the text, the letters and what the font says about its licence](images/editor/text-dialog-en.png)](images/editor/text-dialog-en.png)
 
+- **Pairs** lets letters that fit into each other, such as A and V, stand closer, as the font says. It is on for a new text.
+- **Vertical** makes lines that go down, and from right to left. Commas, brackets, small kana and the long sign take the form that the font has for vertical lines. Latin words and half-width numbers are turned; type full-width ones (`１２`) to let them stand. **Align** then goes along the line: Left is the top.
+- Scripts whose letters join, such as Arabic, and scripts from right to left need no switch.
+
 The card keeps the letters as curves. So the project opens on a PC without the font, and the exported effect holds only points. A new letter needs the font again.
 
 **The licence of the font is yours to check.** The dialog shows the maker and the licence text that the font file carries. Check that your licence allows use in games.
@@ -544,7 +548,7 @@ Each point also carries attributes for **Read Point Attribute**:
 
 | Attribute | Type | What it is |
 | --- | --- | --- |
-| `Letter` | Float | The number of the letter, from 0. Spaces are not counted |
+| `Letter` | Float | The number of the letter, from 0, in the order in which one reads. Spaces are not counted. Two letters that the script joins into one shape count as one |
 | `Line` | Float | The number of the line, from 0 |
 | `LetterPlace` | Float2 | The place inside the letter, 0 to 1 from left to right and from bottom to top |
 | `LetterCenter` | Float3 | The middle of the letter |
@@ -588,8 +592,6 @@ The **Normal** looks at the reader and the **Binormal** lies in the plane of the
 **A rim and light in a texture:** a picture can have the outlines too, see [A word or a logo with a rim](procedural-resources.md#lines-from-point-set).
 
 The text is fixed in the effect: a game cannot change it while it plays.
-
-Not possible yet: letters as filled faces or solid shapes, pairs of letters that move closer together (such as AV), scripts whose letters join (such as Arabic), and vertical writing.
 
 ## Points from the game
 

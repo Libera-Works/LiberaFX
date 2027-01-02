@@ -8,8 +8,6 @@ public enum TextLetterState : byte
     Drawn,
     /// <summary>Neither font has the letter.</summary>
     Missing,
-    /// <summary>A script whose letters join or change places; it needs shaping, which is not there yet.</summary>
-    Joined,
     /// <summary>The letter is a picture (an emoji): there is no curve.</summary>
     Picture,
     /// <summary>The font of the card is not on the PC where the letter was typed.</summary>
@@ -28,12 +26,24 @@ public sealed record TextCurves(string Text, string Font, string SecondFont, int
     /// <summary>No knot lies further away, so no sum below can leave the range of whole numbers.</summary>
     private const int Farthest = 1 << 20;
     private static ReadOnlySpan<byte> Magic => "LFTC"u8;
+    /// <summary>The same with a place for each letter behind the lines (#540).</summary>
+    private static ReadOnlySpan<byte> MagicPlaced => "LFTP"u8;
 
     /// <summary>A knot of a spline: its place, and the handles that arrive and leave, from that place. No handles: the line is straight.</summary>
     public readonly record struct Knot(int X, int Y, int ArriveX = 0, int ArriveY = 0, int LeaveX = 0, int LeaveY = 0);
 
     /// <summary>One letter as a reader sees it: closed curves, of which some are its holes. A space has none.</summary>
-    public sealed record Letter(string Name, TextLetterState State, int Advance, IReadOnlyList<IReadOnlyList<Knot>> Curves);
+    public sealed record Letter(string Name, TextLetterState State, int Advance, IReadOnlyList<IReadOnlyList<Knot>> Curves)
+    {
+        /// <summary>Empty for the plain shape of the letter. Another shape of it, as joined or vertical writing needs, has the glyphs of the font here; "~" in front: turned.</summary>
+        public string Form { get; init; } = "";
+    }
+
+    /// <summary>
+    /// Where a letter stands in its line (#540): which one it is from the left, or from the top, the offset of its shape from the pen, and the
+    /// step to the next one. <paramref name="Tied"/>: it touches the next one, so Letter spacing leaves no gap there.
+    /// </summary>
+    public readonly record struct Place(int Slot, int X, int Y, int Advance, bool Tied = false);
 
     /// <summary>What a font file said about itself when its letters were taken.</summary>
     public sealed record FontNote(string Name, string Maker, string Licence, string Link);
@@ -44,12 +54,60 @@ public sealed record TextCurves(string Text, string Font, string SecondFont, int
     /// <summary>The lines of the text, each a list of places in <see cref="Letters"/>.</summary>
     public IReadOnlyList<IReadOnlyList<int>> Lines { get; init; } = [];
     public IReadOnlyList<FontNote> Fonts { get; init; } = [];
+    /// <summary>Lines go down, and from right to left.</summary>
+    public bool Vertical { get; init; }
+    /// <summary>Letters that fit into each other stand closer, as the font says.</summary>
+    public bool Pairs { get; init; }
+    /// <summary>A place for each entry of <see cref="Lines"/>, or nothing: then the letters stand one behind the other by their own widths.</summary>
+    public IReadOnlyList<IReadOnlyList<Place>> Places { get; init; } = [];
 
     /// <summary>One form for the ends of lines, so that the same text is the same on every system.</summary>
     public static string OneText(string text) => text.Replace("\r\n", "\n", StringComparison.Ordinal).Replace('\r', '\n');
 
-    public bool IsOf(string text, string font, string secondFont, int weight) =>
-        Text == OneText(text) && Font == font && SecondFont == secondFont && Weight == weight;
+    public bool IsOf(string text, string font, string secondFont, int weight, bool vertical = false, bool pairs = false) =>
+        Text == OneText(text) && HasLook(font, secondFont, weight, vertical, pairs);
+
+    /// <summary>Whether the letters were taken with these settings, whatever the text.</summary>
+    public bool HasLook(string font, string secondFont, int weight, bool vertical, bool pairs) =>
+        Font == font && SecondFont == secondFont && Weight == weight && Vertical == vertical && Pairs == pairs;
+
+    /// <summary>
+    /// Where the text stands, in units of <paramref name="size"/>: its letters in reading order, each with the origin of its curves. Spaces are among them.
+    /// The middle is at the origin; along the line <paramref name="align"/> says which part of it is there. The card and the dialog both use this.
+    /// </summary>
+    /// <param name="missing">The step of a letter that has no shape, as a part of the size.</param>
+    public List<(int Letter, double X, double Y, int Line)> Layout(double size, double letterSpacing, double lineSpacing, double align, double missing = 0)
+    {
+        var scale = size / Em;
+        var placed = new List<(int, double, double, int)>();
+        // The middle between the top of the capitals of the first line and the base of the last one.
+        var up = ((Lines.Count - 1) * lineSpacing * size - CapHeight * scale) / 2;
+        for (var line = 0; line < Lines.Count; line++)
+        {
+            var indices = Lines[line];
+            Place At(int entry) => Places.Count > 0 ? Places[line][entry] : new(entry, 0, 0, Letters[indices[entry]].Advance);
+            double Step(int entry) => Letters[indices[entry]].State == TextLetterState.Drawn ? At(entry).Advance * scale : missing * size;
+            var order = new int[indices.Count]; // the entries along the line
+            for (var entry = 0; entry < order.Length; entry++) order[At(entry).Slot] = entry;
+            var gaps = order.SkipLast(1).Count(entry => !At(entry).Tied);
+            var length = gaps * letterSpacing * size;
+            foreach (var entry in order) length += Step(entry);
+            var ground = up - line * lineSpacing * size;
+            var column = ((Lines.Count - 1) / 2.0 - line) * lineSpacing * size;
+            var pen = Vertical ? length * align : -length * align;
+            var spots = new (double X, double Y)[order.Length];
+            foreach (var entry in order)
+            {
+                var place = At(entry);
+                spots[entry] = Vertical ? (column + place.X * scale, pen + place.Y * scale) : (pen + place.X * scale, ground + place.Y * scale);
+                var step = Step(entry) + (place.Tied ? 0 : letterSpacing * size);
+                pen += Vertical ? -step : step;
+            }
+            for (var entry = 0; entry < spots.Length; entry++) placed.Add((indices[entry], spots[entry].X, spots[entry].Y, line));
+        }
+        return placed;
+    }
+
 
     /// <summary>A curve of a letter as the curve of a Procedural Spline, in metres.</summary>
     public static ProceduralCurve Curve(IReadOnlyList<Knot> knots, double size, double x = 0, double y = 0)
@@ -82,7 +140,8 @@ public sealed record TextCurves(string Text, string Font, string SecondFont, int
             Number(bytes.Length);
             stream.Write(bytes);
         }
-        stream.Write(Magic);
+        var hasPlaces = Vertical || Pairs || Places.Count > 0;
+        stream.Write(hasPlaces ? MagicPlaced : Magic);
         Number(Version);
         Words(Text); Words(Font); Words(SecondFont);
         Number(Weight); Number(CapHeight);
@@ -114,13 +173,23 @@ public sealed record TextCurves(string Text, string Font, string SecondFont, int
             Number(line.Count);
             foreach (var index in line) Number(index);
         }
+        if (!hasPlaces) return stream.ToArray();
+        Number((Vertical ? 1 : 0) + (Pairs ? 2 : 0));
+        foreach (var letter in Letters) Words(letter.Form);
+        foreach (var line in Places)
+            for (var entry = 0; entry < line.Count; entry++)
+            {
+                var place = line[entry];
+                Number(place.Slot - entry); Number(place.X); Number(place.Y); Number(place.Advance); Number(place.Tied ? 1 : 0);
+            }
         return stream.ToArray();
     }
 
     /// <summary>The letters, or null when the bytes are not whole. Every count is compared with the bytes that are left.</summary>
     public static TextCurves? Decode(ReadOnlySpan<byte> bytes)
     {
-        if (bytes.Length < Magic.Length || !bytes[..Magic.Length].SequenceEqual(Magic)) return null;
+        var hasPlaces = bytes.StartsWith(MagicPlaced);
+        if (!hasPlaces && !bytes.StartsWith(Magic)) return null;
         var reader = new Reader(bytes[Magic.Length..]);
         if (reader.Number() != Version) return null;
         var (text, font, second, weight, height) = (reader.Words(), reader.Words(), reader.Words(), reader.Number(), reader.Within());
@@ -162,8 +231,27 @@ public sealed record TextCurves(string Text, string Font, string SecondFont, int
             }
             lines.Add(line);
         }
+        var (look, places) = (0, new List<IReadOnlyList<Place>>());
+        if (hasPlaces)
+        {
+            look = reader.Number();
+            if (look is < 0 or > 3) return null;
+            for (var i = 0; i < letters.Count && reader.Good; i++) letters[i] = letters[i] with { Form = reader.Words() };
+            foreach (var line in lines)
+            {
+                var (row, taken) = (new List<Place>(), new bool[line.Count]);
+                for (var entry = 0; entry < line.Count; entry++)
+                {
+                    var place = new Place(reader.Within(entry), reader.Within(), reader.Within(), reader.Within(), reader.Number() == 1);
+                    if (!reader.Good || place.Slot < 0 || place.Slot >= taken.Length || taken[place.Slot]) return null;
+                    taken[place.Slot] = true;
+                    row.Add(place);
+                }
+                places.Add(row);
+            }
+        }
         return reader.Good && reader.AtEnd
-            ? new(text, font, second, weight) { CapHeight = height, Fonts = fonts, Letters = letters, Lines = lines } : null;
+            ? new(text, font, second, weight) { CapHeight = height, Fonts = fonts, Letters = letters, Lines = lines, Vertical = (look & 1) != 0, Pairs = (look & 2) != 0, Places = places } : null;
     }
 
     private ref struct Reader(ReadOnlySpan<byte> bytes)
