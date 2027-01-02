@@ -19,7 +19,8 @@ static_assert(sizeof(SweepRule) == sizeof(SweepRule::path) + sizeof(SweepRule::s
     sizeof(SweepRule::tileLength) + sizeof(SweepRule::values) + sizeof(SweepRule::radiusCurve) + sizeof(SweepRule::twistCurve),
     "SweepRule has padding or a member that is not in this sum");
 static_assert(sizeof(MeshRule) == sizeof(MeshRule::slot) + sizeof(MeshRule::points) + sizeof(MeshRule::triangles) +
-    sizeof(MeshRule::columns) + sizeof(MeshRule::edges) + sizeof(MeshRule::boundary) + sizeof(MeshRule::places),
+    sizeof(MeshRule::columns) + sizeof(MeshRule::edges) + sizeof(MeshRule::boundary) + sizeof(MeshRule::places) +
+    sizeof(MeshRule::fill) + sizeof(MeshRule::everyInnerLine) + sizeof(MeshRule::flip) + sizeof(MeshRule::precision) + sizeof(MeshRule::distance),
     "MeshRule has padding or a member that is not in this sum");
 static_assert(sizeof(Step) == sizeof(Step::operation) + sizeof(Step::inputCount) + sizeof(Step::inputs) +
     sizeof(Step::group) + sizeof(Step::invertGroup) + sizeof(Step::shape) + sizeof(Step::modifier) + sizeof(Step::rule) +
