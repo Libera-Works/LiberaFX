@@ -12,9 +12,19 @@ public static class CompiledPreviewProtocol
 {
     public const int HeaderSize = 48;
     public const int MaxProgramBytes = 128 * 1024 * 1024;
+    /// <summary>The longest message that an engine's socket takes: LIBERA_LIVE_PREVIEW_MAXIMUM_MESSAGE.</summary>
+    public const int MaxMessageBytes = 1024 * 1024;
     public const int MaxErrorBytes = 4096;
     public const int MaxControlBytes = 32 * 1024; // up to 64 preview owner matrices (#179)
     public const int MaxSceneBytes = 1024 * 1024;
+
+    /// <summary>What is longer than one message goes out in full ones and a last one; the engine's library puts them together (#647).</summary>
+    internal static IEnumerable<ReadOnlyMemory<byte>> Messages(byte[] bytes)
+    {
+        for (var from = 0; from < bytes.Length; from += MaxMessageBytes)
+            yield return bytes.AsMemory(from, Math.Min(MaxMessageBytes, bytes.Length - from));
+    }
+
     public static byte[] CreateScene(ReadOnlySpan<byte> utf8Json, ulong sequence = 0)
     {
         if (utf8Json.Length is 0 or > MaxSceneBytes) throw new ArgumentException("Invalid scene payload size.");

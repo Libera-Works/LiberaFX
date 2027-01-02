@@ -24,7 +24,6 @@ COUNTS = {
         ("docs/site/ja/limits-and-costs.md", r"`effect-gpu-memory` \| 本当の制約 \| \D*1 \D*GPU \D*(\d+) MiB"),
     ],
     "live-preview-size": [
-        ("Core/include/liberafx/LivePreview.h", r"LIBERA_LIVE_PREVIEW_MAXIMUM_MESSAGE = (\d+) \* 1024 \* 1024 \+ 48"),
         ("Core/include/liberafx/engine/Live/LbLivePreview.h", r"kLbMaxProgramBytes = (\d+)u \* 1024u \* 1024u;"),
         ("Editor/Services/Preview/CompiledPreviewProtocol.cs", r"MaxProgramBytes = (\d+) \* 1024 \* 1024;"),
         ("docs/site/limits-and-costs.md", r"`live-preview-size` \| real constraint \| (\d+) MiB"),

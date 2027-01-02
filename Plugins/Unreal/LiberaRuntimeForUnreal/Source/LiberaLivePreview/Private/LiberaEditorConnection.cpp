@@ -577,7 +577,11 @@ bool FLiberaEditorConnectionState::ShowStatus()
 
 bool FLiberaEditorConnectionState::ReceiveWithoutSocket(TConstArrayView<uint8> message)
 {
-    if (libera_live_preview_socket_received(preview, testSocket, message.GetData(), message.Num(), 0) != LIBERA_OK) return false;
+    for (auto from = 0; from < message.Num(); from += LIBERA_LIVE_PREVIEW_MAXIMUM_MESSAGE)
+    {
+        const auto size = FMath::Min<int32>(LIBERA_LIVE_PREVIEW_MAXIMUM_MESSAGE, message.Num() - from);
+        if (libera_live_preview_socket_received(preview, testSocket, message.GetData() + from, size, 0) != LIBERA_OK) return false;
+    }
     Update();
     return ShowStatus();
 }

@@ -174,7 +174,7 @@ namespace LiberaFx
         internal const int LIBERA_LIVE_PREVIEW_BAD_MESSAGE = 10;
         internal const int LIBERA_LIVE_PREVIEW_NEEDS_CERTIFICATE = 1;
         internal const int LIBERA_LIVE_PREVIEW_THIS_COMPUTER_ONLY = 2;
-        internal const int LIBERA_LIVE_PREVIEW_MAXIMUM_MESSAGE = 134217776;
+        internal const int LIBERA_LIVE_PREVIEW_MAXIMUM_MESSAGE = 1048576;
 
         // liberafx/LivePreview.h
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
