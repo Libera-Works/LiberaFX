@@ -1156,7 +1156,7 @@ auto CpuParticleWorld::canEmit() const noexcept -> bool
 {
     for (auto& system : impl_->systems)
     {
-        if (system->burst != 0 || system->rate > 0 ||
+        if ((system->burst != 0 && !system->burstDone) || system->rate > 0 ||
             (nonzero(system->emissionSource) && system->emissionCanContinue) || nonzero(system->rateSource))
         {
             return true;
@@ -1222,7 +1222,7 @@ auto cpu_particle_detail::System::holdStopped(Instance& root, double time) noexc
         }
         live = 0;
         remainder = 0;
-        burst = 0;
+        burstDone = true;
         incomingCount = 0;
         if (queues) queues->clear();
         eventPoints.clear();
@@ -1279,11 +1279,37 @@ void CpuParticleWorld::setInstanceSeed(std::uint32_t seed, const std::vector<Sys
             math::receivedSeed(seedSourceOf(systems, system->id), seed, trulyRandom));
 }
 
+auto cpu_particle_detail::System::restart() noexcept -> Result
+{
+    std::fill_n(particleData.active.values, particleData.slots, std::uint8_t{});
+    for (auto& chunk : slotChunks)
+        for (auto* stageVms : chunk.vms)
+            for (auto index = 0u; stageVms && index < kLbSlotChunk; ++index)
+                if (const auto status = stageVms[index].deinitialize(); status != Result::Ok) return status;
+    static_cast<SystemRun&>(*this) = {};
+    for (auto stage = 0u; stage < 2; ++stage) stages[stage].batched = plan(stage).enabled;
+    setCurrent(UINT32_MAX);
+    std::fill(boundInputs.begin(), boundInputs.end(), std::array<double, 4>{});
+    eventPoints.clear();
+    if (queues) queues->clear();
+    if (emitterMotion) *emitterMotion = {};
+    if (birthSpread) static_cast<BirthSpreadRun&>(*birthSpread) = {};
+    if (drawRows) drawRows->matrix = world_field::kLbIdentity;
+    if (fieldSpace) *fieldSpace = {};
+    renderPrevious.reset(); // #250: ids restart, so a previous step could name a new particle
+    // Spawn IDs restart at 1, so the Break lineage must restart too.
+    if (pathIndex) pathIndex->resetLineage();
+    // Constraint links name spawn ids: a new particle 2 has no link of the old one.
+    if (constraints)
+        for (auto& card : constraints->cards) card.core.restart();
+    return Result::Ok;
+}
+// The world as `make` leaves it, but for its room, what the host set (setQualityStops, rehearse, useEmitterJump, usePointSetMeshes)
+// and the messages that its author has had.
 Result CpuParticleWorld::resetForPoolReuse() noexcept
 {
     if (!supportsPoolReuse()) return Result::UnsupportedBinary;
-    clear();
-    impl_->budgetStopped = false; // #233
+    static_cast<CpuParticleWorldRun&>(*impl_) = {};
     for (auto& field : impl_->worldFields)
     {
         field.play = {};
@@ -1300,32 +1326,9 @@ Result CpuParticleWorld::resetForPoolReuse() noexcept
         }
         catch (const std::bad_alloc&) { return Result::InsufficientWork; }
     }
-    for (auto& pointer : impl_->systems) {
-        auto& system=*pointer;
-        for (auto& chunk : system.slotChunks) for (auto stage=0u;stage<2;++stage) {
-            if (!chunk.vms[stage]) continue;
-            for (auto i=0u;i<kLbSlotChunk;++i) {
-                const auto status=chunk.vms[stage][i].deinitialize();
-                if (status!=Result::Ok) return status;
-            }
-        }
-        system.burst=system.program->burst;
-        if (system.emitterMotion) *system.emitterMotion={};
-        if (system.birthSpread) { auto rates=std::move(system.birthSpread->rates); const auto placed=system.birthSpread->placed; *system.birthSpread={}; system.birthSpread->rates=std::move(rates); system.birthSpread->placed=placed; }
-        system.remainder=system.lastTotal=0; system.lastTime=-1; system.qualityStopped=false;
-        system.stepDelta=system.frameDelta=system.realTime=system.realDelta=system.ownerRealAge=0;
-        system.nextId=1; system.setCurrent(UINT32_MAX); system.failure=Result::Ok;
-        system.renderPrevious.reset(); // #250: ids restart, so a previous step could name a new particle
-        system.droppedSpawns=system.droppedEvents=system.droppedSignals=0;
-        // Spawn IDs restart at 1, so the Break lineage must restart too.
-        if (system.pathIndex) system.pathIndex->resetLineage();
-        // Constraint links name spawn ids, which restart too: a new particle 2 has no link of the old one.
-        if (system.constraints) {
-            for (auto& card : system.constraints->cards) card.core.restart();
-        }
-        for (auto stage=0u;stage<2;++stage) system.stages[stage].batched=system.plan(stage).enabled;
-    }
-    impl_->fieldTruncations = impl_->particleFieldTruncations = 0;
+    for (auto& system : impl_->systems)
+        if (const auto status = system->restart(); status != Result::Ok) return status;
+    setInstanceSeed(0);
     return Result::Ok;
 }
 
