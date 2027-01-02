@@ -10,9 +10,8 @@ namespace LiberaFx.Converter.Cpu;
 public static partial class CpuParticleCompilation
 {
     /// <summary>What a CPU renderer is called in the camera problem (its card), or null for other nodes.</summary>
-    private static string? CameraRendererLabel(Guid typeId) =>
-        typeId == SpriteDrawTypeId ? "Sprite Renderer" : typeId == ModelDrawTypeId ? "Model Renderer" :
-        null;
+    private static string? CameraRendererLabel(GraphNodeDefinition renderer) => !renderer.IsCpuRenderer ? null :
+        renderer.Roles.Draws switch { RendererDrawings.Sprite => "Sprite Renderer", RendererDrawings.Model => "Model Renderer", _ => null };
 
     private const string NoGpuForm = "its Render Graph has no GPU form";
 
@@ -24,7 +23,7 @@ public static partial class CpuParticleCompilation
     /// </summary>
     public static (string Renderer, ViewDependence Bits, string Reason)? CameraProblem(GraphNodeSnapshot renderer)
     {
-        if (GraphNodeDefinition.Find(renderer.Kind) is not { } definition || CameraRendererLabel(definition.TypeId) is not { } label)
+        if (GraphNodeDefinition.Find(renderer.Kind) is not { } definition || CameraRendererLabel(definition) is not { } label)
             return null;
         try
         {
@@ -46,8 +45,8 @@ public static partial class CpuParticleCompilation
     /// </summary>
     public static ViewDependence OneCamera(GraphNodeSnapshot renderer)
     {
-        if (GraphNodeDefinition.Find(renderer.Kind) is not { } definition || (definition.TypeId != DecalDrawTypeId && definition.TypeId != LightDrawTypeId && !ProjectRenderers.Is(definition) &&
-                definition.TypeName != Services.Gpu.GpuRenderGraph.DecalRendererName)) return ViewDependence.None;
+        if (GraphNodeDefinition.Find(renderer.Kind) is not { } definition || !(definition.Roles.Draws == RendererDrawings.Decal ||
+                definition.Roles.Draws == RendererDrawings.Light && definition.IsCpuRenderer || ProjectRenderers.Is(definition))) return ViewDependence.None;
         try
         {
             return ViewDependenceRules.Of(RenderGraphCompilation.Lower(RenderGraphSchema.WithDefault(renderer)).Inputs, ProjectRenderers.Is(definition) ? ParticleSort.Resolve(renderer) : null) &

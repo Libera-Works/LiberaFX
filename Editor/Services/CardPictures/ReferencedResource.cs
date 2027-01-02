@@ -92,7 +92,7 @@ public static class ReferencedResources
     /// <summary>A Procedural Texture, Material or Model.</summary>
     internal static bool MakesResult(GraphNodeKind kind) => ProceduralResourceSchema.Name(kind) is "ProceduralTexture" or "ProceduralMaterial" or "ProceduralModel";
 
-    private static bool IsEngine(GraphNodeSnapshot node) => GraphNodeDefinition.Find(node.Kind)?.TypeName is "EngineTexture" or "EngineMaterial" or "EngineModel";
+    private static bool IsEngine(GraphNodeSnapshot node) => EngineCards.Is(node.Kind);
 
     private static ReferencedResource Engine(GraphNodeSnapshot node) => new(ReferencedKind.Engine, node.Name, node);
 

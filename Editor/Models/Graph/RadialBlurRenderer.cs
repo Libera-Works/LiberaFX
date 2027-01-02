@@ -9,12 +9,11 @@ namespace LiberaFx.Models.Graph;
 /// </summary>
 public static class RadialBlurRenderer
 {
-    public const string TypeName = "CpuParticleRadialBlurRenderer";
     public const string DepthTestParameter = "depthTest";
     /// <summary>The reach of a new card in metres: a blast blurs its surroundings, not the whole picture.</summary>
     public const double DefaultReach = 5;
 
-    public static bool Is(GraphNodeKind kind) => GraphNodeDefinition.Find(kind)?.TypeName == TypeName;
+    public static bool Is(GraphNodeKind kind) => RendererDrawings.Is(kind, RendererDrawings.RadialBlur);
 
     /// <summary>Whether what stands in front of a place stays sharp (the default).</summary>
     public static bool DepthTest(GraphNodeSnapshot card) =>

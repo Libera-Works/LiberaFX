@@ -77,7 +77,7 @@ public sealed record RootFlow(
         var localFields = localFieldGraphs.SelectMany(graph => FieldNames(graph)).ToHashSet(StringComparer.Ordinal);
         var localTopologies = localTopologyGraphs.SelectMany(Outputs).ToHashSet(StringComparer.Ordinal);
         var localSources = localTopologyGraphs.SelectMany(Sources).ToHashSet(StringComparer.Ordinal);
-        var localCollect = localFieldGraphs.Any(graph => graph.Nodes.Any(node => node.Kind.Value == WorldFieldTable.LocalCollectKind));
+        var localCollect = localFieldGraphs.Any(graph => graph.Nodes.Any(node => FieldCollections.Of(node.Kind) == FieldCollections.Particles));
 
         // The Effect Graph: readers, writers and producers (outside the layers and scope containers).
         var effect = EffectNodes(root).ToArray();
@@ -109,7 +109,7 @@ public sealed record RootFlow(
         var local = new RootTriangle(localFields.Count, localTopologies.Count,
             localSources.Overlaps(localFields), localFieldGraphs.Any(graph => derivedFromTopology(graph)),
             localCorner.Count, localCorner.Links, localCorner.Read, localCorner.Field);
-        var worldCollect = worldField?.Nodes.Any(node => node.Kind.Value == "WorldFieldCollectParticles") == true;
+        var worldCollect = worldField?.Nodes.Any(node => FieldCollections.Of(node.Kind) == FieldCollections.Particles) == true;
         return new RootFlow(pointSets,
             AttributeToWorld: worldSources.Overlaps(setNames) || derivedFromPointSet(worldField) || tagged && worldCollect,
             AttributeToEffect: effect.Any(node => NamedThings.ReadsPointSet(node.Kind)),

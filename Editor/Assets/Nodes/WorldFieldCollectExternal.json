@@ -8,6 +8,7 @@
   "descriptionKey": "Field.Help.CollectExternal",
   "group": "Field",
   "order": 400,
+  "collects": "game",
   "groupNameKey": "Field.Group",
   "portType": "Float",
   "portCategory": "Parameter",

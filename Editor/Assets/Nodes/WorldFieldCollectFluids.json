@@ -8,6 +8,7 @@
   "descriptionKey": "Field.Help.CollectFluids",
   "group": "Field",
   "order": 470,
+  "collects": "fluids",
   "groupNameKey": "Field.Group",
   "portType": "Float",
   "portCategory": "Parameter",

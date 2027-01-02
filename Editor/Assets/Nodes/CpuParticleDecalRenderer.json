@@ -8,6 +8,7 @@
   "displayNameKey": "Editor.Node.CpuParticleDecalRenderer",
   "group": "Rendering",
   "order": 3980,
+  "draws": "decal",
   "rendererTarget": "Cpu",
   "rendererCards": {
     "cpuParticle": { "name": "CPU Decal Renderer", "displayNameKey": "Editor.Node.CpuParticleDecalRenderer", "targets": ["framebuffer"] },

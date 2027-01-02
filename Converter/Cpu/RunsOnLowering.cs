@@ -106,7 +106,7 @@ public static class RunsOnLowering
         {
             if (CpuParticleSchema.IsStage(node.Kind)) continue; // a kernel now
             if (GraphNodeDefinition.Find(node.Kind) is not { RendererTarget: "Cpu" } renderer) { nodes.Add(Shared(node, program)); continue; }
-            var kind = RendererKind(renderer.TypeName) ?? throw Refuse(node, "does not draw GPU particles.");
+            var kind = RendererDrawings.OnGpu(node.Kind) ?? throw Refuse(node, "does not draw GPU particles.");
             var parameters = Links(RendererBounds.OnGpu(node), program, Refuse);
             if (!RibbonRendererSchema.Is(kind))
             {
@@ -157,17 +157,6 @@ public static class RunsOnLowering
 
     private static IEnumerable<GraphNodeSnapshot> Boundaries(GraphSnapshot graph) => graph.Nodes.SelectMany(node =>
         CpuParticleSchema.IsBoundary(node.Kind) && !CpuParticleSchema.IsRendererInput(node.Kind) ? [node] : node.ChildGraph is { } child ? Boundaries(child) : []);
-
-    internal static GraphNodeKind? RendererKind(string name) => name switch
-    {
-        "CpuParticleSpriteDraw" => GpuRenderGraph.SpriteRendererKind,
-        "CpuParticleModelDraw" => GpuRenderGraph.ModelRendererKind,
-        "CpuParticleMetaballRenderer" => GpuRenderGraph.MetaballRendererKind,
-        "CpuParticleDecalRenderer" => GpuRenderGraph.DecalRendererKind,
-        LightRenderer.TypeName => GpuRenderGraph.LightRendererKind,
-        "CpuParticleRibbonRenderer" => new("GpuParticleRibbonRenderer"),
-        _ => null
-    };
 
     private static GpuRendererSettings Settings(GraphNodeSnapshot node, GraphNodeKind kind)
     {

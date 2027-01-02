@@ -49,7 +49,7 @@ public static class RendererBounds
     /// #562: a renderer of a Particle card, as it is when the card runs on the GPU. Automatic is the box that a GPU renderer has by
     /// default: nothing measures the particles there. The preview says when something is drawn outside of it (<see cref="RendererBoxCheck"/>).
     /// </summary>
-    public static GraphNodeSnapshot OnGpu(GraphNodeSnapshot renderer) => LiberaFx.Converter.Cpu.RunsOnLowering.RendererKind(CpuParticleSchema.Name(renderer.Kind)) is not { } kind ? renderer : renderer with
+    public static GraphNodeSnapshot OnGpu(GraphNodeSnapshot renderer) => RendererDrawings.OnGpu(renderer.Kind) is not { } kind ? renderer : renderer with
     {
         Kind = kind,
         Parameters = renderer.Parameters?.Where(parameter => !(parameter.Id == ModeParameterId && parameter.Value is { ValueKind: JsonValueKind.String } mode && mode.GetString() == Auto)).ToArray()

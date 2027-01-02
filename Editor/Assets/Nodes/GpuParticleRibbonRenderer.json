@@ -9,6 +9,7 @@
   "groupNameKey": "Assets.Rendering",
   "group": "Rendering",
   "order": 750,
+  "draws": "ribbon",
   "portType": "RenderInstance",
   "portCategory": "Parameter",
   "needs": ["gpuParticles"],

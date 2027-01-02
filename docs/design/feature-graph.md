@@ -1017,7 +1017,7 @@ Where each node is usable (node JSON places): menus, paste red frames, wire type
 
 - Depends on: `graph-model`, `builtin-nodes`, `graph-editor`, `render-graph`
 - Used by: `runs-on`
-- Files: `Editor/Models/Graph/NodePlaces.cs`, `Editor/Models/Graph/NodeRoles.cs`, `Editor/Models/Graph/NamedThings.cs`, `Editor/Models/Graph/OuterNames.cs`, `Editor/Models/Graph/NodeAvailability.cs`, `Editor/ViewModels/Graph/GraphWorkspaceViewModel.Availability.cs`, `Tools/Write-NodeAvailability.py`, `docs/design/node-availability.md`, `Tests/NodeAvailabilityTests.cs`, `Tests/NodePlacesExportTests.cs`, `Tests/ParticleParityTests.cs`, `Tests/Fixtures/ParticleParity/particle-parity.json`, `docs/design/cpu-gpu-parity.md`
+- Files: `Editor/Models/Graph/NodePlaces.cs`, `Editor/Models/Graph/NodeRoles.cs`, `Editor/Models/Graph/CardRoles.cs`, `Editor/Models/Graph/NamedThings.cs`, `Editor/Models/Graph/OuterNames.cs`, `Editor/Models/Graph/NodeAvailability.cs`, `Editor/ViewModels/Graph/GraphWorkspaceViewModel.Availability.cs`, `Tools/Write-NodeAvailability.py`, `docs/design/node-availability.md`, `Tests/NodeAvailabilityTests.cs`, `Tests/NodePlacesExportTests.cs`, `Tests/ParticleParityTests.cs`, `Tests/Fixtures/ParticleParity/particle-parity.json`, `docs/design/cpu-gpu-parity.md`
 - Translations: `NodeAvailability.*`
 
 | Layer | Kind | Tests |

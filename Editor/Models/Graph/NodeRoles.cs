@@ -20,8 +20,9 @@ public sealed record NodeRoles(string? Draws = null, string? Collects = null, st
 {
     public static NodeRoles None { get; } = new();
 
-    public static readonly IReadOnlyList<string> Drawings = ["sprite", "model", "decal", "light", "metaball", "ribbon", "radialBlur"];
-    public static readonly IReadOnlyList<string> Collections = ["particles", "fluids", "fields", "game"];
+    public static readonly IReadOnlyList<string> Drawings = 
+        [RendererDrawings.Sprite, RendererDrawings.Model, RendererDrawings.Decal, RendererDrawings.Light, RendererDrawings.Metaball, RendererDrawings.Ribbon, RendererDrawings.RadialBlur];
+    public static readonly IReadOnlyList<string> Collections = [FieldCollections.Particles, FieldCollections.Fluids, FieldCollections.Fields, FieldCollections.Game];
     /// <summary>What a value can name. A value that gives the name has "gives"; one that takes it has the same word as the kind of its editor.</summary>
     public static readonly IReadOnlyList<string> Things = 
         [NamedThings.PointSet, NamedThings.Field, NamedThings.Topology, NamedThings.Attribute, NamedThings.PointAttribute, NamedThings.Variable, NamedThings.ParticleSystem, NamedThings.Event];
@@ -36,6 +37,7 @@ public sealed record NodeRoles(string? Draws = null, string? Collects = null, st
             if (when is not null && values.All(value => value.Id != when.Parameter)) throw new InvalidDataException($"The node has no value '{when.Parameter}'.");
         if (node.SpaceUnlessWired is { } input) Input(input, inputs);
         if (node.Draws is not null && node.RendererTarget is null) throw new InvalidDataException("Only a renderer \"draws\".");
+        if (node.Draws is not null && node.Renderer is not null) throw new InvalidDataException("\"draws\" is for the standard renderers. A project's own has \"renderer\".");
         if (node.Size is not (null or { Length: 2 }) || node.Size?.Any(side => !double.IsFinite(side)) == true) throw new InvalidDataException("\"size\" is a width and a height.");
         var roles = new NodeRoles(Word("draws", node.Draws, Drawings), Word("collects", node.Collects, Collections), Word("from", node.From, ["engine"]),
             Word("births", node.Births, ["endless", "onSignal", "finite"]), birthsWhen, Word("space", node.Space, ["effect", "emitter"]), spaceWhen, node.SpaceUnlessWired,

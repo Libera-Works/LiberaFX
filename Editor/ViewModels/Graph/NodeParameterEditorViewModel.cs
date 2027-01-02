@@ -190,7 +190,7 @@ public sealed partial class NodeParameterEditorViewModel : ObservableObject, IDi
     {
         get
         {
-            if (_exposed is null && _node.Definition.TypeName == "CpuParticleSpriteDraw" &&
+            if (_exposed is null && RendererDrawings.Is(_node.Definition.Kind, RendererDrawings.Sprite, gpu: false) &&
                 Id is "textureSource" or "assetPath" &&
                 _graph.Connections.Any(c => c.Target == _node && c.TargetPortId == "material"))
             {

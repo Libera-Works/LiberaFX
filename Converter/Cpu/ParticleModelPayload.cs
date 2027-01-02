@@ -19,7 +19,7 @@ public static class ParticleModelPayload
     };
 
     /// <summary>#380: whether an Engine Material names a slot other than 0, the only one of a Procedural Model.</summary>
-    public static bool NamesOtherSlots(GraphNodeSnapshot material) => GraphNodeDefinition.Find(material.Kind) is { TypeName: "EngineMaterial" } definition &&
+    public static bool NamesOtherSlots(GraphNodeSnapshot material) => EngineCards.IsMaterial(material.Kind) && GraphNodeDefinition.Find(material.Kind) is { } definition &&
         RenderNodeSchema.ReadMaterials(RenderNodeSchema.Effective(definition, material.Parameters), material.Parameters).Any(slot => slot.Slot != 0);
 
     // The fixed placement inputs every engine's model draw reads; each particle replaces them with its Render Graph.

@@ -49,7 +49,7 @@ internal static class ManyGroupsFixture
 
     public static GraphSnapshot ManyDecals()
     {
-        var system = ScopeDrawsFixture.Cpu("Decals", DecalRenderer.TypeName, 0, Decals, middle: -2);
+        var system = ScopeDrawsFixture.Cpu("Decals", "CpuParticleDecalRenderer", 0, Decals, middle: -2);
         system = system with
         {
             Parameters = [.. system.Parameters!.Where(item => item.Id != "capacity"), FinishFixtures.Parameter("capacity", "int", Decals)]

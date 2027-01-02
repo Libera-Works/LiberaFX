@@ -8,6 +8,7 @@
   "descriptionKey": "Field.Help.CollectFields",
   "group": "Field",
   "order": 380,
+  "collects": "fields",
   "groupNameKey": "Field.Group",
   "portType": "Float",
   "portCategory": "Parameter",

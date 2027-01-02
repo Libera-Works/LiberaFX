@@ -8,6 +8,7 @@
   "descriptionKey": "RenderGraph.Help.GpuSprite",
   "group": "GPU",
   "order": 3510,
+  "draws": "sprite",
   "groupNameKey": "Gpu.Group",
   "rendererTarget": "Gpu",
   "rendererCards": {

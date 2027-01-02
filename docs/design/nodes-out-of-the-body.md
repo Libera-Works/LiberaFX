@@ -44,7 +44,7 @@ length of the files. Each file has one class, by the larger files that were read
 | **Operators of the GPU and their handlers** | 31 | 470 | a handler stays; a list of operators in the body becomes a field of the operator (step 7) |
 
 1,288 of the places in the last six rows name one of the compiler's own cards (section 3.3). Without those, and without an operator in the file of its own handler, **3,605 places in 254 files** are left: that is what the limit of step 1 counts.
-After step 4a the limit is 2,738 places in 248 files.
+After step 4b the limit is 2,598 places in 229 files.
 No role fits 92 places in 33 files: steps that place maths nodes, the card of a curve (ask "has a curve"), pictures by `"Image" + name` (ask for the operator), the preview's text.
 
 ### 1.1 The roles
@@ -398,7 +398,7 @@ Each lands alone and is green by itself. This is the one place for the order of 
 | 2b | 11 nodes had their bare id as their kind (Color, Compare, Engine Texture …). They have their name now. **Done** | 2a | B | 6 | 60 |
 | **3** | **The loader knows all words** of [node-roles.md](node-roles.md) and refuses an unknown one. First users: `internal`, `sink`, `listed`. **Done** | 2a | B; the sets equal the old lists | 2, 140 definitions | 250 |
 | 4a | Role: names a thing. **Done** | 3 | B | 47 | 350 |
-| 4b | Roles: renderer, from, collects | 3 | B | 33 | 220 |
+| 4b | Roles: renderer, from, collects. **Done** | 3 | B | 33 | 220 |
 | 4c | Size of a card, and the screens without a role | 3 | `--card-sizes`, B | 34 | 200 |
 | 4d | births, passes, space. Last, as they decide hints and when an effect ends | 4a | B, a test for each word | 29 | 250 |
 | 5a | **Content in a definition**: settings and enums, the choice, defaults that read, `Any`, limits, the owner table, the live preview, the grammar on one page. No node uses it yet | 3 | B | 8 | 1,250 |

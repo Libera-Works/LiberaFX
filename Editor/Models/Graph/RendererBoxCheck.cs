@@ -120,7 +120,7 @@ public static class RendererBoxCheck
         }
         NodeParameterSnapshot Vector(string id, double[] value) => new(id, "vector3", JsonSerializer.SerializeToElement(value));
         // An automatic box (#562, a card that runs on the GPU) becomes a fixed one.
-        NodeParameterSnapshot[] mode = !measured.Camera && LiberaFx.Converter.Cpu.RunsOnLowering.RendererKind(CpuParticleSchema.Name(measured.Renderer.Kind)) is not null
+        NodeParameterSnapshot[] mode = !measured.Camera && RendererDrawings.OnGpu(measured.Renderer.Kind) is not null
             ? [new(RendererBounds.ModeParameterId, "string", JsonSerializer.SerializeToElement(RendererBounds.Fixed))] : [];
         return [.. (measured.Renderer.Parameters ?? []).Where(p => p.Id is not (RendererBounds.CenterParameterId or RendererBounds.ExtentParameterId) && (mode.Length == 0 || p.Id != RendererBounds.ModeParameterId)), .. mode,
             Vector(RendererBounds.CenterParameterId, center), Vector(RendererBounds.ExtentParameterId, extent)];

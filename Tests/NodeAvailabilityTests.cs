@@ -102,6 +102,7 @@ internal static class NodeAvailabilityTests
             Refused("The node has no input 'matrx'. Did you mean matrix?", "", ", \"passes\": [\"matrx\"]");
             Refused("The node has no value 'folow'.", "\"space\": \"effect\", \"spaceWhen\": { \"parameter\": \"folow\", \"equals\": true },");
             Refused("Only a renderer \"draws\".", "\"draws\": \"sprite\",");
+            Refused("\"draws\" is for the standard renderers. A project's own has \"renderer\".", "\"draws\": \"sprite\", \"rendererTarget\": \"Cpu\", \"renderer\": \"Own.Cards\",");
             Require(Load("", "", " }, { \"id\": \"set\", \"name\": \"Set\", \"type\": \"string\", \"defaultValue\": \"\", \"editor\": { \"kind\": \"pointSet\" }") == "" &&
                 _loaded!.Parameters[1] is { Names: "pointSet", Editor: { Control: "choices", Typed: false } }, "The name of a thing is not a list.");
             Require(Load("", "", " }, { \"id\": \"set\", \"name\": \"Set\", \"type\": \"string\", \"defaultValue\": \"\", \"editor\": { \"kind\": \"field\", \"typed\": true }") == "" &&
@@ -122,6 +123,21 @@ internal static class NodeAvailabilityTests
             "WorldFieldLineVelocity WorldFieldProcedural WorldFieldPublishAttractor WorldFieldSceneDepth WorldFieldSdf WorldFieldSimulation", $"Give a Field: {Gives(NamedThings.Field)}");
         Require($"{Gives(NamedThings.PointSet)} {Gives(NamedThings.Topology)} {Gives(NamedThings.Variable)} {Gives(NamedThings.Event)}" == "PointSetOutput TopologyOutput Variable CpuParticleEmitEvent",
             "A card does not say that it gives a name.");
+        Require(Kinds(kind => LiberaFx.Converter.Cpu.WorldFieldTable.IsLocalKind(kind.Value)) == "WorldFieldCarry WorldFieldCollectParticles WorldFieldComposite WorldFieldDerived WorldFieldGather " +
+            "WorldFieldLineVelocity WorldFieldProcedural WorldFieldPublishAttractor WorldFieldSdf", "The Fields of a Local Field graph.");
+
+        // The roles of a card: what it draws, what it collects, and whether it stands for a resource of the engine.
+        foreach (var drawing in NodeRoles.Drawings)
+        {
+            var cpu = RendererDrawings.Card(drawing, gpu: false);
+            Require(RendererDrawings.Is(cpu.Kind, drawing, gpu: false) && (drawing == RendererDrawings.RadialBlur ? RendererDrawings.OnGpu(cpu.Kind) is null :
+                RendererDrawings.OnGpu(cpu.Kind) == RendererDrawings.Card(drawing, gpu: true).Kind), $"The renderers that draw {drawing}.");
+        }
+        Require(GraphNodeDefinition.Core.All(item => (item.Roles.Draws is null) == !item.IsParticleRenderer), "A standard renderer does not say what it draws.");
+        Require(Kinds(EngineCards.Is) == "EngineMaterial EngineModel EngineTexture" && Kinds(EngineCards.IsMaterial) == "EngineMaterial" && Kinds(EngineCards.IsModel) == "EngineModel" &&
+            Kinds(EngineCards.IsTexture) == "EngineTexture", $"From the engine: {Kinds(EngineCards.Is)}");
+        Require(string.Join(" ", NodeRoles.Collections.Select(word => Kinds(kind => FieldCollections.Of(kind) == word))) ==
+            "WorldFieldCollectParticles WorldFieldCollectFluids WorldFieldCollectFields WorldFieldCollectExternal", "What the cards of the World Field collect.");
     }
     private static GraphNodeDefinition? _loaded;
 

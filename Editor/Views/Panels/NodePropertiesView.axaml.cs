@@ -194,7 +194,7 @@ public partial class NodePropertiesView : UserControl
         var pane = DataContext as NodePropertiesPaneViewModel;
         var node = pane?.InspectorNode;
         Control? content = null;
-        if (pane is not null && node is not null && node.Definition.TypeName == "EngineMaterial")
+        if (pane is not null && node is not null && EngineCards.IsMaterial(node.Definition.Kind))
             content = MaterialParametersView.ForInspector(LocalizationService.Shared.Get("MaterialParameters.MaterialNote"));
         else if (pane is not null && node is not null && node.Definition.Kind.Value == RenderGraphSchema.OutputKind)
         {

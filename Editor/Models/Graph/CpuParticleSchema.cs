@@ -18,7 +18,7 @@ public static class CpuParticleSchema
     public static bool IsOutput(GraphNodeKind kind) => Name(kind).StartsWith("CpuParticleOutput", StringComparison.Ordinal);
     /// <summary>A renderer drawn once per particle (Sprite, Model, Metaball, project renderers); not the Ribbon renderers.</summary>
     public static bool IsRenderer(GraphNodeKind kind) =>
-        GraphNodeDefinition.Find(kind)?.IsCpuRenderer == true && !RibbonRendererSchema.Is(kind) || Name(kind) == "CpuParticleSpriteDraw";
+        GraphNodeDefinition.Find(kind)?.IsCpuRenderer == true && !RibbonRendererSchema.Is(kind);
     /// <summary>
     /// A Ribbon renderer card (CPU / GPU Ribbon Renderer, Direct Ribbon Renderer): it draws a ◆ topology (empty until the
     /// user picks one) or a Direct Draw's Points (RibbonRendererSchema).
@@ -92,11 +92,8 @@ public static class CpuParticleSchema
             }
             else
             {
-                var shortName = Name(draw.Kind) switch
-                {
-                    "CpuParticleSpriteDraw" => "CPU Sprite Renderer",
-                    _ => (defName ?? draw.Name).Replace("CPU Particle ", "", StringComparison.Ordinal)
-                };
+                var shortName = RendererDrawings.Is(draw.Kind, RendererDrawings.Sprite, gpu: false) ? "CPU Sprite Renderer"
+                    : (defName ?? draw.Name).Replace("CPU Particle ", "", StringComparison.Ordinal);
                 label = draws.Length > 1 ? $"{shortName} #{i + 1}" : shortName;
             }
             result[draw.Id] = (draw.Kind, label);
@@ -121,8 +118,8 @@ public static class CpuParticleSchema
         if (IsContainer(kind))
         {
             // The default renderer is named by its CPU particle card, as + Add Renderer names it.
-            var spriteDefinition = GraphNodeDefinition.All.Single(item => item.TypeName == "CpuParticleSpriteDraw");
-            var draw = Node("CpuParticleSpriteDraw", 720, 80,
+            var spriteDefinition = RendererDrawings.Card(RendererDrawings.Sprite, gpu: false);
+            var draw = Node(spriteDefinition.TypeName, 720, 80,
                 RenderGraphSchema.CreateDefault(spriteDefinition.Kind)) with
             {
                 Name = spriteDefinition.Card(RendererCardContext.CpuParticle)?.Name ?? spriteDefinition.Name

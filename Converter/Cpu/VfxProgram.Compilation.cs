@@ -116,7 +116,7 @@ public sealed partial class VfxProgram
                 !GpuParticleEditorService.IsGpu(node.Kind) &&
                 !RibbonRendererCompiler.IsMetadata(node.Kind) &&
                 !ProceduralResourceSchema.IsMetadata(node.Kind) &&
-                GraphNodeDefinition.Find(node.Kind)?.TypeName is not ("EngineMaterial" or "EngineModel" or "EngineTexture" or "VertexAnimation") &&
+                !EngineCards.Is(node.Kind) && !VertexAnimationPins.Is(node.Kind) &&
                 !RenderProgramBindings.IsRenderNode(node.Kind))
             .ToArray();
         if (nodes.Length > MaxInstructions) throw new InvalidDataException("Too many runtime nodes.");

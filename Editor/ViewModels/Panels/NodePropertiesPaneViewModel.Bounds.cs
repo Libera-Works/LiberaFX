@@ -12,7 +12,7 @@ public sealed partial class NodePropertiesPaneViewModel
         {
             if (_node is null) return null;
             var gpuCard = _node.Definition.RendererCards is { Count: > 0 } cards && RendererBounds.IsGpuOnly(cards);
-            if (!gpuCard && LiberaFx.Converter.Cpu.RunsOnLowering.RendererKind(CpuParticleSchema.Name(_node.Definition.Kind)) is null) return null;
+            if (!gpuCard && RendererDrawings.OnGpu(_node.Definition.Kind) is null) return null;
             var path = _graph.GraphPath.ToList();
             var owner = path.IndexOf(_node.Id);
             if (owner >= 0) path.RemoveRange(owner, path.Count - owner);

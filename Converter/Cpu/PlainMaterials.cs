@@ -29,9 +29,9 @@ internal static class PlainMaterials
                 gone.UnionWith((node.ChildGraph?.Nodes ?? []).Where(input => child!.Nodes.All(kept => kept.Id != input.Id)).Select(input => node.Id + CpuParticleSchema.PortId(input.Id)));
             foreach (var card in child?.Nodes ?? [])
             {
-                var name = GraphNodeDefinition.Find(card.Kind)?.TypeName;
-                var metaball = name is "CpuParticleMetaballRenderer" or GpuRenderGraph.MetaballRendererName;
-                if (!metaball && name is not ("CpuParticleSpriteDraw" or "GpuParticleSpriteRenderer")) continue;
+                var drawing = RendererDrawings.Of(card.Kind);
+                if (drawing is not (RendererDrawings.Sprite or RendererDrawings.Metaball)) continue;
+                var metaball = drawing == RendererDrawings.Metaball;
                 var pin = RendererInputs.OuterPin(child, card.Id, RendererInputs.MaterialPort);
                 if (pin is null)
                 {

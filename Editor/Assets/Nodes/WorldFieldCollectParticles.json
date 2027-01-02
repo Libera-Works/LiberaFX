@@ -8,6 +8,7 @@
   "descriptionKey": "Field.Help.CollectParticles",
   "group": "Field",
   "order": 360,
+  "collects": "particles",
   "groupNameKey": "Field.Group",
   "portType": "Float",
   "portCategory": "Parameter",

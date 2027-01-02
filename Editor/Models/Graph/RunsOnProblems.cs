@@ -162,7 +162,7 @@ public static class RunsOnProblems
                     .Select(source => (TopologyLayer.Text(node, TopologyLayer.OutputParameter), source,
                         cards.FirstOrDefault(card => TopologyLayer.Text(card.Node, TopologyLayer.ProducerParameter) == source))));
         if (made.Count == 0) return;
-        var fields = nodes.Where(item => item.Node.Kind.Value.StartsWith("WorldField", StringComparison.Ordinal)).Select(item => item.Node.Name).ToHashSet(StringComparer.Ordinal);
+        var fields = nodes.Where(item => LiberaFx.Converter.Cpu.WorldFieldTable.IsFieldKind(item.Node.Kind.Value)).Select(item => item.Node.Name).ToHashSet(StringComparer.Ordinal);
         foreach (var (node, graph) in nodes)
         {
             if (node.Kind.Value == "WorldFieldLineVelocity")

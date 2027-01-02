@@ -123,7 +123,7 @@ public static class MetaballRendererTests
         // 2. GPU Metaball Renderer
         var gpuGraph = GpuSample(out var gpu);
         var renderer = gpu.ChildGraph!.Nodes.Single(node => GpuRenderGraph.IsRenderer(node.Kind));
-        Require(GraphNodeDefinition.Find(renderer.Kind)!.TypeName == GpuRenderGraph.MetaballRendererName &&
+        Require(GraphNodeDefinition.Find(renderer.Kind)!.TypeName == "GpuParticleMetaballRenderer" &&
             renderer.Name == "GPU Metaball Renderer", "The Metaball step has a GPU Metaball Renderer node.");
 
         var gpuPkg = SpawnableGroupPackage.Compile(gpuGraph);
