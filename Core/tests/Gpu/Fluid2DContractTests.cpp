@@ -114,6 +114,21 @@ auto verifyFluidContract(const char* fixture) -> void
     requireFluid(!validFluid2DSettings(confined), "Nonfinite vorticity accepted.");
     confined.vorticity = -1;
     requireFluid(!validFluid2DSettings(confined), "Negative vorticity accepted.");
+    // #416: a noise with another pattern at each play starts from its Seed and the seed of the effect instance; any other noise only from its Seed.
+    auto noise = settings;
+    noise.forceCount = 1;
+    noise.forces[0].kind = 1;
+    noise.forces[0].seed = 16777215;
+    const auto start = [&noise](std::uint32_t seed, std::uint32_t eachPlay) {
+        noise.instanceSeed = seed;
+        noise.forces[0].eachPlay = eachPlay;
+        return makeFluid2DUniforms(noise, noise.maximumStep).forceNodes[2][1];
+    };
+    requireFluid(start(0, 0) == 16777215 && start(5, 0) == 16777215, "A noise with a fixed pattern follows the play.");
+    requireFluid(start(0, 1) == 16777215 && start(5, 1) == start(5, 1) && start(5, 1) != start(0, 1) && start(5, 1) != start(6, 1),
+        "A noise with a pattern of its own at each play must follow the seed of the instance.");
+    for (auto seed = 0u; seed < 1000; ++seed) requireFluid(start(seed, 1) >= 0 && start(seed, 1) <= 16777215, "The seed of a noise does not fit in a float.");
+    requireFluid(validFluid2DSettings(noise) && (start(0, 2), !validFluid2DSettings(noise)), "eachPlay is 0 or 1.");
     // #455: a Flow Map is one pass, the texture into the velocity, and rests when each reader has its grid.
     auto map = Fluid2DSettings{};
     map.model = 4;

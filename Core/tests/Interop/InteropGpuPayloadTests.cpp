@@ -221,6 +221,8 @@ void crafted()
         R"("width":64,"height":32,"domainWidth":2,"domainHeight":1,"pressureIterations":20,"maximumStep":0.0166,"maximumSubsteps":4,)"
         R"("velocityDissipation":0.1,"densityDissipation":0.2,"sourceEnabled":true,"sourceSetsSpeed":true,"sourceX":0.5,"sourceY":0.2,"sourceRadius":0.1,)"
         R"("sourceDensity":10,"sourceVelocityX":0,"sourceVelocityY":2,"buoyancy":1,"colorR":1,"colorG":0.5,"colorB":1,"colorA":1,"exposureCompensation":0.75,)"
+        R"("forces":[{"id":"33333333-3333-3333-3333-333333333333","kind":"CurlNoise","x":0,"y":0,"strength":1,"frequency":2,"seed":9,"octaves":3,)"
+        R"("roughness":0.5,"animationSpeed":0,"eachPlay":true}],)"
         R"("model":"FreeSurface"},"renderer":{"material":"builtin:fluid-water","sizeScale":25},)"
         R"("fieldGrid":{"tags":["Water"],"factor":1,"dims":[64,32,1]}}]})";
     auto handle = LiberaGpuPayloadHandle{};
@@ -238,7 +240,7 @@ void crafted()
     auto settings = LiberaGpuFluid2DSettings{};
     settings.structSize = sizeof(settings);
     require(libera_gpu_payload_fluid2d_settings(handle, 0, &settings) == LIBERA_OK && settings.model == 1 && settings.colorG == 0.5f &&
-        settings.exposureCompensation == 0.75f);
+        settings.exposureCompensation == 0.75f && settings.forceCount == 1 && settings.forces[0].seed == 9 && settings.forces[0].eachPlay == 1);
     require(text(handle, LIBERA_GPU_STRING_FLUID2D_MATERIAL, 0, 0, 0) == "builtin:fluid-water");
     require(text(handle, LIBERA_GPU_STRING_FLUID2D_FIELD_TAG, 0, 0, 0) == "Water");
     require(text(handle, LIBERA_GPU_STRING_RENDER_VIEW, 0, 0, 0) == "Game");

@@ -466,6 +466,7 @@ namespace LiberaFx
         internal float x, y, z, strength, frequency;
         internal uint seed, octaves, inputA, inputB;
         internal float roughness, animationSpeed;
+        internal uint eachPlay;
     }
 
     [StructLayout(LayoutKind.Sequential, Pack = 8)]
@@ -1004,6 +1005,7 @@ namespace LiberaFx
         internal float x, y, strength, frequency;
         internal uint seed, octaves, inputA, inputB;
         internal float roughness, animationSpeed;
+        internal uint eachPlay;
     }
 
     [StructLayout(LayoutKind.Sequential, Pack = 8)]
@@ -1027,6 +1029,7 @@ namespace LiberaFx
         internal uint stepOrder, inLoop;
         internal float colorR, colorG, colorB, colorA, exposureCompensation, fieldDepth, sourceRing, drainX, drainY, drainRadius;
         internal float drainStrength;
+        internal uint instanceSeed;
     }
 
     [StructLayout(LayoutKind.Sequential, Pack = 8)]
@@ -1036,6 +1039,7 @@ namespace LiberaFx
         internal float x, y, z, strength, frequency;
         internal uint seed, octaves, inputA, inputB;
         internal float roughness, animationSpeed;
+        internal uint eachPlay;
     }
 
     [StructLayout(LayoutKind.Sequential, Pack = 8)]
@@ -1062,7 +1066,7 @@ namespace LiberaFx
         internal float sourceSeconds;
         internal int filledBy;
         internal float fillAmount, fillErosion, fillErosionSize;
-        internal uint still;
+        internal uint still, instanceSeed;
     }
 
     [StructLayout(LayoutKind.Sequential, Pack = 8)]

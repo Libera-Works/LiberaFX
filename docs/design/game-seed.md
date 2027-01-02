@@ -1,6 +1,6 @@
 # Game seed: random numbers a game can control (#416)
 
-Status: design, 2026-12-23, every question answered by the user the same day. All requests are built but the noise of fluids (§10). The rule that turns a seed into random numbers stays as it is
+Status: design, 2026-12-23, every question answered by the user the same day. All requests are built (§10). The rule that turns a seed into random numbers stays as it is
 ([shared-random.md](shared-random.md)); this note says **where the seed of a play comes from** and **who may choose another one**.
 What is promised about time and replays is in [time-determinism.md](time-determinism.md).
 
@@ -250,7 +250,7 @@ The list is from the `places` of the node definitions.
 | Custom Topology | Random nodes; the points carry the particle's value | the particle's Seed, as in a Render Graph | its particle system | follows it |
 | Constraint | no draw; broken links carry a value made from two particle Seeds | the particles | its particle system | follows it |
 | World Field, Local Field | Random nodes that give a number of a card run in the Effect Graph; Noise has a Seed | typed, or a wire from a Random node | Effect Graph | on the Random node |
-| Fluid 2D, Fluid 3D | force noise has a Seed; Spray uses the effect's seed in its design | typed | Effect Graph | later: one number in the constants |
+| Fluid 2D, Fluid 3D | force noise has a Seed; Spray uses the effect's seed in its design | typed | Effect Graph | on each noise: **Another pattern at each play**, off in the first state |
 | Point Attributes | Random nodes, Point Noise | typed Seed only | Effect Graph | fixed number only (below) |
 | Procedural Model | Geometry Noise, Copy to Points | typed | — | fixed number only (below) |
 | Procedural Texture | Noise, Tiles, Curl Noise | typed | — | fixed number only (below) |
@@ -363,9 +363,9 @@ every machine".
 | 4 | The game's own generator in three engines | the engine's or game's generator |
 | 5 | Fields, Fluids and Custom Topology follow | seeds for the other domains |
 
-Built: 1 and 2 (2026-12-23 to 24), 2b, 3, 4 and, of 5, Fields and Custom Topology (2027-01-02). Left: the force noise of fluids. It needs one number in the settings of a fluid that
-the engine fills in once for a play, added to the Seed of each force node where Core makes the constants (`LbFluid2D.h`, `makeFluid3DNodes`; domain `LiberaFX.Runtime/Domain.Fluid`),
-and a switch on the force noise, off in the first state, so that no finished fluid changes its look.
+Built: 1 and 2 (2026-12-23 to 24), 2b, 3, 4 and 5 (2027-01-02). The engine writes the seed of the effect instance into the settings of a fluid once (`instanceSeed`), before its first step.
+Where Core makes the constants (`fluidNoiseSeed` in `LbFluid2D.h`), a force noise with the switch `eachPlay` adds it to its own Seed, through the domain `LiberaFX.Runtime/Domain.Fluid`.
+The sum keeps 24 bits, because the shaders hold it in a float. The switch is off in the first state, so no finished fluid changes its look.
 
 Request 1 can go in as Core and editor first and the engines after it; only both together serve a replay. Before request 2, a truly random effect was truly random
 as a whole.

@@ -235,13 +235,15 @@ public partial class FluidWorkspaceView
                 inputs[id] = input;
                 panel.Children.Add(Controls.ParameterRow.For("Fluid.Force." + id, input));
             }
+            var eachPlay = EachPlay(panel, node.Kind, node.EachPlay);
+            if (eachPlay is not null) eachPlay.IsEnabled = !vm.Graph.IsReadOnly;
             var apply = Button(text.Get("Fluid.Apply"), () => Replace(node with
             {
                 InputA = Reference(inputA, node.InputA), InputB = Reference(inputB, node.InputB),
                 X = Value("X", node.X), Y = Value("Y", node.Y), Z = Value("Z", node.Z), Strength = Value("Strength", node.Strength),
                 Frequency = Value("Frequency", node.Frequency), Seed = Integer(Value("Seed", node.Seed)),
                 Octaves = Integer(Value("Octaves", node.Octaves)), Roughness = Value("Roughness", node.Roughness),
-                AnimationSpeed = Value("AnimationSpeed", node.AnimationSpeed)
+                AnimationSpeed = Value("AnimationSpeed", node.AnimationSpeed), EachPlay = eachPlay?.IsChecked ?? node.EachPlay
             }));
             apply.IsEnabled = !vm.Graph.IsReadOnly;
             panel.Children.Add(apply);
