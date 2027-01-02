@@ -939,6 +939,7 @@ struct FPlayer
         effect->bAutoPlay = false;
         effect->Package = package;
         if (!wanted.GetStringField(TEXT("whenFinished")).IsEmpty()) effect->WhenFinished = ELiberaWhenFinished::Hide;
+        effect->RenderView = wanted.GetStringField(TEXT("showsTo"));
         if (const auto profile = wanted.GetStringField(TEXT("profile")); !profile.IsEmpty()) BringProfile(profile);
         if (const auto compute = wanted.GetStringField(TEXT("compute")); !compute.IsEmpty())
         {

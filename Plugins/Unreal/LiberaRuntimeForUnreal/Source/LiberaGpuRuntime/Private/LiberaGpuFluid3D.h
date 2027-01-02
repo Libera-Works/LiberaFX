@@ -205,7 +205,7 @@ struct FLiberaGpuFluid3DConfiguration
     FMatrix44f DomainToHost = FMatrix44f::Identity;
     FMatrix44f EffectToHost = FMatrix44f::Identity;
     bool bVisible = true;
-    liberafx::gpu::Fluid3DSceneLight SceneLight; // towards: host axes
+    liberafx::SceneLight SceneLight; // towards: host axes
     std::shared_ptr<const liberafx::gpu_payload::FieldSource> Cells;
     std::shared_ptr<const liberafx::gpu_payload::FluidField> FluidField;
     std::shared_ptr<const std::vector<liberafx::gpu_payload::SurfaceEvents>> SurfaceEvents; // #399

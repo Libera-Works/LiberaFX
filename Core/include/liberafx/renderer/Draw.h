@@ -471,6 +471,10 @@ enum { LIBERA_STEREO_FACING_CENTRE = 0, LIBERA_STEREO_FACING_EYE = 1 };
 
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_render_view_valid_name(const char* name, uint64_t length,
     uint32_t* outValid);
+/* #580: whether a scope whose Render View is scopeView draws into playView, the view that the game chose for one play of the
+   effect, and not into its own: 1 when its own is Game and playView is not empty. Check playView with libera_render_view_valid_name. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_render_view_of_play(const char* scopeView, uint64_t scopeViewLength,
+    const char* playView, uint64_t playViewLength, uint32_t* outPlay);
 /* Whether a camera whose view list is cameraViews (names separated by ',', ';' or white space; invalid tokens are
    ignored) draws a scope whose Render View is scopeView (empty = Game). */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_render_view_camera_draws(const char* scopeView,

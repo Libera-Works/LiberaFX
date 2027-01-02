@@ -25,26 +25,22 @@ namespace liberafx::godot_adapter::draw_order {
 
 namespace {
 ScopedViews* scopedViews = nullptr;
-auto named(const godot::String& view) -> godot::String
-{
-    return scopedViews && view == "Game" && !scopedViews->game.is_empty() ? scopedViews->game : view;
-}
 } // namespace
 
-ScopedViews::ScopedViews(const godot::String& view) : game(view) { scopedViews = this; }
+ScopedViews::ScopedViews(const godot::String& view) : game(view.utf8().get_data()) { scopedViews = this; }
 ScopedViews::~ScopedViews() { scopedViews = nullptr; }
 
 auto renderView(const std::string& name) -> godot::String
 {
-    if (name.empty()) return named("Game");
-    if (liberafx::render_views::validName(name)) return named(godot::String::utf8(name.c_str()));
+    const auto view = std::string(liberafx::render_views::ofPlay(name, scopedViews ? std::string_view(scopedViews->game) : std::string_view{}));
+    if (liberafx::render_views::validName(view)) return godot::String::utf8(view.c_str());
     static std::mutex lock;
     static std::set<std::string> reported;
     const auto guard = std::lock_guard(lock);
-    if (reported.insert(name).second)
-        godot::UtilityFunctions::push_warning("LiberaFX: Render View '", godot::String::utf8(name.c_str()),
+    if (reported.insert(view).second)
+        godot::UtilityFunctions::push_warning("LiberaFX: Render View '", godot::String::utf8(view.c_str()),
             "' is not a valid name; the scope draws into Game.");
-    return named("Game");
+    return "Game";
 }
 
 void inView(Key& key, const godot::String& view)

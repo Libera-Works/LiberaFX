@@ -391,6 +391,42 @@ height that does not depend on the UV is already made once only.
 - **Not wanted:** three places instead of four (the picture leans to one side), and the screen's own differences (blocks of
   2 x 2 pixels that change with the view, and neither a bake nor the preview on the CPU has them).
 
+### Not built: stop where a pixel is transparent (#536)
+
+The idea: put the steps that alpha needs first, and stop where alpha is 0 (for additive light: where the colour is 0 too). It was
+read on paper and not built. **Nothing here was timed.** The counts come from the recorded programs of the 298 materials in
+`Tests/Fixtures/Procedural/PixelPrograms.json`; a cost is the compiler's own weight, in layers of Perlin noise.
+
+**Alpha first leaves out almost nothing.**
+
+| Materials | What an early stop leaves out |
+| --- | --- |
+| 266 | nothing: alpha needs every step. All four materials of the cloud samples are among them, and they are the case of the issue |
+| 30, additive | nothing in practice: the steps are for the colour, which must be 0 as well before the pixel may stop |
+| 2 (Snow Crystals, Weather Snow) | 17 steps of 159 and of 145: 0.85 of 8.25 and of 7.4 |
+
+**A mask first is the better form, and also reaches few.** Where a factor of the whole result is 0, the other factors need not be
+made. In at most 12 materials that could leave out more than half a layer of noise. In at least three of these the factor is one value for the whole effect,
+not a mask with empty places. The cloud samples could leave out 0 of 0.65 and 0.25 of 2.65. How many pixels lie
+where a mask is 0 is not counted.
+
+**What stopping breaks, and what it does not:**
+
+- *Mip levels: nothing.* The size and the slope of a pixel are taken once before the loop, and a texture is read with that slope.
+- *Blending.* Alpha 0 is not "no light" for additive light, and not for a slot of a render target that keeps all four channels.
+  An opaque material does not use its alpha. So the rule would depend on the blend and on the target.
+- *Depth.* A masked material may stop only below its cutoff, and must still cut the pixel. A new `discard` in the other materials
+  could turn off the early depth test, so it would have to be a plain return of 0.
+- *Registers.* A material has 8. Alpha first holds values for longer, so some are made twice: more work for every pixel that is seen.
+- *The programs of packages.* Another order of the steps changes them.
+- *Neighbours.* A graphics card shades pixels in groups, and a group is done when its last pixel is. Edges and thin shapes gain little.
+
+**What everyone would pay:** one interpreter runs all materials, so each step of each material would ask "stop here?". Half of the
+materials have 5 steps or fewer and can win nothing.
+
+**What helps instead:** make the heavy part a texture, as above; and give the sheet of a cloud less empty space. Ask again if
+designers make materials with a small mask over heavy noise. Then measure a mask that is a step of its own, which only such a material has.
+
 ## 5. Places for tiles and shapes (#348)
 
 Every cell operation returns one row in the same order. This holds for the Noise card's Cells and for #348's hexagons, bricks,

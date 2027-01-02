@@ -839,7 +839,7 @@ struct FLiberaSpawnableRenderState::FImpl
     // #130 / #133: a renderer's draw order and bounds, in the scope's Render View.
     bool ReadPlacement(const liberafx::draw::Target& target, const std::optional<liberafx::draw::Bounds>& bounds,
         const FDefinition& definition, FLiberaDrawPlacement& placement);
-    TUniquePtr<FLiberaRenderTargetHandle> MakeRenderTargetHandle(FName slot, int8 blend = -1, int32 order = 0) const;
+    TUniquePtr<FLiberaRenderTargetHandle> MakeRenderTargetHandle(FName slot, int8 blend, const FLiberaDrawPlacement& placement) const;
     void SubmitCpuSpriteTarget(FInstance& instance, const FCpuParticleDraw& system, LiberaCpuParticleRendering::FBatch& batch,
         const FVector& origin, bool visible);
     // A CPU sprite's Procedural Material binding for its slot draw (its program, particle values and extra texture).

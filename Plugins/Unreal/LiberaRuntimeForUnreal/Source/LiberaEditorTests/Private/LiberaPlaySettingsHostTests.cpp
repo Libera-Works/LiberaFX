@@ -148,9 +148,9 @@ bool FLiberaPlayHostSettingsTest::RunTest(const FString&)
     };
     const auto brightest = sun();
     TestTrue(*FString::Printf(TEXT("Without a choice: the brightest light (%f)"), brightest), brightest > 0);
-    scene.Effect->FluidLight = dim;
-    TestEqual(TEXT("Fluid Light counts at once"), sun(), brightest / 10, brightest / 1000);
-    scene.Effect->FluidLight = nullptr;
+    scene.Effect->SceneLight = dim;
+    TestEqual(TEXT("Scene Light counts at once"), sun(), brightest / 10, brightest / 1000);
+    scene.Effect->SceneLight = nullptr;
     TestEqual(TEXT("Without the choice again"), sun(), brightest, brightest / 1000);
     scene.Effect->Stop();
     return true;

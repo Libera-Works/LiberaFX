@@ -496,7 +496,9 @@ visibility layer (layers 29-32, at most four views). A Camera3D in the group
 "libera_view_<Name>" or mapped with set_camera_view gets the
 layer in its cull mask and draws the view. Game effects keep their nodes'
 layers: take them out of a view camera's cull mask to hide them there. A scope
-in another view evaluates for that view's camera. Test:
+in another view evaluates for that view's camera. render_view on the node,
+set before play (#580), shows the effect to the cameras of that view only: it
+takes the place of Game. Test:
 Tests/Engines/render_views.py in the repository.
 Smoke: Tests\render_target_smoke.gd
 (fixtures: CommentImageSmokeTests --render-target-fixtures <dir>).

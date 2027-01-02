@@ -47,6 +47,9 @@ std::atomic<int> placeCount{0}; // without a place the questions below cost no l
 std::vector<Playing> playing;
 std::array<View, kLbViewLayerCount> views;
 std::atomic<std::uint64_t> effectPlace{kLbNoEffect};
+struct Given final { std::uint64_t camera = 0; std::uint32_t layers = 0; };
+std::mutex givenLock; // apart from lock: the render thread waits for no call into the engine
+std::vector<Given> given;
 bool reportedFull = false;
 
 auto now() -> std::uint64_t
@@ -82,8 +85,19 @@ auto slotOf(const godot::String& view, bool allocate, bool report = true) -> int
 
 auto bitOf(int slot) -> std::uint32_t { return slot < 0 ? 0u : 1u << (kLbFirstViewLayerBit + slot); }
 
+void note(std::uint64_t camera, std::uint32_t bit)
+{
+    const auto guard = std::lock_guard(givenLock);
+    for (auto& item : given)
+        if (item.camera == camera) { item.layers |= bit; return; }
+    given.erase(std::remove_if(given.begin(), given.end(), [](const Given& item) { return !godot::ObjectDB::get_instance(item.camera); }),
+        given.end());
+    given.push_back({camera, bit});
+}
+
 void addBit(godot::Camera3D* camera, std::uint32_t bit)
 {
+    if (camera && bit != 0) note(camera->get_instance_id(), bit);
     if (camera && bit != 0 && (camera->get_cull_mask() & bit) == 0) camera->set_cull_mask(camera->get_cull_mask() | bit);
 }
 
@@ -107,6 +121,7 @@ void addPlace(const godot::Viewport& viewport, const godot::String& view, const 
 {
     const auto guard = std::lock_guard(lock);
     places.push_back({viewport.get_instance_id(), camera.get_instance_id(), view.utf8().get_data()});
+    note(camera.get_instance_id(), bitOf(slotOf(view, false)));
     placeCount = static_cast<int>(places.size());
 }
 
@@ -230,6 +245,24 @@ auto cameraFor(const godot::String& view, const godot::Node* context, godot::Cam
             groupName(view), "' or map one with set_camera_view.");
     }
     return found ? found : fallback;
+}
+
+auto layersOf(std::uint64_t camera) -> std::uint32_t
+{
+    if (camera == 0) return ~0u;
+    const auto guard = std::lock_guard(givenLock);
+    for (const auto& item : given)
+        if (item.camera == camera) return item.layers;
+    return 0;
+}
+
+auto camerasOf(std::uint32_t layer) -> std::vector<std::uint64_t>
+{
+    auto cameras = std::vector<std::uint64_t>{};
+    const auto guard = std::lock_guard(givenLock);
+    for (const auto& item : given)
+        if ((item.layers & layer) != 0) cameras.push_back(item.camera);
+    return cameras;
 }
 
 auto viewPosition(const godot::String& view, const godot::Node* context, const godot::Vector3& fallback) -> godot::Vector3

@@ -52,6 +52,7 @@ struct Fluid2DProgram final {
     GeneratorInstanceId instanceId = 0;
     double startTime = 0.0;
     bool automaticPlane = true;
+    std::uint32_t layer = 1; // of its plane, as Fluid3DProgram's
     std::shared_ptr<const gpu_payload::Fluid2D> described; // in the package
     godot::Ref<godot::Texture2D> texture; // of a Flow Map
 };

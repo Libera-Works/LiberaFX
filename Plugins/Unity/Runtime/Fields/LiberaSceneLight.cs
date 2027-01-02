@@ -5,7 +5,7 @@ using UnityEngine.Rendering;
 namespace LiberaFx.Unity
 {
     /// <summary>
-    /// The light that a Unity scene puts on a lit Fluid 3D (docs/design/fluid-3d-light.md §4), taken once per frame: the Sun Source
+    /// The main light of a Unity scene, for a lit Fluid 3D (docs/design/fluid-3d-light.md §4) and the Scene Light card (#529), taken once per frame: the Sun Source
     /// of the Lighting settings, else the brightest directional light, and the mean colour of the ambient probe. A render
     /// pipeline whose light has other units gives nothing: the fluid's own light is used and the log says so once.
     /// </summary>
@@ -15,7 +15,7 @@ namespace LiberaFx.Unity
         const int SearchFrames = 15;
         static readonly List<Light> lights = new List<Light>();
         static int frame = -1, searched = -SearchFrames;
-        static NativeFluid3DSceneLight value;
+        static NativeSceneLight value;
         static bool told;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
@@ -28,7 +28,7 @@ namespace LiberaFx.Unity
         }
 
         /// <summary>Towards is in world axes. chosen: this light and no other; switched off it gives none.</summary>
-        internal static NativeFluid3DSceneLight Read(Light chosen)
+        internal static NativeSceneLight Read(Light chosen)
         {
             if (!Readable()) return default;
             if (frame != Time.frameCount || !Application.isPlaying)
@@ -45,14 +45,14 @@ namespace LiberaFx.Unity
         {
             var pipeline = GraphicsSettings.currentRenderPipeline;
             if (!pipeline || pipeline.GetType().Name == "UniversalRenderPipelineAsset") return true;
-            if (!told) Debug.Log("LIBERA FX: the light of " + pipeline.GetType().Name + " cannot be read; a Fluid 3D is lit by its own light.");
+            if (!told) Debug.Log("LIBERA FX: the light of " + pipeline.GetType().Name + " cannot be read. A Fluid 3D is lit by its own light, and a Scene Light card gives black.");
             told = true;
             return false;
         }
 
-        static NativeFluid3DSceneLight Find()
+        static NativeSceneLight Find()
         {
-            var result = new NativeFluid3DSceneLight { known = 3 };
+            var result = new NativeSceneLight { known = 3 };
             // The constant part of the probe is its mean over all directions.
             var probe = RenderSettings.ambientProbe;
             for (var channel = 0; channel < 3; channel++) result.ambient[channel] = Mathf.Max(probe[channel, 0], 0);
@@ -90,7 +90,7 @@ namespace LiberaFx.Unity
             return color;
         }
 
-        static void Use(Light light, ref NativeFluid3DSceneLight result)
+        static void Use(Light light, ref NativeSceneLight result)
         {
             var color = Shines(light) ? Shown(light) : Color.black;
             var towards = light ? -light.transform.forward : Vector3.up;

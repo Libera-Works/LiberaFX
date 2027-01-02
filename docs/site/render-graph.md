@@ -156,6 +156,24 @@ sprite. Unreal can face each eye for GPU particles with
 `Libera.RenderViews.StereoFacing 1`. See
 [Engine differences](engine-differences.md) for the Godot layer rules.
 
+### Show an effect to chosen cameras {#chosen-cameras}
+
+Ink on one half of a split screen, or rain in one camera only: the game decides it for each play, and the effect file stays as it is.
+
+1. Give the camera a view name, for example `Left`, in one of the ways above.
+2. Before **Play**, set **Render View** of the effect to `Left`: `RenderView` on the Libera Effect component (Unreal) and on `LiberaFxEffect`
+   (Unity), `render_view` on the `LiberaFxEffect` node (Godot). You can also set it in the editor of the engine.
+
+Everything that the author drew into `Game` now draws into `Left`. What the author put into another view stays there. The effect simulates once, and
+its Render View node, its facing, Camera Wrap and Camera bounds follow the chosen camera, so rain falls around that camera only.
+
+- **Empty:** the effect draws as its author made it.
+- **All cameras but one:** give a name, for example `Others`, to all the other cameras, and set the effect to `Others`.
+- **A tagged camera** needs `Game` in its list too, or it does not show the other effects.
+- **During a play** the view does not change. The next Play takes the new one.
+- **Decals and lights of the engine** belong to the scene. In Unity and Unreal every camera shows them.
+  See [Engine differences](engine-differences.md).
+
 ## Camera Wrap (rain, snow, dust)
 
 **Camera Wrap** draws particles inside a box that travels with the camera.

@@ -414,7 +414,7 @@ bool FLiberaGpuEffectRuntime::SetFluid3D(const liberafx::gpu::Fluid3DSettings& s
 }
 
 bool FLiberaGpuEffectRuntime::SetFluid3DPresentation(const FMatrix44f& domainToHost, const FMatrix44f& effectToHost, bool visible,
-    const liberafx::gpu::Fluid3DSceneLight* light)
+    const liberafx::SceneLight* light)
 {
     check(IsInGameThread());
     if (!Fluid3DConfiguration || !LiberaFluid3DTransformsValid(domainToHost, effectToHost))
@@ -425,7 +425,7 @@ bool FLiberaGpuEffectRuntime::SetFluid3DPresentation(const FMatrix44f& domainToH
     Fluid3DConfiguration->DomainToHost = domainToHost;
     Fluid3DConfiguration->EffectToHost = effectToHost;
     Fluid3DConfiguration->bVisible = visible;
-    Fluid3DConfiguration->SceneLight = light ? *light : liberafx::gpu::Fluid3DSceneLight{};
+    Fluid3DConfiguration->SceneLight = light ? *light : liberafx::SceneLight{};
     if (State && State->Volume)
     {
         if (Fluid3DConfiguration->Settings.model == 2) LiberaWaterExtent::Update();

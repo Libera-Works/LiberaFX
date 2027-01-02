@@ -2,7 +2,7 @@ extends SceneTree
 
 # #526 (docs/design/post-process.md §5.3, §8): the Controller, the entries of a Compositor and the rects after tone mapping. Two SubViewports with
 # cameras of their own look at a wall of small squares in one world. modules.lfxp gives the values of all modules, and
-# direct-distortion.lfxp draws into the buffer Distortion.
+# direct-distortion.lfxp draws into the buffer Distortion, and direct-front-distortion.lfxp says too that its right half stands in front (#525).
 # Checks: without a Controller nothing changes and the log says once what to place; with one module on, the picture is the plain one
 # with the module's formula worked out here, in both views; the order in the Compositor changes the picture; weights and switches work; a
 # Compositor of the game stays as it is until it gets the passes; a rect takes its module over, also after a change of the size.
@@ -137,6 +137,15 @@ func run() -> void:
 	expect(different(ring, await shown("direct-distortion", "half-Distortion")) > 20, "Half the weight is half the distortion")
 	controller.set_module_weight(1, 1.0)
 
+	# #525: what is in front stays where it is, once the buffer keeps B. One that keeps only R and G shows the picture of before.
+	var changed := columns(plain, ring)
+	expect(different(ring, await shown("direct-front-distortion", "front-not-kept")) == 0, "A buffer of two channels knows nothing in front")
+	await keep_channels(1)
+	expect(different(ring, await shown("direct-distortion", "front-nothing")) == 0, "Nothing in front is the same picture in a wider buffer")
+	var in_front := columns(plain, await shown("direct-front-distortion", "front"))
+	print("OBS: Distortion changes the columns ", changed, ", with its right half in front ", in_front)
+	expect(in_front.x == changed.x and in_front.y <= (changed.x + changed.y) / 2 + 2, "The right half is not bent, and nothing of it is in the left one")
+
 	# After tone mapping: with a linear tone mapper Distortion and Radial Blur show nearly the same there.
 	var rects: Array[Control] = []
 	for viewport in views:
@@ -149,6 +158,9 @@ func run() -> void:
 	var rect_ring := await shown("direct-distortion", "rect-Distortion")
 	print("OBS: Distortion in a rect: ", different(ring, rect_ring, 0.08), " pixels are far from the entry's, ", different(plain, rect_ring), " from the plain picture")
 	expect(different(ring, rect_ring, 0.08) < different(plain, ring) / 4, "A rect draws the module, and the entry leaves it to the rect")
+	in_front = columns(plain, await shown("direct-front-distortion", "rect-front"))
+	expect(in_front.y > in_front.x and in_front.y <= (changed.x + changed.y) / 2 + 2, "A rect spares what is in front too")
+	await keep_channels(0)
 	expect(different(plain, await picture("rect-idle")) == 0, "A rect without an effect draws nothing")
 	for viewport in views:
 		viewport.size = SIZE / 2
@@ -215,7 +227,7 @@ func build() -> void:
 
 func play(fixture: String) -> Variant:
 	var player: Variant = ClassDB.instantiate("LiberaFxEffect")
-	player.position = Vector3(-1, -2, 0) if fixture == "direct-distortion" else Vector3(0.6, 0.4, -3)
+	player.position = Vector3(-1, -2, 0) if fixture.begins_with("direct") else Vector3(0.6, 0.4, -3)
 	views[0].add_child(player)
 	var bytes := FileAccess.get_file_as_bytes("res://" + fixture + ".lfxp")
 	expect(not bytes.is_empty() and player._play_package(bytes) == 0, fixture + " plays")
@@ -323,6 +335,22 @@ func picture(label: String) -> Image:
 		both.blit_rect(image, Rect2i(Vector2i.ZERO, size), Vector2i(size.x * side, 0))
 	load("res://liberafx_test_capture.gd").save(both, label)
 	return both
+
+
+# What the buffer Distortion keeps: 0 = R and G, 1 = all four. The views have drawn into it already and change with the next frame.
+func keep_channels(format: int) -> void:
+	expect(ClassDB.class_call_static("LiberaRenderTargets", "register_render_target_format", "Distortion", format, 1.0), "The buffer takes the format")
+	await frames(3)
+
+
+# The first and the last column of the first view that differ.
+func columns(a: Image, b: Image) -> Vector2i:
+	var found := Vector2i(SIZE.x, -1)
+	for x in SIZE.x:
+		var column := Rect2i(x, 0, 1, SIZE.y)
+		if different(a.get_region(column), b.get_region(column)) > 0:
+			found = Vector2i(mini(found.x, x), x)
+	return found
 
 
 func different(a: Image, b: Image, allowed := 0.02) -> int:

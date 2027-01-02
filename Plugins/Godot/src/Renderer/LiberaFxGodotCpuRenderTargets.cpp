@@ -22,7 +22,7 @@ void PackageRenderRenderer::submitCpuRenderTarget(const CpuParticleDraw& draw, C
         handle.clear();
         return;
     }
-    handle.ensureView(node);
+    handle.ensureView(node, draw.sort.view);
     auto sprites = render_targets::Sprites{};
     const auto& placed = renderable.placed;
     sprites.origin = {placed.origin.x, placed.origin.y, placed.origin.z};
@@ -84,7 +84,7 @@ void PackageRenderRenderer::submitCpuRenderTargetGpu(const CpuParticleDraw& draw
         handle.clear();
         return;
     }
-    handle.ensureView(node);
+    handle.ensureView(node, draw.sort.view);
     auto sprites = render_targets::Sprites{};
     const auto& placed = renderable.placed; // identity basis on the GPU chain: the rows are host rows relative to it
     sprites.origin = {placed.origin.x, placed.origin.y, placed.origin.z};

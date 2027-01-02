@@ -26,8 +26,10 @@ Result LiberaFxEffect::prepareDraws(const std::shared_ptr<const liberafx::host::
         held = Ref<LiberaFxHeldPlan>(package_->get("plan"));
     if (held.is_valid() && held->plan != plan) held.unref();
 
-    auto views = draw_order::ScopedViews(placeView_); // #125
-    const auto kept = held.is_valid() && held->draws && held->draws->inputs.same(level, placeView_, meshBindings_, textureBindings_, materialBindings_)
+    const auto view = placeView_.is_empty() ? renderView_ : placeView_; // #125, #580
+    auto views = draw_order::ScopedViews(view);
+    playView_ = draw_order::renderView({});
+    const auto kept = held.is_valid() && held->draws && held->draws->inputs.same(level, view, meshBindings_, textureBindings_, materialBindings_)
         ? held->draws : nullptr;
     auto gpu = kept ? kept->gpu : nullptr;
     auto cpu = kept ? kept->cpu : nullptr;
@@ -54,7 +56,7 @@ Result LiberaFxEffect::prepareDraws(const std::shared_ptr<const liberafx::host::
     if (held.is_valid() && !kept)
     {
         const auto draws = std::make_shared<PreparedDraws>();
-        draws->inputs = DrawInputs(level, placeView_, meshBindings_, textureBindings_, materialBindings_);
+        draws->inputs = DrawInputs(level, view, meshBindings_, textureBindings_, materialBindings_);
         draws->gpu = gpu;
         draws->cpu = cpu;
         draws->viewLayers = viewLayers;

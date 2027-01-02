@@ -589,7 +589,7 @@ bool FLiberaSpawnableRenderState::FImpl::SpawnGpuModels(FInstance& instance)
             instance.GpuModels.Emplace();
             instance.GpuModelMaterials.Emplace();
             instance.GpuSpriteMaterials.Emplace();
-            instance.GpuRenderTargets.Last() = MakeRenderTargetHandle(model.Sprite.TargetSlot, model.Sprite.TargetBlend, model.Placement.Order);
+            instance.GpuRenderTargets.Last() = MakeRenderTargetHandle(model.Sprite.TargetSlot, model.Sprite.TargetBlend, model.Placement);
             continue;
         }
         if (!(model.bSprite ? model.Sprite.SpriteMaterial.NotDrawn : model.Draw.NotDrawn).IsEmpty())

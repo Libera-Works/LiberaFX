@@ -196,6 +196,7 @@ void Handle::submit(Sprites&& sprites)
     sprites.blend = blend_;
     sprites.order = order_;
     sprites.key = key_;
+    sprites.viewLayer = viewLayer_;
     auto shared = std::make_shared<const Sprites>(std::move(sprites));
     auto& value = state();
     std::lock_guard<std::mutex> lock(value.mutex);
@@ -203,16 +204,21 @@ void Handle::submit(Sprites&& sprites)
     submitted_ = true;
 }
 
-void Handle::ensureView(godot::Node& node)
+void Handle::ensureView(godot::Node& node, const godot::String& view)
 {
     auto* viewport = node.is_inside_tree() ? node.get_viewport() : nullptr;
-    auto* camera = viewport ? viewport->get_camera_3d() : nullptr;
-    if (!camera || camera->get_instance_id() == camera_) return;
-    camera_ = camera->get_instance_id();
+    viewLayer_ = render_views::layerBit(view);
+    const auto* own = viewLayer_ ? render_views::placeCamera(view, &node) : nullptr;
+    auto* camera = render_views::cameraFor(view, &node, viewport ? viewport->get_camera_3d() : nullptr);
+    if (!camera || (viewLayer_ == 0 && cameras_.size() == 1 && cameras_.front() == camera->get_instance_id())) return;
+    auto cameras = viewLayer_ && !own ? render_views::camerasOf(viewLayer_) : std::vector<std::uint64_t>{};
+    if (cameras.empty()) cameras.push_back(camera->get_instance_id());
+    if (cameras == cameras_) return;
+    cameras_ = cameras;
     // #125: in a place it bends the effect alone.
     if (slot_ == draw::kLbDistortionSlot && !render_views::warnInPlace(viewport, node, "a Distortion draw") && !screen_values::controllerOf(node))
         screen_values::reportMissing(node);
-    ensurePostProcessEffect(camera);
+    for (const auto id : cameras_) ensurePostProcessEffect(godot::Object::cast_to<godot::Camera3D>(godot::ObjectDB::get_instance(id)));
 }
 
 void Handle::clear()
@@ -224,8 +230,9 @@ void Handle::clear()
     submitted_ = false;
 }
 
-auto snapshot(std::uint64_t scenario) -> Frame
+auto snapshot(std::uint64_t scenario, std::uint64_t camera) -> Frame
 {
+    const auto layers = render_views::layersOf(camera);
     auto frame = Frame{};
     auto& value = state();
     std::lock_guard<std::mutex> lock(value.mutex);
@@ -237,7 +244,8 @@ auto snapshot(std::uint64_t scenario) -> Frame
         frame.slots.push_back(SlotPass{definition, binding->second.format, binding->second.scale, binding->second.texture});
         auto& draws = frame.sprites.emplace_back();
         for (const auto& [key, sprites] : value.sprites)
-            if (sprites->slot == definition.name && (scenario == 0 || sprites->scenario == 0 || sprites->scenario == scenario))
+            if (sprites->slot == definition.name && (sprites->viewLayer == 0 || (sprites->viewLayer & layers) != 0) &&
+                (scenario == 0 || sprites->scenario == 0 || sprites->scenario == scenario))
                 draws.push_back(sprites);
         for (const auto& [key, layer] : value.layers)
         {

@@ -180,6 +180,19 @@ the view is evaluated again.
   Wrap, Camera bounds) evaluate for the camera that draws its view: for `Game` the effect's Game camera, for another
   view the camera mapped to it, else the first tagged camera.
 
+**The view of a play (#580).** Split screen asks for "this one to that player only", which the author of an effect cannot know. The game sets a view
+name on the component or node before Play (`RenderView`, Godot `render_view`), and it takes the place of `Game` in that play:
+`render_views::ofPlay(scopeView, playView)`, in C `libera_render_view_of_play`. A scope whose author named another view keeps it.
+
+- It is one name and no list of cameras: a list would be a second way to say which camera draws what, with its own answer for cameras that come and go.
+  "All but these" is a name on the others.
+- Each engine reads it where it reads `renderView`, once for a play, so every filter, bounds box and camera below works without knowing of it, and an
+  effect that does not use it costs nothing. A change while it plays would have to move each renderer, and no one has asked for it.
+- The Game camera of such a play (`__LFX_CAMERA`, Camera Anchor) is the first camera of the chosen view, unless the game gave the effect a camera.
+- Godot did this already for an effect in a View Place (#125), whose name wins over the one of the game.
+- A slot is drawn by a pass for each camera. Unreal tests the token there; Godot's pass has no cull mask, so `render_views::layersOf` keeps which layers
+  a camera was given.
+
 **Tagging a camera.** Unreal: the **Libera Render Views** component (`Views`) on the camera's actor; a player view
 finds it through the view's `ViewActor`, a Scene Capture view through its render target (below). Unity: `LiberaFxRenderViews` (`Views`) on the `Camera`. Godot: the camera joins the group
 `libera_view_<Name>`. In all three, `SetCameraView` also tags the camera.
@@ -214,7 +227,8 @@ Unreal can face each eye where the pass already runs per view (GPU particles): `
 
 **Limitations.** Godot keeps `Game` draws on their nodes' layers, so a view camera also sees `Game` effects unless its
 cull mask leaves those layers out; at most four non-`Game` views per process (a fifth draws into `Game`, logged).
-Render Texture slot draws filter per view in Unity only. Fluid 2D / 3D volumes ignore the scope's view so far. The columns
+Decals filter per view in Godot only, the lights of the engine nowhere. In Godot a layer of a slot (models, ribbons, metaballs) is one picture of
+all its draws for a camera, so it does not filter per view. The columns
 "Evaluated ..." of the table above are the state before #285: now sprites, models, ribbons and metaballs that depend on
 the camera are evaluated for each camera that draws them, in every engine, and only decals and Render Texture slots for
 one camera per scope (below).

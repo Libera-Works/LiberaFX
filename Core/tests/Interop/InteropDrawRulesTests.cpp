@@ -98,6 +98,14 @@ void views()
     require(libera_render_view_valid_name("Minimap", 7, &valid) == LIBERA_OK && valid == 1);
     require(libera_render_view_valid_name("Mini map", 8, &valid) == LIBERA_OK && valid == 0);
     require(libera_render_view_valid_name(nullptr, 0, &valid) == LIBERA_OK && valid == 0);
+    // #580: the view that the game chose for a play.
+    auto play = 9u;
+    require(libera_render_view_of_play(nullptr, 0, "Left", 4, &play) == LIBERA_OK && play == 1);
+    require(libera_render_view_of_play("Game", 4, "Left", 4, &play) == LIBERA_OK && play == 1);
+    require(libera_render_view_of_play("Minimap", 7, "Left", 4, &play) == LIBERA_OK && play == 0);
+    require(libera_render_view_of_play("Left", 4, "Left", 4, &play) == LIBERA_OK && play == 0);
+    require(libera_render_view_of_play("Game", 4, nullptr, 0, &play) == LIBERA_OK && play == 0);
+    require(libera_render_view_of_play("Game", 4, nullptr, 1, &play) == LIBERA_INVALID_ARGUMENT);
     auto draws = 0u;
     require(libera_render_view_camera_draws(nullptr, 0, nullptr, 0, &draws) == LIBERA_OK && draws == 1);
     require(libera_render_view_camera_draws("Game", 4, "Minimap", 7, &draws) == LIBERA_OK && draws == 0);

@@ -261,7 +261,9 @@ Render views (#128): a scope draws only into cameras that draw its
 renderView. A Camera without a LiberaFxRenderViews component draws Game only;
 with one it draws exactly its Views. SetCameraView also tags its
 camera. A scope in another view evaluates its CPU renderers, ribbons and
-Camera bounds for that view's camera. Test:
+Camera bounds for that view's camera. RenderView of LiberaFxEffect, set before
+Play (#580), shows the effect to the cameras of that view only: it takes the
+place of Game. Test:
 Tests/Engines/render_views.py in the repository. Unsupported render
 features, material associations or missing shader properties are rejected,
 not ignored.

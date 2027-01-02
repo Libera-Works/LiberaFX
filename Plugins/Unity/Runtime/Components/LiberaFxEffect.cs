@@ -38,10 +38,10 @@ namespace LiberaFx.Unity
                 coordinateBasis = value;
             }
         }
-        [SerializeField, Tooltip("#349: the light on the smoke and fire of this effect's Fluid 3D. Empty: the scene's main directional light.")]
-        private Light fluidLight;
-        /// <summary>#349: the light on the smoke and fire of this effect's Fluid 3D; null: the scene's main directional light.</summary>
-        public Light FluidLight { get => fluidLight; set => fluidLight = value; }
+        [SerializeField, Tooltip("The light that the Scene Light card of this effect reads, and that shines on the smoke and fire of its Fluid 3D. Empty: the scene's main directional light.")]
+        private Light sceneLight;
+        /// <summary>#529, #349: the light that the Scene Light card reads and that shines on a Fluid 3D; null: the scene's main directional light.</summary>
+        public Light SceneLight { get => sceneLight; set => sceneLight = value; }
         // #109: an optional platform profile (.lfxprofile as a TextAsset); its limits replace the values below.
         [SerializeField] private TextAsset runtimeProfile;
         // #376: the safety limits of a Spawnable Group; 0 = the runtime's own limit.
@@ -722,8 +722,9 @@ namespace LiberaFx.Unity
                 SupplyPointSetMeshes(candidate);
                 // The asset keeps what it reads of its own package and bindings. A transferred package, bound libraries and bindings of this
                 // component are not its own, and those of a component can be of a level.
+                playView = LiberaFxDrawSort.ReadRenderView(null, RenderView); // #580
                 prepared = overridden || slots != 0 || engineBindings ? ReadDraws(candidate, packageBytes, overridden)
-                    : package.PreparedDraws(candidate, packageBytes, coordinateBasis, name);
+                    : package.PreparedDraws(candidate, packageBytes, coordinateBasis, RenderView, playView, name);
                 if (!ReferenceEquals(restingOf, prepared)) DropRestingScopes();
                 LiberaFxGraphics.WarnOfEmptyValues(candidate, package, this);
                 LiberaFxGraphics.WarnOfPipeline();
@@ -784,7 +785,7 @@ namespace LiberaFx.Unity
 
         private LiberaFxPreparedDraws ReadDraws(NativeSpawnableHost candidate, byte[] packageBytes, bool overridden)
         {
-            var bindings = new LiberaFxUnityBindingLookup(engineBindings, StartPackage) { effectName = name };
+            var bindings = new LiberaFxUnityBindingLookup(engineBindings, StartPackage) { effectName = name, playView = RenderView };
             // A transferred package may name engine assets the asset's import never resolved.
             if (overridden) LiberaFxDevelopment.AddMissingBindings(bindings, packageBytes, engineBindings);
             return LiberaFxPreparedDraws.Read(candidate, packageBytes, bindings);

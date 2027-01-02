@@ -676,7 +676,7 @@ One function decides: `seen = smoothstep(depth of the blast − s, depth of the 
   towards the camera. The price: a person who stands within that distance blurs too, so the default is 0.
 - Points without a reach and `AtScreenCenter` test nothing and pay nothing for it.
 - Translucent things have no depth. They go with what is behind them.
-- **#525** can use the same function when the buffer Distortion also keeps its depth. That needs a wider format than its RG and is not part of this.
+- **Distortion** does not use this function: §11.
 
 ### 10.6 Taps and bands
 
@@ -790,3 +790,36 @@ Only a proposal, not part of #556.
 | Flash | it can only add light. A cover from 0 to 1 that replaces the picture gives a black or a plain white frame |
 | Chromatic Aberration | a centre and an inner radius that stays clean |
 | Negative | nothing for the whole screen; the amount for each place is #555 |
+
+## 11. What a distortion must not bend (#525)
+
+Status: written on 2027-01-02, not yet seen in an engine.
+
+The module Distortion reads the finished picture, so it bends what is in front of the distortion too. **What is in front says so in the buffer: B = how much of it
+covers the pixel.** The pass mixes the bent picture with the picture as it was by the larger B of two places: the pixel, and the place that the pixel would read. The
+first keeps the thing where it is, the second keeps its light out of the bent picture beside it.
+
+```
+picture = mix(screen(uv - offset), screen(uv), max(B(uv), B(uv - offset)))
+```
+
+**Could the composite go between two translucent draws?** From reading, not tried:
+
+| | Between translucent draws |
+| --- | --- |
+| Unreal | no. A post process material runs before or after a whole translucency pass, and the pass is a property of each material |
+| Unity, URP | only with a pass of its own that draws the later things; the built-in pipeline has `OnRenderImage` after all of them |
+| Godot | no. The Compositor calls before or after all transparent draws, and the picture that a material can read has only the opaque ones |
+
+| Other ways | Why not |
+| --- | --- |
+| The depth of the distortion in the buffer, no shift where the sample is nearer | translucent things write no depth, and the wish is about them. R, G, front, depth and its weight are five numbers |
+| What is in front drawn into a buffer of its own and laid over the bent picture | the exact picture, but without the engine's light, fog and shadow, and invisible without a Controller |
+| The same mask as a slot of its own | one more texture to bind in every engine, for one number |
+| A Multiply draw into R and G, which was possible before | keeps the thing where it is, but its light is still pulled into the picture beside it |
+
+- **Who does not use it:** the default slot has no label on B, so its format stays RG16F, B reads as 0, and the picture is the same. The pass reads the buffer at a
+  second place: one more read for each pixel, whose cost is not measured yet.
+- **The author chooses.** B holds for every distortion at that pixel. Two distortions with something between them are not solved.
+- **Half covered:** at B = 0.5 both pictures are seen at half strength. Right for glows; a glass that is thin all over shows the background twice.
+- **Solid things of the game** are spared at their own pixels by the slot's depth test. Their edge can still be read from beside them. That would need the depth, see above.

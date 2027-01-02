@@ -327,6 +327,7 @@ namespace LiberaFx.Unity
             }
         }
         private LiberaFxDrawSort sortValue = LiberaFxDrawSort.None;
+        internal LiberaFxName? renderView; // of a draw without a sort (the plane of a Fluid 2D); null: the sort's
         private LiberaFxRenderTargetMeshDraw slotDraw;
         internal Matrix4x4 effectToWorld = Matrix4x4.identity;
 
@@ -593,7 +594,7 @@ namespace LiberaFx.Unity
                 return false;
             }
             // #128: only cameras that draw the scope's Render View.
-            if (!LiberaFxRenderViewFilter.Draws(camera, submission.sort.renderView))
+            if (!LiberaFxRenderViewFilter.Draws(camera, submission.renderView ?? submission.sort.renderView))
             {
                 return false;
             }

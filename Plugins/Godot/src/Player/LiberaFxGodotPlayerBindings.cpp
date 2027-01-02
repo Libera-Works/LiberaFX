@@ -191,10 +191,10 @@ void LiberaFxEffect::_bind_methods()
     godot::ClassDB::bind_method(godot::D_METHOD("set_autoplay", "enabled"), &LiberaFxEffect::set_autoplay);
     godot::ClassDB::bind_method(godot::D_METHOD("get_autoplay"), &LiberaFxEffect::get_autoplay);
     ADD_PROPERTY(godot::PropertyInfo(godot::Variant::BOOL, "autoplay"), "set_autoplay", "get_autoplay");
-    godot::ClassDB::bind_method(godot::D_METHOD("set_fluid_light", "path"), &LiberaFxEffect::set_fluid_light);
-    godot::ClassDB::bind_method(godot::D_METHOD("get_fluid_light"), &LiberaFxEffect::get_fluid_light);
-    ADD_PROPERTY(godot::PropertyInfo(godot::Variant::NODE_PATH, "fluid_light", godot::PROPERTY_HINT_NODE_PATH_VALID_TYPES, "DirectionalLight3D"),
-        "set_fluid_light", "get_fluid_light");
+    godot::ClassDB::bind_method(godot::D_METHOD("set_scene_light", "path"), &LiberaFxEffect::set_scene_light);
+    godot::ClassDB::bind_method(godot::D_METHOD("get_scene_light"), &LiberaFxEffect::get_scene_light);
+    ADD_PROPERTY(godot::PropertyInfo(godot::Variant::NODE_PATH, "scene_light", godot::PROPERTY_HINT_NODE_PATH_VALID_TYPES, "DirectionalLight3D"),
+        "set_scene_light", "get_scene_light");
     godot::ClassDB::bind_method(godot::D_METHOD("set_mesh_bindings", "bindings"), &LiberaFxEffect::set_mesh_bindings);
     godot::ClassDB::bind_method(godot::D_METHOD("get_mesh_bindings"), &LiberaFxEffect::get_mesh_bindings);
     ADD_PROPERTY(godot::PropertyInfo(godot::Variant::DICTIONARY, "mesh_bindings"), "set_mesh_bindings", "get_mesh_bindings");
@@ -422,6 +422,9 @@ void LiberaFxEffect::_bind_methods()
         &LiberaFxEffect::get_memory_budget_bytes_per_template);
     ADD_PROPERTY(godot::PropertyInfo(godot::Variant::INT, "memory_budget_bytes_per_template", godot::PROPERTY_HINT_RANGE,
         "0,268435456,1024,or_greater,suffix:B"), "set_memory_budget_bytes_per_template", "get_memory_budget_bytes_per_template");
+    godot::ClassDB::bind_method(godot::D_METHOD("set_render_view", "view"), &LiberaFxEffect::set_render_view);
+    godot::ClassDB::bind_method(godot::D_METHOD("get_render_view"), &LiberaFxEffect::get_render_view);
+    ADD_PROPERTY(godot::PropertyInfo(godot::Variant::STRING, "render_view"), "set_render_view", "get_render_view");
     godot::ClassDB::bind_method(godot::D_METHOD("set_camera_cut_distance", "metres"), &LiberaFxEffect::set_camera_cut_distance);
     godot::ClassDB::bind_method(godot::D_METHOD("get_camera_cut_distance"), &LiberaFxEffect::get_camera_cut_distance);
     ADD_PROPERTY(godot::PropertyInfo(godot::Variant::FLOAT, "camera_cut_distance"), "set_camera_cut_distance", "get_camera_cut_distance");

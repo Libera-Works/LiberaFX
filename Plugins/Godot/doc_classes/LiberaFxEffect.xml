@@ -625,9 +625,6 @@
 		<member name="detect_reattach" type="bool" setter="set_detect_reattach" getter="get_detect_reattach" default="true">
 			A new parent counts as a jump of the owner. The effect goes on, see the description of this class.
 		</member>
-		<member name="fluid_light" type="NodePath" setter="set_fluid_light" getter="get_fluid_light" default="NodePath(&quot;&quot;)">
-			The DirectionalLight3D that lights the smoke of this effect's Fluid 3D volumes when they use the scene's light; empty for the brightest one of the scene.
-		</member>
 		<member name="game_tags" type="PackedStringArray" setter="set_game_tags" getter="get_game_tags" default="PackedStringArray()">
 			The tags that LiberaGameTags finds the effect by, added to those in the package.
 		</member>
@@ -661,8 +658,14 @@
 		<member name="render_interpolation" type="bool" setter="set_render_interpolation" getter="get_render_interpolation">
 			An effect with a fixed step draws between its last two steps.
 		</member>
+		<member name="render_view" type="String" setter="set_render_view" getter="get_render_view" default="&quot;&quot;">
+			Shows the effect to chosen cameras only: the Render View that it draws into in place of [code]Game[/code], for example [code]Left[/code]. Cameras in the group [code]libera_view_Left[/code], and cameras given with [method set_camera_view], draw it. Empty: as its author made it. What the author drew into another view stays there. Set it before [method play]; a playing effect keeps its view.
+		</member>
 		<member name="runtime_profile" type="String" setter="set_runtime_profile" getter="get_runtime_profile" default="&quot;&quot;">
 			A platform profile (.lfxprofile) with the limits of the effect.
+		</member>
+		<member name="scene_light" type="NodePath" setter="set_scene_light" getter="get_scene_light" default="NodePath(&quot;&quot;)">
+			The DirectionalLight3D that this effect takes for the scene's light: its Scene Light card reads it, and it lights the smoke of its Fluid 3D volumes when they use the scene's light. Empty for the brightest one of the scene.
 		</member>
 		<member name="seed" type="int" setter="set_seed" getter="get_seed" default="0">
 			The seed with [member override_seed], 0 to 4294967295: the same seed plays the same random values. Setting it turns [member override_seed] on.

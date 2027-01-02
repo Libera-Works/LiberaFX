@@ -78,7 +78,7 @@ void fluid3d()
     light.version = light.cells[0] = 7;
     // A box that is turned by a quarter about X: the world's Y is its Z.
     const double box[16] = {1, 0, 0, 5, 0, 0, 1, 6, 0, -1, 0, 7, 0, 0, 0, 1};
-    const auto sceneLight = LiberaFluid3DSceneLight{3, {0, 1, 0}, {1, 1, 1}, {0, 0, 0}};
+    const auto sceneLight = LiberaSceneLight{3, {0, 1, 0}, {1, 1, 1}, {0, 0, 0}};
     require(libera_fluid3d_light(&settings, &sceneLight, box, &light) == LIBERA_OK && light.cells[0] == 0 && light.version == 0);
     native.model = 0;
     native.light.source = 1;

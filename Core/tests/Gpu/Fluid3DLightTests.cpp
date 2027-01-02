@@ -187,7 +187,7 @@ auto plan() -> void
 {
     using namespace liberafx::gpu;
     auto s = Fluid3DSettings{};
-    auto scene = Fluid3DSceneLight{3, {0, 0, 2}, {0.5f, 0.4f, 0.3f}, {0.1f, 0.2f, 0.3f}};
+    auto scene = liberafx::SceneLight{3, {0, 0, 2}, {0.5f, 0.4f, 0.3f}, {0.1f, 0.2f, 0.3f}};
     auto out = Fluid3DLightPlan{};
     LIBERAFX_CHECK(!makeFluid3DLight(s, scene, out) && fluid3DLightBytes(s) == 0); // off
     s.light.source = 1;
@@ -213,14 +213,14 @@ auto plan() -> void
     // A renderer without values, and the choice of its own light: the settings' light.
     scene.known = 0;
     LIBERAFX_CHECK(makeFluid3DLight(s, scene, out) && out.draw[1][0] == 1 && out.draw[2][0] == s.light.ambientR && out.grid[3][1] > 0.5f);
-    scene.known = kLbFluid3DAmbientKnown;
+    scene.known = kLbSceneAmbientKnown;
     LIBERAFX_CHECK(makeFluid3DLight(s, scene, out) && out.draw[1][0] == 1 && out.draw[2][0] == 0.1f);
     scene.known = 3;
     s.light.source = 2;
     LIBERAFX_CHECK(makeFluid3DLight(s, scene, out) && out.draw[1][0] == 1);
     // Daylight in physical units and no light from all around: the own one grows with the sun, or the shadow were black.
     s.light.source = 1;
-    scene.known = kLbFluid3DSunKnown;
+    scene.known = kLbSceneSunKnown;
     scene.sun[0] = 4;
     LIBERAFX_CHECK(makeFluid3DLight(s, scene, out) && out.draw[1][0] == 4 && std::abs(out.draw[2][0] - 4 * s.light.ambientR) < 1.e-5f);
     scene.sun[0] = 0.5f; // a weaker light than 1 leaves it as it is
@@ -248,7 +248,7 @@ auto again() -> void
     using namespace liberafx::gpu;
     auto s = Fluid3DSettings{};
     s.light.source = 1;
-    auto scene = Fluid3DSceneLight{3, {0, 1, 0}, {1, 1, 1}, {0.1f, 0.1f, 0.1f}};
+    auto scene = liberafx::SceneLight{3, {0, 1, 0}, {1, 1, 1}, {0.1f, 0.1f, 0.1f}};
     double box[]{2, 0, 0, 5, 0, 2, 0, 6, 0, 0, 2, 7, 0, 0, 0, 1};
     auto plan = Fluid3DLightPlan{};
     const auto next = [&] { LIBERAFX_CHECK(updateFluid3DLight(s, scene, box, plan)); return plan.version; };

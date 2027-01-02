@@ -53,14 +53,14 @@ struct Key final {
 
 // #127/#128: the Render View a scope draws into (Core's renderView); a name Godot cannot use reads Game, logged once.
 auto renderView(const std::string& name) -> godot::String;
-// #125: while it exists, a scope of the view Game reads as `game` (an effect that a View Place holds draws in the place's
-// view, whatever its author chose), and the layers of all views read are collected. Main thread, not nested.
+// While it exists, a scope of the view Game reads as `game` (Core's ofPlay): the view of the View Place that holds the effect
+// (#125), else the one that the game chose for the play (#580). And the layers of all views read are collected. Main thread, not nested.
 struct ScopedViews final {
     explicit ScopedViews(const godot::String& game);
     ~ScopedViews();
     ScopedViews(const ScopedViews&) = delete;
     ScopedViews& operator=(const ScopedViews&) = delete;
-    const godot::String game;
+    const std::string game;
     std::uint32_t layers = 0;
 };
 // Puts key in the scope's Render View: a Framebuffer draw of a non-Game view draws on that view's layer only.

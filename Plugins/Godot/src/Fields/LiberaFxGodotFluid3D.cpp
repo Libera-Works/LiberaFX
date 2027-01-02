@@ -145,7 +145,7 @@ struct PackageFluid3DRenderer::Impl {
     void updateLight(VolumeState& state, const Transform3D& domainToWorld)
     {
         if (!liberafx::gpu::fluid3DLit(state.program.settings)) return;
-        auto scene = liberafx::gpu::Fluid3DSceneLight{};
+        auto scene = liberafx::SceneLight{};
         auto* node = Object::cast_to<Node>(ObjectDB::get_instance(ObjectID(owner)));
         auto* viewport = node && node->is_inside_tree() ? node->get_viewport() : nullptr;
         if (state.program.settings.light.source == 1 && viewport) scene = fluid3d::sceneLight(*node, *viewport);

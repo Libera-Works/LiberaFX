@@ -8,6 +8,7 @@
 
 #include "CoreMinimal.h"
 #include "PixelFormat.h"
+#include "PrimitiveComponentId.h"
 #include "RenderGraphFwd.h"
 #include "RHIResources.h"
 #include "Templates/Function.h"
@@ -79,6 +80,8 @@ struct FLiberaRenderTargetSprites
     int8 Blend = -1;
     // The package's target.order: lower draws first within the slot, ties in submission order.
     int32 Order = 0;
+    // #580: the token of the scope's Render View: a view that does not draw it leaves the sprites out of its slot.
+    FPrimitiveComponentId View;
 };
 
 /** One primitive's meshes for a slot draw in one view (#132, render thread, valid while the view renders): a Model,

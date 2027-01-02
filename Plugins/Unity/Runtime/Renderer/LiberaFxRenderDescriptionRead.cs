@@ -134,7 +134,7 @@ namespace LiberaFx.Unity
             var description = describe();
             var kept = false; // by a prepared renderer; what throws leaves it to the finalizer
             // #128: the Render View the scope's renderers draw into; every renderer's sort carries it.
-            renderView = LiberaFxDrawSort.ReadRenderView(description.RenderView());
+            renderView = LiberaFxDrawSort.ReadRenderView(description.RenderView(), playView);
             // #146/#185: the scope's quality / LOD table; every renderer's sort names its entry (GPU programs too).
             scopeLevels = description.Levels();
             var particles = new List<LiberaFxPreparedCpuParticleRenderer>();

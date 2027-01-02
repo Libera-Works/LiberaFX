@@ -48,7 +48,7 @@ namespace LiberaFx.Unity
             unwritten = LiberaFluid3DVolumeSource.Volume(1, 1, 1, "LiberaFluid3D.LightUnwritten");
         }
 
-        static void Update(LiberaFluid3DSettings settings, NativeFluid3DSceneLight scene, Matrix4x4 domainToWorld, ref NativeFluid3DLightPlan plan)
+        static void Update(LiberaFluid3DSettings settings, NativeSceneLight scene, Matrix4x4 domainToWorld, ref NativeFluid3DLightPlan plan)
         {
             var native = settings.Native();
             var box = stackalloc double[16];
@@ -62,7 +62,7 @@ namespace LiberaFx.Unity
         /// <summary>The light of now for a draw of the fluid: the grid (made again when needed) and the constants.</summary>
         internal void Bind(MaterialPropertyBlock properties, LiberaFluid3DVolumeSource volume, Matrix4x4 domainToWorld)
         {
-            var scene = settings.light.source == 1 ? LiberaSceneLight.Read(effect ? effect.FluidLight : null) : default;
+            var scene = settings.light.source == 1 ? LiberaSceneLight.Read(effect ? effect.SceneLight : null) : default;
             Update(settings, scene, domainToWorld, ref plan);
             fixed (float* draw = plan.draw)
                 for (var index = 0; index < DrawIds.Length; index++) properties.SetVector(DrawIds[index], Vector(draw, index));

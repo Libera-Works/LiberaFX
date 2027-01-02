@@ -66,6 +66,7 @@ FMaterialParameterInfo DescribedTextureParameter(const liberafx::draw::Texture& 
 bool FLiberaSpawnableRenderState::FImpl::ReadDraws(const liberafx::host::EffectPlan& plan, std::size_t scope, FDefinition& definition)
 {
     namespace draw = liberafx::draw;
+    if (scope == 0) Owner.PlayView = LiberaDrawPlacement::RenderView(FString{}, Owner.Effect().RenderView);
     const auto& package = plan.package();
     if ((scope ? package.templates[scope - 1].renderConfiguration : package.rootRenderConfiguration).empty()) return true;
     auto shared = std::shared_ptr<const draw::RenderDescription>{}; // #394: read once for all plays of the effect
@@ -83,7 +84,7 @@ bool FLiberaSpawnableRenderState::FImpl::ReadDraws(const liberafx::host::EffectP
             [this](const FString& path) { return Resolve<UTexture>(path, ELiberaPackageResourceKind::Texture); }, missing))
         return Fail(TEXT("Missing Texture binding: ") + missing);
     definition.SortGroups = TArray<int32>(description.sortGroups.data(), static_cast<int32>(description.sortGroups.size()));
-    definition.RenderView = LiberaDrawPlacement::RenderView(Text(description.renderView));
+    definition.RenderView = LiberaDrawPlacement::RenderView(Text(description.renderView), Owner.Effect().RenderView);
     definition.RenderViewToken = LiberaRenderViews::Token(definition.RenderView);
     definition.Lod = LiberaLodViews::Register(&Owner.Effect(), Owner.EffectCoordinateBasis().unitsPerMetre, description.levels);
     auto gpu = std::shared_ptr<const liberafx::gpu_payload::ScopePayload>{}; // what is wrong with it, ReadGpu says

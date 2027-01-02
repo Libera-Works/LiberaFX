@@ -398,7 +398,7 @@ MonoBehaviour:
     axisY: 2
     axisZ: 3
     unitsPerMetre: 1
-  fluidLight: {fileID: 0}
+  sceneLight: {fileID: 0}
   runtimeProfile: {fileID: 0}
   m_MaxActivePerTemplate: 0
   m_MemoryBudgetBytesPerTemplate: 0
@@ -486,7 +486,7 @@ MonoBehaviour:
     axisY: 2
     axisZ: 3
     unitsPerMetre: 1
-  fluidLight: {fileID: 0}
+  sceneLight: {fileID: 0}
   runtimeProfile: {fileID: 0}
   m_MaxActivePerTemplate: 0
   m_MemoryBudgetBytesPerTemplate: 0
@@ -559,7 +559,7 @@ MonoBehaviour:
     axisY: 2
     axisZ: 3
     unitsPerMetre: 1
-  fluidLight: {fileID: 0}
+  sceneLight: {fileID: 0}
   runtimeProfile: {fileID: 0}
   m_MaxActivePerTemplate: 0
   m_MemoryBudgetBytesPerTemplate: 0
@@ -819,7 +819,7 @@ MonoBehaviour:
     axisY: 2
     axisZ: 3
     unitsPerMetre: 1
-  fluidLight: {fileID: 0}
+  sceneLight: {fileID: 0}
   runtimeProfile: {fileID: 0}
   m_MaxActivePerTemplate: 0
   m_MemoryBudgetBytesPerTemplate: 0
@@ -892,7 +892,7 @@ MonoBehaviour:
     axisY: 2
     axisZ: 3
     unitsPerMetre: 1
-  fluidLight: {fileID: 0}
+  sceneLight: {fileID: 0}
   runtimeProfile: {fileID: 0}
   m_MaxActivePerTemplate: 0
   m_MemoryBudgetBytesPerTemplate: 0

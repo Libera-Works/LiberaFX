@@ -29,7 +29,7 @@ namespace LiberaFx.Unity.Editor
         [Serializable] class Scenes { public Scene[] scenes; }
         [Serializable] class Scene { public string name, wrong, only; public View view, beside; public string[] shared; public Effect[] effects; public Step[] steps; }
         [Serializable] class View { public float metres, fov, fog; public float[] eye, at, up; public bool ground, white, shadows; public int size; public float[] sun; public string shows; }
-        [Serializable] class Effect { public string effect, interpolate, compute, profile, whenFinished; public bool manualRoot, plays, fluids, depth, orthographic, sameName; public string[] published, topologies, colored, glowing, halved, lit, particle; public Picture[] textures; public Shape[] meshes; public Knot[] spline; public Group[] instances; public float[] position, about, scale; public float turn; public string[] values; public ParticleSystem[] cpu, gpu, nodes; }
+        [Serializable] class Effect { public string effect, interpolate, compute, profile, whenFinished, showsTo; public bool manualRoot, plays, fluids, depth, orthographic, sameName; public string[] published, topologies, colored, glowing, halved, lit, particle; public Picture[] textures; public Shape[] meshes; public Knot[] spline; public Group[] instances; public float[] position, about, scale; public float turn; public string[] values; public ParticleSystem[] cpu, gpu, nodes; }
         [Serializable] class Picture { public string identity, rows; public bool mips, painted, streamed; public int width; public float[] texels; }
         [Serializable] class Shape { public string identity, shape; }
         [Serializable] class Knot { public float[] point, before, after; }
@@ -244,6 +244,7 @@ namespace LiberaFx.Unity.Editor
                 LiberaFxSceneDepth.SetForTest(Enumerable.Range(0, 64 * 64).Select(texel => flat && texel / 64 < 16 && texel % 64 >= 48 ? 4.5f : 5f).ToArray(), 64, 64,
                     new Matrix4x4(new Vector4(1, 0, 0, 0), new Vector4(0, 1, 0, 0), new Vector4(0, 0, -1, 0), new Vector4(0, 0, 5, 1)), flat ? -.25f : 1, flat ? -.25f : 1);
             }
+            effect.RenderView = wanted.showsTo;
             if (wanted.profile != "") BringProfile(effect, wanted.profile);
             if (wanted.whenFinished != "") effect.WhenFinished = LiberaFxWhenFinished.Disable;
             if (wanted.interpolate != "") effect.RenderInterpolation = wanted.interpolate == "on";

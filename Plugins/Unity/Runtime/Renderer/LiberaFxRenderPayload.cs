@@ -17,6 +17,7 @@ namespace LiberaFx.Unity
         private readonly Dictionary<string, LiberaFxUnityMaterialBinding> materials;
         private readonly Dictionary<string, Dictionary<string, string>> materialPropertyMappings;
         internal string effectName = ""; // in the log line about a changed node pack (#327)
+        internal string playView; // #580: LiberaFxEffect.RenderView as this play begins
 
         public LiberaFxUnityBindingLookup(LiberaFxUnityBindingAsset source, LiberaFxEffectAsset packageAsset = null)
         {

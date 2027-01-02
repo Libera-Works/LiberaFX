@@ -26,7 +26,7 @@ namespace LiberaFx.Unity.Editor
         static readonly Camera[] cameras = new Camera[2];
         static readonly LiberaFxPostProcessModule[] compared = { LiberaFxPostProcessModule.RadialBlur, LiberaFxPostProcessModule.ChromaticAberration,
             LiberaFxPostProcessModule.Negative, LiberaFxPostProcessModule.Vignette, LiberaFxPostProcessModule.Flash };
-        static LiberaFxEffect modules, ring;
+        static LiberaFxEffect modules, ring, front;
         static LiberaFxEffect cards, edgePlace;
         static LiberaFxEffect[] all, places; // places (#556): in front of the wall, behind it and behind the camera
         static LiberaFxPostProcessController controller;
@@ -108,6 +108,7 @@ namespace LiberaFx.Unity.Editor
 
                 modules = Play(Fixture("LIBERAFX_POST_PROCESS_FIXTURE_DIR", "modules.lfxp"));
                 ring = Play(Fixture("LIBERAFX_RENDER_TARGET_FIXTURE_DIR", "direct-distortion.lfxp"), new Vector3(-1, -2, 0));
+                front = Play(Fixture("LIBERAFX_RENDER_TARGET_FIXTURE_DIR", "direct-front-distortion.lfxp"), new Vector3(-1, -2, 0));
                 places = new[] { 5f, 9f, -5f }.Select(ahead =>
                 {
                     var place = Play(Fixture("LIBERAFX_POST_PROCESS_FIXTURE_DIR", "radial-blur.lfxp"), new Vector3(0, 0, ahead));
@@ -118,7 +119,7 @@ namespace LiberaFx.Unity.Editor
                 // Over the left edge of the first view.
                 edgePlace = Play(Fixture("LIBERAFX_POST_PROCESS_FIXTURE_DIR", "radial-blur.lfxp"), new Vector3(-5, 0, 5));
                 foreach (var (name, value) in new[] { ("Strength", 1f), ("Length", .5f), ("Reach", 1.5f) }) Require(edgePlace.SetProperty(name, value) == NativeResult.Ok, name);
-                all = places.Append(modules).Append(ring).Append(cards).Append(edgePlace).ToArray();
+                all = places.Append(modules).Append(ring).Append(front).Append(cards).Append(edgePlace).ToArray();
                 startFrame = Time.frameCount;
                 EditorApplication.update += Check;
             }
@@ -256,6 +257,17 @@ namespace LiberaFx.Unity.Editor
                 Require(half > 20, "Half the weight is half the distortion (" + half + ").");
 
                 controller.SetModuleWeight(LiberaFxPostProcessModule.Distortion, 1);
+                // #525: what is in front stays where it is, once the buffer keeps B. One that keeps only R and G shows the picture of before.
+                var changed = Columns(plain, newRing);
+                Show(front);
+                Require(Different(newRing, Render("front-not-kept")) == 0, "A buffer of two channels knows nothing in front.");
+                LiberaFxRenderTargetSlots.RegisterRenderTargetFormat(LiberaFxRenderTargetSlots.Distortion, UnityEngine.Experimental.Rendering.GraphicsFormat.R16G16B16A16_SFloat);
+                var inFront = Columns(plain, Render("front"));
+                report += "Distortion changes the columns " + changed + ", with its right half in front " + inFront + "\n";
+                Require(inFront.first == changed.first && inFront.last <= (changed.first + changed.last) / 2 + 2, report);
+                Show(ring);
+                Require(Different(newRing, Render("front-nothing")) == 0, "Nothing in front is the same picture in a wider buffer.");
+                LiberaFxRenderTargetSlots.RegisterRenderTargetFormat(LiberaFxRenderTargetSlots.Distortion, UnityEngine.Experimental.Rendering.GraphicsFormat.R16G16_SFloat);
                 // The ring stands 3 m ahead, 1 m to the right and 2 m up, wherever its effect is: the cameras move.
                 foreach (var camera in cameras) camera.transform.position += new Vector3(4, 2, 0);
                 Show(null);
@@ -386,6 +398,15 @@ namespace LiberaFx.Unity.Editor
         }
 
         // At the right edge of the first view the buffer does not begin again.
+        // The first and the last column of the first view that differ.
+        static (int first, int last) Columns(Color32[] a, Color32[] b)
+        {
+            var changed = Enumerable.Range(0, Wide / 2).Where(x => Different(Enumerable.Range(0, High).Select(y => a[y * Wide + x]).ToArray(),
+                Enumerable.Range(0, High).Select(y => b[y * Wide + x]).ToArray()) > 0).ToArray();
+            Require(changed.Length > 0, "The distortion changes the first view.");
+            return (changed[0], changed[changed.Length - 1]);
+        }
+
         static void Edge(Color32[] plain, Color32[] now, string module)
         {
             int left = 0, right = 0;

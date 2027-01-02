@@ -16,8 +16,7 @@ Shader "Libera/Post Process/Distortion"
             float4 Frag(Varyings input) : SV_Target
             {
                 LIBERA_POST_EYE(input);
-                float2 uv = LiberaScreenUv(input);
-                return LiberaPostDistortion(uv, LiberaDistortion(uv));
+                return LiberaDistortion(LiberaScreenUv(input));
             }
             ENDHLSL
         }
@@ -33,8 +32,7 @@ Shader "Libera/Post Process/Distortion"
             float4 Frag(Varyings input) : SV_Target
             {
                 LIBERA_POST_EYE(input);
-                float2 uv = LiberaScreenUv(input);
-                return LiberaPostDistortion(uv, LiberaDistortion(uv));
+                return LiberaDistortion(LiberaScreenUv(input));
             }
             ENDHLSL
         }

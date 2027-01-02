@@ -144,6 +144,25 @@ VR では両目とも、両目の中央を向きます。左右の目に同じ�
 Unreal の GPU パーティクルは `Libera.RenderViews.StereoFacing 1` で目ごとに向けられます。
 Godot のレイヤーの決まりは[エンジンごとの違い](engine-differences.md)を参照してください。
 
+<a id="chosen-cameras"></a>
+### 選んだカメラにだけ見せる
+
+画面分割の片方だけにインクを出す、1 つのカメラにだけ雨を降らせる、といったときに使います。ゲームが再生ごとに決めます。エフェクトのファイルは変えません。
+
+1. 上のどれかの方法で、カメラにビューの名前（たとえば `Left`）を付けます。
+2. **再生（Play）の前に**、エフェクトの **Render View** を `Left` にします。Unreal では Libera Effect コンポーネントの `RenderView`、
+   Unity では `LiberaFxEffect` の `RenderView`、Godot では `LiberaFxEffect` ノードの `render_view` です。エンジンのエディターでも設定できます。
+
+作者が `Game` に描いたものは、すべて `Left` に描かれます。作者がほかのビューに入れたものは、そのままです。シミュレーションは 1 回だけです。
+Render View ノード、カメラ向き、Camera Wrap、Camera バウンズは選んだカメラに従うので、雨はそのカメラのまわりにだけ降ります。
+
+- **空のとき：** 作者が作ったとおりに描きます。
+- **1 つのカメラ以外のすべてに見せるとき：** ほかのカメラ全部に名前（たとえば `Others`）を付け、エフェクトを `Others` にします。
+- **タグを付けたカメラ**のリストには、`Game` も入れてください。入れないと、ほかのエフェクトが映りません。
+- **再生中**は変わりません。新しいビューは、次の Play から使います。
+- **デカールとエンジンのライト**はシーンのものです。Unity と Unreal では、どのカメラにも映ります。
+  [エンジンごとの違い](engine-differences.md)を見てください。
+
 <a id="camera-wrap-rain-snow-dust"></a>
 ## Camera Wrap（雨・雪・ちり）
 

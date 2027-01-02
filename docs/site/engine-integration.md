@@ -950,6 +950,11 @@ These two functions give the radial blur of the Output Properties as one strengt
 `libera_radial_blur_merge_points` give every centre with its own values. Draw each into a small buffer with `Core/Shared/Shaders/RadialBlur`, then blur
 the picture once with `LiberaPostRadialBlurAlong`.
 
+A game can [show an effect to chosen cameras only](render-graph.md#chosen-cameras). When you read the Render View of a scope
+(`libera_render_description_render_view`), ask `libera_render_view_of_play(scopeView, scopeViewLength, playView, playViewLength, &ofPlay)` with the
+view that the game chose for this play: `ofPlay` is 1 when the scope draws into that view and not into its own.
+`libera_render_view_camera_draws` then says for each camera whether it draws the scope.
+
 What draws into a [render target slot](render-targets.md) needs a texture for each slot and view. The list of slots is in the
 project's `project.lfxsettings`. A `RenderTargets.json` or an array of slots works too. A game reads no JSON: convert the list when your tools
 import or export, and give the game the block:

@@ -65,7 +65,8 @@ TUniquePtr<FLiberaRenderTargetHandle> LiberaNativeRenderTargets::Register(UWorld
     const auto* subsystem = ULiberaRenderTargetSubsystem::Find(World);
     const auto registry = subsystem ? subsystem->GetRegistry() : nullptr;
     if (!registry) return nullptr;
-    auto handle = MakeUnique<FLiberaRenderTargetHandle>(registry.ToSharedRef(), Placement.Slot, Placement.SlotBlend, Placement.Order);
+    auto handle = MakeUnique<FLiberaRenderTargetHandle>(registry.ToSharedRef(), Placement.Slot, Placement.SlotBlend, Placement.Order,
+        Placement.ViewToken);
     handle->SubmitMeshes(MoveTemp(Source));
     return handle;
 }
