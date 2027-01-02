@@ -1,9 +1,10 @@
 """The vertex colour of a mesh of the engine is the number that the mesh has, in a Point Set too (#647, docs/site/point-sets.md).
 
-Artists paint masks with it. The mesh has a red of .25 on the left and of .5 on the right, and the Point Set takes the points with .35 or more."""
-from liberatools.engine_tests import LIMITED, Effect, Record, Scene, cell, must
+Artists paint masks with it. The mesh has a red of .25 on the left and of .5 on the right, and the Point Set takes the points with .35 or more.
+Not asked in Unreal's mobile renderer: the picture of its sprites is calculated there by nobody, and the plugin says so (#645)."""
+from liberatools.engine_tests import Effect, Record, Scene, cell, must
 
-SCENES = {'mask': Scene(Effect('point-set/painted-mesh.lfxp', cpu={'points': cell('point-set/painted-mesh.system.txt', 0, 0)}, meshes={'/Game/FX/Painted': 'painted'}), also=LIMITED)
+SCENES = {'mask': Scene(Effect('point-set/painted-mesh.lfxp', cpu={'points': cell('point-set/painted-mesh.system.txt', 0, 0)}, meshes={'/Game/FX/Painted': 'painted'}), also=('godot.gl_compatibility',))
           .step(seconds=0).read('start')}
 
 
