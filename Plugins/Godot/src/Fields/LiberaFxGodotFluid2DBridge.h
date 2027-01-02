@@ -76,6 +76,7 @@ struct FluidResources final {
     std::shared_ptr<FluidSimulation> simulation = std::make_shared<FluidSimulation>();
     std::uint32_t worldFieldWords = 0; // main thread: of the newest frame
     std::uint64_t frame = 0;           // main thread: fluidGridFrame of the newest step
+    std::uint64_t picture = 0;         // main thread: fluidPicture of it
     std::shared_ptr<gpu_detail::FluidField> fluidField; // field-kinds.md §7.1; null: it has no tags
     // #123: the pooled grid set holding fields and the three outputs (returned to the pool on release).
     liberafx::gpu::FluidGridKey gridKey{};
@@ -113,7 +114,7 @@ public:
     {
         enqueue([this, resources, settings, delta, worldFields, domainToEffect]() mutable {
             if (!device_) return;
-            const auto paced = liberafx::gpu_work::paceFluid(resources.simulation->work, settings, delta, resources.frame + 1);
+            const auto paced = liberafx::gpu_work::paceFluid(resources.simulation->work, settings, delta, resources.picture);
             if (paced.held) resources.simulation->heldBack = true;
             if (paced.held && paced.delta == 0) return; // it waits. A Flow Map is also made while the effect is paused
             if (!stepOnRenderThread(resources, settings, paced.delta, worldFields, domainToEffect))

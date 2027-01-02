@@ -907,6 +907,15 @@ int main()
         auto needs = uint32_t{};
         LIBERAFX_CHECK(libera_gpu_work_fluid2d_needs_step(&settings, &state, 0, 0, &needs) == LIBERA_OK && needs == 1);
         LIBERAFX_CHECK(libera_gpu_work_fluid2d_needs_step(&settings, nullptr, 0, 0, &needs) == LIBERA_INVALID_ARGUMENT);
+        LIBERAFX_CHECK(libera_gpu_work_fluid2d_waits(&settings, &state, 1, 0, &needs) == LIBERA_OK && needs == 0);
+        LIBERAFX_CHECK(libera_gpu_work_fluid2d_waits(&settings, &state, 1, 2, &needs) == LIBERA_INVALID_ARGUMENT);
+        {
+            auto map = settings;
+            map.model = 4;
+            auto still = LiberaGpuWorkFluid2DState{};
+            LIBERAFX_CHECK(libera_gpu_work_fluid2d_waits(&map, &still, 1, 0, &needs) == LIBERA_OK && needs == 1 && still.waited == 1);
+            LIBERAFX_CHECK(libera_gpu_work_fluid2d_waits(&map, &still, 1, 1, &needs) == LIBERA_OK && needs == 0 && still.waited == 0);
+        }
         auto fluid = LiberaGpuWorkFluid2D{};
         fluid.structSize = sizeof fluid;
         fluid.owner = 5;

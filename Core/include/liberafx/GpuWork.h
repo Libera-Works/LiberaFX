@@ -583,6 +583,8 @@ typedef struct LIBERA_INTEROP_ALIGN(8) LiberaGpuWorkFluid2DState {
     double discarded;                  /* time that was longer than the steps of a frame may take, in all */
     double owed;                       /* seconds that wait for room on the graphics card (libera_fluid2d_pace, libera_fluid3d_pace) */
     uint64_t ticket;                   /* its place among those that wait */
+    uint32_t partly;                   /* a Flow Map: the readers that have a grid of a texture of which some was missing */
+    uint32_t waited;                   /* steps in which it waited for the rest of its texture (libera_gpu_work_fluid2d_waits) */
 } LiberaGpuWorkFluid2DState;
 
 /* The frame of a Fluid 2D, as LiberaGpuWorkFluid3D. */
@@ -597,7 +599,7 @@ typedef struct LIBERA_INTEROP_ALIGN(8) LiberaGpuWorkFluid2D {
     uint32_t dye, raw, color;          /* textures to write: rgba16f premultiplied; rgba32f velocity, density, temperature; rgba16f straight */
     uint32_t worldFields, worldFieldWords; /* of the Fields that push it, with the grids behind them */
     uint32_t sourceMap;                /* the texture of a Flow Map */
-    uint32_t sourceMapWhole;           /* 0: some of it comes in later, so its readers are not served yet */
+    uint32_t sourceMapWhole;           /* 0: some of it comes in later (libera_gpu_work_fluid2d_waits) */
     uint32_t sourceMapFromBottom;      /* 1: the first row of the texture is the last of the picture */
     uint32_t cpuGrid, cpuGridTag;      /* 1: the coarse grid for the CPU, which is read back */
     uint32_t gpuGrid;                  /* 1: the coarse grid for the GPU; the Divergence field holds it after the list */
@@ -712,10 +714,17 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_gpu_work_topology_siz
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_gpu_work_fluid2d_needs_step(const LiberaFluid2DSettings* settings,
     LiberaGpuWorkFluid2DState* inOutState, uint32_t readers, uint32_t lost, uint32_t* outNeeds);
 
+/* After that said 1, for an engine that brings the large copies of a texture in later. *outWaits 1: the frame makes no step. Each reader of a Flow Map
+   gets its grid once, from the whole texture. When the rest of it does not come, the readers get, once, the flow of what there is after
+   120 steps. whole: 1: all of the texture is there now; ask the engine for it as long as you call this. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_gpu_work_fluid2d_waits(const LiberaFluid2DSettings* settings,
+    LiberaGpuWorkFluid2DState* inOutState, uint32_t readers, uint32_t whole, uint32_t* outWaits);
+
 /* Before the step of a fluid: how far it goes for this picture (#622). All fluids of the process share one limit for the work of a picture, so that a
    slow graphics card is not taken away by the operating system; below it nothing changes. inOutDelta: in, the seconds since the last call; out,
    the delta of the step, which is 0 while the fluid waits for room. Its time is kept in the state, and a later picture makes up for it. picture: any
-   number that is another one for each picture that you show; 0: nothing is limited. outHeld 1: the limit took effect; tell it once
+   number that is another one for each picture that you show; 0: nothing is limited, as for a sequence of pictures that is not shown in real time. It must
+   always be the same, so wait for the graphics card after each of its steps. outHeld 1: the limit took effect; tell it once
    (libera_spawnable_host_fluid_held_back). Any thread, and each state from one at a time. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_fluid2d_pace(const LiberaFluid2DSettings* settings, LiberaGpuWorkFluid2DState* inOutState,
     uint64_t picture, double* inOutDelta, uint32_t* outHeld);

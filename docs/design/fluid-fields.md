@@ -202,7 +202,7 @@ One implementation is left: a grid block in the World Field data, one function i
 | Today | Afterwards |
 |---|---|
 | `sampleField`, `fieldInside`, `GpuProgram.Fields`, the slot kind Field2D and the field mapping in three engines | gone; `worldField("Smoke:velocity", p)` |
-| `FlowMapFieldLowering` | gone; the Flow Map is a grid that is filled once |
+| `FlowMapFieldLowering` | gone; the Flow Map is a grid that is filled once, from the whole texture: where an engine brings the large copies in later, it waits for them, at most 120 steps (`fluid2DWaitsForMap`) |
 | `sampleFlowMap` on a texture of a particle | gone with stage 5; Flow Map Field does the same |
 | World forces, a list in the fluid | one input pin, **Pushed by** |
 | Collect Libera Fluids, CPU cells packed and uploaded for GPU readers | stays; GPU readers get the copy |

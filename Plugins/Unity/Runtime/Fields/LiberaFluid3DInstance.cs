@@ -143,7 +143,10 @@ namespace LiberaFx.Unity
                 LastSubsteps = 0;
                 return;
             }
-            Run(delta, stop: false);
+            var native = settings.Native();
+            NativeDescriptions.Require(LiberaNative.libera_fluid3d_pace(&native, ref state, LiberaFluidPictures.Now, ref delta, out var held), "libera_fluid3d_pace");
+            HeldBack |= held != 0;
+            Run(delta, stop: false); // a delta of 0 clears the spray of the last one
             if (delta <= 0) return; // the frame may have no time for what the Field offers
             shape = offered;
             stands = shape != 0;
@@ -243,6 +246,7 @@ namespace LiberaFx.Unity
             for (var index = 0; index < 16; ++index)
                 if (float.IsNaN(domainToEffect[index]) || float.IsInfinity(domainToEffect[index])) domainToEffect = Matrix4x4.zero;
             FluidField?.Place(domainToEffect);
+            light?.Placed(domainToWorld);
             submission.Update(Vector3.zero, null);
         }
 

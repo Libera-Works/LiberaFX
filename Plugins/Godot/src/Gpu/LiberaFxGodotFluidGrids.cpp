@@ -2,6 +2,8 @@
 #include "LiberaFxGodotFluidGrids.h"
 
 #include <godot_cpp/classes/engine.hpp>
+#include <godot_cpp/classes/rendering_device.hpp>
+#include <godot_cpp/classes/rendering_server.hpp>
 
 #include <algorithm>
 #include <limits>
@@ -53,6 +55,27 @@ auto fluidStepSeconds(const SpawnableHost& host, const std::array<std::uint8_t, 
 auto fluidGridFrame() -> std::uint64_t
 {
     return Engine::get_singleton()->get_process_frames();
+}
+
+static bool stepsApart = false;
+
+auto fluidPicture() -> std::uint64_t { return stepsApart ? 0 : fluidGridFrame() + 1; }
+
+static void waitForGraphicsCard()
+{
+    auto* device = RenderingServer::get_singleton()->get_rendering_device();
+    if (!device) return;
+    const auto last = device->storage_buffer_create(4);
+    if (!last.is_valid()) return;
+    device->buffer_get_data(last); // all that was sent before is done then
+    device->free_rid(last);
+}
+
+FluidStepApart::FluidStepApart() { stepsApart = true; }
+FluidStepApart::~FluidStepApart()
+{
+    stepsApart = false;
+    if (auto* server = RenderingServer::get_singleton()) server->call_on_render_thread(callable_mp_static(&waitForGraphicsCard));
 }
 
 void beginFluidGrid(RenderingDevice& device, FluidField& field)

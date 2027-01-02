@@ -264,7 +264,7 @@ func _play(view: SubViewport, preview: RefCounted, package: PackedByteArray, ins
 	var bytes := 0
 	for wanted in frames:
 		while result == 0 and frame < wanted and player.call("is_playing") and not _cancelled:
-			result = int(player.call("_advance", STEP))
+			result = int(player.call("_advance_for_picture", STEP))
 			frame += 1
 			if frame % STEPS_PER_DRAW == 0:
 				await get_tree().process_frame

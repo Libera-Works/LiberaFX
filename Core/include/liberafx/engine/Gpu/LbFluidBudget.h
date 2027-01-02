@@ -65,6 +65,8 @@ struct FluidPace final {
 
 // Before the step of a fluid: how far it goes for this picture. picture: any number that is another one for each picture of the engine; 0: there
 // are no pictures, and nothing is limited. delta 0 stays 0.
+// The limit is for playing in real time. A sequence of pictures for the editor must be the same each time, whatever else plays, so an engine gives
+// 0 for its steps and waits for the graphics card after each.
 LIBERA_RUNTIME_CORE_API auto paceFluid(Fluid2DWork& work, const gpu::Fluid2DSettings& settings, double delta, std::uint64_t picture,
     gpu::FluidBudget& budget = gpu::FluidBudget::shared()) noexcept -> FluidPace;
 LIBERA_RUNTIME_CORE_API auto paceFluid(Fluid3DWork& work, const gpu::Fluid3DSettings& settings, double delta, std::uint64_t picture,

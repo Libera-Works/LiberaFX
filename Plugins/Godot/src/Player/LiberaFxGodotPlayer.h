@@ -320,6 +320,7 @@ public:
     static String _package_problem(const PackedByteArray& packageBytes); // #647: empty when the project may import it
 
     int advance(double delta);
+    int advance_for_picture(double delta); // #400: a step of a sequence of pictures that is not shown in real time
     // #179: advances this player and `others` (LiberaFxEffects of the same tree) by delta in one frame of the
     // tree's shared world, so they meet in World Fields like game players; one that does not play is left out.
     int advance_together(const godot::Array& others, double delta);

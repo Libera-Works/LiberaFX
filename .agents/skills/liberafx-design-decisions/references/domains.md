@@ -89,6 +89,9 @@ The general rules for domains (one job each, connected only through explicit dat
 - **All fluids of a process share one limit of work for a picture** (#622; worker by recommendation, 2027-01-02: `docs/design/fluid-budget.md`): 2^29 cells times passes, in Core.
   A fluid without room waits and keeps its time, who waits longest comes first, and the effect says it once. *Why:* a card that does not answer for two seconds
   is reset, and the game ends. GPU particles are not in it: a step of them cannot wait without moving births.
+  It is for playing in real time: a sequence of pictures for the editor (#400) gives picture 0, which limits nothing, and waits for the card after each step.
+- **Each reader of a Flow Map gets its grid once, from the whole texture, in every engine** (#535, 2027-01-02: `fluid2DWaitsForMap`, in Core). Where the large
+  copies come in later, it waits for them, at most 120 steps; then the readers get once what there is, and the right one when the rest has come.
 - **Fluid 2D has a ring as its source and a drain** (#346, 2027-01-02, by recommendation: `docs/design/fluid-sources.md` section 9). The ring is one number, 0 = circle;
   the whole area is a large Source radius, not a mode. The drain is a part of the divergence, not a force, because the projection takes a force towards a
   point out again. Strength 0 and ring 0 change no bit.

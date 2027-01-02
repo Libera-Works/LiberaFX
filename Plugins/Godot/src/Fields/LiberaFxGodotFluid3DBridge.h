@@ -40,6 +40,7 @@ struct Resources final {
     std::shared_ptr<Simulation> simulation = std::make_shared<Simulation>();
     std::uint32_t worldFieldWords = 0; // main thread: of the newest frame
     std::uint64_t frame = 0;           // main thread: fluidGridFrame of the newest step
+    std::uint64_t picture = 0;         // main thread: fluidPicture of it
     // W6-3: its dense cells as points of a World Field. Null: it is no such source.
     std::shared_ptr<gpu_detail::HostSource> cells;
     std::shared_ptr<gpu_detail::FluidField> fluidField; // field-kinds.md §7.1; null: it has no tags

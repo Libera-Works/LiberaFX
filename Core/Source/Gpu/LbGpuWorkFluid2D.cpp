@@ -56,7 +56,24 @@ using namespace gpu_work_fluid2d_detail;
 auto fluid2DNeedsStep(Fluid2DWork& work, const gpu::Fluid2DSettings& settings, std::uint32_t readers, bool lost) noexcept -> bool
 {
     gpu::updateFluidServed(readers, lost, work.served);
+    gpu::updateFluidServed(readers, lost, work.partly);
     return !gpu::fluid2DStandsStill(settings, readers, work.served);
+}
+
+auto fluid2DWaitsForMap(Fluid2DWork& work, const gpu::Fluid2DSettings& settings, std::uint32_t readers, bool whole) noexcept -> bool
+{
+    if (settings.model != 4) return false;
+    if (whole)
+    {
+        work.waited = 0;
+        return false;
+    }
+    if (work.waited < kLbFlowMapPatience)
+    {
+        ++work.waited;
+        return true;
+    }
+    return (readers & ~(work.served | work.partly)) == 0;
 }
 
 auto addFluid2DStep(Builder& builder, Fluid2DWork& work, const gpu::Fluid2DSettings& settings, const Fluid2DStep& input) -> Fluid2DStepResult
@@ -132,7 +149,11 @@ auto addFluid2DStep(Builder& builder, Fluid2DWork& work, const gpu::Fluid2DSetti
     if (input.cpuGrid || input.gpuGrid)
     {
         const auto constants = constantsOf(0);
-        const auto whole = frame.substeps != 0 && input.sourceMapWhole != 0;
+        const auto serve = [&](std::uint32_t reader)
+        {
+            if (frame.substeps == 0) return;
+            (input.sourceMapWhole != 0 ? work.served : work.partly) |= reader;
+        };
         // The CPU's grid first: its copy is taken before the GPU's is written over it.
         if (input.cpuGrid)
         {
@@ -140,13 +161,13 @@ auto addFluid2DStep(Builder& builder, Fluid2DWork& work, const gpu::Fluid2DSetti
             recorder.pass(gpu::kLbFluid2DFieldGridDispatch, constants, grid.dims[0], grid.dims[1]);
             builder.readbacks.push_back({static_cast<std::uint32_t>(builder.dispatches.size()), recorder.field(Fluid2DField::Divergence),
                 grid.dims[0] * grid.dims[1] * 16, input.cpuGridTag});
-            if (whole) work.served |= gpu::kLbFluidReadByCpu;
+            serve(gpu::kLbFluidReadByCpu);
         }
         if (input.gpuGrid)
         {
             const auto grid = gpu::kLbFluid2DFieldGrid(settings, gpu::kLbFluidFieldGpuLimit);
             recorder.pass(gpu::kLbFluid2DFieldGridGpuDispatch, constants, grid.dims[0], grid.dims[1]);
-            if (whole) work.served |= gpu::kLbFluidReadByGpu;
+            serve(gpu::kLbFluidReadByGpu);
         }
     }
     return result;

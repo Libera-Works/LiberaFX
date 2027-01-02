@@ -96,6 +96,10 @@ public:
     /// instances of one template run in one dispatch per kernel, also across effects.
     static void BeginGpuBatch();
     static void EndGpuBatch();
+    /// #400: around one step of a sequence of pictures that is not shown in real time (game thread). The limit for the fluids of a picture
+    /// (LbFluidBudget.h) does not act on it, and the render thread goes on when the graphics card has done it.
+    static void BeginStepApart();
+    static void EndStepApart();
     /// #274: batching on (default) or off (comparisons; the results are the same, bit for bit).
     static void SetGpuBatching(bool enabled);
     /// #309 (docs/design/gpu-live-particles.md): simulation passes over the particles they concern only (default) or over
