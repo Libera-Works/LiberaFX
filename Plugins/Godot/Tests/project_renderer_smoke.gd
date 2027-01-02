@@ -123,8 +123,10 @@ func registered() -> void:
 		check(one.calls == "bd.d.", "begun once, drawn each frame: " + one.calls)
 		var apart: float = 1.0 if one.places.size() == 5 else 2.0 # the Draw Matrix of "Cell"
 		check(one.places.size() == (5 if apart == 1.0 else 3), "its particles: %s" % one.places)
-		for index in range(1, one.places.size()):
-			check(is_equal_approx(one.places[index].distance_to(one.places[index - 1]), apart), "%f m apart: %s" % [apart, one.places])
+		var row: Array = Array(one.places)
+		row.sort() # Rings come from far to near, so not in the order of their row
+		for index in range(1, row.size()):
+			check(is_equal_approx(row[index].distance_to(row[index - 1]), apart), "%f m apart: %s" % [apart, one.places])
 		var setup: Variant = one.setup
 		check(setup.get_effect() == effect, "the setup names the effect")
 		check(setup.get_value("rings", 0) == 3 and setup.get_value("filled", false) == true and setup.get_value("label", "") == "A" and
