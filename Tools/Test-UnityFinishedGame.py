@@ -32,6 +32,7 @@ MISSING = re.compile(r'.*(DllNotFound|EntryPointNotFound|MissingMethod|TypeLoadE
 
 SHADERS = '^Warning: Shader warning in'   # the editor says these when it compiles a shader
 KNOWN = SHADERS
+PIPELINES = r'^Warning: (Shader Graph|Warning in Graph) at Packages/com\.unity\.(render-pipelines\.|shadergraph/)'   # Unity of its own graphs, in a project that has URP and HDRP
 SCENE = 'Editor/FinishedGameScene.cs'   # it needs the editor part of the plugin
 BUILTIN = 'Decal Renderers need the Universal Render Pipeline'
 
@@ -107,6 +108,8 @@ class Project:
         for item in results['pictures']:
             seen, pink = finished_game.compared(folder, item)
             lines.append(f"{item['file']}: {seen} pixels; the effect has played {item['played']:.2f} s")
+            if not finished_game.could_show(folder, item):
+                faults.append(f"{item['empty']}: the scene is black or white, so an effect would not be seen either")
             if seen > NOTHING or pink:
                 faults.append(f"{item['file']}: {seen} pixels are seen, {pink} of them have the colour of a missing shader")
             if item['play'] != 'Ok' or item['played'] <= 0:
@@ -115,7 +118,7 @@ class Project:
         for where, said in (('the import', [line for line in log.splitlines() if NOT_SUPPORTED in line]), ('Play mode', [text for text in results['said'] if NOT_SUPPORTED in text])):
             if len(said) != 1:
                 faults.append(f'{where} says {len(said)} times that HDRP is not supported, not once')
-        faults += [f'the log: {text}' for text in dict.fromkeys(results['said']) if NOT_SUPPORTED not in text and not re.search(KNOWN, text)]
+        faults += [f'the log: {text}' for text in dict.fromkeys(results['said']) if NOT_SUPPORTED not in text and not re.search(f'{KNOWN}|{PIPELINES}', text)]
         return finished_game.report(folder.name, faults, lines)
 
     def runtime_alone(self) -> None:

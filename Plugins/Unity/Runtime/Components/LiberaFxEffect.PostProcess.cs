@@ -67,7 +67,7 @@ namespace LiberaFx.Unity
         // Once for the whole game, from the effect's second frame on: a Controller of the same scene has woken up by then.
         private void ReportMissingController()
         {
-            if (screenValuesPresent && Application.isPlaying && SteppedSeconds > 0)
+            if (screenValuesPresent && Application.isPlaying && SteppedSeconds > 0 && !LiberaFxGraphics.DrawsNothing)
             {
                 LiberaFxPostProcessController.ReportMissing(this);
             }

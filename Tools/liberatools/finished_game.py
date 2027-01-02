@@ -162,6 +162,12 @@ def compared(folder: Path, item: dict) -> tuple[int, int]:
     return changed_pixels(empty, picture), pink_pixels(empty, picture)
 
 
+def could_show(folder: Path, item: dict) -> bool:
+    """Whether the empty scene of a picture of results.json is mostly neither black nor white: there an effect would be seen."""
+    grey = _open(folder / item['empty']).convert('L').histogram()
+    return sum(grey[16:240]) > sum(grey) / 2
+
+
 def look(folder: Path, reference: Path | None = None, unseen: tuple = (), known: str = '') -> tuple[list[str], list[str]]:
     """(faults, one line for each picture) of the game that wrote folder/results.json. unseen: the shots that this renderer cannot show;
     known: a pattern of what the log may say."""
