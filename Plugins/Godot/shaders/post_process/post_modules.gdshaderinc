@@ -97,7 +97,7 @@ vec2 LiberaPostDistortionFrom(vec2 uv, vec2 offset)
 vec4 LiberaPostDistortion(vec2 uv, vec2 from, float here, float there)
 {
     vec4 bent = textureLod(libera_screen,from,0.0);
-    float front = saturate(max(here, there));
+    float front = clamp(max(here, there), 0.0, 1.0);
     if (front <= 0.0) return bent;
     return mix(bent, textureLod(libera_screen,uv,0.0), front);
 }

@@ -127,6 +127,12 @@ internal static partial class ShaderSdkTests
         Require(include.Output.Path == "shaders/params/exposure.gdshaderinc" && include.Output.Sources.Count == 0 &&
             include.Output.Content.Contains("vec3 LiberaExposureCompensation(vec3 light, float exposure, float compensation)", StringComparison.Ordinal) &&
             include.Output.Content.TrimEnd().EndsWith("#endif", StringComparison.Ordinal), "The Godot exposure helper is a guarded include.");
+        // #525: a word that only the stand-ins have is found here, and not first by Godot. Elsewhere it is fine.
+        foreach (var (call, refused) in new[] { ("saturate(x)", true), ("fmod(x, 2.0)", true), ("clamp(x, 0.0, 1.0)", false), ("x; // saturate(x)", false) })
+        {
+            var module = include.Module with { SourceText = include.Module.SourceText + $"\nfloat LiberaProbe(float x)\n{{\n    return {call};\n}}\n" };
+            Require(Throws(() => include.Backend.Emit(module, ShaderProfiles.Material, ShaderEmitContext.Current)) == refused, $"A Godot include with {call}: refused = {refused}.");
+        }
         Require(shaders.Where(item => item.Backend.Id == "godot" && item != include && item != screen).All(item =>
                 item.Output.Sources[0].Path == item.Output.Path[..^2] + ".cpp" &&
                 item.Output.Sources.Skip(1).All(source => source.Path.EndsWith("Module.generated.cpp", StringComparison.Ordinal)) &&

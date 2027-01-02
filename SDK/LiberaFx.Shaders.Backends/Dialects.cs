@@ -1,4 +1,5 @@
 using System.Text;
+using System.Text.RegularExpressions;
 
 namespace LiberaFx.Shaders.Backends;
 
@@ -177,7 +178,16 @@ internal sealed class GlslDialect(bool material, bool include = false) : ShaderD
     // HLSL intrinsics GLSL lacks, with HLSL's meaning (fmod truncates; as* reinterpret bits).
     // Guarded: one Godot material can include several generated libraries. A .gdshaderinc for a project's own shaders goes
     // without them, as the project may have a function of the same name.
-    public override string Prelude => include ? "" : """
+    public override string Prelude => include ? "" : StandIns;
+
+    /// <summary>The functions that this text calls and only the stand-ins have: an include does not compile with them (#525).</summary>
+    public static string[] MissingInAnInclude(string text)
+    {
+        var names = Regex.Matches(StandIns, @"^\w+ (\w+)\(", RegexOptions.Multiline).Select(match => match.Groups[1].Value).ToHashSet(StringComparer.Ordinal);
+        return [.. Regex.Matches(PortableSource.BlankComments(text), @"\b(\w+)\s*\(").Select(match => match.Groups[1].Value).Where(names.Contains).Distinct()];
+    }
+
+    private const string StandIns = """
 #ifndef LIBERA_SDK_PRELUDE
 #define LIBERA_SDK_PRELUDE
 float saturate(float x) { return clamp(x, 0.0, 1.0); }
